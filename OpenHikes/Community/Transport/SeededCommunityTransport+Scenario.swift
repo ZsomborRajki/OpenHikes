@@ -27,20 +27,16 @@ nonisolated extension SeededCommunityTransport.Scenario {
     var servesQueue: Bool { [.reviewing, .reviewingCutShort].contains(self) }
 }
 
-nonisolated extension SeededCommunityTransport {
-    /// Whether ``Scenario/reviewingCutShort`` has already cut a takedown short.
-    static let takedownCutShort = Mutex(false)
-    /// Whether ``Scenario/takenDown`` has already given out its one yes.
-    static let takedownAnswered = Mutex(false)
+/// An answer the stand-in gives once. A class, so that the copies of a transport
+/// share it.
+nonisolated final class SeededOnce: Sendable {
+    private let isSpent = Mutex(false)
 
-    /// What `flag` says, which is `true` from here on. The flags are static,
-    /// because the transport is a struct that is copied freely and a `Mutex`
-    /// cannot be shared between copies. A UI test is one process a case, so
-    /// nothing leaks into the next.
-    static func alreadyDone(_ flag: borrowing Mutex<Bool>) -> Bool {
-        flag.withLock { done in
-            defer { done = true }
-            return done
+    /// `true` the first time it is asked, and never again.
+    func take() -> Bool {
+        isSpent.withLock { spent in
+            defer { spent = true }
+            return !spent
         }
     }
 }

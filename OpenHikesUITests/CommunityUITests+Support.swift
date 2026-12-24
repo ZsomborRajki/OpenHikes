@@ -81,8 +81,9 @@ nonisolated enum SeededCommunityScenario: String {
     /// ``seeded``, with a reviewer who has said yes, so a shared hike turns out
     /// published.
     case published = "published"
-    /// ``seeded``, with a queue in front of it. Every other scenario refuses
-    /// the queue, as the server refuses anybody who is not a reviewer.
+    /// ``seeded``, with a queue in front of it. Every scenario but this and the
+    /// next refuses the queue, as the server refuses anybody who is not a
+    /// reviewer.
     case reviewing = "reviewing"
     /// ``reviewing``, whose first photo takedown unlists the photographs and
     /// cannot delete the submission behind them.

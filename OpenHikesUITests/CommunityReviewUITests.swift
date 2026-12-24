@@ -40,8 +40,8 @@ nonisolated final class CommunityReviewUITests: XCTestCase {
     }
 
     /// A launch whose queue is refused draws no section at all. Every scenario
-    /// but `reviewing` refuses it, as the server does for an account outside
-    /// the `reviewer` role.
+    /// but the two that review refuses it, as the server does for an account
+    /// outside the `reviewer` role.
     @MainActor
     func testAnOrdinaryLaunchHasNoReviewSection() {
         let app = launchCommunity(scenario: .seeded)

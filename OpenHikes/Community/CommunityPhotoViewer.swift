@@ -45,6 +45,10 @@ struct CommunityPhotoViewer: View {
     /// do not always describe the page the scroll view reports.
     @State private var page = PhotoPagePosition<URL>()
     @State private var didRestoreStart = false
+    /// Holds the gallery on its page while a takedown is out. Turned to another
+    /// contributor's photograph, the answer would send the reviewer to that
+    /// one's menu to try again.
+    @State private var isTakingDown = false
 
     @Environment(\.photoGallery) private var gallery
 
@@ -101,6 +105,7 @@ struct CommunityPhotoViewer: View {
         }
         .scrollTargetBehavior(.photoPages)
         .scrollIndicators(.hidden)
+        .scrollDisabled(isTakingDown)
         .scrollPosition(id: $page.reported)
     }
 
@@ -115,6 +120,9 @@ struct CommunityPhotoViewer: View {
                     community?.selectPhotoPin(current.fileURL)
                     onShowOnMap()
                 }
+                // Its pin is off the map, and leaving loses the menu that
+                // finishes the takedown.
+                .disabled(isOffTheHike(current))
             }
         }
         // Apart from the menu, which is not another way to show where this was.
@@ -129,11 +137,17 @@ struct CommunityPhotoViewer: View {
                     blockList: actions.blockList,
                     transport: actions.transport,
                     review: actions.review,
+                    isTakingDown: $isTakingDown,
                     // A block or a takedown has made what is on screen untrue.
                     onLeave: { gallery?.close(.withItsPhotograph) }
                 )
             }
         }
+    }
+
+    private func isOffTheHike(_ photo: CommunityGalleryPhoto) -> Bool {
+        guard let contribution = photo.contribution, let review = actions?.review else { return false }
+        return review.takenDownContributions.contains(contribution.contributionID)
     }
 
     /// What the per-photograph menu needs. Together, because they mean nothing
@@ -206,7 +220,7 @@ struct CommunityPhotoViewer: View {
     }
 
     private func step(by offset: Int, in gallery: [CommunityGalleryPhoto]) {
-        guard let target = destination(by: offset, in: gallery) else { return }
+        guard !isTakingDown, let target = destination(by: offset, in: gallery) else { return }
         withAnimation { page.reported = target }
     }
 }
