@@ -87,14 +87,14 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     /// that is ``isOwn``'s question.
     public var importedAuthorName: String?
 
-    /// When this picture was first sent to the community, with its hike or as a
-    /// contribution, or `nil` for one that never was. The share form leaves a
-    /// sent one out: a second send adds a copy and never replaces the first.
+    /// The date of the upload this picture counts as sent by, with its hike or
+    /// as a contribution: the first that holds it and is not known to be gone.
+    /// `nil` for one to be offered. The share form leaves a sent one out: a
+    /// second send adds a copy and never replaces the first.
     ///
     /// *Sent*, not *published*: a reviewer may still say no. Set by
     /// `CommunityPublisher.markSent(_:by:on:at:)` for the files that really left
-    /// this device, and taken back by `CommunityPublisher.unmarkSent(by:on:)`
-    /// once their upload is gone.
+    /// this device, and taken back by `CommunityPublisher.unmarkSent(by:on:)`.
     public var sentToCommunityAt: Date?
 
     /// `true` for a row that says where a photo was taken and never had the

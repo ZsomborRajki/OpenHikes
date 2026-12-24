@@ -207,15 +207,22 @@ nonisolated enum CommunityPublisher {
     /// or by a build that kept no list, takes nothing back.
     @MainActor
     static func unmarkSent(by submissionID: String, on hike: Hike) {
-        guard let gone = hike.sentCommunityPhotos.first(where: { $0.submissionID == submissionID }) else { return }
+        // The marks can be on disk without the list, which is in the other
+        // store. The upload is still unanswered then, and has their date.
+        let unanswered = [hike.unansweredUpload, hike.unansweredPhotoUpload].compactMap(\.self)
+        let listed = hike.sentCommunityPhotos.first { $0.submissionID == submissionID }?.sentAt
+        guard let sentAt = listed ?? unanswered.first(where: { $0.submissionID == submissionID })?.lastSentAt
+        else { return }
         let others = hike.sentCommunityPhotos.filter { $0.submissionID != submissionID }
         hike.sentCommunityPhotos = others
-        hike.photos = hike.photos.map { photo in
-            guard photo.sentToCommunityAt == gone.sentAt else { return photo }
+        let photos = hike.photos.map { photo in
+            guard photo.sentToCommunityAt == sentAt else { return photo }
             var photo = photo
             photo.sentToCommunityAt = others.first { $0.photoIDs.contains(photo.id) }?.sentAt
             return photo
         }
+        // An upload that never arrived marked none, and the write is a sync.
+        if photos != hike.photos { hike.photos = photos }
     }
 
     /// Every photograph the form offers, in the order the upload would take

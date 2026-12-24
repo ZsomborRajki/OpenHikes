@@ -69,20 +69,22 @@ struct CommunityPhotoShareSheet: View {
     }
 
     /// Finishes the set `hike` still owes, and answers what is struck off after
-    /// it: `excluded`, less the pictures that are not up there any more. A set
-    /// that turns out to be gone is offered again, and its pictures were struck
-    /// off when the form was built.
+    /// it: `excluded`, less the set's own pictures that no longer count as sent.
+    /// A set that turns out to be gone is offered again, and its pictures were
+    /// struck off when the form was built.
     static func finish(
         _ hike: Hike,
         excluding excluded: Set<UUID>,
         transport: any CommunityTransporting
     ) async -> (outcome: CommunitySendOutcome, excluded: Set<UUID>) {
-        let sent = CommunityPublisher.alreadySentPhotoIDs(of: hike)
+        let owed = hike.pendingCommunityPhotoQueueing
+        let listed = hike.sentCommunityPhotos.first { $0.submissionID == owed }?.photoIDs
+        let held = listed ?? hike.unansweredPhotoUpload?.photoIDs ?? []
         let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
         // Off a hike deleted meanwhile, its photographs cannot be read.
         guard hike.isAttached else { return (outcome, excluded) }
-        let stillSent = CommunityPublisher.alreadySentPhotoIDs(of: hike)
-        return (outcome, excluded.subtracting(sent.subtracting(stillSent)))
+        let released = Set(held).subtracting(CommunityPublisher.alreadySentPhotoIDs(of: hike))
+        return (outcome, excluded.subtracting(released))
     }
 
     /// Whether the trail these are joining is this hike's own listing. Narrower
