@@ -167,26 +167,26 @@ struct CommunityContributionVisibilityTests {
         let detail = Self.detail(own: 0, sets.map { Self.contribution(id: $0, authorID: "author-\($0)") })
         let transport = StubCommunityTransport()
         transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
-        let review = CommunityReviewQueue(transport: nil)
+        let review = CommunityReviewQueue(transport: transport)
         let gallery = Self.gallery(over: detail, review: review)
         let photos = try #require(
             gallery.photos(otherwise: []).compactMap(\.contribution).first { $0.contributionID == "c1" }
         )
 
-        _ = try await review.takeDown(photos, through: transport)
+        _ = try await review.takeDown(photos)
 
         #expect(gallery.photos(otherwise: []) == detail.galleryPhotos)
         #expect(review.takenDownContributions == ["c1"], "which the strip behind it leaves out")
     }
 
     @Test("photographs taken down before the gallery opened are not in it")
-    func aGalleryOpenedAfterATakedownLeavesThemOut() {
+    func aGalleryOpenedAfterATakedownLeavesThemOut() async throws {
         let detail = Self.detail(own: 1, [
             Self.contribution(id: "c1", authorID: "author-1"),
             Self.contribution(id: "c2", authorID: "author-2"),
         ])
-        let review = CommunityReviewQueue(transport: nil)
-        review.tookDown(contribution: "c1")
+        let review = CommunityReviewQueue(transport: StubCommunityTransport())
+        _ = try await review.takeDown(try #require(detail.contributions.first?.galleryAttribution))
 
         let gallery = Self.gallery(over: detail, review: review)
 

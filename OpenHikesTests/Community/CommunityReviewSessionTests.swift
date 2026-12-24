@@ -123,6 +123,29 @@ struct CommunityReviewSessionTests {
         #expect(await requests.count == 1, "nothing starts once the route has gone")
     }
 
+    @Test("a download that failed stays failed for the next screen, until it is asked for again")
+    func aFailedDownloadWaitsForTryAgain() async {
+        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(
+            submissionID: "submission-1",
+            listing: .stub(),
+            queue: CommunityReviewQueue(transport: nil)
+        )
+        let arriving = Self.contribution
+        var shown = 0
+        let hasFailed = {
+            if case .failed = decisions.phase { true } else { false }
+        }
+
+        decisions.begin(loading: { _ in throw CommunityFailure.unreachable }, thenShowing: { _ in shown += 1 })
+        await settleDelegateHop(until: "the download to fail") { hasFailed() }
+        decisions.begin(loading: { _ in arriving }, thenShowing: { _ in shown += 1 })
+        #expect(hasFailed(), "a turn of the phone does not ask again")
+
+        decisions.retry(loading: { _ in arriving }, thenShowing: { _ in shown += 1 })
+        await settleDelegateHop(until: "the contribution to arrive") { decisions.hasLoaded }
+        #expect(shown == 1)
+    }
+
     @Test("a hike's decision that lands after Back forgets its row and leaves the next review alone")
     func aHikesDecisionLandingAfterBackLeavesTheNextReview() async throws {
         let decided = CommunityPendingSubmission.stub()
@@ -144,7 +167,7 @@ struct CommunityReviewSessionTests {
         next.titleDraft = Self.correctedTitle
         next.decisions.toggleRemoval(of: 1) { _ in /* nothing has arrived to show */ }
         await gate.open()
-        await settleDelegateHop(until: "the queue to forget the row") { queue.pending == [other] }
+        await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.hikes == [other] }
 
         #expect(presentation.path == [.pendingSubmission(other)], "the review opened since stays up")
         #expect(presentation.review(of: other, in: queue) === next && !next.decisions.hasEnded)
@@ -168,7 +191,7 @@ struct CommunityReviewSessionTests {
         presentation.path = []
         presentation.path = [.totals]
         await gate.open()
-        await settleDelegateHop(until: "the queue to forget the row") { queue.pendingPhotos.isEmpty }
+        await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.photographs.isEmpty }
 
         #expect(presentation.path == [.totals])
     }
@@ -192,7 +215,7 @@ struct CommunityReviewSessionTests {
             #expect(presentation.review(of: pending, in: queue) !== review)
         }
         await gate.open()
-        await settleDelegateHop(until: "the queue to forget the row") { queue.pending.isEmpty }
+        await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.hikes.isEmpty }
 
         #expect(presentation.path.isEmpty)
     }
@@ -220,8 +243,8 @@ struct CommunityReviewSessionTests {
         transport.pendingResult = .success(batch)
         let queue = CommunityReviewQueue(transport: transport)
         queue.startBrowsing()
-        await settleDelegateHop(until: "the queue to arrive") { queue.workCount == batch.count }
-        try #require(queue.hasWork)
+        await settleDelegateHop(until: "the queue to arrive") { queue.waiting == batch }
+        try #require(!queue.waiting.isEmpty)
         return queue
     }
 

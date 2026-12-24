@@ -29,11 +29,9 @@ struct CommunityPhotoActions: View {
     let listing: CommunityListing
     /// The hiker's own block list.
     let blockList: CommunityBlockList
-    /// Needed only by the takedown.
-    let transport: any CommunityTransporting
-    /// Whether this account may take a contribution down, and where a takedown
-    /// is recorded. The server decides, so forging it buys nothing.
-    var review: CommunityReviewQueue?
+    /// Whether this account may take a contribution down, and what takes it
+    /// down. The server decides, so forging it buys nothing.
+    let review: CommunityReviewQueue
     /// Whether a takedown is out. The gallery's, which stays on the photograph
     /// until it is answered.
     @Binding var isTakingDown: Bool
@@ -66,12 +64,13 @@ struct CommunityPhotoActions: View {
             }
             .accessibilityIdentifier("community-photo-block")
 
-            if review?.isReviewer ?? false {
+            if review.isReviewer {
                 Button(role: .destructive) {
                     isConfirmingTakeDown = true
                 } label: {
                     Label("Take These Photos Down", systemImage: "trash")
                 }
+                .disabled(review.isDeciding(contribution.photoSubmissionID))
                 .accessibilityIdentifier("community-photo-take-down")
             }
         } label: {
@@ -169,13 +168,11 @@ private extension CommunityPhotoActions {
     /// screen stays for that too, because its menu is the only way to ask
     /// again, and a second try goes straight to the part that failed.
     func takeDown() {
-        // The item is drawn only for a reviewer, who always has a queue.
-        guard let review else { return }
         isTakingDown = true
         Task {
-            let outcome: CommunityTakedownOutcome
+            let outcome: CommunityTakedownOutcome?
             do {
-                outcome = try await review.takeDown(contribution, through: transport)
+                outcome = try await review.takeDown(contribution)
             } catch {
                 isTakingDown = false
                 takeDownFailure = CommunityFailure(error)
@@ -191,6 +188,9 @@ private extension CommunityPhotoActions {
             case .unlisted(let cleanupFailure):
                 unlistedCleanupFailure = cleanupFailure
                 HapticMoment.outcomeFailed.play()
+            case nil:
+                // A decision about the same photographs was already out.
+                break
             }
         }
     }
