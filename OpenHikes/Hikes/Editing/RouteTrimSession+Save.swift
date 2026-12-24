@@ -4,8 +4,7 @@
 //
 //  What *Save*, *Revert to Original* and *Looks Good* do with a visit: whether
 //  the line it was made on is still the hike's, and whether Health is owed a
-//  replacement. Here and not in the screen, whose body no hosted suite
-//  evaluates.
+//  replacement. Here and not in the screen, so a suite needs no window for it.
 //
 
 import Foundation
@@ -43,7 +42,7 @@ extension RouteTrimSession {
         let edited = await editedLine()
         await destination.settle()
         guard let sources, isUnchanged(since: shown, in: destination) else {
-            refusal = .lineChanged
+            refuse(.lineChanged)
             return false
         }
         guard let edited else { return false }
@@ -75,7 +74,7 @@ extension RouteTrimSession {
         await destination.settle()
         let base = destination.settledLine()
         guard base.count > 1, base == shown else {
-            refusal = .lineChanged
+            refuse(.lineChanged)
             return false
         }
         return land(in: destination) { revertOutcome(in: destination, from: base, replacingWorkout: $0) }
@@ -97,7 +96,7 @@ extension RouteTrimSession {
         await destination.settle()
         guard let sources, !hasChanges else { return false }
         guard sources.recordData != nil, isUnchanged(since: shown, in: destination) else {
-            refusal = .lineChanged
+            refuse(.lineChanged)
             return false
         }
         guard let edit = RouteEditSave.markChecked(destination.hike, in: destination.context, save: destination.save)
@@ -153,7 +152,7 @@ extension RouteTrimSession {
         let replacing = health.map { RouteEditWorkout.isOwed(for: destination.hike, in: $0.defaults) } ?? false
         switch commit(replacing) {
         case .refused(let refusal):
-            self.refusal = refusal
+            refuse(refusal)
             return false
         case .saved:
             if replacing, let health {

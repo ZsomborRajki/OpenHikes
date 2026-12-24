@@ -30,7 +30,8 @@ struct RouteEditRefusalTests {
 
     private let container: ModelContainer
     private let model: OpenHikesModel
-    private let sandbox = TileSandbox()
+    private let tiles = TileSandbox()
+    private let photos = PhotoStoreSandbox()
     private let presentation = SheetPresentation(detent: .medium)
     private let hike: Hike
 
@@ -41,10 +42,19 @@ struct RouteEditRefusalTests {
             backgroundTracker: BackgroundTrailTracker(
                 container: container,
                 monitor: StubLocationMonitor(),
+                regionMonitor: FakeTrailRegionMonitor(),
                 defaults: Scratch.defaults()
             ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
+            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
+            hikeRecorder: HikeRecorder(
+                container: container,
+                photoStore: photos.store,
+                source: StubRecordingLocationSource(),
+                defaults: Scratch.defaults(),
+                powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
+                journalDirectory: Scratch.path(),
+                automaticallyRecovers: false
+            ),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             defaults: Scratch.defaults()
@@ -63,7 +73,7 @@ struct RouteEditRefusalTests {
             walkHighlight: WalkHighlight(),
             mapController: MapController(),
             photoCapture: PhotoCaptureController(),
-            photoPins: PhotoMapPinController(),
+            photoPins: PhotoMapPinController(store: photos.store),
             placePins: TrailPlacePinController(),
             trailMaker: TrailDraftController()
         )
@@ -106,46 +116,37 @@ struct RouteEditRefusalTests {
         await window.settle(until: "the hike's screen is on top") { window.openScreens == 2 }
     }
 
-    @Test("a Save refused for a newer version's edit closes the screen, and writes nothing on the way out")
-    func aSaveOverANewerVersionClosesTheScreen() async throws {
+    /// The changes nobody saved go with the screen.
+    @Test("a Save refused because the route cannot be edited here closes the screen, and leaves the hike as it was")
+    func aSaveRefusedForTheRouteClosesTheScreen() async throws {
         let window = try openEditor()
         defer { window.dismiss() }
         let session = try await openedSession(in: window)
         session.move(.end, to: RouteEditChecksTests.savedDistances[6])
         #expect(session.hasChanges, "precondition: a cut to save")
-        try edit(hike, as: .newerVersion)
-        let context = container.mainContext
-        let destination = RouteTrimSession.Destination(hike: hike, context: context) { [hike] in hike.route }
+        session.refuse(.newerVersion)
 
-        #expect(await !session.save(to: destination, tappedOn: session.sourcesRevision))
-        #expect(session.refusal == .newerVersion)
         try await window.pressOK(on: "This route can’t be edited yet.")
 
         #expect(presentation.path == [.hike(hike)])
         #expect(session.isEnded)
         #expect(hike.route == RouteEditChecksTests.saved)
-        #expect(hike.routeEditData == Self.unreadableRecord)
+        #expect(hike.routeEditData == nil)
         #expect(hike.originalRoute.isEmpty)
-        #expect(!context.hasChanges)
+        #expect(!container.mainContext.hasChanges)
     }
 
-    /// The other device's edit can refuse a Save under way and the load, in
-    /// either order, before the first one's alert is answered.
-    @Test(
-        "OK closes the screen when either refusal under it says to",
-        arguments: [(RouteEditRefusal.lineChanged, RouteEditRefusal.newerVersion), (.newerVersion, .lineChanged)]
-    )
-    func twoRefusalsUnderOneAlertCloseTheScreen(first: RouteEditRefusal, second: RouteEditRefusal) async throws {
+    @Test("OK closes the screen when the route is refused under a refused Save's alert")
+    func aRouteRefusedUnderAnAlertClosesTheScreen() async throws {
         let window = try openEditor()
         defer { window.dismiss() }
         let session = try await openedSession(in: window)
-        session.refusal = first
-        await window.settle(until: "the first refusal's alert is up") { window.shownAlert != nil }
-        session.refusal = second
-        await settleDelegateHop()
-        window.render()
+        session.refuse(.lineChanged)
+        await window.settle(until: "the refused Save's alert is up") { window.shownAlert != nil }
+        try edit(hike, as: .newerVersion)
+        await window.settle(until: "the route is refused") { session.refusal == .newerVersion }
 
-        try await window.pressOK(on: try #require(first.errorDescription))
+        try await window.pressOK(on: "This route couldn’t be saved.")
 
         #expect(presentation.path == [.hike(hike)])
     }
@@ -155,12 +156,39 @@ struct RouteEditRefusalTests {
         let window = try openEditor()
         defer { window.dismiss() }
         let session = try await openedSession(in: window)
+        session.refuse(.lineChanged)
 
-        for refusal in [RouteEditRefusal.lineChanged, .noMappedWay, .noOriginal, .notSaved, .tooMuchToKeep] {
-            session.refusal = refusal
-            try await window.pressOK(on: try #require(refusal.errorDescription))
-            #expect(presentation.path == [.hike(hike), .routeEdit(hike)], "\(refusal)")
+        try await window.pressOK(on: "This route couldn’t be saved.")
+
+        #expect(presentation.path == [.hike(hike), .routeEdit(hike)])
+        for other in [RouteEditRefusal.noMappedWay, .noOriginal, .notSaved, .tooMuchToKeep] {
+            #expect(!other.closesTheEditor, "\(other)")
         }
+    }
+
+    @Test("a change refused after the route was does not take its place")
+    func aRefusedRouteStands() {
+        let session = RouteTrimSession()
+        session.refuse(.lineChanged)
+        session.refuse(.newerVersion)
+        session.refuse(.lineChanged)
+
+        #expect(session.refusal == .newerVersion)
+    }
+
+    /// The other device's edit and its revert came one after the other.
+    @Test("a read that a newer edit overtook refuses nothing")
+    func anOvertakenReadRefusesNothing() async throws {
+        try edit(hike, as: .notHereYet)
+        let sources = await RouteEditSources.reading(hike, drawn: hike.route, in: container)
+        #expect(sources.isMissingOriginal, "precondition: a read that would refuse")
+        let session = RouteTrimSession()
+
+        let load = Task { await session.load(sources) }
+        load.cancel()
+        await load.value
+
+        #expect(session.refusal == nil)
     }
 }
 

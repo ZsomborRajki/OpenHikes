@@ -235,7 +235,7 @@ struct RouteTrimSessionTests {
         #expect(session.refusal == .lineChanged)
         #expect(hike.route == Self.route)
 
-        session.refusal = nil
+        session.dismissRefusal()
         let unsettled = await session.save(to: destination(for: hike, in: context) { [] })
         #expect(!unsettled)
         #expect(session.refusal == .lineChanged)
@@ -265,7 +265,7 @@ struct RouteTrimSessionTests {
 
         #expect(await !session.revert(in: destination(for: hike, in: context) { [] }))
         #expect(session.refusal == .lineChanged)
-        session.refusal = nil
+        session.dismissRefusal()
 
         #expect(await session.revert(in: destination(for: hike, in: context) { trimmed }))
         #expect(hike.route == Self.route)
