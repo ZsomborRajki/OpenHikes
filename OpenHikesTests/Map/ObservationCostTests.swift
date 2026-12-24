@@ -31,28 +31,28 @@ struct ObservationCostTests {
         #expect(highlightCounter.count == 0, "a sheet drag must not wake the route highlight's observer")
     }
 
-    /// The map registers the two one-shot commands separately so that bumping
-    /// one doesn't re-arm the other.
-    @Test("the map's two commands notify independently")
-    func mapCommandsAreIndependent() async {
+    /// A hiker who has panned away asks for the same move again.
+    @Test("each command wakes the map once, the same one asked for again too")
+    func eachMapCommandNotifies() async {
         let controller = MapController()
-        let fitCounter = ObservationCounter { _ = controller.fitRouteRequest }
-        let regionCounter = ObservationCounter { _ = controller.showRegionRequest }
-        await fitCounter.settle()
+        let counter = ObservationCounter { _ = controller.command }
+        await counter.settle()
 
         controller.fitToRoute()
-        await fitCounter.settle()
-        #expect(fitCounter.count == 1)
-        #expect(regionCounter.count == 0)
+        await counter.settle()
+        #expect(counter.count == 1)
+
+        controller.fitToRoute()
+        await counter.settle()
+        #expect(counter.count == 2)
 
         controller.show(MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
             latitudinalMeters: 1000,
             longitudinalMeters: 1000
         ))
-        await regionCounter.settle()
-        #expect(regionCounter.count == 1)
-        #expect(fitCounter.count == 1, "showing a region must not also re-fit the route")
+        await counter.settle()
+        #expect(counter.count == 3)
     }
 
     /// Every live match carries a point for the photo pill, and nothing draws

@@ -158,39 +158,41 @@ final class SheetMetrics {
     }
 }
 
-/// One-shot map commands the UI issues, observed by the map alone. Each request
-/// is a token: bumping it asks again.
+/// Moves the UI asks the map's camera for, observed by the map alone. Of two
+/// asked for in one turn, only the last is carried out.
 @Observable
 final class MapController {
-    private(set) var fitRouteRequest: Int = 0
-    private(set) var showRegionRequest: Int = 0
-    private(set) var followUserRequest: Int = 0
-    private(set) var region: MKCoordinateRegion?
-    /// A spot to bring into view at the zoom the map is at, or `nil` when the
-    /// last request was a ``region``.
-    private(set) var revealedSpot: CLLocationCoordinate2D?
+    /// A move of the camera, asked for once.
+    struct Command {
+        enum Move {
+            case fitRoute
+            case show(MKCoordinateRegion)
+            case reveal(CLLocationCoordinate2D)
+            case followUser
+        }
 
-    func fitToRoute() { fitRouteRequest += 1 }
-
-    func show(_ region: MKCoordinateRegion) {
-        self.region = region
-        revealedSpot = nil
-        showRegionRequest += 1
+        let move: Move
+        /// One more with each command, the same move asked for again included.
+        let id: Int
     }
+
+    private(set) var command: Command?
+
+    private func send(_ move: Command.Move) {
+        command = Command(move: move, id: (command?.id ?? 0) + 1)
+    }
+
+    func fitToRoute() { send(.fitRoute) }
+
+    func show(_ region: MKCoordinateRegion) { send(.show(region)) }
 
     /// Ask the map to bring `coordinate` out from under whatever is drawn over
     /// it, at the zoom it is at, or to stay put when it is in view: a screen
     /// opened from a pin is no request to zoom.
-    func reveal(_ coordinate: CLLocationCoordinate2D) {
-        region = nil
-        revealedSpot = coordinate
-        showRegionRequest += 1
-    }
+    func reveal(_ coordinate: CLLocationCoordinate2D) { send(.reveal(coordinate)) }
 
     /// Ask the map to follow the user until they pan away.
-    func followUser() {
-        followUserRequest += 1
-    }
+    func followUser() { send(.followUser) }
 
     /// Ask the map to frame the spot a photograph was taken, close enough to see
     /// the bend in the trail.

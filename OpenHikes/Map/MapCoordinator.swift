@@ -324,38 +324,14 @@ extension MapView {
         /// The room the side panel takes beyond the safe leading edge.
         var sidePanelInset: CGFloat = 0
 
-        /// Observes the camera commands. Each re-registers only its own tracking,
-        /// or bumping one would re-arm the others and they would multiply.
+        /// Observes the camera commands. One from before the map was built is left
+        /// alone, or a map built again would repeat it.
         func observeMapController(_ controller: MapController, on mapView: MKMapView) {
-            observeFitRoute(controller, on: mapView)
-            observeShowRegion(controller, on: mapView)
-            observeFollowUser(controller, on: mapView)
-        }
-
-        private func observeFitRoute(_ controller: MapController, on mapView: MKMapView) {
             reobserving(self, mapView, controller) {
-                _ = controller.fitRouteRequest
+                _ = controller.command
             } onChange: { coordinator, map, model in
-                coordinator.fitToCurrentRoute(map, animated: true)
-                coordinator.observeFitRoute(model, on: map)
-            }
-        }
-
-        private func observeShowRegion(_ controller: MapController, on mapView: MKMapView) {
-            reobserving(self, mapView, controller) {
-                _ = controller.showRegionRequest
-            } onChange: { coordinator, map, model in
-                coordinator.applyRegionRequest(of: model, on: map)
-                coordinator.observeShowRegion(model, on: map)
-            }
-        }
-
-        private func observeFollowUser(_ controller: MapController, on mapView: MKMapView) {
-            reobserving(self, mapView, controller) {
-                _ = controller.followUserRequest
-            } onChange: { coordinator, map, model in
-                map.setUserTrackingMode(.follow, animated: true)
-                coordinator.observeFollowUser(model, on: map)
+                if let command = model.command { coordinator.carryOut(command.move, on: map) }
+                coordinator.observeMapController(model, on: map)
             }
         }
 

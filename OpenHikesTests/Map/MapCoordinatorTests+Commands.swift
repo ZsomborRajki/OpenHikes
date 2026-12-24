@@ -2,13 +2,12 @@
 //  MapCoordinatorTests+Commands.swift
 //  OpenHikesTests
 //
-//  The one-shot commands the app sends the map. Each is a counter on
-//  `MapController` that `MapView.Coordinator` observes.
+//  The one-shot commands the app sends the map.
 //
 //  `withObservationTracking` fires once, inside the `willSet` of the mutation,
 //  where reading tracked state is documented as unsupported. So the observer
-//  arms again from a `Task` afterwards, and two bumps in one turn make one
-//  notification. The *effect* has to survive that, with the newest payload and
+//  arms again from a `Task` afterwards, and two commands in one turn make one
+//  notification. The *effect* has to survive that, with the newest command and
 //  the observer still armed.
 //
 
@@ -47,7 +46,7 @@ extension MapCoordinatorTests {
         )
     }
 
-    /// The coordinator reads `region` when its task runs, not when the
+    /// The coordinator reads the command when its task runs, not when the
     /// notification fires.
     @Test("two regions in one turn converge on the last")
     func coalescedRegionsUseTheNewestPayload() async {
@@ -126,45 +125,29 @@ extension MapCoordinatorTests {
         #expect(map.region.center.longitude == center.longitude)
     }
 
-    /// The route is in the Alps and not on the fixture's usual ridge near
-    /// Cupertino, because `.follow` moves the map to the simulator's user, in
-    /// San Francisco, 0.45° from there. Ten degrees away, a center near the
-    /// route can only be a route fit.
-    @Test("a run of one command leaves the others alone")
-    func coalescingDoesNotCrossCommands() async {
-        let alpineRoute = Self.route(coordinates: (0..<6).map { step in
-            RouteCoordinate(
-                latitude: 47.63 + Double(step) * 0.01,
-                longitude: 12.86,
-                elevation: 600 + Double(step) * 20
-            )
-        })
+    @Test("of two different commands in one turn, the last moves the map")
+    func theLastOfTwoCommandsMovesTheMap() async throws {
         let coordinator = MapView.Coordinator()
-        let view = mapView(route: alpineRoute)
+        let view = mapView(route: Self.route())
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         view.update(map, coordinator)
-
-        let elsewhere = MKCoordinateRegion(
-            center: CLLocationCoordinate2D(latitude: 40.71, longitude: -74.00),
-            latitudinalMeters: 4000,
-            longitudinalMeters: 4000
+        let line = try #require(coordinator.routeOverlay)
+        map.setRegion(
+            MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 40.71, longitude: -74.00),
+                latitudinalMeters: 4000,
+                longitudinalMeters: 4000
+            ),
+            animated: false
         )
-        map.setRegion(elsewhere, animated: false)
-        map.setUserTrackingMode(.none, animated: false)
+        #expect(!map.visibleMapRect.contains(line.boundingMapRect), "precondition: the route is off the screen")
 
         mapController.followUser()
-        mapController.followUser()
-        // The command's own visible effect, so that the region is read at a
-        // defined moment.
-        await settle(until: "the follow command reaches the map") {
-            map.userTrackingMode == .follow
+        mapController.fitToRoute()
+        await settle(until: "the route is framed") {
+            map.visibleMapRect.contains(line.boundingMapRect)
         }
-
-        #expect(map.userTrackingMode == .follow)
-        #expect(
-            abs(map.region.center.latitude - 47.63) > 0.5,
-            "following the user must not have re-fitted the route"
-        )
+        #expect(map.userTrackingMode == .none)
     }
 }

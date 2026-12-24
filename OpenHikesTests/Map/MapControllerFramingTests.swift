@@ -42,8 +42,7 @@ struct MapControllerFramingTests {
     func nothingDrawnFramesNothing() {
         let controller = MapController()
         controller.showDrawnLine([])
-        #expect(controller.showRegionRequest == 0)
-        #expect(controller.region == nil)
+        #expect(controller.command == nil)
     }
 
     /// One coordinate has no extent, so its `MKMapRect` would frame nothing.
@@ -54,8 +53,8 @@ struct MapControllerFramingTests {
 
         controller.showDrawnLine([only])
 
-        let region = try #require(controller.region)
-        #expect(controller.showRegionRequest == 1)
+        let region = try #require(controller.askedRegion)
+        #expect(controller.command?.id == 1)
         #expect(region.center.latitude.isApproximatelyEqual(to: only.latitude, absoluteTolerance: 1e-6))
         #expect(region.center.longitude.isApproximatelyEqual(to: only.longitude, absoluteTolerance: 1e-6))
         #expect(region.span.latitudeDelta > 0)
@@ -72,7 +71,7 @@ struct MapControllerFramingTests {
 
         controller.showDrawnLine(line)
 
-        let region = try #require(controller.region)
+        let region = try #require(controller.askedRegion)
         for point in line {
             #expect(Self.contains(region, point), "the frame has to hold the whole drawing")
         }
@@ -89,7 +88,7 @@ struct MapControllerFramingTests {
 
         controller.showDrawnLine(line)
 
-        let region = try #require(controller.region)
+        let region = try #require(controller.askedRegion)
         #expect(region.span.latitudeDelta > Ridge.north - Ridge.south)
         #expect(region.span.longitudeDelta > Ridge.east - Ridge.west)
     }
