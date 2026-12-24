@@ -92,6 +92,7 @@ extension MapControlFadeTests {
         let control = staged.stage.control
 
         await staged.withdraw()
+        try #require(!control.isHidden, "precondition: the fade-out has not landed")
         staged.setOffered(true)
         await settleDelegateHop(until: "the pill to be on its way back") { control.isUserInteractionEnabled }
         try await staged.stage.fadesLand()
