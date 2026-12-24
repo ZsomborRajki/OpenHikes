@@ -147,8 +147,6 @@ extension MapCoordinatorTests {
         #expect(stack(map).first !== line)
     }
 
-    /// Changing map with the layer on re-inserts the map's tiles `at: 0`,
-    /// which is what keeps them underneath without the layer being touched.
     @Test("changing map with the layer on keeps the layer above the new tiles")
     func changingMapKeepsTheLayerOnTop() throws {
         let coordinator = MapView.Coordinator()

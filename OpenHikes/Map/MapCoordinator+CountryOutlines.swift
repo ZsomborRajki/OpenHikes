@@ -85,12 +85,7 @@ extension MapView.Coordinator {
             countryOutlineMap.polygons = shown.map { country in
                 OfflineCountryPolygon.make(countryID: country.id, outline: country.outline)
             }
-            // Over the map's own tiles and hiking routes and under every line,
-            // which all share one level.
-            let ground = groundOverlayCount(on: mapView)
-            for (index, polygon) in countryOutlineMap.polygons.enumerated() {
-                mapView.insertOverlay(polygon, at: ground + index, level: .aboveLabels)
-            }
+            overlayStack.insert(countryOutlineMap.polygons, at: .countries, on: mapView)
         }
         styleCountryOutlines(outlines, on: mapView)
     }
@@ -112,11 +107,6 @@ extension MapView.Coordinator {
         guard let outlines = countryOutlineMap.outlines else { return }
         countryOutlineMap.looks = [:]
         styleCountryOutlines(outlines, on: mapView)
-    }
-
-    /// How many overlays at the bottom are the map itself.
-    private func groundOverlayCount(on mapView: MKMapView) -> Int {
-        mapView.overlays(in: .aboveLabels).prefix { $0 is TileOverlay || $0 is HikingRoutesOverlay }.count
     }
 
     func countryOutlineRenderer(for overlay: MKOverlay, on mapView: MKMapView) -> MKOverlayRenderer? {

@@ -5,12 +5,8 @@
 //  Draws the lines ``LibraryLines`` reads, in one overlay
 //  (`LibraryLinesRenderer.swift`), and answers a tap on one.
 //
-//  **The order within the level** is the ground, the shared hikes' faded lines,
-//  these, the open preview's line, then the selected route and everything over
-//  it. These go over the shared ones, and are a little stronger, because a hike
-//  in the library is the hiker's own. The preview's goes over these because it
-//  is what the hiker is looking at, and a faded line laid over it would fade it
-//  too.
+//  They go over the shared hikes' (``MapOverlayPlace``), and are a little
+//  stronger, because a hike in the library is the hiker's own.
 //
 //  **Two things are left out.** The selected hike, whose faded copy would show
 //  through a dashed or translucent route. And everything while a trail is being
@@ -114,19 +110,7 @@ extension MapView.Coordinator {
         guard libraryMap.overlay == nil else { return }
         let overlay = LibraryLinesOverlay()
         libraryMap.overlay = overlay
-        insertLibraryOverlay(overlay, on: mapView)
-    }
-
-    /// Puts the library's overlay in its place in the file header's order. The
-    /// place is computed as it goes on, because the shared lines and the
-    /// preview's can arrive before it or after.
-    private func insertLibraryOverlay(_ overlay: LibraryLinesOverlay, on mapView: MKMapView) {
-        let drawn = mapView.overlays(in: .aboveLabels)
-        let below: (any MKOverlay)? = communityRoutes.last { !$0.line.isPreviewed }?.polyline ?? groundOverlay
-        let floor = below
-            .flatMap { below in drawn.firstIndex { $0 === below } }
-            .map { $0 + 1 } ?? 0
-        mapView.insertOverlay(overlay, at: floor, level: .aboveLabels)
+        overlayStack.insert([overlay], at: .library, on: mapView)
     }
 
     func libraryLinesRenderer(for overlay: LibraryLinesOverlay, on mapView: MKMapView) -> LibraryLinesRenderer {

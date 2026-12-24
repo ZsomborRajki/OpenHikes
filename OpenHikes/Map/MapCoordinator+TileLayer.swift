@@ -2,25 +2,13 @@
 //  MapCoordinator+TileLayer.swift
 //  OpenHikes
 //
-//  The hiking-route layer's place on the map: one ``HikingRoutesOverlay`` on
-//  top of the base tiles and beneath every line the app draws.
-//
-//  At `.aboveLabels`, the level the tiles and every line share, because a level
-//  is a canvas: see `MapCommunityRoutes.swift`. Within it the order is by
-//  index. Every line asks ``groundOverlay`` for the floor it goes above, so a
-//  layer switched on with a route already drawn slides in under it.
+//  The hiking-route layer: one ``HikingRoutesOverlay`` on top of the base
+//  tiles and beneath every line the app draws (``MapOverlayPlace``).
 //
 
 import MapKit
 
 extension MapView.Coordinator {
-    /// What every line on the map is inserted above: the layer when one is drawn,
-    /// otherwise the base map's tiles, or `nil` over Apple's map with no layer.
-    var groundOverlay: (any MKOverlay)? {
-        if let layerOverlay { return layerOverlay }
-        return tileOverlay
-    }
-
     /// The renderer for a base map's tiles or for the layer, or `nil` for any other
     /// overlay.
     func groundRenderer(for overlay: any MKOverlay) -> MKOverlayRenderer? {
@@ -57,11 +45,7 @@ extension MapView.Coordinator {
         guard layer != nil, let squares else { return true }
 
         let overlay = HikingRoutesOverlay(squares: squares)
-        if let tileOverlay {
-            mapView.insertOverlay(overlay, above: tileOverlay)
-        } else {
-            mapView.insertOverlay(overlay, at: 0, level: .aboveLabels)
-        }
+        overlayStack.insert([overlay], at: .hikingRoutes, on: mapView)
         layerOverlay = overlay
         return true
     }

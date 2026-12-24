@@ -6,10 +6,8 @@
 //  and the open preview's at full strength, because its screen draws no route
 //  of its own.
 //
-//  They are other people's trails on the hiker's map, so they go under the
-//  hiker's own lines, in this order: the ground, these, the hiker's library
-//  (`MapLibraryLines.swift`), the open preview's line, the selected route.
-//  ``addCommunityOverlays(_:on:)`` works those positions out.
+//  They are other people's trails on the hiker's map, so the faded ones go under
+//  the hiker's own lines (``MapOverlayPlace``).
 //
 //  Each has the border every line on this map has until its owner picks one,
 //  black or white by the map (`MapCoordinator+LineOutlines.swift`), and faded
@@ -85,45 +83,15 @@ extension MapView.Coordinator {
         if !lines.isEmpty {
             let drawings = lines.map(CommunityRouteDrawing.init)
             communityRoutes = drawings
-            addCommunityOverlays(drawings, on: mapView)
+            // `partitioned(by:)` answers (does not satisfy, satisfies), and each
+            // half keeps the order it was given in.
+            let (faded, previewed) = drawings.partitioned(by: \.line.isPreviewed)
+            overlayStack.insert(faded.map(\.polyline), at: .sharedHikes, on: mapView)
+            overlayStack.insert(previewed.map(\.polyline), at: .preview, on: mapView)
         }
         // Also on the way to nothing drawn, which forgets the preview that was
         // fitted. Otherwise opening the same hike again would not frame it.
         bringPreviewedRouteIntoView(on: mapView)
-    }
-
-    /// Puts the lines on the map, under the hiker's own route and on top of the
-    /// ground.
-    ///
-    /// **Not `level: .aboveRoads`.** The tile overlay is opaque and at
-    /// ``MKOverlayLevel/aboveLabels``, so every level below that is painted
-    /// over. Being underneath is a position within that level: just above
-    /// ``groundOverlay``, and the open preview's line above the library.
-    ///
-    /// The position is computed each time, because `makeMapView` starts these
-    /// observations before it installs the tile source, and there may be no
-    /// ground to be above yet.
-    ///
-    /// Indices rather than `insertOverlay(_:above:)`, which would stack the
-    /// lines in reverse: each goes *just* above the base it is given.
-    private func addCommunityOverlays(_ drawings: [CommunityRouteDrawing], on mapView: MKMapView) {
-        let drawn = mapView.overlays(in: .aboveLabels)
-        let floor = groundOverlay
-            .flatMap { tiles in drawn.firstIndex { $0 === tiles } }
-            .map { $0 + 1 } ?? 0
-        // `partitioned(by:)` answers (does not satisfy, satisfies), and each
-        // half keeps the order it was given in.
-        let (faded, previewed) = drawings.partitioned(by: \.line.isPreviewed)
-        for (offset, drawing) in faded.enumerated() {
-            mapView.insertOverlay(drawing.polyline, at: floor + offset, level: .aboveLabels)
-        }
-        for drawing in previewed {
-            if let library = libraryMap.overlay {
-                mapView.insertOverlay(drawing.polyline, above: library)
-            } else {
-                mapView.insertOverlay(drawing.polyline, at: floor + faded.count, level: .aboveLabels)
-            }
-        }
     }
 
     /// The renderer for one of the shared hikes' lines, or `nil` for any other

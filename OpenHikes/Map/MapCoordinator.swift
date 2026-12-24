@@ -84,6 +84,7 @@ extension MapView {
         /// The live renderer for the route line, so a tint change recolors it
         /// without rebuilding the overlay.
         weak var routeRenderer: DirectionalPolylineRenderer?
+        let overlayStack = MapOverlayStack()
         var tileOverlay: TileOverlay?
         var tileSourceKey: String?
         /// Whether the map under ``tileOverlay`` is the satellite terrain: see
