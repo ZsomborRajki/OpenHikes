@@ -196,7 +196,7 @@ struct PlaceSearchOfflineTests {
             #expect(before.compactMap(\.osm?.elementID) == [2], "what is offered before the search answers")
             #expect(finder.suggestions.map(\.name) == ["Triglavski dom na Kredarici"])
             #expect(finder.suggestions.first?.osm?.elementType == "way")
-            #expect(finder.outage == nil)
+            #expect(finder.phase == .found)
             #expect(await network.overpass.requestCount == 0)
         }
     }

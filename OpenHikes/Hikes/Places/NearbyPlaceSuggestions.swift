@@ -59,10 +59,18 @@ nonisolated enum NearbyPlaceSuggestions {
 @MainActor
 @Observable
 final class NearbyPlaceFinder {
+    enum Phase: Equatable {
+        case idle
+        case searching
+        /// OpenStreetMap answered. Only then is an empty list an answer.
+        case found
+        /// Refused, whether or not the device had something to suggest.
+        case failed(CuratedTrailOutage)
+    }
+
     /// The stored answer, then the live one.
     private(set) var suggestions: [TrailPlace] = []
-    private(set) var isSearching = false
-    private(set) var outage: CuratedTrailOutage?
+    private(set) var phase = Phase.idle
 
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -73,8 +81,7 @@ final class NearbyPlaceFinder {
         from source: any TrailPointSourcing
     ) -> Task<Void, Never> {
         task?.cancel()
-        isSearching = true
-        outage = nil
+        phase = .searching
         let area = NearbyPlaceSuggestions.area(around: coordinate)
         let search = Task { [weak self] in
             // Off the area, because a `CLLocationCoordinate2D` is not `Sendable`.
@@ -90,11 +97,13 @@ final class NearbyPlaceFinder {
                 let live = try await source.places(near: area, showing: Set(TrailPlaceSymbol.allCases))
                 guard !Task.isCancelled else { return }
                 suggestions = NearbyPlaceSuggestions.suggestions(from: live, around: here, excluding: held)
+                phase = .found
             } catch {
                 guard !Task.isCancelled else { return }
-                outage = CuratedTrailOutage(error)
+                // A cancellation from below, of a search nobody withdrew, is no
+                // answer either.
+                phase = .failed(CuratedTrailOutage(error) ?? .unavailable)
             }
-            isSearching = false
         }
         task = search
         return search
