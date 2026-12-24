@@ -37,10 +37,10 @@ struct CommunityShareSheet: View {
     /// What the hiker has written about this walk, held here until
     /// ``commitNotes()``, because a `@Model`'s property is a store write on
     /// every keystroke.
-    @State private var notesDraft: String
-    /// What the hike will be called, held as ``notesDraft`` is. It renames the
-    /// hike itself and not only the shared copy (``commitTitle()``).
-    @State private var titleDraft: String
+    @State private var notes: CommunityShareField
+    /// What the hike will be called, held as ``notes`` is. It renames the hike
+    /// itself and not only the shared copy (``commitTitle()``).
+    @State private var title: CommunityShareField
     /// The photographs struck off the strip, by id: the list is worked out
     /// again on every pass, so an index would follow whatever moved into it.
     @State private var excludedPhotoIDs: Set<UUID> = []
@@ -66,8 +66,8 @@ struct CommunityShareSheet: View {
         self.store = store
         // SwiftUI takes these once, for the life of the form. Read again when it
         // comes back from under a photograph, they would replace what was typed.
-        _notesDraft = State(initialValue: hike.trackDescription ?? "")
-        _titleDraft = State(initialValue: hike.displayTitle)
+        _notes = State(initialValue: CommunityShareField(hike.trackDescription ?? "", bound: .notes))
+        _title = State(initialValue: CommunityShareField(hike.displayTitle, bound: .title))
         // Read here and not in a `.task`, so that an unfinished upload never shows
         // the form for a frame and offers to send it all again.
         _phase = State(initialValue: hike.pendingCommunityQueueing == nil ? .editing : .awaitingQueue(nil))
@@ -79,12 +79,12 @@ struct CommunityShareSheet: View {
         BoundedText.boundedOrEmpty(authorName, to: .credit)
     }
 
-    /// The description this share would publish, read off the draft, so that
+    /// The description this share would publish, read off the field, so that
     /// the sentence under the form describes what is in the box. A GPX file can
     /// have brought text the hiker has never seen, and this is where they find
     /// it.
     private var sharedDescription: String? {
-        CommunityShareDisclosure.notes(from: notesDraft)
+        CommunityShareDisclosure.notes(from: notes.text)
     }
 
     /// Which sections are up, by ``phase`` and ``eligibility``.
@@ -147,10 +147,7 @@ struct CommunityShareSheet: View {
             #endif
             .toolbar { toolbarContent }
             .interactiveDismissDisabled(phase.isSending)
-            .onDisappear {
-                commitNotes()
-                commitTitle()
-            }
+            .onDisappear(perform: commitChanges)
             // Over this sheet, so that backing out returns to the explanation.
             .sheet(item: $contributionTarget) { target in
                 CommunityPhotoShareSheet(
@@ -187,7 +184,8 @@ private extension CommunityShareSheet {
         return Section {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Title")
-                TextField("What was this hike?", text: $titleDraft)
+                TextField("What was this hike?", text: $title.text)
+                    .follows({ hike.displayTitle }, in: $title)
                     .disabled(phase.isSending)
                     .accessibilityLabel("Hike title")
                     .accessibilityIdentifier("community-share-title")
@@ -201,9 +199,10 @@ private extension CommunityShareSheet {
                 Text("Notes")
                 TextField(
                     "What was this hike like?",
-                    text: $notesDraft,
+                    text: $notes.text,
                     axis: .vertical
                 )
+                .follows({ hike.trackDescription ?? "" }, in: $notes)
                 .lineLimit(3...8)
                 .disabled(phase.isSending)
                 .accessibilityLabel("Notes about this hike")
@@ -358,15 +357,12 @@ private extension CommunityShareSheet {
             // The floor ``CommunityPublisher`` refuses below, and no send while
             // the eligibility is not known.
             canConfirm: line.pointCount >= 2 && eligibility != nil,
-            offersConfirmation: eligibility?.reason == nil
-        ) {
+            offersConfirmation: eligibility?.reason == nil,
             // Here as well as in `onDisappear`, which does not always run when
-            // a sheet is dismissed. Both calls may be repeated.
-            commitNotes()
-            commitTitle()
-        } confirm: {
-            share()
-        }
+            // a sheet is dismissed.
+            beforeCancel: commitChanges,
+            confirm: share
+        )
     }
 }
 
@@ -374,7 +370,8 @@ private extension CommunityShareSheet {
 
 private extension CommunityShareSheet {
     func share() {
-        // Before the upload, which reads both off the hike.
+        // Before the upload, which reads both off the hike. Both, changed or
+        // not: what goes up is what the form shows.
         commitNotes()
         commitTitle()
         phase = .sending
@@ -400,25 +397,34 @@ private extension CommunityShareSheet {
         }
     }
 
+    /// Puts what the hiker changed on the hike, on the way out of the form. A
+    /// field left alone can be older than the hike, which another device can
+    /// have changed since. May be repeated.
+    func commitChanges() {
+        if notes.isChanged { commitNotes() }
+        if title.isChanged { commitTitle() }
+    }
+
     /// Renames the hike, if the field says something the hike does not
     /// (``HikeTitleEdit``). Untouched text must not become a custom name that
     /// only matches the title, and an emptied field goes back to what the hike
     /// was called.
     func commitTitle() {
-        guard case .renamed(let name) = HikeTitleEdit.of(titleDraft, against: hike.displayTitle)
+        guard case .renamed(let name) = HikeTitleEdit.of(title.text, against: hike.displayTitle)
         else { return }
         hike.customName = name
+        title.wasWritten()
     }
 
-    /// Puts the draft on the hike, bounded. Clearing the box clears the
-    /// description. Called on the way out too, so a hiker who does not share
-    /// keeps what they wrote.
+    /// Puts the notes on the hike, bounded. Clearing the box clears the
+    /// description.
     func commitNotes() {
-        let bounded = BoundedText.bounded(notesDraft, to: .notes)
+        let bounded = BoundedText.bounded(notes.text, to: .notes)
         // SwiftData mirrors this column, so a change to nothing would be a
         // sync.
         guard hike.trackDescription != bounded else { return }
         hike.trackDescription = bounded
+        notes.wasWritten()
     }
 }
 
