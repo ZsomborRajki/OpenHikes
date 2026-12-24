@@ -23,14 +23,14 @@ import Foundation
 import Testing
 
 extension MovementReminderControllerTests {
-    private static let trail = "Ridge Loop"
+    static let trail = "Ridge Loop"
     /// Comfortably past ``MovementReminderPolicy/offTrailMeters``.
-    private static let wellOff = 400.0
+    static let wellOff = 400.0
     /// Inside ``MovementReminderPolicy/onTrailAgainMeters``.
-    private static let onTheLine = 20.0
-    private static let dwell = MovementReminderPolicy.offTrailDwell
+    static let onTheLine = 20.0
+    static let dwell = MovementReminderPolicy.offTrailDwell
 
-    private func observe(
+    func observe(
         _ harness: MovementReminderHarness.Harness,
         offRouteMeters: Double?,
         after seconds: TimeInterval

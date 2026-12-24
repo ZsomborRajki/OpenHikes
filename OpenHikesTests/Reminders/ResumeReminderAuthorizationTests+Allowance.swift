@@ -371,16 +371,6 @@ extension ResumeReminderAuthorizationTests {
         }
     }
 
-    private func move(
-        _ subject: Subject,
-        meters: Double,
-        after seconds: TimeInterval,
-        in harness: Harness
-    ) async {
-        observeStep(subject, meters: meters, after: seconds, in: harness)
-        await harness.controller.settle()
-    }
-
     private func returnFromSettings(in harness: Harness, allowed: Bool) async {
         harness.notifier.isAuthorized = allowed
         harness.controller.reconcileWithAuthorization(prompting: false)
