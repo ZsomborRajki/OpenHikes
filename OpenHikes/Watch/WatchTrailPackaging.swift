@@ -47,36 +47,6 @@ nonisolated enum WatchTrailPackaging {
         return request.needs(package) ? package : nil
     }
 
-    /// A hike's trail to keep on the watch, or why there is none.
-    enum SentTrail: Sendable {
-        /// The store holds no such hike, or one with no line: nothing is owed
-        /// for it.
-        case gone
-        case package(WatchTrailPackage)
-        /// The read failed, which says nothing about the hike: still owed.
-        case unavailable
-    }
-
-    /// `hikeID`'s trail, read and stamped as ``answer(to:from:graph:fetch:)``
-    /// does, to send to the watch to keep.
-    static func sentTrail(
-        of hikeID: UUID,
-        from container: ModelContainer,
-        graph: (any TrailGraphProviding)? = nil,
-        fetch: @Sendable (ModelContext, UUID) throws -> Hike? = SharedHikeCatalogPublisher.fetchHike
-    ) async -> SentTrail {
-        let readAt = Date.now
-        switch await SharedHikeCatalogPublisher.routeInput(for: hikeID, in: container, fetch: fetch) {
-        case .found(let input):
-            guard let package = await package(from: input, readAt: readAt, graph: graph) else { return .gone }
-            return .package(package)
-        case .gone:
-            return .gone
-        case .failed:
-            return .unavailable
-        }
-    }
-
     /// The package, or `nil` for a hike with no line to send.
     ///
     /// `readAt` is when `input` was read off the hike, and becomes

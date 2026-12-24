@@ -52,11 +52,11 @@ struct WatchSentHikesPublicationTests {
         // closed while it is read: the next launch finds it owed, to send.
         let relaunched = WatchSessionCoordinator(container: container, defaults: defaults)
         #expect(relaunched.sentHikeIDs.contains(hike.id))
-        #expect(WatchSentHikes.stored(in: defaults).trailsOwed(sentBefore: .now) == [hike.id])
+        #expect(WatchSentHikes.stored(in: defaults).trailsOwed == [hike.id])
         relaunched.removeFromWatch(hike.id)
 
         #expect(!relaunched.sentHikeIDs.contains(hike.id))
-        #expect(WatchSentHikes.stored(in: defaults).trailsOwed(sentBefore: .now).isEmpty)
+        #expect(WatchSentHikes.stored(in: defaults).trailsOwed.isEmpty)
         let catalog = SharedHikeCatalog(hikes: [hike])
         #expect(WatchSessionCoordinator.digest(of: catalog, defaults: defaults).sent.isEmpty)
     }

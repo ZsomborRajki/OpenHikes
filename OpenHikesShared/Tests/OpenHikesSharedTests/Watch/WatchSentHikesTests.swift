@@ -2,11 +2,9 @@
 //  WatchSentHikesTests.swift
 //  OpenHikesSharedTests
 //
-//  The phone's list of hikes the hiker sent to the watch (#1992): what a send
-//  and a removal do to it, how many it keeps, and which rows the library then
-//  carries — a hike the catalogue no longer holds is gone only when the
-//  catalogue was read after it was sent — and which trails it still owes the
-//  watch, for a launch to send again.
+//  The phone's list of hikes the hiker sent to the watch: what a send and a
+//  removal do to it, which rows the library then carries, and which trails it
+//  still owes the watch.
 //
 
 import Foundation
@@ -85,136 +83,127 @@ struct WatchSentHikesTests {
         #expect(sent.rows(in: .empty).map(\.id) == [Fixture.trailA])
     }
 
-    @Test("the list reads back as it was written, with the trails still owed")
-    func roundTrips() throws {
-        var sent = WatchSentHikes()
-        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        sent.send(Fixture.row(Fixture.trailB), at: Fixture.at(20))
-        sent.handedOver(Fixture.trailB, readAt: Fixture.at(20), at: Fixture.at(21))
-        let decoded = try JSONDecoder().decode(WatchSentHikes.self, from: JSONEncoder().encode(sent))
-        #expect(decoded == sent)
-        #expect(decoded.trailsOwed(sentBefore: .distantFuture) == [Fixture.trailA])
-    }
-
     // MARK: The trail owed
 
-    @Test("a send owes the watch its trail until the session takes a read made since")
+    @Test("a send owes the watch its trail until the session takes a copy read since")
     func sendOwesItsTrail() {
         var sent = WatchSentHikes()
         sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+        sent.send(Fixture.row(Fixture.trailB), at: Fixture.at(20))
+        #expect(sent.trailsOwed == [Fixture.trailA, Fixture.trailB], "in the order they were sent")
 
         // A read from before this send belongs to an earlier one.
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(5), at: Fixture.at(12))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
-        #expect(sent.entries.first?.handedOverAt == Fixture.at(12))
+        sent.sessionTook(Self.copy(readAt: 5))
+        #expect(sent.trailsOwed == [Fixture.trailA, Fixture.trailB])
+        sent.sessionTook(Self.copy(readAt: 11))
+        #expect(sent.trailsOwed == [Fixture.trailB])
 
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(10), at: Fixture.at(14))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)).isEmpty)
-        #expect(sent.entries.first?.handedOverAt == Fixture.at(14))
-        let notListed = sent.handedOver(Fixture.trailB, readAt: Fixture.at(20), at: Fixture.at(20))
-        #expect(!notListed, "a hike not on the list")
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(30))
+        #expect(sent.trailsOwed == [Fixture.trailB, Fixture.trailA], "sent anew")
+        sent.sessionTook(Self.copy(readAt: 31))
+        sent.sessionTook(Self.copy(readAt: 12))
+        #expect(sent.trailsOwed == [Fixture.trailB], "the first send's read, finished last")
     }
 
-    @Test("a trail owed again is owed until a read is taken, and one with no hike left is owed no more")
-    func oweAndDropTheDebt() {
+    @Test("a copy that failed is owed again, and one this phone cancelled is not")
+    func cancelledCopyIsToldFromAFailedOne() {
         var sent = WatchSentHikes()
         sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(10), at: Fixture.at(11))
-        let owed = sent.owe(Fixture.trailA)
-        #expect(owed)
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+        sent.sessionTook(Self.copy(readAt: 11))
+        sent.sessionTook(Self.copy(readAt: 20))
+        sent.sessionLost(Self.copy(readAt: 11))
+        #expect(sent.trailsOwed.isEmpty, "replaced by a later read, and cancelled")
+        sent.sessionLost(Self.copy(readAt: 20))
+        #expect(sent.trailsOwed == [Fixture.trailA])
 
-        let dropped = sent.dropDebt(Fixture.trailA)
-        let droppedAgain = sent.dropDebt(Fixture.trailA)
-        #expect(dropped)
-        #expect(!droppedAgain)
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)).isEmpty)
-        #expect(sent.contains(Fixture.trailA), "the row stays until a library drops it")
-        let unlisted = sent.owe(Fixture.trailB)
-        #expect(!unlisted)
+        sent.sessionTook(Self.copy(readAt: 21))
+        sent.remove(Fixture.trailA)
+        sent.sessionLost(Self.copy(readAt: 21))
+        #expect(sent.trailsOwed.isEmpty, "taken off")
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(30))
+        sent.sessionTook(Self.copy(readAt: 31))
+        sent.sessionLost(Self.copy(readAt: 21))
+        #expect(sent.trailsOwed.isEmpty, "sent anew")
     }
 
-    @Test("a watch lacking a sent trail is sent it again, unless a copy is on its way or has landed since it asked")
+    /// `JSONEncoder` keeps a date to its last bit, and the seconds since 1970
+    /// beside a copy's bytes do not.
+    @Test("a copy's stamp off the link is the one the stored list keeps")
+    func stampSurvivesTheLinkAndTheList() throws {
+        let readAt = Date(timeIntervalSinceReferenceDate: 820_000_000.0.nextUp)
+        #expect(Date(timeIntervalSince1970: readAt.timeIntervalSince1970) != readAt, "a date that loses its last bit")
+        var package = Fixture.package(Fixture.trailA, at: 0)
+        package.sentAt = readAt
+        var sent = WatchSentHikes()
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
+        sent.sessionTook(WatchSentTrailStamp(hikeID: Fixture.trailA, readAt: readAt))
+
+        var stored = try JSONDecoder().decode(WatchSentHikes.self, from: JSONEncoder().encode(sent))
+        #expect(stored == sent)
+        #expect(stored.trailsOwed.isEmpty)
+        stored.sessionLost(try #require(WatchLink.sentTrailStamp(in: WatchLink.message(sentTrail: package))))
+        #expect(stored.trailsOwed == [Fixture.trailA])
+    }
+
+    @Test("a list version 1.8 stored is read, and each trail on it goes out once more")
+    func listFromAnInstalledBuildIsRead() throws {
+        let stored = """
+        {"entries":[{"hike":{"id":"\(Fixture.trailA)","name":"Thumsee Loop","date":0,"distanceMeters":8420.5},\
+        "sentAt":10,"owesTrail":false,"handedOverAt":12}]}
+        """
+        var sent = try JSONDecoder().decode(WatchSentHikes.self, from: Data(stored.utf8))
+        #expect(sent.trailsOwed == [Fixture.trailA])
+        sent.sessionTook(Self.copy(readAt: 11))
+        #expect(sent.trailsOwed.isEmpty)
+    }
+
+    @Test("a watch lacking a sent trail is sent it again, unless a copy is on its way or was read since it asked")
     func requestFromAWatchLackingTheTrail() {
         var sent = WatchSentHikes()
+        func isAnswered(askedUnder library: TimeInterval, at now: TimeInterval = 100, onItsWay: Bool = false) -> Bool {
+            sent.answersRequest(
+                for: Fixture.trailA,
+                askedUnder: Fixture.at(library),
+                at: Fixture.at(now),
+                onItsWay: onItsWay
+            )
+        }
+        #expect(!isAnswered(askedUnder: 10), "not on the list")
         sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        // The library a send writes leaves before the trail is read: the
-        // watch asking under it is answered by the send itself.
-        #expect(!sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(10), onItsWay: true), "being read")
-        #expect(sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(10), onItsWay: false), "owed, lost")
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(11), at: Fixture.at(12))
-        #expect(!sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(10), onItsWay: false))
-        #expect(!sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(12), onItsWay: false))
+        #expect(!isAnswered(askedUnder: 10, onItsWay: true), "being read")
+        #expect(isAnswered(askedUnder: 10), "owed")
 
-        // A library written after the copy went, and the watch still lacks
-        // it: lost on the way, another watch, or the app put on it again.
-        #expect(sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(13), onItsWay: false))
-        let unlisted = sent.answersRequest(for: Fixture.trailB, askedUnder: Fixture.at(13), onItsWay: false)
-        #expect(!unlisted, "not on the list")
-    }
-
-    /// The phone republishes the library whenever the watch app comes to the
-    /// front, so a library written after a copy was queued can land first.
-    @Test("a copy still queued is left to land, though a library written since asks for it")
-    func copyStillQueuedIsNotReadAgain() {
-        var sent = WatchSentHikes()
-        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(0))
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(0.002), at: Fixture.at(1))
-        let republished = WatchLibraryDigest(
-            hikes: [],
-            sentAt: Fixture.at(10.5),
-            sentHikes: [Fixture.row(Fixture.trailA)]
-        )
-        #expect(WatchSentTrailShelf.trailsToAsk(under: republished, replacing: nil, keeping: []) == [Fixture.trailA])
-
-        #expect(!sent.answersRequest(for: Fixture.trailA, askedUnder: republished.sentAt, onItsWay: true))
-        // Gone from the queue without landing: the session reports it failed,
-        // and the trail is owed again.
+        sent.sessionTook(Self.copy(readAt: 11))
+        #expect(!isAnswered(askedUnder: 10), "read since, and landed")
+        #expect(!isAnswered(askedUnder: 13, onItsWay: true), "still queued")
+        #expect(isAnswered(askedUnder: 13), "the watch still lacks it")
         sent.owe(Fixture.trailA)
-        #expect(sent.answersRequest(for: Fixture.trailA, askedUnder: Fixture.at(0.5), onItsWay: false))
+        #expect(sent.trailsOwed == [Fixture.trailA])
     }
 
-    @Test("a copy this phone cancelled is not owed again when the session reports it, and one that failed is")
-    func cancelledCopyIsToldFromAFailedOne() {
-        var cancellations = WatchSentTrailCancellations()
-        let earlier = WatchSentTrailStamp(hikeID: Fixture.trailA, readAt: Fixture.at(10))
-        let later = WatchSentTrailStamp(hikeID: Fixture.trailA, readAt: Fixture.at(20))
-        cancellations.cancelled(earlier)
-
-        let cancelledReport = cancellations.failureOwesTrail(earlier)
-        let failedReport = cancellations.failureOwesTrail(later)
-        let reportedAgain = cancellations.failureOwesTrail(earlier)
-        #expect(!cancelledReport)
-        #expect(failedReport)
-        #expect(reportedAgain, "forgotten once reported")
-    }
-
-    @Test("sending a hike again owes its trail again, until the new read is taken")
-    func sendingAgainOwesTheTrailAgain() {
+    @Test("a phone's clock set back leaves a trail owed or asked for again, never kept back")
+    func clockSetBackErrsTowardsSending() {
         var sent = WatchSentHikes()
-        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(10), at: Fixture.at(11))
-        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(30))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
-
-        // The first send's read, still on its way, leaves the second owed.
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(15), at: Fixture.at(31))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(100)) == [Fixture.trailA])
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(1000))
+        // Set back between the send and its read.
+        sent.sessionTook(Self.copy(readAt: 50))
+        #expect(sent.trailsOwed == [Fixture.trailA])
+        // And after the read: the library the watch asks under is the earlier.
+        sent.sessionTook(Self.copy(readAt: 1001))
+        #expect(sent.trailsOwed.isEmpty)
+        #expect(sent.answersRequest(
+            for: Fixture.trailA,
+            askedUnder: Fixture.at(60),
+            at: Fixture.at(61),
+            onItsWay: false
+        ))
+        // Sent anew by the earlier clock, the read before it settles nothing.
+        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(70))
+        #expect(sent.trailsOwed == [Fixture.trailA])
     }
 
-    @Test("a launch sends again only what an earlier launch owed, in the order it was sent")
-    func launchSendsAgainWhatAnEarlierOneOwed() {
-        var sent = WatchSentHikes()
-        sent.send(Fixture.row(Fixture.trailA), at: Fixture.at(10))
-        sent.send(Fixture.row(Fixture.trailB), at: Fixture.at(20))
-        sent.send(Fixture.row(Fixture.trailC), at: Fixture.at(40))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)) == [Fixture.trailA, Fixture.trailB])
-
-        sent.handedOver(Fixture.trailA, readAt: Fixture.at(35), at: Fixture.at(36))
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)) == [Fixture.trailB])
-        sent.remove(Fixture.trailB)
-        #expect(sent.trailsOwed(sentBefore: Fixture.at(30)).isEmpty)
+    private static func copy(readAt seconds: TimeInterval) -> WatchSentTrailStamp {
+        WatchSentTrailStamp(hikeID: Fixture.trailA, readAt: Fixture.at(seconds))
     }
 }
 
