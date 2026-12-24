@@ -27,8 +27,6 @@ struct PhotoDiscoverySheet: View {
     /// A `let` of the session's, so reading it subscribes this body to nothing.
     private var controller: PhotoDiscoveryController { session.controller }
 
-    private static let badgeSize: CGFloat = 22
-
     var body: some View {
         NavigationStack {
             content
@@ -96,14 +94,7 @@ struct PhotoDiscoverySheet: View {
                 spacing: PhotoTileMetrics.spacing
             ) {
                 ForEach(controller.matches.indexed(), id: \.element.id) { index, match in
-                    DiscoveredPhotoCell(
-                        match: match,
-                        controller: controller,
-                        index: index,
-                        size: PhotoTileMetrics.gridCellSize,
-                        cornerRadius: PhotoTileMetrics.cornerRadius,
-                        badgeSize: Self.badgeSize
-                    )
+                    DiscoveredPhotoCell(match: match, controller: controller, index: index)
                 }
             }
             .padding()
@@ -306,23 +297,13 @@ private struct DiscoveredPhotoCell: View {
     let match: LibraryPhotoMatch
     let controller: PhotoDiscoveryController
     let index: Int
-    let size: CGFloat
-    let cornerRadius: CGFloat
-    let badgeSize: CGFloat
 
     var body: some View {
         let isSelected = controller.isSelected(match.id)
         return Button {
             controller.toggle(match.id)
         } label: {
-            DiscoveredPhotoTile(
-                match: match,
-                controller: controller,
-                isSelected: isSelected,
-                size: size,
-                cornerRadius: cornerRadius,
-                badgeSize: badgeSize
-            )
+            DiscoveredPhotoTile(match: match, controller: controller, isSelected: isSelected)
         }
         .buttonStyle(.plain)
         // One element, because a cell is a single tap target.
@@ -424,12 +405,12 @@ private struct DiscoveredPhotoTile: View {
     let match: LibraryPhotoMatch
     let controller: PhotoDiscoveryController
     let isSelected: Bool
-    let size: CGFloat
-    let cornerRadius: CGFloat
-    let badgeSize: CGFloat
 
     @State private var image: PhotoImage?
 
+    private static let size = PhotoTileMetrics.gridCellSize
+    private static let cornerRadius = PhotoTileMetrics.cornerRadius
+    private static let badgeSize: CGFloat = 22
     private static let unselectedBadgeOpacity: Double = 0.8
     private static let badgeInset: CGFloat = 6
 
@@ -439,10 +420,10 @@ private struct DiscoveredPhotoTile: View {
             badge
                 .padding(Self.badgeInset)
         }
-        .frame(width: size, height: size)
-        .photoTileClip(cornerRadius: cornerRadius)
+        .frame(width: Self.size, height: Self.size)
+        .photoTileClip(cornerRadius: Self.cornerRadius)
         .overlay {
-            RoundedRectangle(cornerRadius: cornerRadius)
+            RoundedRectangle(cornerRadius: Self.cornerRadius)
                 .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
         }
         .task(id: match.id) {
@@ -455,7 +436,7 @@ private struct DiscoveredPhotoTile: View {
             Image(photoImage: image)
                 .resizable()
                 .scaledToFill()
-                .frame(width: size, height: size)
+                .frame(width: Self.size, height: Self.size)
                 // The cell around it speaks for the photograph.
                 .accessibilityHidden(true)
         } else {
@@ -471,7 +452,7 @@ private struct DiscoveredPhotoTile: View {
 
     private var badge: some View {
         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-            .font(.system(size: badgeSize))
+            .font(.system(size: Self.badgeSize))
             .symbolRenderingMode(.palette)
             .foregroundStyle(
                 isSelected ? Color.onAccent : Color.white,
