@@ -29,6 +29,12 @@ final class HikeRecorder: NSObject {
         case recording
         case paused
         case saving
+        /// An interrupted recording that could not be read back, which nothing
+        /// starts over: see `HikeRecorder+UnreadableJournal.swift`.
+        ///
+        /// `discardRefused` is whether the disk refused the last Discard, in
+        /// the phase so that leaving the phase drops it.
+        case unreadableJournal(discardRefused: Bool = false)
         case failed(RecordingFailure)
     }
 
@@ -212,12 +218,13 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored let journalQueue = SerialAsyncQueue()
     @ObservationIgnored var journalFlushTask: Task<Void, Never>?
     @ObservationIgnored var pendingFixMergeTask: Task<Void, Never>?
-    /// The recovery pass of a launch that recovers automatically, held so that
-    /// a caller that switches on ``phase`` can wait for it. `.recovering` is
-    /// entered at once, whether or not there is anything to recover, so an App
-    /// Intent the system launched the process for would otherwise find a busy
-    /// recorder. See ``settleAutomaticRecovery()``.
-    @ObservationIgnored private(set) var automaticRecoveryTask: Task<Void, Never>?
+    /// The recovery pass of a launch that recovers automatically, or the last
+    /// ``retryRecovery()``, held so that a caller that switches on ``phase``
+    /// can wait for it. `.recovering` is entered at once, whether or not there
+    /// is anything to recover, so an App Intent the system launched the process
+    /// for would otherwise find a busy recorder. See
+    /// ``settleAutomaticRecovery()``.
+    @ObservationIgnored var automaticRecoveryTask: Task<Void, Never>?
     @ObservationIgnored let sharedStateQueue = SerialAsyncQueue()
     @ObservationIgnored var lastSharedSnapshotAt: Date?
     @ObservationIgnored var lastSharedSnapshotPointCount = 0
@@ -234,10 +241,13 @@ final class HikeRecorder: NSObject {
     /// room.
     nonisolated static let downloadsOpeningBudget: Duration = .seconds(5)
 
+    /// An unreadable journal counts, because it is a recording the hiker has
+    /// to decide about: the map says so, and offers no Start and no walk beside
+    /// it.
     var isActive: Bool {
         switch phase {
         case .idle: false
-        case .recovering: true
+        case .recovering, .unreadableJournal: true
         case .waitingForFix, .recording, .paused, .saving, .failed: sessionID != nil || startRequested
         }
     }
@@ -259,7 +269,7 @@ final class HikeRecorder: NSObject {
     var isCapturingFixes: Bool {
         switch phase {
         case .waitingForFix, .recording: true
-        case .idle, .recovering, .paused, .saving, .failed: false
+        case .idle, .recovering, .paused, .saving, .unreadableJournal, .failed: false
         }
     }
 
@@ -381,6 +391,9 @@ extension HikeRecorder {
     /// Starts a recording that begins with `seed`, or an ordinary one when
     /// there is nothing to carry. The seed waits on the recorder through the
     /// permission prompt and the precision sheet.
+    ///
+    /// Refused in every phase but `.idle`, because a session that starts
+    /// deletes the journal on disk and every draft this phone owns.
     func start(carrying seed: RecordingSeed? = nil) async {
         // Before the seed is kept, because the reset lets go of one.
         if case .failed = phase, sessionID == nil {
@@ -636,6 +649,13 @@ extension HikeRecorder {
     }
 
     func discard() async {
+        // An answer to a question put up before the journal was asked for
+        // again: the recovery has it now.
+        guard phase != .recovering else { return }
+        guard !isJournalUnreadable else {
+            await discardUnreadableJournal()
+            return
+        }
         // Before any wait, so that a Start or a Resume still waiting finds,
         // when it wakes, that it is no longer wanted. The request goes with
         // the activation: clearing only one would let the authorization
@@ -674,7 +694,7 @@ extension HikeRecorder {
     }
 
     func sceneWillResignActive() {
-        guard isActive else { return }
+        guard isActive, !isJournalUnreadable else { return }
         publishSharedRecordingSnapshot(force: true)
         journalFlushTask?.cancel()
         journalFlushTask = nil
@@ -684,6 +704,7 @@ extension HikeRecorder {
     }
 
     func sceneDidBecomeActive() {
+        retryRecovery()
         guard isActive else { return }
         schedulePendingWidgetFixMerge()
         publishSharedRecordingSnapshot(force: true)

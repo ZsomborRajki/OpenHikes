@@ -279,11 +279,8 @@ actor TrackJournal {
         if fileHandle != nil {
             try flush()
         }
-        guard FileManager.default.fileExists(atPath: journalURL.path),
-              FileManager.default.fileExists(atPath: metadataURL.path)
-        else { return nil }
-
         do {
+            guard try Self.isPresent(journalURL), try Self.isPresent(metadataURL) else { return nil }
             let loadedMetadata = try matchedMetadata()
             let data = try Data(contentsOf: journalURL)
             return TrackJournalSession(
@@ -380,9 +377,19 @@ private extension TrackJournal {
 
     /// Removes the journal and its metadata, whichever of them exist.
     func removeFiles() throws {
-        for url in [journalURL, metadataURL]
-        where FileManager.default.fileExists(atPath: url.path) {
+        for url in [journalURL, metadataURL] where try Self.isPresent(url) {
             try FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Whether there is a file at `url`. Throws where the file system cannot
+    /// say, which `fileExists` answers with "no": a journal taken for missing
+    /// has its draft swept, and one taken for removed comes back.
+    static func isPresent(_ url: URL) throws -> Bool {
+        do {
+            return try url.checkResourceIsReachable()
+        } catch CocoaError.fileReadNoSuchFile {
+            return false
         }
     }
 

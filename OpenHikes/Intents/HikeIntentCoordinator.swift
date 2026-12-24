@@ -8,7 +8,7 @@
 //
 //  It keeps no state of its own. The recorder is the one authority on whether a
 //  hike is being recorded. Whatever reads its phase settles the launch's
-//  recovery first (``HikeIntentCoordinator/settleRecorder()``), and reads the
+//  recovery first (``HikeRecorder/settleAutomaticRecovery()``), and reads the
 //  phase again after acting, because the recorder reports a refusal as
 //  `.failed` and does not throw it.
 //
@@ -91,6 +91,7 @@ extension HikeIntentCoordinator {
             throw .needsLocationPermission
         case .waitingForFix, .recording, .paused: throw .alreadyRecording
         case .saving, .recovering: throw .busyFinishing
+        case .unreadableJournal: throw .recordingUnreadable
         }
         // After the phase, so that a recording already running is reported as that.
         // A walk is not ended from here, because Siri and Control Center cannot ask
@@ -147,6 +148,7 @@ extension HikeIntentCoordinator {
 
     func pauseRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
         await settleRecorder()
+        guard !recorder.isJournalUnreadable else { throw .recordingUnreadable }
         // A Start still waiting on the hiker has nothing to pause: the session the
         // Allow makes would run under a Pause reported as done. The refusal names
         // the wait, because the watch and the Live Activity show that Start as a
@@ -173,6 +175,7 @@ extension HikeIntentCoordinator {
     /// (``HikeRecorder/reopenRefusedResume()``).
     func resumeRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
         await settleRecorder()
+        guard !recorder.isJournalUnreadable else { throw .recordingUnreadable }
         recorder.reopenRefusedResume()
         guard recorder.phase == .paused else { throw .notPaused }
         let session = recorder.sessionID
@@ -196,6 +199,7 @@ extension HikeIntentCoordinator {
         case .saving, .recovering: .busyFinishing
         // Another walk, started after this one ended.
         case .waitingForFix, .recording: .alreadyRecording
+        case .unreadableJournal: .recordingUnreadable
         case .failed(let failure): .recording(failure)
         }
     }
@@ -238,6 +242,7 @@ extension HikeIntentCoordinator {
         case .waitingForFix, .recording, .paused: return
         case .idle: throw .noActiveRecording
         case .saving, .recovering: throw .busyFinishing
+        case .unreadableJournal: throw .recordingUnreadable
         case .failed(let failure): throw .recording(failure)
         }
     }
@@ -268,10 +273,14 @@ extension HikeIntentCoordinator {
     /// The recording as it stands. One still waiting for its first fix counts,
     /// because the hiker has started it. A failed one is reported as the failure:
     /// its distance is no longer being added to.
+    ///
+    /// One that cannot be read is not asked for again here: the watch's mirror
+    /// calls this every few seconds.
     func currentRecording() async throws(HikeIntentFailure) -> LiveRecordingReport {
-        await settleRecorder()
+        await recorder.settleAutomaticRecovery()
         switch recorder.phase {
         case .waitingForFix, .recording, .paused: return liveReport()
+        case .unreadableJournal: throw .recordingUnreadable
         case .failed(let failure): throw .recording(failure)
         case .idle, .saving, .recovering: throw .noActiveRecording
         }
@@ -300,7 +309,12 @@ extension HikeIntentCoordinator {
     /// launch the app only to run an intent. Unsettled, that intent would answer
     /// about the launch: "still finishing your last recording" to a hiker who has
     /// none.
+    ///
+    /// A recording the last read could not take up is read again first, because a
+    /// process the system launched before the phone was unlocked stays up, and
+    /// nothing else asks until the app is opened.
     private func settleRecorder() async {
+        recorder.retryRecovery()
         await recorder.settleAutomaticRecovery()
     }
 
@@ -332,6 +346,8 @@ extension HikeIntentCoordinator: HikeRecordingControlHandling {
             _ = try await stopRecording()
         case .saving, .recovering:
             throw HikeIntentFailure.busyFinishing
+        case .unreadableJournal:
+            throw HikeIntentFailure.recordingUnreadable
         }
         return .completed
     }

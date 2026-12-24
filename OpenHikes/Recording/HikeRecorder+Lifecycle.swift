@@ -27,7 +27,7 @@ extension HikeRecorder {
         do {
             loadedSession = try await journal.loadSession()
         } catch {
-            fail(.storage(error.localizedDescription), endLocationUpdates: false)
+            holdUnreadableJournal(error)
             return
         }
         guard let loadedSession else {
@@ -39,7 +39,7 @@ extension HikeRecorder {
         do {
             (recoveredHike, recoveryLastUpdatedAt) = try prepareRecoveredSession(from: session)
         } catch {
-            fail(error, endLocationUpdates: false)
+            holdUnreadableJournal(error)
             return
         }
         if !recoveredHike.isRecording {
@@ -49,11 +49,11 @@ extension HikeRecorder {
         }
         do {
             try await journal.reopenForAppending()
+            try await mergeWidgetFixesAndReloadSession(&session, journal: journal)
         } catch {
-            fail(.storage(error.localizedDescription), endLocationUpdates: false)
+            holdUnreadableJournal(error)
             return
         }
-        guard await mergeWidgetFixesAndReloadSession(&session, journal: journal) else { return }
         let recoveredPoints = session.points
         session.points = await RecordingPreparation
             .normalizedPointsOffMain(recoveredPoints)
@@ -533,18 +533,12 @@ extension HikeRecorder {
     private func mergeWidgetFixesAndReloadSession(
         _ session: inout TrackJournalSession,
         journal: TrackJournal
-    ) async -> Bool {
+    ) async throws {
         await mergePendingWidgetFixes(for: session.metadata.sessionID)
-        if case .failed = phase { return false }
-        do {
-            if let merged = try await journal.loadSession() {
-                session = merged
-            }
-        } catch {
-            fail(.storage(error.localizedDescription), endLocationUpdates: false)
-            return false
+        if case let .failed(failure) = phase { throw failure }
+        if let merged = try await journal.loadSession() {
+            session = merged
         }
-        return true
     }
 }
 

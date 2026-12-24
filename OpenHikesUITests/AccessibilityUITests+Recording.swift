@@ -52,4 +52,12 @@ extension AccessibilityUITests {
 
         try audit(app)
     }
+
+    @MainActor
+    func testUnreadableRecordingIsReadable() throws {
+        let app = launchWithUnreadableRecording()
+        openUnreadableRecording(in: app)
+
+        try audit(app)
+    }
 }

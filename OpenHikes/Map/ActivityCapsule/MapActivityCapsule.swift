@@ -133,7 +133,7 @@ final class MapActivityCapsule {
         case .waitingForFix where !hasSession: nil
         case .waitingForFix, .recording: .pause
         case .paused: .resume
-        case .idle, .recovering, .saving, .failed: nil
+        case .idle, .recovering, .saving, .unreadableJournal, .failed: nil
         }
     }
 

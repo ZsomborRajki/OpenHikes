@@ -29,7 +29,7 @@ extension HikeRecorder.Phase {
         case .recording: .running
         case .paused: .paused
         case .saving: .saving
-        case .failed: .failed
+        case .unreadableJournal, .failed: .failed
         }
     }
 }

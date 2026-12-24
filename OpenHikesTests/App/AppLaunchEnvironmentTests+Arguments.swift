@@ -54,6 +54,7 @@ extension AppLaunchEnvironmentTests {
         Argument(text: "--ui-test-tips") { $0.showsTips },
         Argument(text: "--ui-test-trail-graph=ThumseeLoopTrails") { $0.trailGraphFixtureName == "ThumseeLoopTrails" },
         Argument(text: "--ui-test-trail-points=seeded") { $0.trailPointScenarioName == "seeded" },
+        Argument(text: "--ui-test-unreadable-recording") { $0.leavesRecordingUnreadable },
         Argument(text: "--ui-test-weather") { $0.stubsWeather },
     ]
 

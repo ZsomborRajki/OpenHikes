@@ -83,28 +83,27 @@ extension HikeRecorder {
         }
     }
 
-    func deleteOrphanedRecordingHikes(
-        except sessionID: UUID? = nil
-    ) throws(RecordingFailure) {
-        let descriptor = FetchDescriptor<Hike>(
-            predicate: #Predicate { $0.isRecording }
-        )
-        let orphans: [Hike]
+    /// The drafts this phone holds a positive claim on, fetched afresh. The
+    /// journal is device-local and the drafts are mirrored, so another phone
+    /// may still be recording into any other.
+    func ownedRecordingDrafts() throws(RecordingFailure) -> [Hike] {
         do {
-            // The journal is device-local and the drafts are mirrored, so a
-            // missing journal does not authorize deleting a row another phone
-            // may still be recording into. Positive claims only, fetched
-            // afresh.
             let owned = try container.mainContext.fetch(FetchDescriptor<HikeLocalState>(
                 predicate: #Predicate { $0.ownsRecordingDraft }
             ))
             let ownedIDs = Set(owned.map(\.hikeID))
-            orphans = try container.mainContext.fetch(descriptor).filter { draft in
-                draft.id != sessionID && ownedIDs.contains(draft.id)
-            }
+            return try container.mainContext
+                .fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.isRecording }))
+                .filter { ownedIDs.contains($0.id) }
         } catch {
             throw .save(error.localizedDescription)
         }
+    }
+
+    func deleteOrphanedRecordingHikes(
+        except sessionID: UUID? = nil
+    ) throws(RecordingFailure) {
+        let orphans = try ownedRecordingDrafts().filter { $0.id != sessionID }
         guard !orphans.isEmpty else { return }
 
         if let currentHike,

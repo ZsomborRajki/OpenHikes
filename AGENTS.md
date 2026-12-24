@@ -709,6 +709,9 @@ is promoted, and stamps the version at build time: the tags, not
 - **Draft cleanup requires positive ownership.** `Hike.isRecording` is
   mirrored; `TrackJournal` is not. Only `HikeLocalState.ownsRecordingDraft` lets
   the orphan sweep touch a draft, and an absent journal proves nothing.
+- **A journal that cannot be read is not an absent one**
+  (`HikeRecorder.Phase.unreadableJournal`). It holds every Start until a later
+  read takes the walk up or the hiker discards it.
 - **Files outside SwiftData need an owner and a sweep.** Photo and tile
   deletion is fire-and-forget, so at launch `TileCache.trimCache(claimedBy:)`
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim

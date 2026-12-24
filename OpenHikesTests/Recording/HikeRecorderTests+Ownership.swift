@@ -112,10 +112,7 @@ extension HikeRecorderTests {
 
         await hikeRecorder.recoverOpenSession(automaticallyResume: false)
 
-        guard case .failed = hikeRecorder.phase else {
-            Issue.record("a refused ownership claim must fail recovery")
-            return
-        }
+        #expect(hikeRecorder.phase == .unreadableJournal(), "to be tried again, and not started over")
         try container.mainContext.save()
         try expectForeignDraft(localID, photo: photo)
         let claims = try ModelContext(container).fetch(FetchDescriptor<HikeLocalState>())

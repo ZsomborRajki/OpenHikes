@@ -18,14 +18,14 @@ extension HikeRecorder.Phase {
         case .recording: String(localized: "Recording")
         case .paused: String(localized: "Paused")
         case .saving: String(localized: "Saving")
-        case .failed: String(localized: "Needs Attention")
+        case .unreadableJournal, .failed: String(localized: "Needs Attention")
         }
     }
 
     /// The dot ahead of the phase, on the bar and on the map's capsule.
     var dotColor: Color {
         switch self {
-        case .recording, .failed: .red
+        case .recording, .unreadableJournal, .failed: .red
         case .recovering, .waitingForFix, .saving: .orange
         case .paused: .secondary
         case .idle: .green
