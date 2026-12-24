@@ -116,7 +116,7 @@ extension HikeRecorderTests {
 
     // MARK: - What the screen says of it
 
-    private static func lowPowerMonitor() -> PowerStateMonitor {
+    static func lowPowerMonitor() -> PowerStateMonitor {
         PowerStateMonitor(
             read: { PowerState(isLowPowerModeEnabled: true) },
             observesNotifications: false
@@ -187,9 +187,14 @@ extension HikeRecorderTests {
         _ = try await stop.value
     }
 
-    @Test("A Start still waiting for its permission says nothing of the last recording's feed")
-    func aWaitingStartSaysNothingOfTheLastFeed() async {
-        let hikeRecorder = makeRecorder(powerMonitor: Self.lowPowerMonitor())
+    @Test("A Start still waiting for its permission says nothing of a feed, the last recording's or its own")
+    func aWaitingStartSaysNothingOfAFeed() async {
+        let reading = Mutex(PowerState(isLowPowerModeEnabled: true))
+        let monitor = PowerStateMonitor(
+            read: { reading.withLock { $0 } },
+            observesNotifications: false
+        )
+        let hikeRecorder = makeRecorder(powerMonitor: monitor)
         await hikeRecorder.start()
         #expect(hikeRecorder.energyNotice != nil, "precondition: the last recording had something to say")
         await hikeRecorder.discard()
@@ -199,5 +204,16 @@ extension HikeRecorderTests {
 
         #expect(hikeRecorder.phase == .waitingForFix)
         #expect(hikeRecorder.energyNotice == nil)
+
+        let hot = PowerState(isLowPowerModeEnabled: true, thermalState: .serious)
+        reading.withLock { $0 = hot }
+        monitor.refresh()
+        let hotReason = RecordingEnergyPolicy.profile(
+            for: .init(isLowPowerModeEnabled: true, thermalState: .serious)
+        ).reason
+        await settleDelegateHop(until: "the heat to reach the recorder") {
+            hikeRecorder.energyProfile.reason == hotReason
+        }
+        #expect(hikeRecorder.energyNotice == nil, "nothing records yet, so nothing records at ten meters")
     }
 }

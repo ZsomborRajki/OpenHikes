@@ -63,11 +63,13 @@ extension HikeRecorderTests {
     /// be paused, with the journal and the figures settled behind the pause.
     private func autoPausedRecorder(
         movementReminders: MovementReminderController? = nil,
-        sharedStateStore: (any RecordingSharedStateStoring)? = nil
+        sharedStateStore: (any RecordingSharedStateStoring)? = nil,
+        powerMonitor: PowerStateMonitor? = nil
     ) async -> HikeRecorder {
         let hikeRecorder = makeRecorder(
             sharedStateStore: sharedStateStore,
             movementReminders: movementReminders,
+            powerMonitor: powerMonitor,
             autoPause: true
         )
         await hikeRecorder.start()
@@ -348,10 +350,14 @@ extension HikeRecorderTests {
         #expect(session.metadata.pausedIntervals.last?.endedAt != nil)
     }
 
+    /// In Low Power Mode, whose own line must not take the auto-pause's place.
     @Test("Pause during an auto-pause makes it the hiker's: parked, reminded, and not ended for them")
     func pauseByHandTakesItOver() async {
         let harness = MovementReminderHarness.harness()
-        let hikeRecorder = await autoPausedRecorder(movementReminders: harness.controller)
+        let hikeRecorder = await autoPausedRecorder(
+            movementReminders: harness.controller,
+            powerMonitor: Self.lowPowerMonitor()
+        )
         #expect(source.movementWatchStarts == 0, "precondition: the app's own pause keeps the recording feed")
         let notice = ObservationCounter { _ = hikeRecorder.energyNotice }
 
@@ -361,7 +367,7 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.phase == .paused)
         #expect(!hikeRecorder.isAutoPaused)
         #expect(source.movementWatchStarts == 1, "parked as a pause by hand is")
-        #expect(hikeRecorder.energyNotice == nil, "nothing says the recording will resume by itself")
+        #expect(hikeRecorder.energyNotice == nil, "nothing says it resumes by itself, nor that it records")
         await settleDelegateHop(until: "the notice to be drawn again") { notice.count > 0 }
 
         walk(from: Self.stopMeters + 20, fixes: 4)

@@ -30,10 +30,12 @@ extension HikeRecorder {
     }
 
     /// What the recording screen says about the track's feed, or `nil` while it
-    /// has none. An auto-pause keeps the feed, though ``isCapturingFixes`` is
-    /// false during one.
+    /// has none. ``isCapturingFixes`` alone would not tell: it is true of a
+    /// Start with no session yet, and false of an auto-pause, which keeps the
+    /// feed.
     var energyNotice: String? {
-        isCapturingFixes || isAutoPaused ? energyProfile.reason : nil
+        guard sessionStartedAt != nil, isCapturingFixes || isAutoPaused else { return nil }
+        return energyProfile.reason
     }
 
     /// Re-evaluates and pushes the result at the location source, which
