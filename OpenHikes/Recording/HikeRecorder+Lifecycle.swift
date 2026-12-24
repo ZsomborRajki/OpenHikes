@@ -83,8 +83,14 @@ extension HikeRecorder {
             // Its graph is read once, and this can run ahead of the downloaded
             // areas' opening: see ``downloadsOpened``.
             await downloadsOpened?()
+            // What Stop was told, by the launch that did not get to save it.
+            offeredTitle = session.metadata.offeredTitle
             do {
-                _ = try await finishPreparedSession(session, journal: journal)
+                _ = try await finishPreparedSession(
+                    session,
+                    journal: journal,
+                    customName: session.metadata.customName
+                )
             } catch {
                 fail(error, endLocationUpdates: false)
             }

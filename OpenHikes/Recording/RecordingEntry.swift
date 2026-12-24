@@ -54,6 +54,7 @@ final class RecordingEntry {
     private let letGoOfUnclaimedWalk: @MainActor () -> Void
     private let settleRecovery: @MainActor () async -> Void
     private let hasFailureToShow: @MainActor () -> Bool
+    private let refusesStart: @MainActor () -> Bool
     private let walkIdentity: @MainActor () -> WalkIdentity?
     private let isOffTrailAsked: @MainActor () -> Bool
     private let openRequests: HikeOpenRequests
@@ -98,6 +99,10 @@ final class RecordingEntry {
     ///   - hasFailureToShow: whether a start failed on what is stored and
     ///     nobody has been told — see
     ///     ``HikeRecorder/hasStorageFailureToShow``.
+    ///   - refusesStart: whether the recorder refuses a start whatever the
+    ///     hiker answers, with its screen saying why — see
+    ///     ``HikeRecorder/refusesStartOverKeptWalk()``. Asked before a walk is
+    ///     ended for one.
     ///   - walkIdentity: which walk `walkUnderWay` names.
     ///   - isOffTrailAsked: whether that walk is asking its own question —
     ///     see ``OffTrailQuestion``.
@@ -112,6 +117,7 @@ final class RecordingEntry {
         letGoOfUnclaimedWalk: @escaping @MainActor () -> Void = { /* nothing kept */ },
         settleRecovery: @escaping @MainActor () async -> Void = { /* nothing to recover */ },
         hasFailureToShow: @escaping @MainActor () -> Bool = { false },
+        refusesStart: @escaping @MainActor () -> Bool = { false },
         walkIdentity: @escaping @MainActor () -> WalkIdentity? = { nil },
         isOffTrailAsked: @escaping @MainActor () -> Bool = { false },
         openRequests: HikeOpenRequests
@@ -125,6 +131,7 @@ final class RecordingEntry {
         self.letGoOfUnclaimedWalk = letGoOfUnclaimedWalk
         self.settleRecovery = settleRecovery
         self.hasFailureToShow = hasFailureToShow
+        self.refusesStart = refusesStart
         self.walkIdentity = walkIdentity
         self.isOffTrailAsked = isOffTrailAsked
         self.openRequests = openRequests
@@ -165,6 +172,7 @@ final class RecordingEntry {
             letGoOfUnclaimedWalk: { [weak recorder] in recorder?.letGoOfUnclaimedWalk() },
             settleRecovery: { [weak recorder] in await recorder?.settleAutomaticRecovery() },
             hasFailureToShow: { [weak recorder] in recorder?.hasStorageFailureToShow == true },
+            refusesStart: { [weak recorder] in recorder?.refusesStartOverKeptWalk() == true },
             walkIdentity: { [weak walkSession] in walkSession?.walkIdentity },
             isOffTrailAsked: { [weak walkSession] in walkSession?.offTrailQuestion != nil },
             openRequests: openRequests
@@ -215,7 +223,7 @@ final class RecordingEntry {
     func requestFromHomeScreen(underAlert isAlertUp: Bool = false) {
         Task {
             await settleRecovery()
-            if hasFailureToShow() {
+            if hasFailureToShow() || refusesStart() {
                 openRequests.openRecording()
             } else if let trail = walkToEnd {
                 guard !isAlertUp, !isOffTrailAsked() else { return }
@@ -261,9 +269,15 @@ final class RecordingEntry {
     /// records. A walk the store would not let go of stays under way, and
     /// nothing starts beside it.
     func endWalkAndRecord() {
-        if walkToEnd != nil, !endWalk() {
-            walkEndRefused = true
-            return
+        if walkToEnd != nil {
+            guard !refusesStart() else {
+                openRequests.openRecording()
+                return
+            }
+            guard endWalk() else {
+                walkEndRefused = true
+                return
+            }
         }
         requestRecording()
     }
@@ -277,12 +291,13 @@ final class RecordingEntry {
     /// that one.
     ///
     /// With a recording in the way of a new one, such as an interrupted one
-    /// that cannot be read, the walk goes on and that recording's screen is
-    /// opened: ended first, the walk would have no recording to go into.
+    /// that cannot be read or a finished one still to be saved, the walk goes
+    /// on and that recording's screen is opened: ended first, the walk would
+    /// have no recording to go into.
     func recordInsteadOfWalk() {
         Task {
             await settleRecovery()
-            guard !isLive() else {
+            guard !isLive(), !refusesStart() else {
                 openRequests.openRecording()
                 return
             }
@@ -318,7 +333,7 @@ extension HikeRecorder {
         guard !isActive, case let .failed(failure) = phase else { return false }
         return switch failure {
         case .locationDenied, .preciseLocationRequired: false
-        case .save, .storage, .storageUnavailable, .tooShort: true
+        case .lastRecordingUnsaved, .save, .storage, .storageUnavailable, .tooShort: true
         }
     }
 }

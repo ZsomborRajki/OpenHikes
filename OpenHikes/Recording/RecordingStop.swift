@@ -119,7 +119,8 @@ extension HikeRecorder {
     private func stopStep(hasWalkedLeg: Bool) -> RecordingStopStep {
         RecordingStopStep(
             hasWalkedLeg: hasWalkedLeg,
-            holdsKeepsakes: currentHike.map { $0.hasPhotos || !$0.places.isEmpty } ?? false
+            holdsKeepsakes: mayHoldUnseenKeepsakes
+                || (currentHike.map { $0.hasPhotos || !$0.places.isEmpty } ?? false)
         )
     }
 }

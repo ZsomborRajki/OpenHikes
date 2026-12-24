@@ -15,6 +15,10 @@ import os
 import SwiftData
 
 nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
+    /// A Start refused by ``HikeRecorder/refusesStartOverKeptWalk()``. The
+    /// whole sentence is the description, because the alert and the watch show
+    /// the description alone.
+    case lastRecordingUnsaved
     case locationDenied
     case preciseLocationRequired
     case save(String)
@@ -24,6 +28,12 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
 
     var errorDescription: String? {
         switch self {
+        case .lastRecordingUnsaved: String(
+            localized: """
+                Quit and reopen OpenHikes to save your last recording, \
+                or delete that hike to record a new one.
+                """
+        )
         case .locationDenied: String(localized: "Location access is needed to record a hike.")
         case .preciseLocationRequired: String(localized: "Precise Location is needed to record a hike.")
         case .save: String(localized: "The recorded hike couldn’t be saved.")
@@ -35,6 +45,7 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
 
     var recoverySuggestion: String? {
         switch self {
+        case .lastRecordingUnsaved: nil
         case .locationDenied: String(localized: "Allow location access in Settings, then try again.")
         case .preciseLocationRequired: String(localized: "Turn on Precise Location for OpenHikes in Settings.")
         case .save(let detail), .storage(let detail): detail

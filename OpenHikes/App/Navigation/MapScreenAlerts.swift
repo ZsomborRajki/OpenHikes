@@ -97,7 +97,8 @@ private struct MapScreenAlerts: ViewModifier {
                 Text(
                     """
                         OpenHikes couldn’t open its saved hikes. This launch is using temporary storage, so \
-                        changes won’t survive a relaunch. Existing data was left untouched.
+                        changes won’t survive a relaunch, except the track of a hike you record. \
+                        Existing data was left untouched.
                         """
                 )
             }

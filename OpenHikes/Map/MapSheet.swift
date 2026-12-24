@@ -447,6 +447,7 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
     // What is left of the walk once its row has gone: the session's memory of
     // it and the pin on the tracker.
     appModel.walkSession.discardWalk(forDeletedHike: hike.id)
+    Task { await hikeRecorder.discardKeptWalk(ofDeletedHike: hikeID) }
     // Or the deleted hike keeps a place on the watch.
     appModel.watchLink?.removeFromWatch(hikeID)
     // Stopped now, and at every launch until they are: see

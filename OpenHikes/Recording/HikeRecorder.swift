@@ -65,8 +65,12 @@ final class HikeRecorder: NSObject {
     /// never writes in the host app's photo directory.
     @ObservationIgnored let photoStore: HikePhotoStore
     /// False for a launch on the in-memory fallback: see
-    /// ``OpenHikesModel/storageIsDurable`` and ``retryRecovery()``.
+    /// ``OpenHikesModel/storageIsDurable`` and
+    /// `HikeRecorder+TemporaryStorage.swift`.
     @ObservationIgnored let storageIsDurable: Bool
+    /// The finished walk whose journal this launch keeps, because it saved the
+    /// hike in memory alone. Never set where the storage is durable.
+    @ObservationIgnored var keptForNextLaunch: UUID?
     @ObservationIgnored let source: any RecordingLocationSource
     @ObservationIgnored let elevationSource: (any RecordingElevationSource)?
     @ObservationIgnored let motionSource: (any RecordingMotionSource)?
@@ -401,7 +405,9 @@ extension HikeRecorder {
     /// permission prompt and the precision sheet.
     ///
     /// Refused in every phase but `.idle`, because a session that starts
-    /// deletes the journal on disk and every draft this phone owns.
+    /// deletes the journal on disk and every draft this phone owns; and while
+    /// that journal is all there is of a finished walk
+    /// (``refusesStartOverKeptWalk()``).
     func start(carrying seed: RecordingSeed? = nil) async {
         // Before the seed is kept, because the reset lets go of one.
         if case .failed = phase, sessionID == nil {
@@ -412,6 +418,7 @@ extension HikeRecorder {
         // start lets it go. See ``unclaimedSeed``.
         carriedSeed = seed.flatMap { carried in carried.points.isEmpty ? nil : carried }
         unclaimedSeed = nil
+        guard !refusesStartOverKeptWalk() else { return }
         startRequested = true
         phase = .waitingForFix
         switch source.authorization {
@@ -630,9 +637,10 @@ extension HikeRecorder {
         }
         await journalQueue.drain()
         let endedAt = clock()
+        let typedName = Self.normalizedCustomName(customName)
         let session: TrackJournalSession
         do {
-            try await journal.finish(at: endedAt)
+            try await journal.finish(at: endedAt, customName: typedName, offeredTitle: self.offeredTitle)
             guard let loaded = try await journal.loadSession() else { throw RecordingFailure.storageUnavailable }
             session = loaded
             stopLocationSensors()
@@ -648,7 +656,7 @@ extension HikeRecorder {
             return try await finishPreparedSession(
                 session,
                 journal: journal,
-                customName: Self.normalizedCustomName(customName)
+                customName: typedName
             )
         } catch {
             fail(error, endLocationUpdates: false)
@@ -658,8 +666,9 @@ extension HikeRecorder {
 
     func discard() async {
         // An answer to a question put up before the journal was asked for
-        // again: the recovery has it now.
-        guard phase != .recovering else { return }
+        // again: the recovery has it now. Nor is one left where the walk is
+        // finished, and its journal kept.
+        guard phase != .recovering, keptForNextLaunch == nil else { return }
         guard !isJournalUnreadable else {
             await discardUnreadableJournal()
             return
