@@ -14,7 +14,6 @@
 //  server asked ahead of that fallback is not the server that refused.
 //
 
-import Algorithms
 import Foundation
 import Synchronization
 
@@ -90,34 +89,15 @@ nonisolated enum RetryAfterHeader {
 /// The deadlines servers have asked for, by the URL they refused. Bounded,
 /// because a provider having a bad afternoon refuses every tile panned across.
 ///
-/// Two stores, because this is written and read under the cache's lock. The
-/// dictionary answers a key at once; the sorted array finds what is due by
-/// bisection and evicts from the front. An array rather than a `Heap`, measured
-/// at 512 keys: popping a batch due together held the lock for a quarter of a
-/// millisecond, where the array drops it in one move.
+/// A write goes through the whole table, about 30 µs at the limit on a Mac. An
+/// index beside it is not worth keeping, because only a refused request writes.
 nonisolated struct TileRetryAdvice: Sendable {
     /// Ceiling on how many deadlines are remembered at once.
     static let maximumTrackedKeys = 512
 
-    /// One deadline in the sorted index, ordered by when it comes due and then
-    /// by key, so ties never go in a hash-seeded order.
-    private struct Expiry: Comparable, Sendable {
-        let deadline: ContinuousClock.Instant
-        let key: String
-
-        static func < (lhs: Self, rhs: Self) -> Bool {
-            lhs.deadline == rhs.deadline ? lhs.key < rhs.key : lhs.deadline < rhs.deadline
-        }
-    }
-
     private var deadlines: [String: ContinuousClock.Instant] = [:]
-    /// Exactly the entries of ``deadlines``, soonest first.
-    private var expiries: [Expiry] = []
 
     var count: Int { deadlines.count }
-
-    /// For a suite to hold the index to the table.
-    var indexedCount: Int { expiries.count }
 
     /// Records that `key` may not be asked for before `notBefore`, keeping the
     /// later of that and what is already recorded.
@@ -126,58 +106,20 @@ nonisolated struct TileRetryAdvice: Sendable {
         notBefore: ContinuousClock.Instant,
         at now: ContinuousClock.Instant
     ) {
-        prune(at: now)
-        if let existing = deadlines[key] {
-            guard existing < notBefore else { return }
-            remove(Expiry(deadline: existing, key: key))
-        }
-        deadlines[key] = notBefore
-        let entry = Expiry(deadline: notBefore, key: key)
-        expiries.insert(entry, at: position(of: entry))
-        evictIfNeeded()
+        deadlines = deadlines.filter { $0.value > now }
+        deadlines[key] = max(notBefore, deadlines[key] ?? notBefore)
+        // The soonest goes, as in ``TileFailureLog``, and by key among those
+        // due together, or `Dictionary`'s hash-seeded order would choose.
+        guard deadlines.count > Self.maximumTrackedKeys,
+              let soonest = deadlines.min(by: { ($0.value, $0.key) < ($1.value, $1.key) })
+        else { return }
+        deadlines[soonest.key] = nil
     }
 
     /// The deadline still standing for `key`, if a server named one.
     func deadline(for key: String, at now: ContinuousClock.Instant) -> ContinuousClock.Instant? {
         guard let deadline = deadlines[key], deadline > now else { return nil }
         return deadline
-    }
-
-    /// Where `entry` is in the index, or would go.
-    private func position(of entry: Expiry) -> Int {
-        expiries.partitioningIndex { !($0 < entry) }
-    }
-
-    private mutating func remove(_ entry: Expiry) {
-        let index = position(of: entry)
-        guard index < expiries.endIndex, expiries[index] == entry else {
-            assertionFailure("the index holds every entry of the table")
-            return
-        }
-        expiries.remove(at: index)
-    }
-
-    /// Drops every entry due at `now`. Removing a key measured about twice what
-    /// inserting one does, so past a third of the index the table is rebuilt
-    /// from the keys still standing.
-    private mutating func prune(at now: ContinuousClock.Instant) {
-        let due = expiries.partitioningIndex { $0.deadline > now }
-        guard due > 0 else { return }
-        if 2 * due <= expiries.count - due {
-            for entry in expiries[..<due] { deadlines.removeValue(forKey: entry.key) }
-        } else {
-            var standing = [String: ContinuousClock.Instant](minimumCapacity: expiries.count - due)
-            for entry in expiries[due...] { standing[entry.key] = entry.deadline }
-            deadlines = standing
-        }
-        expiries.removeFirst(due)
-    }
-
-    /// Drops the entries closest to coming due, as ``TileFailureLog`` does.
-    private mutating func evictIfNeeded() {
-        while expiries.count > Self.maximumTrackedKeys {
-            deadlines.removeValue(forKey: expiries.removeFirst().key)
-        }
     }
 }
 
