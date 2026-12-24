@@ -564,6 +564,7 @@ extension HikeRecorder {
         sessionID = id
         startRequested = false
         sessionStartedAt = startedAt
+        sessionsBegun += 1
         fixWindow = RecordingFixWindow(opensAt: startedAt)
         sessionUptimeBase = uptime()
         startElevationUpdates()

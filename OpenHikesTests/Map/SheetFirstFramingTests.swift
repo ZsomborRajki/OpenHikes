@@ -27,6 +27,7 @@ struct SheetFirstFramingTests {
     private let presentation = SheetPresentation(detent: .medium)
     private let mapController = MapController()
     private let maker = TrailDraftController()
+    private let journals = Scratch.path()
     /// Follows every recording that begins, whatever is on the sheet. So once
     /// it has, the sheet has heard of the start as well.
     private let witness = MapController()
@@ -44,7 +45,8 @@ struct SheetFirstFramingTests {
             hikeRecorder: HikeRecorder(
                 container: container,
                 source: StubRecordingLocationSource(),
-                journalDirectory: Scratch.path(),
+                defaults: Scratch.defaults(),
+                journalDirectory: journals,
                 automaticallyRecovers: false
             ),
             locationManager: LocationManager(manager: DormantLocationSource()),
@@ -83,6 +85,17 @@ struct SheetFirstFramingTests {
             guard let stack = Self.stack(in: window.root), stack.transitionCoordinator == nil,
                   let top = stack.topViewController, top.navigationItem.title == title else { return false }
             return top.viewIfLoaded?.window === window.window
+        }
+        await settleDelegateHop()
+    }
+
+    /// Waits for the recording's bar to offer `button`, which is the recorder's
+    /// phase drawn.
+    private func settle(_ window: HostedWindow, onBarOffering button: String) async {
+        await window.settle(until: "the bar offers \(button)") {
+            let bar = Self.stack(in: window.root)?.topViewController?.navigationItem
+            let items = bar?.trailingItemGroups.flatMap(\.barButtonItems) ?? []
+            return items.contains { $0.accessibilityLabel == button || $0.title == button }
         }
         await settleDelegateHop()
     }
@@ -236,12 +249,29 @@ struct SheetFirstFramingTests {
             mapController.followUserRequest == onOpening + 1
         }
 
+        await settle(window, onBarOffering: "Pause")
         recorder.pause()
+        await settle(window, onBarOffering: "Resume")
         await recorder.resume()
-        #expect(recorder.phase == .waitingForFix, "precondition: the recording has resumed")
-        window.render()
-        await settleDelegateHop()
+        await settle(window, onBarOffering: "Pause")
         #expect(mapController.followUserRequest == onOpening + 1, "a Resume must leave the map where the hiker has it")
+    }
+
+    /// The Live Activity can open the screen while the launch still reads the
+    /// journal of the recording it shows.
+    @Test("a recording recovered under its open screen is not followed a second time")
+    func aRecoveredRecordingIsFollowedOnce() async throws {
+        try await TrackJournal(directory: journals).start(sessionID: UUID(), startedAt: .now)
+        presentation.path = [.recording]
+        let window = try host()
+        defer { window.dismiss() }
+        await settle(window, on: "Record Hike")
+        let onOpening = mapController.followUserRequest
+
+        await model.hikeRecorder.recoverOpenSession()
+        #expect(model.hikeRecorder.isActive, "precondition: the recording was recovered")
+        await settle(window, onBarOffering: "Pause")
+        #expect(mapController.followUserRequest == onOpening, "the map must stay where the hiker has it")
     }
 
     /// As Control Center can begin one, with *Add Place* still open for the

@@ -63,7 +63,7 @@ extension MapCoordinatorTests {
     @Test("the first fix leaves a map following that already follows")
     func firstFixKeepsAMapFollowing() async {
         let coordinator = MapView.Coordinator()
-        let view = mapView()
+        let view = mapView(base: .system(.standard))
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         view.update(map, coordinator)
