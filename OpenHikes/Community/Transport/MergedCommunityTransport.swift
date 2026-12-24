@@ -244,9 +244,9 @@ nonisolated extension MergedCommunityTransport {
         published publishedID: String,
         submissionID: String
     ) async throws -> CommunityTakedownOutcome {
-        guard !CommunityIdentity.isCurated(publishedID) else {
+        if kind == .route, CommunityIdentity.isCurated(publishedID) {
             Self.logger.error(
-                "Refused to take down \(publishedID, privacy: .public): it is not a published record."
+                "Refused to take down \(publishedID, privacy: .public): it is not a published hike."
             )
             throw CommunityFailure.notPermitted
         }
