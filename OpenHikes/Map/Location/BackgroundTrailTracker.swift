@@ -406,6 +406,11 @@ final class BackgroundTrailTracker: NSObject {
         defer { syncMonitoring() }
         // Usually the selected hike, whose publication may be under way.
         guard trackedHikeID != hikeID else { return }
+        // A deselection under way is late from here, and would leave the region
+        // of the trail it lets go of registered.
+        if trackedHikeID == nil, isPublishingSelection, wantsTrailRegion {
+            regionWork.append { [weak self] in await self?.regionMonitor.setRegion(nil) }
+        }
         track(hikeID)
     }
 
@@ -601,16 +606,16 @@ extension BackgroundTrailTracker {
     /// `completion`. Queued with the fixes, so that a Paused between two of
     /// them is not overwritten by the earlier one.
     ///
-    /// - Parameter completion: handed `nil` where the store holds another
-    ///   trail. Called either way, because the end of a walk has work to do
-    ///   whether or not the write landed.
+    /// - Parameter completion: handed `nil` for a write the store skipped.
+    ///   Called either way, because the end of a walk has work to do whether or
+    ///   not the write landed.
     func updateStoredWalk(
         _ walk: SharedTrailSnapshot.Walk?,
         hikeID: UUID,
         then completion: @escaping @MainActor (SharedTrailSnapshot?) -> Void = { _ in /* no-op default */ }
     ) {
-        queueFixWrite { tracker, _ in
-            let written = await tracker.snapshotWriter.applyWalk(walk, hikeID: hikeID)
+        queueFixWrite { tracker, revision in
+            let written = await tracker.snapshotWriter.applyWalk(walk, hikeID: hikeID, ifCurrent: revision)
             if written != nil { await tracker.snapshotWriter.reloadWidget() }
             completion(written)
         }

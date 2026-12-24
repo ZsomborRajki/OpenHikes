@@ -24,7 +24,6 @@ extension WidgetFeedSuites.WidgetFeedTests {
         try #require(tracker.isPublishingSelection)
 
         tracker.walkDidStart(hikeID: walked.id)
-        await tracker.waitForSelectionPublish()
         let match = try #require(profile.nearestPoint(to: profile.coordinates[2]))
         tracker.publishLiveFix(hike: walked, profile: profile, match: match)
         await tracker.waitForLiveFixPublish()
@@ -59,6 +58,22 @@ extension WidgetFeedSuites.WidgetFeedTests {
         await tracker.waitForLiveFixPublish()
 
         #expect((SharedStore.load()?.liveFix == nil) == onAnotherTrail)
+    }
+
+    @Test("a fix still being written is dropped once a walk starts on another trail")
+    func walkStartsBehindAQueuedFix() async throws {
+        let selected = Fixture.hike(in: context, title: "Selected")
+        let profile = RouteProfile(route: selected.route)
+        tracker.hikeSelectionChanged(to: selected)
+        await tracker.waitForSelectionPublish()
+
+        let match = try #require(profile.nearestPoint(to: profile.coordinates[2]))
+        tracker.publishLiveFix(hike: selected, profile: profile, match: match)
+        tracker.walkDidStart(hikeID: Fixture.hike(in: context, title: "Walked", route: Fixture.loopRoute).id)
+        await tracker.waitForLiveFixPublish()
+
+        let snapshot = try #require(SharedStore.load())
+        #expect(snapshot.liveFix == nil)
     }
 
     @Test("a selection made right behind a walk's end replaces the one made during it")
