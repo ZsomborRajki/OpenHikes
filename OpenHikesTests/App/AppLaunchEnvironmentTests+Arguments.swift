@@ -56,6 +56,8 @@ extension AppLaunchEnvironmentTests {
         Argument(text: "--ui-test-weather") { $0.stubsWeather },
     ]
 
+    nonisolated private static let everyArgument = arguments.map(\.text)
+
     /// The arguments heeded in a launch of `launch`, by their text.
     private static func heeded(in launch: [String]) -> [String] {
         let configuration = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes"] + launch)
@@ -70,12 +72,35 @@ extension AppLaunchEnvironmentTests {
         #expect(Self.heeded(in: [argument.text, "--ui-testing"]) == [argument.text])
     }
 
+    @Test("every argument at once is every answer")
+    func everyArgumentIsHeededTogether() {
+        #expect(Self.heeded(in: ["--ui-testing"] + Self.everyArgument) == Self.everyArgument)
+    }
+
     /// Which is what stops a stray argument on a shipping launch from seeding
-    /// a hiker's library or faking their weather.
-    @Test("no argument counts without --ui-testing")
-    func noArgumentIsHeededWithoutUITesting() {
-        #expect(Self.heeded(in: Self.arguments.map(\.text)).isEmpty)
-        #expect(Self.heeded(in: ["--ui-testing"]).isEmpty)
-        #expect(Self.heeded(in: ["--ui-testing"] + Self.arguments.map(\.text)) == Self.arguments.map(\.text))
+    /// a hiker's library or faking their weather. The values are spelled out,
+    /// because a row that is not heeded could still answer something else.
+    @Test(
+        "nothing is asked without an argument, nor by any without --ui-testing",
+        arguments: [["--ui-testing"], everyArgument]
+    )
+    func nothingIsAsked(launch: [String]) {
+        #expect(Self.heeded(in: launch).isEmpty)
+
+        let configuration = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes"] + launch)
+        #expect(configuration.autoPauseStopSeconds == nil)
+        #expect(configuration.communityScenarioName == nil)
+        #expect(configuration.hikeLinkScenarioName == nil)
+        #expect(configuration.importedGPXFixtureName == nil)
+        #expect(configuration.mapStart == nil)
+        #expect(configuration.offlineCountriesScenarioName == nil)
+        #expect(configuration.routeHue == nil)
+        #expect(configuration.seededLibraryHikeCount == 0)
+        #expect(configuration.seededPhotos == SeededPhotoRequest())
+        #expect(configuration.seededRecordingFixtureName == nil)
+        #expect(configuration.seededWalkFixtureName == nil)
+        #expect(configuration.stubbedLibraryPhotoCount == nil)
+        #expect(configuration.trailGraphFixtureName == nil)
+        #expect(configuration.trailPointScenarioName == nil)
     }
 }

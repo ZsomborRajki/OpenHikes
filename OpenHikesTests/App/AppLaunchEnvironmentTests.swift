@@ -143,12 +143,9 @@ struct AppLaunchEnvironmentTests {
         #expect(!configuration.usesLiveLocation)
     }
 
-    /// The one assertion here that reads the real process rather than a parsed
-    /// argument list, because the bug this closes was in the wiring between the
-    /// two: the configuration was right about arguments and never asked about
-    /// hosting, so the app host started the real manager underneath every unit
-    /// run. Running at all proves `isHostingTests`; the point is what follows
-    /// from it.
+    /// Reads the real process and not a parsed argument list, because a
+    /// configuration can be right about its arguments and never be told that
+    /// it is hosted, which starts the real manager underneath every unit run.
     @Test("this very launch is hosted, and therefore uses no live location")
     func thisLaunchUsesNoLiveLocation() {
         #expect(AppLaunchEnvironment.isHostingTests)
@@ -163,17 +160,19 @@ struct AppLaunchEnvironmentTests {
         #expect(AppLaunchEnvironment.stubsMakerServices)
     }
 
-    @Test("fixture names cannot escape the app bundle")
-    func fixtureNameRejectsPaths() {
+    @Test("fixture and scenario names cannot escape the app bundle", arguments: ["../private", "..\\private"])
+    func fixtureNameRejectsPaths(name: String) {
         let configuration = AppLaunchEnvironment.Configuration(
             arguments: [
                 "OpenHikes",
                 "--ui-testing",
-                "--ui-test-import-gpx=../private",
+                "--ui-test-import-gpx=\(name)",
+                "--ui-test-offline-countries=\(name)",
             ]
         )
 
         #expect(configuration.importedGPXFixtureName == nil)
+        #expect(configuration.offlineCountriesScenarioName == nil)
     }
 
     @Test("seeded counts are read and clamped")

@@ -225,12 +225,12 @@ nonisolated enum AppLaunchEnvironment {
         /// automation may ask a volunteer-run server.
         var asksLiveMakerServices: Bool { has("--ui-test-live-maker") }
 
-        /// Whether the map is drawn from the tile server, and not from the
-        /// raster tiles of openstreetmap.org: see
+        /// Whether the map may ask the tile server, where every other launch
+        /// under test has the raster tiles of openstreetmap.org alone: see
         /// ``VectorTileArchives/forThisLaunch()``.
         var asksTileServer: Bool { has("--ui-test-tile-server") }
 
-        /// Whether the hiking-routes layer is drawn: see
+        /// Whether the hiking-routes layer may ask it for its squares: see
         /// ``HikingRouteSquares/forThisLaunch()``. Apart from the argument
         /// above, so that the other frames' maps stay clear of every route but
         /// the walk each is about.
