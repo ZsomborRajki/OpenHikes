@@ -150,9 +150,7 @@ extension MapView.Coordinator {
         control.isSearching = around.finder.isSearching
         control.isEnabled = around.finder.canSearch
         control.notice = visible ? around.finder.notice?.caption : nil
-        control.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated) { [weak self] in
-            self?.placesAroundMap.around?.isActive != true
-        }
+        control.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
         #endif
     }
 

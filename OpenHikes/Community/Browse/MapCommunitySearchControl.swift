@@ -437,10 +437,7 @@ extension MapView.Coordinator {
         // Cleared along with the pill when the tab goes, so the caption never
         // outlives the list it is about.
         areaSearchControl.notice = visible ? community?.curatedNotice?.caption : nil
-        areaSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated) { [weak self] in
-            guard let self else { return false }
-            return community?.isBrowsing != true
-        }
+        areaSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
         // The tip waits for the first answer rather than sitting over the
         // spinner.
         syncMapTips(animated: animated)

@@ -82,13 +82,7 @@ extension MapView.Coordinator {
                 }
             }
         }
-        host.fadeMapControl(
-            visible: visible,
-            restingAlpha: sheetAlpha,
-            animated: animated
-        ) { [weak capsule] in
-            capsule?.activity == nil
-        }
+        host.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
     }
 }
 #endif

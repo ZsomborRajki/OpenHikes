@@ -112,14 +112,7 @@ extension MapView.Coordinator {
         }
         // The junction warnings button stands on whichever pill is up.
         applyJunctionButtonPlacement()
-        photoControls.fadeMapControl(
-            visible: visible,
-            restingAlpha: sheetAlpha,
-            animated: animated
-        ) { [weak self] in
-            guard let self else { return false }
-            return photoCaptureController?.isAvailable != true
-        }
+        photoControls.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
         #endif
     }
 }

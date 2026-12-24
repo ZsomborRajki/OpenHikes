@@ -90,12 +90,7 @@ extension MapView.Coordinator {
         trailPointSearchControl.isEnabled = controller.canSearchArea
         // Cleared with the pill, so a caption never outlives it.
         trailPointSearchControl.notice = visible ? finder.notice?.caption : nil
-        // Read again when a fade-out lands, because the switch withdraws the
-        // pill with the maker still up.
-        trailPointSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated) { [weak self] in
-            guard let self else { return false }
-            return trailDraftController.map { $0.isEditing && $0.finder.filter.placesShown } != true
-        }
+        trailPointSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
         #endif
     }
 }

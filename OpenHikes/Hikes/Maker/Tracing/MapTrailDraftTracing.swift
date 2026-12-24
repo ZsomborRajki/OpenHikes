@@ -227,13 +227,7 @@ extension MapView.Coordinator {
         if let glass = traceMap.glass, let button = traceMap.button {
             button.configuration?.baseForegroundColor = isDrawing ? Self.accentAsset : .label
             button.accessibilityTraits = isDrawing ? [.button, .selected] : .button
-            glass.fadeMapControl(
-                visible: isOffered,
-                restingAlpha: sheetAlpha,
-                animated: animated
-            ) { [weak self] in
-                self?.trailDraftController?.isEditing != true
-            }
+            glass.fadeMapControl(visible: isOffered, restingAlpha: sheetAlpha, animated: animated)
         }
         // The junction warnings button stands on this one while it is up.
         applyJunctionButtonPlacement()
