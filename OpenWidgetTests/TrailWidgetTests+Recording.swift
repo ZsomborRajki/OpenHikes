@@ -107,7 +107,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         try SharedStore.saveRecording(Self.recordingSnapshot())
         let now = Date(timeIntervalSince1970: 1_750_000_000)
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: now))
         let reload = TrailWidgetProvider.nextReload(
             after: now,
             recording: true
@@ -128,7 +128,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         )
         let now = Date(timeIntervalSince1970: 1_750_000_000)
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: now))
 
         #expect(
             timeline.policy
