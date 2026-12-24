@@ -67,11 +67,11 @@ final class HikeRowLine {
 ///
 /// A fetch that failed says nothing about the row, so its outline stays drawn
 /// and its line stays owed, and every pass asks again for what is owed. A first
-/// failure, of a read or of a listing, asks for one more pass at once, because
-/// the save it took may be the last, and one that holds asks for nothing more
-/// (`StoreSaves.swift`). No timer tries again: it would wake the task while
-/// nothing changes, which a recording in the background rules out (*Energy
-/// policies in force* in AGENTS.md).
+/// failure, of a read, of a listing or of storing the climbs, asks for one more
+/// pass at once, because the save it took may be the last, and one that holds
+/// asks for nothing more (`StoreSaves.swift`). No timer tries again: it would
+/// wake the task while nothing changes, which a recording in the background
+/// rules out (*Energy policies in force* in AGENTS.md).
 ///
 /// ## The rows draw them too
 ///
@@ -122,9 +122,8 @@ final class LibraryLines {
     /// so that a list in that order arranges itself again once.
     private(set) var reliefRevision = 0
 
-    /// How many passes a failed read or listing has asked for. A seam: such a
-    /// pass looks like any other, so a failure that kept asking would look like
-    /// a busy store.
+    /// How many passes a failure has asked for. A seam: such a pass looks like
+    /// any other, so a failure that kept asking would look like a busy store.
     @ObservationIgnored private(set) var retries = 0
 
     /// What a tap on a line opens.
@@ -178,6 +177,7 @@ final class LibraryLines {
         var isFirstPass = true
         var owed: Set<UUID> = []
         var listingFailed = false
+        var reliefFailed = false
         for await _ in saves.changes {
             let listed: [ListedHike]
             do {
@@ -224,19 +224,24 @@ final class LibraryLines {
             }
             if !failed.isSubset(of: owed) { askForOneMorePass(of: saves) }
             owed = failed
-            await writeRelief(in: container, saving: saving)
+            let isReliefStored = await writeRelief(in: container, saving: saving)
+            if !isReliefStored, !reliefFailed { askForOneMorePass(of: saves) }
+            reliefFailed = !isReliefStored
         }
     }
 
-    private func writeRelief(in container: ModelContainer, saving: (ModelContext) throws -> Void) async {
-        guard !unwrittenRelief.isEmpty else { return }
+    /// Answers whether everything is stored.
+    private func writeRelief(in container: ModelContainer, saving: (ModelContext) throws -> Void) async -> Bool {
+        guard !unwrittenRelief.isEmpty else { return true }
         do {
             let changed = try await HikeListMetrics.changed(among: unwrittenRelief, in: container)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return true }
             if try HikeListMetrics.cacheElevation(changed, in: container, save: saving) { reliefRevision += 1 }
             unwrittenRelief = [:]
+            return true
         } catch {
             Self.logger.error("Could not keep the library's climbs: \(error.localizedDescription, privacy: .public)")
+            return false
         }
     }
 

@@ -181,15 +181,18 @@ extension LibraryLinesTests {
         #expect(stage.reads.scriptedAnswers(for: edited.id) == 1, "precondition: the first read was overtaken")
     }
 
-    @Test("a climb the store refuses is stored by the next pass, which reads no line again for it")
-    func aRefusedClimbIsStoredByTheNextPass() async throws {
+    @Test(
+        "a climb the store refuses is stored by one more pass at once, or if that is refused too by the next save's",
+        arguments: [1, 2]
+    )
+    func aRefusedClimbIsStored(refusing: Int) async throws {
         let stage = try LibraryLinesStage()
         let main = stage.container.mainContext
         let refused = Fixture.hike(in: main, title: "Refused", route: Self.climbing(100))
         try main.save()
         var refusals = 0
         stage.saving = { context in
-            guard refusals > 0 else {
+            guard refusals >= refusing else {
                 refusals += 1
                 throw Refused()
             }
@@ -197,16 +200,17 @@ extension LibraryLinesTests {
         }
         stage.start()
         defer { stage.stop() }
-        await settleDelegateHop(until: "the store refuses the climb") { refusals == 1 }
-        #expect(stage.library.reliefRevision == 0, "nothing changed for the list to show")
-        #expect(Self.stores(nil, for: refused.id, in: stage))
-
-        let later = Fixture.hike(in: main, title: "Later", route: Self.climbing(30))
-        try main.save()
-        await settleDelegateHop(until: "the next pass stores both") {
-            Self.stores(100, for: refused.id, in: stage) && Self.stores(30, for: later.id, in: stage)
+        await settleDelegateHop(until: "the store has refused the climb") { refusals == refusing }
+        if refusing > 1 {
+            #expect(stage.library.reliefRevision == 0, "nothing changed for the list to show")
+            _ = Fixture.hike(in: main, title: "Later", route: Self.climbing(30))
+            try main.save()
         }
-        #expect(stage.reads.count(of: refused.id) == 1)
+
+        await settleDelegateHop(until: "the climb is stored") { Self.stores(100, for: refused.id, in: stage) }
+        #expect(stage.library.retries == 1, "refusals that hold ask for nothing more")
+        #expect(stage.library.reliefRevision == 1)
+        #expect(stage.reads.count(of: refused.id) == 1, "and the line is not read again for it")
     }
 
     @Test("a launch that finds every climb already stored writes none, and leaves the list alone")

@@ -70,13 +70,15 @@ nonisolated enum HikeListMetrics {
         // has no figures yet writes every hike's.
         let hikeIDs = Set(found.keys)
         let hikes = try context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { hikeIDs.contains($0.id) }))
+        // By id, never by row: mirroring allows two rows of one id, and each
+        // would be given a sidecar.
+        let present = Set(hikes.lazy.filter { !$0.isDeleted }.map(\.id))
         let states = try HikeLocalState.fetchExisting(among: hikeIDs, in: context)
         var changes: [CacheChange] = []
         do {
-            for hike in hikes where !hike.isDeleted {
-                let hikeID = hike.id
+            for (hikeID, relief) in found where present.contains(hikeID) {
                 let existing = states[hikeID]
-                guard let relief = found[hikeID], relief != Relief(storedIn: existing) else { continue }
+                guard relief != Relief(storedIn: existing) else { continue }
                 let state = existing ?? HikeLocalState(hikeID: hikeID)
                 if existing == nil { context.insert(state) }
                 changes.append(CacheChange(state: state, inserted: existing == nil))

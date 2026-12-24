@@ -94,6 +94,45 @@ struct HikeListMetricsSidecarTests {
         #expect(hike.descentMeters == 3)
     }
 
+    /// Mirroring cannot forbid two rows of one id.
+    @Test("two hikes that share an id are given one row between them")
+    func hikesOfOneIDShareARow() async throws {
+        let container = try Fixture.modelContainer()
+        let context = container.mainContext
+        let hike = Fixture.hike(in: context)
+        let twin = Fixture.hike(in: context, title: "Twin")
+        twin.id = hike.id
+        try context.save()
+
+        #expect(try await HikeListMetrics.fillElevation(for: [hike.id], in: container))
+
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<HikeLocalState>()) == 1)
+    }
+
+    @Test("a reopened library is in order of climb before a line is read, and has nothing to write")
+    func figuresOutliveTheLaunch() async throws {
+        let sandbox = try StoreSandbox()
+        let climbs: [Double] = [200, 300, 100]
+        let ids = try await sandbox.withStore { context in
+            let ids = climbs.map { climb in
+                Fixture.hike(in: context, title: "\(climb)", route: [
+                    RouteCoordinate(latitude: 47, longitude: 19, elevation: 0),
+                    RouteCoordinate(latitude: 47.01, longitude: 19, elevation: climb),
+                ]).id
+            }
+            try context.save()
+            #expect(try await HikeListMetrics.fillElevation(for: ids, in: context.container))
+            return ids
+        }
+
+        try await sandbox.withStore { context in
+            let hikes = try context.fetch(FetchDescriptor<Hike>())
+            let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil, sort: .hilliest)
+            #expect(arranged.map(\.title) == ["300.0", "200.0", "100.0"])
+            #expect(try await !HikeListMetrics.fillElevation(for: ids, in: context.container))
+        }
+    }
+
     /// Read as a missing row, a failed lookup would insert a second one over
     /// the saved claims.
     @Test("a lookup that fails writes nothing, and is not taken for a missing row")
