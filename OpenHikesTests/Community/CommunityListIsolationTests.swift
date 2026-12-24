@@ -175,8 +175,8 @@ struct CommunityListIsolationTests {
             !transport.recording.outlineRequests.isEmpty && !names.asked.isEmpty
         }
         browser.stopBrowsing()
-        browser.search(matching: "ridge")
-        await settleDelegateHop(until: "the search result") { !browser.matchingListings.isEmpty }
+        browser.titleSearch.search(matching: "ridge")
+        await settleDelegateHop(until: "the search result") { !browser.titleSearch.matchingListings.isEmpty }
 
         let sheet = try hikes(over: browser)
         let map = ObservationCounter {

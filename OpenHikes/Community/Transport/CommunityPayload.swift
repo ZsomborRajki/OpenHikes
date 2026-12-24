@@ -56,7 +56,7 @@ nonisolated struct CommunityPreviewPhoto: Identifiable, Hashable, Sendable {
     var capturedAt: Date
     /// The downloaded file, deleted with the screen that downloaded it. The
     /// pins are retired by the calls that retire the line
-    /// (``CommunityBrowser/previewClosed(_:)``).
+    /// (``CommunityMapPreview/closed(_:)``).
     var fileURL: URL
 
     var id: Int { index }

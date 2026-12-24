@@ -169,7 +169,7 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.drawnRouteTap = drawnRouteTap
         coordinator.weatherFocus = weatherFocus
         coordinator.observeCommunityPins(community, on: mapView)
-        coordinator.observeCommunityPhotoPins(community, on: mapView)
+        coordinator.observeCommunityPhotoPins(community.preview, on: mapView)
         coordinator.observeCommunityRoutes(community, on: mapView)
         coordinator.observeLibraryLines(libraryLines, recording: recordingEntry, on: mapView)
         if let walk { coordinator.observeWalkTimeLeft(walk, on: mapView) }

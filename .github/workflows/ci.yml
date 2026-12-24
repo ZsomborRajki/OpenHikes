@@ -513,8 +513,8 @@ jobs:
         CommunityBrowserTests
         CommunityBrowserBlockingTests
         CommunityBrowserOptInTests
-        CommunityBrowserPhotoPinsTests
         CommunityBrowserRouteLinesTests
+        CommunityMapPreviewPhotoPinsTests
         CommunityTitleSearchTests
         CommunityPageBudgetTests
         CommunityAreaNameTests

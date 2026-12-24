@@ -18,7 +18,7 @@ struct MapSearchField: View {
     /// Where the text lives: see ``SheetPresentation/searchText``.
     var presentation: SheetPresentation
     var completer: SearchCompleter
-    var community: CommunityBrowser
+    var titleSearch: CommunityTitleSearch
     var isFocused: FocusState<Bool>.Binding
     /// Return pressed with no suggestion chosen.
     var onSubmit: () -> Void
@@ -42,10 +42,10 @@ struct MapSearchField: View {
                     completer.update(query: value)
                     // Not gated by the completer's policy: the name of a place
                     // already chosen is still a trail name worth looking up.
-                    community.prepareTitleSearch(matching: value)
+                    titleSearch.prepare(matching: value)
                 }
-                .task(id: CommunityBrowser.normalizedTitle(query)) {
-                    await community.searchAfterQuietPeriod(matching: presentation.searchText)
+                .task(id: CommunityTitleSearch.normalized(query)) {
+                    await titleSearch.searchAfterQuietPeriod(matching: presentation.searchText)
                 }
                 #if os(iOS)
                 .textInputAutocapitalization(.words)

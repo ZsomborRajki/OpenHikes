@@ -145,13 +145,13 @@ struct CommunityHikeView: View {
             session.existingHike = try? CommunityImport.existingImport(of: listing.id, in: context)
             // Before the route exists, so that a fetch landing after the hiker
             // backed out is ignored.
-            browser.previewOpened(listing)
+            browser.preview.opened(listing)
             // Coming back to this screen, or up in the other host, with the
             // answer the visit already has: the load is not asked again, so
             // nothing else would give the map its line. After the call above,
             // which retires the previous preview's.
             if case .loaded(let detail) = session.phase {
-                browser.previewLoaded(detail.route, of: listing)
+                browser.preview.loaded(detail.route, of: listing)
                 // The filtered answer the strip draws, so that a pin and the
                 // page it opens are one picture.
                 publishPhotoPins(visible(detail))
@@ -171,7 +171,7 @@ struct CommunityHikeView: View {
             // the hiker leaving, so the map keeps the line. The downloads go
             // with the route: see ``CommunityPreviewSession/end()``.
             guard !remainsPushed() else { return }
-            browser.previewClosed(listing)
+            browser.preview.closed(listing)
         }
     }
 }
@@ -480,9 +480,9 @@ private extension CommunityHikeView {
     }
 
     /// Hands the map the point `distance` along this route, where it stands the
-    /// chart's dot. See ``CommunityBrowser/previewScrubbed(to:of:)``.
+    /// chart's dot. See ``CommunityMapPreview/scrubbed(to:of:)``.
     func publishChartPosition(_ distance: Double, along profile: RouteProfile) {
-        browser.previewScrubbed(to: profile.coordinate(atDistance: distance), of: listing)
+        browser.preview.scrubbed(to: profile.coordinate(atDistance: distance), of: listing)
     }
 
     /// The same, for wherever the chart's marker stands now: at the trailhead,
@@ -603,7 +603,7 @@ private extension CommunityHikeView {
             session.phase = .loaded(detail)
             // Before anything derived from the route: it is what the hiker is
             // waiting to see.
-            browser.previewLoaded(detail.route, of: listing)
+            browser.preview.loaded(detail.route, of: listing)
             publishPhotoPins(detail)
             // Everything below is started and not awaited, so that no request
             // holds back the route, the numbers and the author's own pictures.

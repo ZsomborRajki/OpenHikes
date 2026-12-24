@@ -12,7 +12,7 @@
 //  environment.
 //
 //  The completer is a ``RecordingCompleter``, so nothing here reaches Apple,
-//  and the community browser has no transport.
+//  and the title search has no transport.
 //
 
 import Foundation
@@ -46,7 +46,7 @@ private struct SearchParts {
     let presentation = SheetPresentation(detent: .large)
     let recorder = RecordingCompleter()
     let completer: SearchCompleter
-    let community = CommunityBrowser(transport: nil, blockList: .scratch())
+    let titleSearch = CommunityTitleSearch(transport: nil, blockList: .scratch())
     let sheetPasses = BodyCounter()
     let list = QueryLog()
 
@@ -67,7 +67,7 @@ private struct IsolatedSheetProbe: View {
             MapSearchField(
                 presentation: parts.presentation,
                 completer: parts.completer,
-                community: parts.community,
+                titleSearch: parts.titleSearch,
                 isFocused: $focused,
                 onSubmit: { /* unused */ },
                 onClear: { parts.presentation.searchText = "" }

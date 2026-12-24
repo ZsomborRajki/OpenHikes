@@ -506,7 +506,7 @@ private extension MapSheetHikes {
     func mapSearchFallback(matchingHikes: [Hike]) -> some View {
         if matchingHikes.isEmpty,
            completer.suggestions.isEmpty,
-           community.matchingListings.isEmpty {
+           community.titleSearch.matchingListings.isEmpty {
             Section {
                 Button {
                     onSubmitQuery()
@@ -554,7 +554,7 @@ private extension MapSheetHikes {
                     .buttonStyle(.plain)
                 }
             } header: {
-                if !matchingHikes.isEmpty || !community.matchingListings.isEmpty { Text("Maps") }
+                if !matchingHikes.isEmpty || !community.titleSearch.matchingListings.isEmpty { Text("Maps") }
             }
         }
     }

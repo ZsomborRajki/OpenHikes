@@ -8,7 +8,7 @@
 //  and no further than a pause in the typing can afford.
 //
 //  The rule is ``CommunityQueryPolicy/titleSearchArea(for:)``; the hand-over is
-//  ``CommunityBrowser/search(matching:)``. What the transport does with the
+//  ``CommunityTitleSearch/search(matching:)``. What the transport does with the
 //  area is `MergedCommunityTransportTests` and `CuratedTrailSourceTests+Names`.
 //
 
@@ -79,7 +79,7 @@ struct CommunityTitleSearchAreaTests {
         let region = Self.region(metersAcross: 10_000)
         browser.regionDidSettle(region)
 
-        browser.search(matching: "Sisakvirág tanösvény")
+        browser.titleSearch.search(matching: "Sisakvirág tanösvény")
         await settleRequests(of: browser)
 
         #expect(!browser.isBrowsing)
@@ -99,7 +99,7 @@ struct CommunityTitleSearchAreaTests {
         )
         browser.regionDidSettle(panned)
 
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         #expect(transport.recording.titleAreas == [CommunityQueryPolicy.titleSearchArea(for: panned)])
@@ -117,19 +117,56 @@ struct CommunityTitleSearchAreaTests {
             span: first.span
         )
         browser.regionDidSettle(first)
-        browser.search(matching: "Ridge Loop")
+        browser.titleSearch.search(matching: "Ridge Loop")
         await settleRequests(of: browser)
 
-        browser.search(matching: "Ridge Loop")
+        browser.titleSearch.search(matching: "Ridge Loop")
         await settleRequests(of: browser)
         browser.regionDidSettle(panned)
-        browser.search(matching: "ridge loop ")
+        browser.titleSearch.search(matching: "ridge loop ")
         await settleRequests(of: browser)
 
         #expect(transport.recording.titleQueries == ["Ridge Loop", "ridge loop"])
         #expect(
             transport.recording.titleAreas == [first, panned].map(CommunityQueryPolicy.titleSearchArea(for:))
         )
+    }
+
+    /// Cancelling a search does not stop it, so without the wait two would be
+    /// out at once. The area is asked about last, by the same steps, so a second
+    /// search that had not waited would have reached the transport before it.
+    @Test("the same words over a map that has moved wait for the search they supersede")
+    func movedMapWaitsForTheSearchItSupersedes() async {
+        let transport = StubCommunityTransport()
+        let gate = AsyncGate()
+        transport.titleFirstHalf = (rows: [.stub(id: "early")], gate: gate)
+        transport.listingsResult = .success([.stub(id: "whole")])
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        let first = Self.region(metersAcross: 10_000)
+        let panned = MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: 47.75, longitude: 18.9),
+            span: first.span
+        )
+        browser.regionDidSettle(first)
+        browser.titleSearch.search(matching: "Ridge Loop")
+        await settleDelegateHop(until: "the first search is out") {
+            browser.titleSearch.matchingListings.map(\.id) == ["early"]
+        }
+
+        browser.regionDidSettle(panned)
+        browser.titleSearch.search(matching: "Ridge Loop")
+        browser.startBrowsing()
+        await settleDelegateHop(until: "the area is asked about") {
+            transport.recording.nearbyRequests.count == 1
+        }
+        #expect(transport.recording.titleQueries.count == 1, "the first search has not come back")
+
+        await gate.open()
+        await settleRequests(of: browser)
+        #expect(
+            transport.recording.titleAreas == [first, panned].map(CommunityQueryPolicy.titleSearchArea(for:))
+        )
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["whole"])
     }
 
     /// The review's other reproduction: the square with the only match
@@ -141,18 +178,18 @@ struct CommunityTitleSearchAreaTests {
         transport.titleOutcome = .partial(.unavailable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region(metersAcross: 10_000))
-        browser.search(matching: "Sisakvirág")
+        browser.titleSearch.search(matching: "Sisakvirág")
         await settleRequests(of: browser)
 
         transport.titleOutcome = .trails(1)
         transport.listingsResult = .success([.stub(id: "found")])
-        browser.search(matching: "Sisakvirág")
+        browser.titleSearch.search(matching: "Sisakvirág")
         await settleRequests(of: browser)
-        browser.search(matching: "Sisakvirág")
+        browser.titleSearch.search(matching: "Sisakvirág")
         await settleRequests(of: browser)
 
         #expect(transport.recording.titleQueries == ["Sisakvirág", "Sisakvirág"], "and once whole, not a third time")
-        #expect(browser.matchingListings.map(\.id) == ["found"])
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["found"])
     }
 
     @Test("a typed name's first half is drawn while the other half is still out")
@@ -164,12 +201,14 @@ struct CommunityTitleSearchAreaTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region(metersAcross: 10_000))
 
-        browser.search(matching: "Sisakvirág")
-        await settleDelegateHop(until: "the first half is drawn") { browser.matchingListings.map(\.id) == ["early"] }
+        browser.titleSearch.search(matching: "Sisakvirág")
+        await settleDelegateHop(until: "the first half is drawn") {
+            browser.titleSearch.matchingListings.map(\.id) == ["early"]
+        }
         await gate.open()
         await settleRequests(of: browser)
 
-        #expect(browser.matchingListings.map(\.id) == ["whole"])
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["whole"])
     }
 
     @Test("before the map has come to rest, a typed name carries no area")
@@ -177,7 +216,7 @@ struct CommunityTitleSearchAreaTests {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
 
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         #expect(transport.recording.titleAreas == [nil])

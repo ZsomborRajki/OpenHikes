@@ -151,11 +151,11 @@ struct MapSheet: View {
         }
         // The words still in the field are asked again, because the map may have
         // moved since and routes are found around the map. Over the same map it
-        // asks nothing: see ``CommunityBrowser/search(matching:)``.
+        // asks nothing: see ``CommunityTitleSearch/search(matching:)``.
         .onChange(of: searchFocused) { _, focused in
             if focused {
                 withAnimation { presentation.detent = .large }
-                appModel.community.search(matching: presentation.searchText)
+                appModel.community.titleSearch.search(matching: presentation.searchText)
             }
         }
         // The flag rather than the detent, which would put every drag that
@@ -205,7 +205,7 @@ struct MapSheet: View {
         MapSearchField(
             presentation: presentation,
             completer: completer,
-            community: appModel.community,
+            titleSearch: appModel.community.titleSearch,
             isFocused: $searchFocused,
             onSubmit: performSearch,
             onClear: clearSearch
@@ -516,7 +516,7 @@ private func select(_ completion: MKLocalSearchCompletion) {
 private func performSearch() {
     let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !query.isEmpty else { return }
-    appModel.community.search(matching: query)
+    appModel.community.titleSearch.search(matching: query)
     searchFocused = false
     // Return ends autocomplete too: the search moves the camera, and its
     // settle would ask a fragment still set again.

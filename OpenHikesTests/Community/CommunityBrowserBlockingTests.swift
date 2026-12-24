@@ -30,13 +30,13 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         blocks.block(.stub(authorID: "author-1"))
 
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else"])
-        #expect(browser.matchingListings.map(\.id) == ["somebody-else"])
+        #expect(browser.titleSearch.matchingListings.map(\.id) == ["somebody-else"])
     }
 
     @Test("block changes invalidate Settings and both browser lists")
@@ -48,12 +48,12 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
         let requestsBefore = browser.issuedRequests
         let settings = ObservationCounter { _ = blocks.authors }
         let nearby = ObservationCounter { _ = browser.nearbyListings }
-        let matching = ObservationCounter { _ = browser.matchingListings }
+        let matching = ObservationCounter { _ = browser.titleSearch.matchingListings }
         let membership = ObservationCounter { _ = blocks.isBlocked(listing) }
         let exclusions = ObservationCounter { _ = blocks.blockedIDs }
         let empty = ObservationCounter { _ = blocks.isEmpty }
@@ -72,9 +72,10 @@ struct CommunityBrowserBlockingTests {
             let isBlocked = step.isMultiple(of: 2) == false
             #expect(blocks.authors.isEmpty == !isBlocked)
             #expect(browser.nearbyListings.isEmpty == isBlocked)
-            #expect(browser.matchingListings.isEmpty == isBlocked)
+            #expect(browser.titleSearch.matchingListings.isEmpty == isBlocked)
         }
         #expect(browser.issuedRequests == requestsBefore)
+        #expect(transport.recording.titleQueries == ["Pilis"])
     }
 
     /// The filter is applied where the lists are read rather than where the
@@ -147,7 +148,7 @@ struct CommunityBrowserBlockingTests {
         let browser = CommunityBrowser(transport: transport, blockList: blocks)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         #expect(transport.recording.exclusions.count == 2)

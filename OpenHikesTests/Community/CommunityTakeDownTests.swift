@@ -33,14 +33,14 @@ struct CommunityTakeDownTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        browser.search(matching: "Pilis")
+        browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
         browser.forgetTakenDown(taken)
 
         #expect(browser.nearbyListings.map(\.id) == ["somebody-else"])
         #expect(
-            browser.matchingListings.map(\.id) == ["somebody-else"],
+            browser.titleSearch.matchingListings.map(\.id) == ["somebody-else"],
             "a typed search holds the same deleted record and is not re-asked either"
         )
     }

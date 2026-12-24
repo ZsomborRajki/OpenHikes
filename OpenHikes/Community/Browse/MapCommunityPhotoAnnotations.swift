@@ -7,7 +7,7 @@
 //
 //  Only ever the open preview's. A photograph's place is in the submission's
 //  pins asset, which only the screen that opened the hike downloads. See
-//  ``CommunityBrowser/previewClosed(_:)``.
+//  ``CommunityMapPreview/closed(_:)``.
 //
 //  Never decluttered, unlike the hike markers: this map is the only place that
 //  says where a picture was taken, and two taken a few meters apart are
@@ -110,13 +110,13 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
 extension MapView.Coordinator {
     /// Observes the pins the open preview has published and applies them
     /// imperatively, with no SwiftUI view evaluated.
-    func observeCommunityPhotoPins(_ browser: CommunityBrowser, on mapView: MKMapView) {
-        applyCommunityPhotoPins(browser.photoPins, on: mapView)
+    func observeCommunityPhotoPins(_ preview: CommunityMapPreview, on mapView: MKMapView) {
+        applyCommunityPhotoPins(preview.photoPins, on: mapView)
         // After the pins, always: the selection looks for one of them.
-        applyCommunityPhotoPinSelection(browser.photoPinSelection, on: mapView)
-        reobserving(self, mapView, browser) {
-            _ = browser.photoPins
-            _ = browser.photoPinSelection
+        applyCommunityPhotoPinSelection(preview.photoPinSelection, on: mapView)
+        reobserving(self, mapView, preview) {
+            _ = preview.photoPins
+            _ = preview.photoPinSelection
         } onChange: { coordinator, map, model in
             coordinator.observeCommunityPhotoPins(model, on: map)
         }
@@ -191,10 +191,10 @@ extension MapView.Coordinator {
         view.glyphTintColor = .systemBackground
         let preview = view.detailCalloutAccessoryView as? CommunityPhotoCalloutPreview
             ?? CommunityPhotoCalloutPreview()
-        preview.galleryAnchor.sources = community?.gallerySources
+        preview.galleryAnchor.sources = community?.preview.gallerySources
         // Left open under the gallery, like the hiker's own pins.
         preview.show(annotation.photo) { [weak self] file in
-            self?.community?.openPreviewPhoto(file)
+            self?.community?.preview.openPhoto(file)
         }
         view.detailCalloutAccessoryView = preview
         #endif

@@ -181,20 +181,20 @@ struct CommunityCommonsArrivalTests {
         // The second landed first, and waits for the one ahead of it.
         #expect(session.commonsArrivals?.owed == [0, 1, 2])
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
-        #expect(browser.photoPins.isEmpty)
+        #expect(browser.preview.photoPins.isEmpty)
 
         await commons.firstLands.open()
         _ = await steps.next()
         #expect(Self.detail(of: session)?.commonsPhotos == Array(Self.photos.prefix(2)))
         #expect(session.commonsArrivals?.owed == [2], "the last is still owed, and the spinner still up")
-        #expect(browser.photoPins.count == 2, "each photograph's pin stands as soon as it joins the strip")
+        #expect(browser.preview.photoPins.count == 2, "each photograph's pin stands as soon as it joins the strip")
 
         await commons.lastStepGoes.open()
         await window.settle(until: "the answer is in, and nothing says photographs are coming") {
             session.commonsArrivals == nil
         }
         #expect(Self.detail(of: session)?.commonsPhotos == Self.photos)
-        #expect(browser.photoPins.count == Self.photos.count)
+        #expect(browser.preview.photoPins.count == Self.photos.count)
     }
 
     @Test("a failure takes the spinner and the placeholders with it, and draws no photograph")
@@ -217,7 +217,7 @@ struct CommunityCommonsArrivalTests {
             session.commonsArrivals == nil
         }
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
-        #expect(browser.photoPins.isEmpty)
+        #expect(browser.preview.photoPins.isEmpty)
     }
 
     @Test("photographs moved along by a later contributed set are still found by their pin and an open gallery")
@@ -241,17 +241,17 @@ struct CommunityCommonsArrivalTests {
         let first = Self.photos[0].fileURL
         let gallery = CommunityPhotoViewer.Live(session: session, blockList: blockList, review: nil)
         #expect(gallery.photos(otherwise: []).map(\.fileURL) == Self.photos.prefix(2).map(\.fileURL))
-        #expect(browser.photoPins.first { $0.fileURL == first }?.index == 0)
+        #expect(browser.preview.photoPins.first { $0.fileURL == first }?.index == 0)
 
         await contributions.open()
         await window.settle(until: "the contributed set has landed ahead of the Commons photographs") {
             Self.detail(of: session)?.contributions.isEmpty == false
         }
         #expect(
-            browser.photoPins.first { $0.fileURL == first }?.index == Self.contributedCount,
+            browser.preview.photoPins.first { $0.fileURL == first }?.index == Self.contributedCount,
             "moved along by the contributed set"
         )
-        browser.openPreviewPhoto(first)
+        browser.preview.openPhoto(first)
         let tapped = try #require(opened.calls.last)
         #expect(tapped.photos[tapped.index].fileURL == first, "the pin opens the photograph it stands for")
 

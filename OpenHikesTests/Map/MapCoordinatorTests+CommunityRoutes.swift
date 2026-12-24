@@ -153,8 +153,8 @@ extension MapCoordinatorTests {
             !coordinator.communityRoutes.isEmpty
         }
 
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.line(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.line(), of: listing)
         await settle(until: "the preview's own route to replace the outline") {
             coordinator.communityRoutes.first?.line.isPreviewed == true
         }
@@ -194,8 +194,8 @@ extension MapCoordinatorTests {
         #expect(fadedBorder.copy(alpha: 1)?.components == Self.mapOutline(on: style))
         #expect(fadedBorder.alpha == MapView.Coordinator.communityRouteAlpha, "faded with the line")
 
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.line(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.line(), of: listing)
         await settle(until: "the preview's own route to replace the outline") {
             coordinator.communityRoutes.first?.line.isPreviewed == true
         }
@@ -256,8 +256,8 @@ extension MapCoordinatorTests {
         )
         let before = map.visibleMapRect
 
-        browser.previewOpened(listing)
-        browser.previewLoaded(Self.line(), of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(Self.line(), of: listing)
         // The camera is part of the wait, because the line arriving is what
         // asks for the move.
         await settle(until: "the map to frame the preview") {

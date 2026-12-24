@@ -43,7 +43,7 @@ extension MapSheet {
                 mapController: mapController,
                 listing: listing,
                 onShowOnMap: presentation.makeRoomForTheMap,
-                community: appModel.community,
+                preview: appModel.community.preview,
                 live: live,
                 // Absent on a launch with no transport, so a menu is never drawn
                 // over an action the launch could not perform.

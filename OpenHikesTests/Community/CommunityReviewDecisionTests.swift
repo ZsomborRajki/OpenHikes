@@ -127,7 +127,7 @@ private final class Desk {
     let presentation = SheetPresentation()
     private let hike = CommunityPendingSubmission.stub()
     private let photographs = CommunityPendingPhotos.stub()
-    private let browser = CommunityBrowser(transport: nil, blockList: .scratch())
+    private let preview = CommunityMapPreview()
 
     /// What a test does on a review's screen.
     struct Screen {
@@ -178,7 +178,7 @@ private final class Desk {
         let screen = CommunityReviewView(
             pending: hike,
             transport: transport,
-            browser: browser,
+            preview: preview,
             review: review,
             onFinished: { [presentation] in presentation.path.removeAll() },
             remainsPushed: { [presentation] in presentation.path.contains(route) }
@@ -201,7 +201,7 @@ private final class Desk {
         let screen = CommunityPhotoReviewView(
             pending: photographs,
             transport: transport,
-            browser: browser,
+            preview: preview,
             decisions: decisions,
             onFinished: { [presentation] in presentation.path.removeAll() },
             remainsPushed: { [presentation] in presentation.path.contains(route) }

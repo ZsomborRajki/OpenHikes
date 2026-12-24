@@ -4,7 +4,7 @@
 //
 //  The dot that an open preview's chart position puts on the shared hike's line:
 //  what MapKit is given for one. When there is one is
-//  `CommunityBrowserPreviewHighlightTests`'.
+//  `CommunityMapPreviewHighlightTests`'.
 //
 
 import CoreLocation
@@ -34,8 +34,8 @@ extension MapCoordinatorTests {
 
     private func previewing(_ listing: CommunityListing) -> CommunityBrowser {
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
-        browser.previewOpened(listing)
-        browser.previewLoaded(PreviewDot.route, of: listing)
+        browser.preview.opened(listing)
+        browser.preview.loaded(PreviewDot.route, of: listing)
         return browser
     }
 
@@ -47,7 +47,7 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
 
-        browser.previewScrubbed(to: PreviewDot.partWay, of: listing)
+        browser.preview.scrubbed(to: PreviewDot.partWay, of: listing)
         await settle(until: "the preview's dot to reach the map") {
             coordinator.communityPreviewHighlight != nil
         }
@@ -73,13 +73,13 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
-        browser.previewScrubbed(to: PreviewDot.partWay, of: listing)
+        browser.preview.scrubbed(to: PreviewDot.partWay, of: listing)
         await settle(until: "the preview's dot to reach the map") {
             coordinator.communityPreviewHighlight != nil
         }
         let dot = try #require(coordinator.communityPreviewHighlight)
 
-        browser.previewScrubbed(to: PreviewDot.further, of: listing)
+        browser.preview.scrubbed(to: PreviewDot.further, of: listing)
         await settle(until: "the dot to follow the chart") {
             dot.coordinate.latitude.isApproximatelyEqual(
                 to: PreviewDot.further.latitude,
@@ -104,7 +104,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         coordinator.routeTint = .red
 
-        browser.previewScrubbed(to: PreviewDot.partWay, of: listing)
+        browser.preview.scrubbed(to: PreviewDot.partWay, of: listing)
         await settle(until: "the preview's dot to reach the map") {
             coordinator.communityPreviewHighlight != nil
         }
@@ -126,12 +126,12 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
-        browser.previewScrubbed(to: PreviewDot.partWay, of: listing)
+        browser.preview.scrubbed(to: PreviewDot.partWay, of: listing)
         await settle(until: "the preview's dot to reach the map") {
             coordinator.communityPreviewHighlight != nil
         }
 
-        browser.previewClosed(listing)
+        browser.preview.closed(listing)
         await settle(until: "the dot to leave with its preview") {
             coordinator.communityPreviewHighlight == nil
         }

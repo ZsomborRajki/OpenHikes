@@ -58,14 +58,14 @@ struct CommunityReviewIsolationTests {
         let session: CommunityHikeReviewSession
         let detail: CommunityHikeDetail
         let transport = StubCommunityTransport()
-        let browser = CommunityBrowser(transport: nil, blockList: .scratch())
+        let preview = CommunityMapPreview()
 
         /// The form, built anew each time as a turn of the phone builds it.
         func form() -> CommunityReviewView {
             CommunityReviewView(
                 pending: pending,
                 transport: transport,
-                browser: browser,
+                preview: preview,
                 review: session,
                 onFinished: { /* nothing is decided here */ },
                 remainsPushed: { true }

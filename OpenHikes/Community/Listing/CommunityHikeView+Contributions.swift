@@ -72,7 +72,7 @@ extension CommunityHikeView {
     /// Hands the map where this hike's photographs were taken, and what a tap
     /// on one of those pins opens. Always the detail the strip is drawing.
     func publishPhotoPins(_ detail: CommunityHikeDetail) {
-        browser.previewPhotosLoaded(detail.previewPhotos, of: listing) { file in
+        browser.preview.photosLoaded(detail.previewPhotos, of: listing) { file in
             openPhoto(file)
         }
     }

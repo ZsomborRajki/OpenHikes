@@ -37,7 +37,7 @@ extension OpenHikesView {
         }
         // The picture in a photo pin's callout flies into the gallery it
         // opens.
-        appModel.community.gallerySources = sheet.photoGallery.sources
+        appModel.community.preview.gallerySources = sheet.photoGallery.sources
         // Read when the tap arrives: a captured hike would be the one selected
         // when the map first appeared, which is usually none.
         drawnRouteTap.onOpen { [sheet, selection = $selectedHike] in

@@ -90,7 +90,7 @@ struct CommunityPreviewSessionTests {
     /// Whether the map's dot stands `meters` along the ridge.
     func dotStands(at meters: Double) -> Bool {
         let profile = RouteProfile(route: Fixture.ridgeRoute)
-        guard let dot = browser.previewHighlight?.coordinate,
+        guard let dot = browser.preview.highlight?.coordinate,
               let expected = profile.coordinate(atDistance: meters) else { return false }
         return dot.latitude.isApproximatelyEqual(to: expected.latitude, absoluteTolerance: Self.sameCoordinate)
             && dot.longitude.isApproximatelyEqual(to: expected.longitude, absoluteTolerance: Self.sameCoordinate)

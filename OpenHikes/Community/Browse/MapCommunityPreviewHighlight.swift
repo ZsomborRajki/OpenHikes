@@ -7,7 +7,7 @@
 //
 //  Its own dot and not ``RouteHighlight``'s, which belongs to the hiker's
 //  selected route and can still be standing on it under a pushed preview.
-//  ``CommunityBrowser`` holds it beside the previewed line, and the two go
+//  ``CommunityMapPreview`` holds it beside the previewed line, and the two go
 //  together.
 //
 //  Moved and never replaced while a finger drags it: an annotation added and
@@ -46,10 +46,10 @@ extension MapView.Coordinator {
     /// Observes where the open preview's chart is pointing and applies it, with
     /// no SwiftUI view evaluated. Started from
     /// ``observeCommunityRoutes(_:on:)``.
-    func trackCommunityPreviewHighlight(_ browser: CommunityBrowser, on mapView: MKMapView) {
-        applyCommunityPreviewHighlight(browser.previewHighlight, on: mapView)
-        reobserving(self, mapView, browser) {
-            _ = browser.previewHighlight
+    func trackCommunityPreviewHighlight(_ preview: CommunityMapPreview, on mapView: MKMapView) {
+        applyCommunityPreviewHighlight(preview.highlight, on: mapView)
+        reobserving(self, mapView, preview) {
+            _ = preview.highlight
         } onChange: { coordinator, map, model in
             coordinator.trackCommunityPreviewHighlight(model, on: map)
         }

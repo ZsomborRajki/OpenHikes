@@ -31,9 +31,9 @@ struct CommunityPhotoViewer: View {
     var listing: CommunityListing?
     /// Told as *Show on map* is pressed, so that the sheet gets out of the way.
     var onShowOnMap: () -> Void = { /* no-op default */ }
-    /// Where the preview's photo pins are published, so that *Show on map* can
-    /// open one. `nil` where there is no map.
-    var community: CommunityBrowser?
+    /// Where the photo pins are published, so that *Show on map* can open one.
+    /// `nil` where there is no map.
+    var preview: CommunityMapPreview?
     /// The preview's photographs as they stand now, or `nil` where ``photos``
     /// is all there will be.
     var live: Live?
@@ -117,7 +117,7 @@ struct CommunityPhotoViewer: View {
             if let current, let coordinate = current.coordinate {
                 ShowPhotoSpotButton(identifier: "community-photo-show-on-map-button") {
                     mapController.showPhotoSpot(coordinate)
-                    community?.selectPhotoPin(current.fileURL)
+                    preview?.selectPhotoPin(current.fileURL)
                     onShowOnMap()
                 }
                 // Its pin is off the map, and leaving loses the menu that

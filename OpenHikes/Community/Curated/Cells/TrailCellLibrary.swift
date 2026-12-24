@@ -156,7 +156,7 @@ nonisolated struct TrailCellNameAnswer: Equatable, Sendable {
     var trails: [CuratedTrail]
     /// Whether a square the area needs could not be read, so that asking the
     /// same text again may find more: see
-    /// ``CommunityBrowser/search(matching:)``. `false` where the squares do not
+    /// ``CommunityTitleSearch/search(matching:)``. `false` where the squares do not
     /// reach the area at all, which asking again would not change.
     var isMissingSquares: Bool
 }

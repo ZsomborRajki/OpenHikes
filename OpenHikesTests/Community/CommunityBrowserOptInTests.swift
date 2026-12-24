@@ -219,7 +219,7 @@ struct CommunityBrowserOptInTests {
     func typedSearchLeavesTheTapStanding() async {
         let transport = StubCommunityTransport()
         let browser = Self.openedZoomedOut(over: transport)
-        browser.search(matching: "ridge")
+        browser.titleSearch.search(matching: "ridge")
         await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.isEmpty)
 

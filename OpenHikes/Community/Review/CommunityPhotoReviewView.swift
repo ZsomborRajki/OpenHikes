@@ -25,7 +25,7 @@ struct CommunityPhotoReviewView: View {
     let transport: any CommunityTransporting
     /// Written, never read: it puts these photographs' places on the map behind
     /// the sheet.
-    var browser: CommunityBrowser
+    let preview: CommunityMapPreview
     /// The phase, the removals and the tasks. Kept by the sheet, because a turn
     /// of the phone builds this screen again (``CommunityHikeReviewSession``).
     let decisions: CommunityReviewDecisions<CommunityPhotoContribution>
@@ -63,7 +63,7 @@ struct CommunityPhotoReviewView: View {
             CommunityReviewChrome(
                 title: "Review Photos",
                 listing: pending.prospectiveListing,
-                browser: browser,
+                preview: preview,
                 declineQuestion: "Decline these photos?",
                 declineWarning: """
                 The photos are deleted for good. The hiker is not told, and their \
@@ -180,7 +180,7 @@ private extension CommunityPhotoReviewView {
     /// Where the photographs that are still going were taken. No opener: this
     /// strip decides what stays, and its pins have no gallery.
     func showOnMap(_ contribution: CommunityPhotoContribution) {
-        browser.previewPhotosLoaded(
+        preview.photosLoaded(
             decisions.keptPreviewPhotos(of: contribution),
             of: pending.prospectiveListing,
             onOpen: nil

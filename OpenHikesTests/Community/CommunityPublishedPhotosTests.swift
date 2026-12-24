@@ -105,7 +105,7 @@ struct CommunityPublishedPhotosTests {
         let screen = CommunityReviewView(
             pending: pending,
             transport: transport,
-            browser: CommunityBrowser(transport: nil, blockList: .scratch()),
+            preview: CommunityMapPreview(),
             review: session,
             onFinished: { /* no sheet behind this */ },
             remainsPushed: { false }
@@ -136,7 +136,7 @@ struct CommunityPublishedPhotosTests {
         let screen = CommunityPhotoReviewView(
             pending: pending,
             transport: transport,
-            browser: CommunityBrowser(transport: nil, blockList: .scratch()),
+            preview: CommunityMapPreview(),
             decisions: decisions,
             onFinished: { /* no sheet behind this */ },
             remainsPushed: { false }
