@@ -336,7 +336,8 @@ final class AutoSaveController {
                   activeHike?.id == hikeID else { return }
             switch prepared {
             case .tooShort:
-                deactivate()
+                // A line written since is announced in its turn.
+                if !line.isReplaced { standDownShortLine(of: hikeID) }
                 return
             case .unread:
                 return
@@ -348,6 +349,19 @@ final class AutoSaveController {
             corridorLine = line
             activationTask = nil
         }
+    }
+
+    /// With the scene away the store keeps the hike, and claims nothing for it:
+    /// tiles a failed save left waiting are saved from there, by the next save
+    /// or once the return has looked at the line again.
+    private func standDownShortLine(of hikeID: UUID) {
+        guard isSuspended else {
+            deactivate()
+            return
+        }
+        store.updateCorridor(TileCorridor(route: [], bufferMeters: 0), for: hikeID)
+        activeLine = nil
+        corridorLine = nil
     }
 
     /// Compares the line with the one the installed corridor was built from,
