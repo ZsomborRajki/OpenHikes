@@ -254,17 +254,10 @@ final class CloudSyncCoordinator {
             let account = await read()
             guard let self else { return }
             status.account = account
-            // Mirroring posts no event on a launch with nothing to carry, so a
-            // usable account settles the row by itself.
-            //
-            // `.unknown` is not a missing account: pausing would forget a round
-            // under way or a problem it raised, and the next usable answer
+            // `.unknown` is not a missing account: a round under way, or a
+            // problem it raised, would be forgotten, and the next usable answer
             // would call the store synced over it.
-            if account.isUsable {
-                status.ready()
-            } else if account != .unknown {
-                status.paused()
-            }
+            if !account.isUsable, account != .unknown { status.accountLost() }
             guard check == accountCheck, account == .unknown, let delay = delays.first else { return }
             scheduleAccountRetry(after: delay, thenWaiting: delays.dropFirst())
         }
