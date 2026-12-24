@@ -5,8 +5,9 @@
 //  What ``WikimediaCommonsSource`` does with a ``CommonsPhotoStore``: the file
 //  details it already holds are not asked for again, and a geosearch that
 //  cannot be asked falls back to the files this device found there before.
-//  The thumbnails are downloaded every time either way. Driven through
-//  ``WikimediaCommonsSource/Transport``, as the other Commons suites are.
+//  The thumbnails are downloaded into every new folder either way. Driven
+//  through ``WikimediaCommonsSource/Transport``, as the other Commons suites
+//  are.
 //
 
 import CoreLocation
@@ -192,6 +193,26 @@ struct WikimediaCommonsCacheTests {
 
         #expect(photos.isEmpty)
         #expect(commons.count(Self.imageInfo) == 0)
+    }
+
+    /// The *Community* tab's searches share a folder, and a screen can be
+    /// showing what the last one left there.
+    @Test("a second search into the same folder leaves the pictures that are there")
+    func picturesInTheFolderStand() async throws {
+        let commons = StubCommons()
+        let scratch = CommonsFolder()
+        let source = Self.source(commons, scratch)
+        let folder = scratch.downloads()
+
+        let first = try await source.photos(in: Self.area, avoiding: [], downloadingInto: folder)
+        let kept = try #require(first.first).fileURL
+        let marked = Data("the picture on screen".utf8)
+        try marked.write(to: kept)
+        let second = try await source.photos(in: Self.area, avoiding: [], downloadingInto: folder)
+
+        #expect(second == first)
+        #expect(try Data(contentsOf: kept) == marked)
+        #expect(commons.count(Self.thumbnails) == first.count, "and downloads none of them again")
     }
 
     @Test("without a store, every search asks for the details again")

@@ -15,9 +15,9 @@
 //
 //  The files live under the temporary directory, in one folder a launch, and
 //  only the next launch's sweep deletes them: a photograph's screen can outlive
-//  any number of answers. Each is named by its Commons page and written
-//  atomically (``WikimediaCommonsSource``), so searching the same area again
-//  replaces its files under an open screen and adds none.
+//  any number of answers. Each is named by its Commons page, and one already
+//  there stands (``WikimediaCommonsSource``), so searching the same area again
+//  adds none and changes none under an open screen.
 //
 
 import Foundation

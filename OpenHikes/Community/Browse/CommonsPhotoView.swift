@@ -74,8 +74,10 @@ struct CommonsPhotoView: View {
                 ) { [found, photo, onOpenGallery] in
                     // The tab's answer to page through, unless a newer one has
                     // replaced it. Read on the tap, so that a search landing
-                    // behind the screen does not redraw it.
-                    onOpenGallery(found.photos.contains(photo) ? found.photos : [photo], photo)
+                    // behind the screen does not redraw it. By the file, as
+                    // the gallery names its pages.
+                    let isAmongFound = found.photos.contains { $0.fileURL == photo.fileURL }
+                    onOpenGallery(isAmongFound ? found.photos : [photo], photo)
                 }
                 header
                 actions(at: camera)

@@ -333,12 +333,17 @@ nonisolated private extension WikimediaCommonsSource {
         into directory: URL
     ) async throws -> CommonsPhoto? {
         try Task.checkCancellation()
-        guard let data = try? await once(CommonsPhotoQuery.download(file.thumbnailURL), reading: { $0 }),
-              ImageDataFormat.detect(in: data) != nil
-        else { return nil }
-        try Task.checkCancellation()
         let url = directory.appendingPathComponent("commons-\(spot.pageID).jpeg", isDirectory: false)
-        guard (try? Self.write(data, to: url)) != nil else { return nil }
+        // One an earlier search left here stands. A screen can be showing it
+        // under the credit it came with, and the file on Commons may have been
+        // overwritten since.
+        if !FileManager.default.fileExists(atPath: url.path) {
+            guard let data = try? await once(CommonsPhotoQuery.download(file.thumbnailURL), reading: { $0 }),
+                  ImageDataFormat.detect(in: data) != nil
+            else { return nil }
+            try Task.checkCancellation()
+            guard (try? Self.write(data, to: url)) != nil else { return nil }
+        }
         return CommonsPhoto(
             pin: CommunityPhotoPin(capturedAt: file.capturedAt, coordinate: spot.coordinate),
             fileURL: url,
