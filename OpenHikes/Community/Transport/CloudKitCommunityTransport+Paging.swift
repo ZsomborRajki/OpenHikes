@@ -105,7 +105,8 @@ nonisolated extension CloudKitCommunityTransport {
             case .failure(let error):
                 logger.error(
                     """
-                    Skipped a record during \(reason, privacy: .public): \
+                    Skipped record \(id.recordName, privacy: .private) during \
+                    \(reason, privacy: .public): \
                     \(error.publicLogText, privacy: .public)
                     """
                 )

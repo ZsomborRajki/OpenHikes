@@ -16,7 +16,7 @@ nonisolated protocol LogOnlyError: Error {}
 nonisolated extension Error {
     /// What a public log line says of this error: the case and its values for
     /// a ``LogOnlyError``, the codes of a file's or CloudKit's, and the
-    /// system's sentence for any other.
+    /// system's sentence for any other. A `URLError`'s names a host at most.
     ///
     /// Never `String(describing:)` of any but the first. A `URLError` prints
     /// the address it failed on, and a map square's or a Commons search's says

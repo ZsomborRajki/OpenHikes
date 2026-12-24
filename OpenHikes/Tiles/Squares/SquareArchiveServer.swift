@@ -241,7 +241,7 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
             Self.logger.error(
                 """
                 \(batch.failures.count, privacy: .public) of \(count, privacy: .public) \(list, privacy: .public) \
-                squares failed: \(first.publicLogText, privacy: .public)
+                squares failed: \(first.publicLogText, privacy: .public). \(first, privacy: .private)
                 """
             )
         }
