@@ -20,21 +20,6 @@ import Foundation
 import OpenHikesData
 import SwiftData
 
-/// Everything about a hike that is read off the `@Model` before any suspension,
-/// as one value that can cross to the encoding.
-nonisolated struct SharedHikeDetails: Sendable {
-    var hikeID: UUID
-    var title: String
-    var authorName: String
-    var trackDescription: String?
-    var hikeDate: Date
-    var distanceMeters: Double
-    var route: [RouteCoordinate]
-    /// Every place marked along the route. Put in walking order off the main
-    /// actor, because that projects every place onto every segment.
-    var places: [TrailPlace] = []
-}
-
 nonisolated enum CommunityPublisher {
     /// Longest edge of a published photograph, in pixels: sharper than a
     /// phone's screen, and a fraction of the quota a capture would use.
@@ -92,8 +77,10 @@ nonisolated enum CommunityPublisher {
         )
         if let reason = eligibility.reason { return .refused(.notEligible(reason)) }
 
-        // Before any suspension (see the file's header).
-        let details = SharedHikeDetails(
+        let workingDirectory = CommunityStaging.shareDirectory(of: hike.id)
+        // Before any suspension (see the file's header). The places and the
+        // photographs are ``prepare(_:places:photos:store:)``'s.
+        let details = CommunitySubmissionDraft(
             hikeID: hike.id,
             title: hike.displayTitle,
             authorName: authorName,
@@ -101,24 +88,20 @@ nonisolated enum CommunityPublisher {
             hikeDate: hike.date,
             distanceMeters: distanceMeters,
             route: route,
-            places: hike.places
+            photoPins: [],
+            photoFileURLs: [],
+            stagingDirectory: workingDirectory
         )
+        let places = hike.places
         // Still before the first suspension: it reads the hike's photos
         // synchronously and only then asks the disk.
         let photos = await sendablePhotos(of: hike, excluding: excluded, store: store)
 
-        // One directory an attempt. The sweep is for an attempt that was
-        // killed, where no `defer` runs.
-        let workingDirectory = CommunityStaging.shareDirectory(of: details.hikeID)
+        // The sweep is for an attempt that was killed, where no `defer` runs.
         CommunityStaging.sweep()
         defer { CommunityStaging.discard(workingDirectory) }
 
-        let staged = await prepare(
-            details,
-            photos: photos,
-            in: workingDirectory,
-            store: store
-        )
+        let staged = await prepare(details, places: places, photos: photos, store: store)
 
         return await CommunityUploadQueueing.send(
             .route,
@@ -233,38 +216,32 @@ nonisolated enum CommunityPublisher {
         hike.orderedPhotos.filter { $0.isOwn && !$0.recordsPlaceOnly }
     }
 
-    /// Re-encodes the photographs and assembles the draft.
+    /// Puts the hike's places, in walking order, and its re-encoded photographs
+    /// into `draft`.
+    ///
+    /// The order is worked out here and not where the hike is read, because it
+    /// projects every place onto every segment.
     ///
     /// The ids come back beside the draft, because every field on a draft is
     /// published.
     @concurrent
     private static func prepare(
-        _ details: SharedHikeDetails,
+        _ draft: CommunitySubmissionDraft,
+        places: [TrailPlace],
         photos: [HikePhoto],
-        in directory: URL,
         store: HikePhotoStore
     ) async -> (draft: CommunitySubmissionDraft, photoIDs: [UUID]) {
-        let places = TrailPlaceOrder.ordered(details.places, along: details.route).map { CommunityPlace($0.place) }
+        var draft = draft
+        draft.places = TrailPlaceOrder.ordered(places, along: draft.route).map { CommunityPlace($0.place) }
         // A photograph names its place only when that place is in this share.
         let staged = CommunityStaging.stagePhotos(
             photos,
-            into: directory,
+            into: draft.stagingDirectory,
             store: store,
-            places: Set(places.map(\.id))
+            places: Set(draft.places.map(\.id))
         )
-        let draft = CommunitySubmissionDraft(
-            hikeID: details.hikeID,
-            title: details.title,
-            authorName: details.authorName,
-            trackDescription: details.trackDescription,
-            hikeDate: details.hikeDate,
-            distanceMeters: details.distanceMeters,
-            route: details.route,
-            places: places,
-            photoPins: staged.pins,
-            photoFileURLs: staged.fileURLs,
-            stagingDirectory: directory
-        )
+        draft.photoPins = staged.pins
+        draft.photoFileURLs = staged.fileURLs
         return (draft, staged.photoIDs)
     }
 }

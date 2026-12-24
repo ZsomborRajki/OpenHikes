@@ -125,6 +125,50 @@ struct CommunityStagingTests {
         )
     }
 
+    /// Decoded and compared, because `JSONEncoder` writes an object's keys in
+    /// no fixed order.
+    @Test("the files hold the hike's line, its places as they are met, and a pin for each photograph")
+    func filesHoldTheHike() async throws {
+        let context = try Fixture.modelContext()
+        let sandbox = PhotoStoreSandbox()
+        let hike = Fixture.hike(in: context)
+        let start = try #require(hike.route.first)
+        let end = try #require(hike.route.last)
+        let hut = TrailPlace(coordinate: end.clCoordinate, name: "Hut", symbol: .shelter, note: "Closed on Mondays")
+        let spring = TrailPlace(coordinate: start.clCoordinate, name: "Spring", symbol: .water)
+        // Marked in the other order than they are met.
+        hike.addPlace(hut, in: context)
+        hike.addPlace(spring, in: context)
+        await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
+        hike.photos[1].placeID = hut.id
+        let transport = StubCommunityTransport()
+        let sent = Mutex<(route: Data?, pins: Data?)>((nil, nil))
+        transport.beforeSubmissionReturns = { draft in
+            guard let assets = Self.stage(draft)?.assets else { return }
+            let route = try? Data(contentsOf: assets.route)
+            let pins = assets.photoPins.flatMap { try? Data(contentsOf: $0) }
+            sent.withLock { $0 = (route, pins) }
+        }
+
+        let outcome = await CommunityPublisher.share(
+            hike,
+            authorName: "Anna",
+            transport: transport,
+            store: sandbox.store
+        )
+
+        #expect(outcome == .submitted)
+        let files = sent.withLock { $0 }
+        let document = try JSONDecoder().decode(CommunityRouteDocument.self, from: #require(files.route))
+        #expect(document.route == hike.route)
+        #expect(document.places == [spring, hut].map(CommunityPlace.init))
+        let pins = try JSONDecoder().decode([CommunityPhotoPin].self, from: #require(files.pins))
+        #expect(pins == hike.orderedPhotos.map { photo in
+            CommunityPhotoPin(capturedAt: photo.capturedAt, coordinate: photo.coordinate, placeID: photo.placeID)
+        })
+        #expect(pins.map(\.placeID) == [nil, hut.id])
+    }
+
     @Test("an accepted upload leaves nothing on the device")
     func acceptedUploadIsCleanedUp() async throws {
         let context = try Fixture.modelContext()

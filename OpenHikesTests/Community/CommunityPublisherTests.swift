@@ -31,7 +31,9 @@ struct CommunityPublisherTests {
         let draft = try #require(transport.recording.submissions.first)
         #expect(draft.title == "Pilis Ridge")
         #expect(draft.authorName == "Anna")
-        #expect(draft.route.count == hike.route.count)
+        #expect(draft.route == hike.route)
+        #expect(draft.distanceMeters == hike.distanceMeters)
+        #expect(draft.hikeDate == hike.date)
         #expect(draft.hikeID == hike.id)
     }
 
