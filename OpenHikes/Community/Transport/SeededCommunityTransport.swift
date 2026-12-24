@@ -208,9 +208,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         // the job, and the photographs are counted here, because a queue entry
         // does not know how many it has.
         let route = Self.route(of: pending.prospectiveListing)
-        let photoCount = pending.title == Self.queuedPhotographedTitle
-            ? Self.photographedCount
-            : 0
+        let photoCount = pending.title == Self.queuedPhotographedTitle ? Self.photographedCount : 0
         let photos = await Self.writePhotos(count: photoCount, into: directory)
         return CommunityHikeDetail(
             listing: pending.prospectiveListing,
@@ -240,9 +238,9 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // The one with photographs to upload is still on its way when a test
-        // ends, so that its row can be seen waiting.
-        if pending.title == Self.queuedPhotographedTitle { try await Task.sleep(for: .seconds(3600)) }
+        // Never answered within a test, so that its row can be seen waiting.
+        // By id, because a reviewer can change the title.
+        if pending.id == Self.queuedSubmissions.last?.id { try await Task.sleep(for: .seconds(3600)) }
         return Self.publishedListing(of: pending.submissionID)
     }
 

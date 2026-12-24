@@ -41,7 +41,7 @@ final class CommunityReviewQueue {
     /// The submissions a decision is on its way about, by record name, which
     /// no two submissions of either kind share.
     ///
-    /// Here because the reviewer can leave the review while a publish uploads.
+    /// Here because the reviewer can leave the review while a publish is out.
     /// A decline sent from a second review meanwhile could leave a listing
     /// whose submission is deleted.
     private var deciding: Set<String> = []
