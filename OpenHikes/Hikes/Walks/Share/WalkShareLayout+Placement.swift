@@ -210,9 +210,9 @@ nonisolated extension WalkShareLayout {
     /// cover most of ``WalkShareWidgetPlacement/scaleRange``.
     static let scaleStep: Double = 1.25
 
-    /// How far short of a margin, in points, rounding can leave a box that was
-    /// stepped away from it and back.
-    private static let stepRounding: CGFloat = 0.01
+    /// A step that ends this near a margin, in points, has come to it: rounding
+    /// can leave a box stepped away from a margin and back a hair short of it.
+    private static let stepTolerance: CGFloat = 0.01
 
     /// A box one `step` on, from where it is drawn. Never snapped: a step
     /// smaller than the pull would leave it stuck on a line. A step that comes
@@ -232,7 +232,7 @@ nonisolated extension WalkShareLayout {
             let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
             let held = drawnCenter(of: CGPoint(x: margin, y: margin), boxSize: boxSize, canvas: canvas)
             func moved(from start: CGFloat, toward end: CGFloat, along length: CGFloat) -> CGFloat {
-                abs(end - start) <= distance + stepRounding ? margin : (start + way * distance) / length
+                abs(end - start) <= distance + stepTolerance ? margin : (start + way * distance) / length
             }
             switch step {
             case .left, .right: stored.x = moved(from: drawn.x, toward: held.x, along: canvas.width)
