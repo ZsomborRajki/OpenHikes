@@ -185,8 +185,9 @@ public struct WatchTrailRequest: SharedPayload, Equatable {
         self.init(hikeID: hikeID, heldRevision: held?.hikeID == hikeID ? held?.revision : nil)
     }
 
+    /// Asked on the main actor, and a revision hashes every point.
     public func needs(_ package: WatchTrailPackage) -> Bool {
-        package.revision != heldRevision
+        heldRevision == nil || package.revision != heldRevision
     }
 }
 
