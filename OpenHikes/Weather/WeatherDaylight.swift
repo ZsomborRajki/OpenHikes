@@ -43,8 +43,7 @@ extension WeatherDaylight {
     ///
     /// Near the poles both can come after midnight in summer. WeatherKit files
     /// them under the evening's day: its sunset is the first after the solar
-    /// noon nearest to twelve o'clock. A reading taken after midnight begins
-    /// with the new day, and no longer has that sunset.
+    /// noon nearest to twelve o'clock.
     nonisolated static func current(
         in week: [WeatherDaySummary],
         asOf now: Date,
@@ -60,7 +59,7 @@ extension WeatherDaylight {
     }
 
     /// True of a day with neither a sunset nor a dusk.
-    nonisolated private func isOver(asOf now: Date) -> Bool {
+    nonisolated func isOver(asOf now: Date) -> Bool {
         [sunset, civilDusk].compactMap(\.self).allSatisfy { $0 <= now }
     }
 }
