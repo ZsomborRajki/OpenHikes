@@ -12,7 +12,7 @@
 //    a hike that has nothing to match against.
 //  - Nothing is imported that was not shown and ticked first.
 //  - An import that fails partway keeps the photos it stored.
-//  - Under limited access an empty answer is about the chosen subset, so
+//  - Under limited access every answer is about the chosen subset, so
 //    ``libraryAccess`` is kept for the sheet to say so.
 //
 //  A plan describes the line it was read from, and that line can be edited, or
@@ -66,8 +66,8 @@ final class PhotoDiscoveryController {
 
     private(set) var phase = Phase.idle
     /// What the library last said it would let the app do, or `nil` until a
-    /// search has asked. An empty result under ``PhotoLibraryAccess/limited``
-    /// is about the photos the user shared, and the sheet has to say so.
+    /// search has asked. A result under ``PhotoLibraryAccess/limited`` is about
+    /// the photos the user shared, and the sheet has to say so.
     private(set) var libraryAccess: PhotoLibraryAccess?
     /// Everything the search turned up, oldest first.
     private(set) var matches: [LibraryPhotoMatch] = []
@@ -237,15 +237,18 @@ final class PhotoDiscoveryController {
     /// when it ends, and nothing while a search has no plan yet. A look that
     /// cannot read the hike leaves the sheet as it is, rather than putting the
     /// spinner up for a read that fails again.
-    ///
-    /// What the hiker unticked carries over: this is a review already under
-    /// way.
     private func searchAgainIfObsolete(in hike: Hike) async {
         guard !isImporting, hike.isAttached else { return }
         let current = await work.fingerprint(of: HikePhotoSearchPlan.SourceRead(hike))
         guard !Task.isCancelled, !isImporting, hike.isAttached, current != fingerprint,
               fingerprint != nil || phase == .readFailed
         else { return }
+        await searchKeepingReview(in: hike)
+    }
+
+    /// Looks again under a review already under way: what the hiker unticked
+    /// stays unticked, and a photo they have not seen yet arrives ticked.
+    private func searchKeepingReview(in hike: Hike) async {
         unticked = unticked.union(matches.map(\.id)).subtracting(selection)
         await runSearch(in: hike)
     }
@@ -276,9 +279,7 @@ final class PhotoDiscoveryController {
     }
 
     /// Hands the user the system's own picker for the shared subset, then
-    /// searches again with whatever it left the app able to see. Under
-    /// ``PhotoLibraryAccess/limited`` nothing else here could change an empty
-    /// answer.
+    /// searches again with whatever it left the app able to see.
     ///
     /// The search runs whether or not the picker reports a change: it reports
     /// additions only, and can take access away as well.
@@ -289,7 +290,7 @@ final class PhotoDiscoveryController {
         guard canSelectMorePhotos else { return }
         await reader.presentLimitedLibraryPicker(from: presenter)
         guard !Task.isCancelled, hike.isAttached else { return }
-        await search(in: hike)
+        await searchKeepingReview(in: hike)
     }
 
     func toggle(_ id: String) {

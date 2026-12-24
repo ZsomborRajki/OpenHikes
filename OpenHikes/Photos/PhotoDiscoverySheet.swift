@@ -108,9 +108,12 @@ struct PhotoDiscoverySheet: View {
             }
             .padding()
 
-            footnote
-                .padding(.horizontal)
-                .padding(.bottom)
+            Group {
+                footnote
+                LimitedAccessNotice(hike: hike, controller: controller)
+            }
+            .padding(.horizontal)
+            .padding(.bottom)
         }
         // On the scroll view rather than on a stack around it, whose identifier
         // would replace every cell's own.
@@ -250,13 +253,10 @@ struct PhotoDiscoverySheet: View {
 /// the photos somebody chose to share, so the screen says so and offers to
 /// share more.
 ///
-/// A view of its own, so the access level and the presenter are not inputs of
-/// the whole sheet.
+/// A view of its own, so the access level is not an input of the whole sheet.
 private struct DiscoveryEmptyState: View {
     let hike: Hike
     let controller: PhotoDiscoveryController
-
-    @State private var presenter = LimitedLibraryPresenter()
 
     private static let spacing: CGFloat = 16
 
@@ -277,17 +277,11 @@ private struct DiscoveryEmptyState: View {
             // action, so this identifier does not replace its own.
             .accessibilityIdentifier("photo-discovery-empty")
 
-            if canSelectMore { selectMoreButton }
+            if canSelectMore {
+                SelectMorePhotosButton(hike: hike, controller: controller)
+                    .prominentGlassButtonStyle()
+            }
         }
-        .limitedLibraryAnchor(presenter)
-    }
-
-    private var selectMoreButton: some View {
-        Button("Select More Photos\u{2026}") {
-            Task { await controller.selectMorePhotos(in: hike, from: presenter) }
-        }
-        .prominentGlassButtonStyle()
-        .accessibilityIdentifier("photo-discovery-select-more-button")
     }
 
     private static let fullMessage = String(
