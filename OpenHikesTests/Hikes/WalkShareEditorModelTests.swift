@@ -22,8 +22,14 @@ struct WalkShareEditorModelTests {
     @Test("a box let go is stored as a share of the card, and remembered")
     func placingStoresAShare() {
         let (model, defaults) = WalkShareFixture.model()
+        let target = WalkShareLayout.target(
+            center: CGPoint(x: 0.5, y: 0.5),
+            translation: CGSize(width: -100, height: -200),
+            boxSize: Self.box,
+            canvas: Self.canvas
+        )
 
-        model.place(.route, at: CGPoint(x: 100, y: 200))
+        model.place(.route, at: target)
 
         #expect(model.layout[.route].center == CGPoint(x: 0.25, y: 0.25))
         #expect(WalkShareLayout.remembered(in: defaults) == model.layout)
