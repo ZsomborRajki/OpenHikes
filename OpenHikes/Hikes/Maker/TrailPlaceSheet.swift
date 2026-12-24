@@ -139,12 +139,14 @@ private struct TrailPlaceCardView: View {
             TrailPlaceBadge(systemImage: card.systemImage, tint: card.tint)
         } title: {
             Text(card.title)
+                .accessibilityLabel(card.spokenTitle ?? card.title)
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("trail-place-title")
         } subtitle: {
             if let subtitle = card.subtitle {
                 Text(subtitle)
+                    .accessibilityLabel(card.spokenSubtitle ?? subtitle)
             }
             // Where *Add Stop* would put it, said before it is pressed.
             if let hint = card.placementHint {

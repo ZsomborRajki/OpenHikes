@@ -82,6 +82,15 @@ struct TrailPlaceCardTests {
         #expect(shared(address: "Schönau am Königssee") == "St. Bartholomä\nSchönau am Königssee\n\(coordinates)")
     }
 
+    @Test("A place's distance is drawn short, and said to VoiceOver in words")
+    func aPlacesDistanceIsSaidInWords() {
+        let drawn = TrailPlaceCard.subtitle(kind: "Spring", distance: 5400)
+        let spoken = TrailPlaceCard.subtitle(kind: "Spring", distance: 5400, isSpoken: true)
+
+        #expect(drawn == "Spring · \(HikeFormat.length(5400)) along the route")
+        #expect(spoken == "Spring, \(HikeFormat.spokenLength(5400)) along the route")
+    }
+
     @Test("An OpenStreetMap elevation is shown in the reader's unit")
     func elevationInTheReadersUnit() {
         let fact = TrailPlaceFact(kind: .elevation, value: "1250 m")

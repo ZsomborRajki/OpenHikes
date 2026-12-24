@@ -29,6 +29,10 @@ struct TrailPlaceCard: Equatable {
 
     var title: String
     var subtitle: String?
+    /// The two for VoiceOver, with units in words. `nil` where that is what is
+    /// drawn.
+    var spokenTitle: String?
+    var spokenSubtitle: String?
     var systemImage: String
     var tint: Color
     var latitude: Double
@@ -90,10 +94,10 @@ struct TrailPlaceCard: Equatable {
             guard let row = draft.placeRows.first(where: { $0.id == id }) else { return nil }
             let place = row.place
             title = place.displayName
-            subtitle = Self.subtitle(
-                kind: place.name.isEmpty ? nil : place.symbol?.label,
-                distance: row.anchor?.distanceAlongRouteMeters
-            )
+            let kind = place.name.isEmpty ? nil : place.symbol?.label
+            let along = row.anchor?.distanceAlongRouteMeters
+            subtitle = Self.subtitle(kind: kind, distance: along)
+            spokenSubtitle = Self.subtitle(kind: kind, distance: along, isSpoken: true)
             systemImage = place.systemImageName
             tint = place.tint
             latitude = place.latitude
@@ -107,15 +111,13 @@ struct TrailPlaceCard: Equatable {
             guard let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return nil }
             let waypoint = draft.waypoints[index]
             let role = draft.role(ofWaypointAt: index)
+            let along = draft.distanceAlongLine(toWaypointAt: index)
             title = TrailStopLine.heading(of: waypoint, as: role)
+            spokenTitle = TrailStopLine.spokenHeading(of: waypoint, as: role)
             // What its row says, and the number its row's dot carries, because
             // a card draws no dot.
-            subtitle = TrailStopLine.detail(
-                of: waypoint,
-                as: role,
-                along: draft.distanceAlongLine(toWaypointAt: index),
-                saysStopNumber: true
-            )
+            subtitle = TrailStopLine.detail(of: waypoint, as: role, along: along, saysStopNumber: true)
+            spokenSubtitle = TrailStopLine.spokenDetail(of: waypoint, as: role, along: along)
             systemImage = role.systemImageName
             tint = .accentColor
             latitude = waypoint.latitude
@@ -178,13 +180,13 @@ struct TrailPlaceCard: Equatable {
 
     /// What a place says under its name: its kind, and how far along the route
     /// it is met.
-    nonisolated static func subtitle(kind: String?, distance: Double?) -> String? {
+    nonisolated static func subtitle(kind: String?, distance: Double?, isSpoken: Bool = false) -> String? {
         let along = distance.map { meters in
-            let length = HikeFormat.length(meters)
+            let length = isSpoken ? HikeFormat.spokenLength(meters) : HikeFormat.length(meters)
             return String(localized: "\(length) along the route")
         }
         let parts = [kind, along].compacted()
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: isSpoken ? ", " : " · ")
     }
 }
 

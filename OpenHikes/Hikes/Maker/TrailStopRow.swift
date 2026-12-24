@@ -196,6 +196,7 @@ struct TrailStopRowView: View {
         case .point(let index, _):
             VStack(alignment: .leading, spacing: Self.detailSpacing) {
                 Text(Self.heading(ofWaypointAt: index, in: draft))
+                    .accessibilityLabel(Self.heading(ofWaypointAt: index, in: draft, isSpoken: true))
                 if let detail {
                     Text(detail)
                         .font(.subheadline)
@@ -219,10 +220,17 @@ struct TrailStopRowView: View {
 
     /// Safe for an index that is gone: a row is rebuilt while the list changes
     /// under it.
-    private static func heading(ofWaypointAt index: Int, in draft: TrailDraft) -> String {
+    private static func heading(
+        ofWaypointAt index: Int,
+        in draft: TrailDraft,
+        isSpoken: Bool = false
+    ) -> String {
         let role = draft.role(ofWaypointAt: index)
         guard draft.waypoints.indices.contains(index) else { return role.title }
-        return TrailStopLine.heading(of: draft.waypoints[index], as: role)
+        let waypoint = draft.waypoints[index]
+        return isSpoken
+            ? TrailStopLine.spokenHeading(of: waypoint, as: role)
+            : TrailStopLine.heading(of: waypoint, as: role)
     }
 
     /// Apple Maps' sign for a row that can be dragged. A press and hold
@@ -363,6 +371,7 @@ struct TrailReturnRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Back to Start")
                 Text(HikeFormat.length(draft.distanceMeters))
+                    .accessibilityLabel(HikeFormat.spokenLength(draft.distanceMeters))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

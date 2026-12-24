@@ -53,12 +53,13 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
         waypointID = pin.waypoint.id
         coordinate = pin.waypoint.clCoordinate
         facts = pin
-        title = TrailStopLine.heading(of: pin.waypoint, as: pin.role)
+        title = TrailStopLine.spokenHeading(of: pin.waypoint, as: pin.role)
         subtitle = Self.subtitle(pin)
     }
 
-    /// The row's own heading, and what VoiceOver reaches a waypoint by: a
-    /// polyline cannot be an accessibility element.
+    /// The row's spoken heading, and what VoiceOver reaches a waypoint by: a
+    /// polyline cannot be an accessibility element. Never drawn, because the
+    /// pin has no callout.
     ///
     /// Stored and `dynamic`, because MapKit observes both keys. That is how
     /// ``update(from:)`` reaches a pin without taking it off the map.
@@ -78,7 +79,7 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
             coordinate = moved
         }
         facts = pin
-        let newTitle = TrailStopLine.heading(of: pin.waypoint, as: pin.role)
+        let newTitle = TrailStopLine.spokenHeading(of: pin.waypoint, as: pin.role)
         if title != newTitle { title = newTitle }
         let newSubtitle = Self.subtitle(pin)
         if subtitle != newSubtitle { subtitle = newSubtitle }

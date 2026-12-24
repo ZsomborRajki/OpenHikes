@@ -24,9 +24,26 @@ nonisolated enum TrailStopLine {
     /// The heading: the stop's name, a height for a stop along the way that
     /// nothing has named, and the role's own word otherwise.
     static func heading(of waypoint: TrailWaypoint, as role: TrailStopRole) -> String {
+        heading(of: waypoint, as: role) { HikeFormat.elevation($0) }
+    }
+
+    /// The same heading for VoiceOver.
+    static func spokenHeading(
+        of waypoint: TrailWaypoint,
+        as role: TrailStopRole,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        heading(of: waypoint, as: role) { HikeFormat.spokenElevation($0, locale: locale) }
+    }
+
+    private static func heading(
+        of waypoint: TrailWaypoint,
+        as role: TrailStopRole,
+        height written: (Double) -> String
+    ) -> String {
         if !waypoint.name.isEmpty { return waypoint.name }
         if let height = headingHeight(of: waypoint, as: role) {
-            return String(localized: "Point at \(elevation(height))")
+            return String(localized: "Point at \(written(height))")
         }
         return role.title
     }
@@ -49,19 +66,19 @@ nonisolated enum TrailStopLine {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The same line for VoiceOver, on a pin and on a row: the role whenever
-    /// the heading is not it, and the height with its unit said in full,
-    /// because "m" is otherwise read out as a letter. Empty when there is
-    /// nothing to add.
+    /// The same line for VoiceOver: the role whenever the heading is not it,
+    /// and the figures with their units in words, because "m" and "km" are
+    /// otherwise read out as letters. Empty when there is nothing to add.
     static func spokenDetail(
         of waypoint: TrailWaypoint,
         as role: TrailStopRole,
-        along meters: Double
+        along meters: Double,
+        locale: Locale = .autoupdatingCurrent
     ) -> String {
         [
             hiddenRole(of: waypoint, as: role, includingStops: true),
-            detailHeight(of: waypoint, as: role).map { HikeFormat.spokenElevation($0) },
-            meters > 0 ? HikeFormat.length(meters) : nil,
+            detailHeight(of: waypoint, as: role).map { HikeFormat.spokenElevation($0, locale: locale) },
+            meters > 0 ? HikeFormat.spokenLength(meters, locale: locale) : nil,
         ]
         .compactMap(\.self)
         .joined(separator: ", ")

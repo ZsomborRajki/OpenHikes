@@ -19,7 +19,7 @@ extension TrailMakerUITests {
     func testACardSaysWhereItsStopWillGoAndPutsItThere() {
         let (app, map) = launchTrailMaker()
         drawTrailPoints(Array(Self.trailSpots.prefix(2)), on: map, in: app)
-        let length = element("trail-draft-length", in: app).label
+        let length = spokenTrailLength(in: app)
 
         dropPin(at: Self.trailSpots[2], on: map)
 
