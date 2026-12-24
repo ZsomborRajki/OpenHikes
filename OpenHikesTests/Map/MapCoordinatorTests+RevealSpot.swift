@@ -17,16 +17,17 @@ import Testing
 
 extension MapCoordinatorTests {
     @Test("revealing a spot already in view moves nothing")
-    func revealInViewMovesNothing() {
+    func revealInViewMovesNothing() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         settle(sheetMetrics, at: map.bounds.height * 0.45)
         let before = map.centerCoordinate
-        let spot = map.convert(coordinator.focusPoint(in: map), toCoordinateFrom: map)
+        let controller = MapController()
+        controller.reveal(map.convert(coordinator.focusPoint(in: map), toCoordinateFrom: map))
 
-        coordinator.carryOut(.reveal(spot), on: map)
+        try coordinator.carryOut(#require(controller.command).move, on: map)
 
         #expect(map.centerCoordinate.latitude.isApproximatelyEqual(to: before.latitude, absoluteTolerance: 1e-9))
         #expect(map.centerCoordinate.longitude.isApproximatelyEqual(to: before.longitude, absoluteTolerance: 1e-9))
@@ -34,7 +35,7 @@ extension MapCoordinatorTests {
     }
 
     @Test("revealing a spot under the sheet slides it into view at the same zoom")
-    func revealUnderSheetSlides() {
+    func revealUnderSheetSlides() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
@@ -49,8 +50,10 @@ extension MapCoordinatorTests {
         )
         let width = map.visibleMapRect.size.width
         let covered = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.height * 0.8), toCoordinateFrom: map)
+        let controller = MapController()
+        controller.reveal(covered)
 
-        coordinator.carryOut(.reveal(covered), on: map)
+        try coordinator.carryOut(#require(controller.command).move, on: map)
 
         let area = coordinator.focusArea(in: map)
         #expect(area.contains(map.convert(covered, toPointTo: map)), "out from under the sheet")
