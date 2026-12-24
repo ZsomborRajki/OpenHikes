@@ -56,8 +56,16 @@ nonisolated enum RouteCheckWording {
 
     /// What tells the answer apart from the others: what it follows, and
     /// how long the stretch is under it.
-    static func subtitle(for choice: RouteCheck.Choice, in check: RouteCheck, meters: Double) -> String {
-        let distance = HikeFormat.length(meters)
+    ///
+    /// - Parameter isSpoken: whether the length has its unit in words, for
+    ///   VoiceOver.
+    static func subtitle(
+        for choice: RouteCheck.Choice,
+        in check: RouteCheck,
+        meters: Double,
+        isSpoken: Bool = false
+    ) -> String {
+        let distance = isSpoken ? HikeFormat.spokenLength(meters) : HikeFormat.length(meters)
         switch choice {
         case .matched:
             return String(localized: "Snapped to the trail · \(distance)")
@@ -68,7 +76,7 @@ nonisolated enum RouteCheckWording {
         case .alternative(let id):
             let names = check.alternatives.first { $0.id == id }?.trailNames ?? []
             let trail = names.isEmpty ? String(localized: "Unnamed trail") : names.joined(separator: ", ")
-            return "\(trail) · \(distance)"
+            return [trail, distance].joined(separator: isSpoken ? ", " : " · ")
         }
     }
 
@@ -82,16 +90,30 @@ nonisolated enum RouteCheckWording {
         return String(Character(scalar))
     }
 
-    /// What the hike's own screen says there is to look at, a line each.
-    static func noticeLines(for edit: RouteEdit) -> [String] {
-        var lines: [String] = []
+    /// A line of what the hike's own screen says there is to look at.
+    struct NoticeLine: Hashable {
+        let text: String
+        /// ``text`` as VoiceOver is given it, with its unit in words.
+        let spokenText: String
+    }
+
+    static func noticeLines(for edit: RouteEdit) -> [NoticeLine] {
+        var lines: [NoticeLine] = []
         let count = edit.uncheckedCount
         if count > 0 {
-            lines.append(String(localized: "\(count) sections to check"))
+            let sections = String(localized: "\(count) sections to check")
+            lines.append(NoticeLine(text: sections, spokenText: sections))
         }
         if let ends = edit.uncheckedNotOnFoot {
-            lines.append(String(localized: "\(HikeFormat.length(ends.totalMeters)) not on foot"))
+            lines.append(NoticeLine(
+                text: notOnFoot(HikeFormat.length(ends.totalMeters)),
+                spokenText: notOnFoot(HikeFormat.spokenLength(ends.totalMeters))
+            ))
         }
         return lines
+    }
+
+    private static func notOnFoot(_ length: String) -> String {
+        String(localized: "\(length) not on foot")
     }
 }

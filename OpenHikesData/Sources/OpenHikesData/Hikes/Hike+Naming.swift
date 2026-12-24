@@ -40,8 +40,13 @@ public extension Hike {
 
     /// "5.2 km · Jun 12, 2026" — length and record/import date.
     var subtitle: String {
-        let length = HikeFormat.length(distanceMeters)
-        let day = date.formatted(date: .abbreviated, time: .omitted)
-        return "\(length) · \(day)"
+        "\(HikeFormat.length(distanceMeters)) · \(day)"
     }
+
+    /// ``subtitle`` as VoiceOver is given it, with the unit in words.
+    var spokenSubtitle: String {
+        "\(HikeFormat.spokenLength(distanceMeters)), \(day)"
+    }
+
+    private var day: String { date.formatted(date: .abbreviated, time: .omitted) }
 }

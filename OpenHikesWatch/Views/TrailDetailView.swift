@@ -9,6 +9,7 @@
 //  a fix redraws it and nothing else.
 //
 
+import Foundation
 import OpenHikesShared
 import SwiftUI
 
@@ -42,7 +43,11 @@ private struct FollowFigures: View {
                     .accessibilityValue("\(WidgetFormat.wholePercent(position.fractionComplete)) percent")
                 Grid(horizontalSpacing: 8, verticalSpacing: 4) {
                     GridRow {
-                        WatchFigure(title: "Left", value: WidgetFormat.length(meters: position.remainingMeters))
+                        WatchFigure(
+                            title: "Left",
+                            value: WidgetFormat.length(meters: position.remainingMeters),
+                            spokenValue: WidgetFormat.length(meters: position.remainingMeters, width: .wide)
+                        )
                         // A key of its own, apart from the "Done" on a close
                         // button: Spanish has «Completado» here and «OK» there.
                         WatchFigure(
@@ -51,8 +56,16 @@ private struct FollowFigures: View {
                         )
                     }
                     GridRow {
-                        WatchFigure(title: "Trail", value: elevationText(position))
-                        WatchFigure(title: "Off", value: offTrailText(position))
+                        WatchFigure(
+                            title: "Trail",
+                            value: elevationText(position),
+                            spokenValue: elevationText(position, width: .wide)
+                        )
+                        WatchFigure(
+                            title: "Off",
+                            value: offTrailText(position),
+                            spokenValue: offTrailText(position, width: .wide)
+                        )
                     }
                 }
             } else {
@@ -63,6 +76,7 @@ private struct FollowFigures: View {
             Text("\(WidgetFormat.length(meters: trail.totalDistanceMeters)) in all")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .accessibilityLabel("\(WidgetFormat.length(meters: trail.totalDistanceMeters, width: .wide)) in all")
             climb
         }
     }
@@ -82,21 +96,29 @@ private struct FollowFigures: View {
                 .foregroundStyle(.secondary)
                 // Two arrows and two numbers read aloud do not tell themselves
                 // apart.
-                .accessibilityLabel("\(up) of climb, \(down) of descent")
+                .accessibilityLabel(
+                    """
+                    \(WidgetFormat.elevation(meters: gain, width: .wide)) of climb, \
+                    \(WidgetFormat.elevation(meters: loss, width: .wide)) of descent
+                    """
+                )
         }
     }
 
-    private func elevationText(_ position: WatchRouteTracker.Position) -> String {
+    private typealias Width = Measurement<UnitLength>.FormatStyle.UnitWidth
+
+    /// `width` is `.wide` for VoiceOver, here and below.
+    private func elevationText(_ position: WatchRouteTracker.Position, width: Width = .abbreviated) -> String {
         guard let elevation = position.trailElevationMeters else { return "—" }
-        return WidgetFormat.elevation(meters: elevation)
+        return WidgetFormat.elevation(meters: elevation, width: width)
     }
 
     /// Said off the trail too: see
     /// ``WatchRouteTracker/Position/offRouteMeters``.
-    private func offTrailText(_ position: WatchRouteTracker.Position) -> String {
+    private func offTrailText(_ position: WatchRouteTracker.Position, width: Width = .abbreviated) -> String {
         position.isOnTrail
             ? String(localized: "On", comment: "The Off figure for a hiker who is on the trail")
-            : WidgetFormat.length(meters: position.offRouteMeters)
+            : WidgetFormat.length(meters: position.offRouteMeters, width: width)
     }
 }
 

@@ -132,14 +132,16 @@ struct TrailWidgetMetricTests {
     // MARK: VoiceOver
 
     /// The glyphs are hidden from VoiceOver, so the chips only exist for it
-    /// through this phrase — an unlabelled "620 m" would be unreadable.
+    /// through this phrase — an unlabelled "620 m" would be unreadable. The
+    /// unit is said in words, because VoiceOver reads "km" as letters.
     @Test("every drawn chip is named in the spoken text")
     func spokenTextNamesEveryChip() {
         let snapshot = Self.snapshot(liveElevation: 740)
         let spoken = TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 4, locale: Self.locale))
         for metric in snapshot.metrics(limit: 4, locale: Self.locale) {
             #expect(spoken.contains(metric.spokenLabel), "\(metric.kind)")
-            #expect(spoken.contains(metric.value), "\(metric.kind)")
+            #expect(spoken.contains(metric.spokenValue), "\(metric.kind)")
+            #expect(!spoken.contains(metric.value), "\(metric.kind)")
         }
     }
 

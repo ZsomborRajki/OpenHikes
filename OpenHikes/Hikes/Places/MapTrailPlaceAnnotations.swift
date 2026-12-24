@@ -38,13 +38,22 @@ final class TrailPlaceAnnotation: NSObject, MKAnnotation {
     /// is left out when it is already the title, so an unnamed spring does not
     /// read "Water · Water".
     @objc var subtitle: String? {
-        let kind = place.name.isEmpty ? nil : place.symbol?.label
         let distance = anchor.map { measured in
             HikeFormat.length(measured.distanceAlongRouteMeters)
         }
         let parts = [kind, distance].compacted()
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: " · ")
+    }
+
+    private var kind: String? { place.name.isEmpty ? nil : place.symbol?.label }
+
+    /// The title and the subtitle for VoiceOver, with the distance in words.
+    func spokenLabel(locale: Locale = .autoupdatingCurrent) -> String {
+        let distance = anchor.map { measured in
+            HikeFormat.spokenLength(measured.distanceAlongRouteMeters, locale: locale)
+        }
+        return [title, kind, distance].compacted().joined(separator: ", ")
     }
 
     init(row: TrailPlaceRow, belongsToDraft: Bool, isCandidate: Bool = false) {
@@ -115,6 +124,7 @@ extension MapView.Coordinator {
         } else {
             annotation.isCandidate ? "hike-place-candidate" : "hike-place"
         }
+        view.accessibilityLabel = annotation.spokenLabel()
         #endif
         view.zPriority = annotation.isCandidate ? .min : TrailPlaceAnnotation.heldPinZPriority
         view.canShowCallout = false

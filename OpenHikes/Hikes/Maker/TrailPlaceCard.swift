@@ -213,8 +213,7 @@ extension TrailPlaceFact {
     var displayValue: String {
         switch kind {
         case .elevation:
-            guard let meters = Double(value.replacingOccurrences(of: " m", with: "")) else { return value }
-            return HikeFormat.elevation(meters)
+            return elevationMeters.map { HikeFormat.elevation($0) } ?? value
         case .drinkingWater, .fee:
             switch value.lowercased() {
             case "yes": return String(localized: "Yes")
@@ -224,6 +223,15 @@ extension TrailPlaceFact {
         default:
             return value
         }
+    }
+
+    /// ``displayValue`` as VoiceOver is given it, or `nil` where that is the same.
+    var spokenValue: String? { elevationMeters.map { HikeFormat.spokenElevation($0) } }
+
+    /// An elevation as a number, or `nil` for one that was tagged as anything else.
+    private var elevationMeters: Double? {
+        guard kind == .elevation else { return nil }
+        return Double(value.replacingOccurrences(of: " m", with: ""))
     }
 }
 

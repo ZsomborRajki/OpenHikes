@@ -114,10 +114,25 @@ extension MapCoordinatorTests {
         #expect(annotation.subtitle?.isEmpty == false, "a saved place says how far along it sits")
         let view = try #require(coordinator.mapView(map, viewFor: annotation))
         #expect(view.detailCalloutAccessoryView == nil)
+        #expect(view.accessibilityLabel == annotation.spokenLabel())
 
         #expect(coordinator.selectHikePlaceAnnotation(view, on: map))
         #expect(opened == [row.id])
         #endif
+    }
+
+    /// MapKit would read the drawn subtitle, "km" and "mi" as letters.
+    @Test("a place's pin says how far along it sits in words, in the region's unit", arguments: [
+        ("de_DE", "Spring, Water, 4,2 Kilometer"),
+        ("en_US", "Spring, Water, 2.6 miles"),
+    ])
+    func placePinSpeaksItsDistanceInWords(identifier: String, expected: String) {
+        let row = TrailPlaceRow(
+            place: Self.spring,
+            anchor: TrailPlaceAnchor(distanceAlongRouteMeters: 4200, offRouteMeters: 4)
+        )
+        let annotation = TrailPlaceAnnotation(row: row, belongsToDraft: false)
+        #expect(annotation.spokenLabel(locale: Locale(identifier: identifier)) == expected)
     }
 
     /// *Places Around Trail*'s pale pins: the kind's balloon at half strength,

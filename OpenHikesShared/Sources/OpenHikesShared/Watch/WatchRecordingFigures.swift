@@ -21,6 +21,15 @@ public struct WatchRecordingFigures: Equatable, Sendable {
     public struct Figure: Equatable, Sendable {
         public let caption: Caption
         public let value: String
+        /// ``value`` as VoiceOver is given it, with its unit in words.
+        public let spokenValue: String
+
+        /// - Parameter spokenValue: left out for a figure with no unit to say.
+        init(caption: Caption, value: String, spokenValue: String? = nil) {
+            self.caption = caption
+            self.value = value
+            self.spokenValue = spokenValue ?? value
+        }
     }
 
     /// Which caption a figure takes. The words are in
@@ -45,28 +54,39 @@ public struct WatchRecordingFigures: Equatable, Sendable {
     ) {
         distance = Figure(
             caption: .distance,
-            value: WidgetFormat.length(meters: distanceMeters, locale: locale)
+            value: WidgetFormat.length(meters: distanceMeters, locale: locale),
+            spokenValue: WidgetFormat.length(meters: distanceMeters, locale: locale, width: .wide)
         )
         climb = Figure(
             caption: .climb,
-            value: Self.climbText(elevationGainMeters, locale: locale)
+            value: Self.climbText(elevationGainMeters, locale: locale),
+            spokenValue: Self.climbText(elevationGainMeters, locale: locale, width: .wide)
         )
         averageSpeed = Figure(
             caption: .averageSpeed,
-            value: Self.speedText(averageSpeedMetersPerSecond, locale: locale)
+            value: Self.speedText(averageSpeedMetersPerSecond, locale: locale),
+            spokenValue: Self.speedText(averageSpeedMetersPerSecond, locale: locale, width: .wide)
         )
     }
 
     /// A dash until ``WatchWalkAccumulator/reportedElevationGainMeters`` has an
     /// answer. A measured level walk reads 0 m.
-    private static func climbText(_ meters: Double?, locale: Locale) -> String {
+    private static func climbText(
+        _ meters: Double?,
+        locale: Locale,
+        width: Measurement<UnitLength>.FormatStyle.UnitWidth = .abbreviated
+    ) -> String {
         guard let meters else { return WidgetFormat.missing }
-        return WidgetFormat.elevation(meters: meters, locale: locale)
+        return WidgetFormat.elevation(meters: meters, locale: locale, width: width)
     }
 
-    private static func speedText(_ metersPerSecond: Double?, locale: Locale) -> String {
+    private static func speedText(
+        _ metersPerSecond: Double?,
+        locale: Locale,
+        width: Measurement<UnitSpeed>.FormatStyle.UnitWidth = .abbreviated
+    ) -> String {
         guard let metersPerSecond else { return WidgetFormat.missing }
-        return WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale)
+        return WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale, width: width)
     }
 
     /// How long a sample is still the hiker's heart rate. A workout session

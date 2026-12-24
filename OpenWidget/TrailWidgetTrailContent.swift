@@ -115,11 +115,11 @@ struct TrailWidgetContent: View {
     /// files, the scrim is drawn anyway and keeps the text legible.
     private var hasMap: Bool { !(basemaps?.images.isEmpty ?? true) }
 
-    /// ``SharedTrailSnapshot/progressStatusText`` and not `statusText`, for the
-    /// reason ``TrailWidgetSpeech`` gives.
+    /// ``SharedTrailSnapshot/spokenProgressStatusText(locale:)`` and not the whole
+    /// status, for the reason ``TrailWidgetSpeech`` gives.
     private var accessibilityValue: WidgetSpokenValue {
         TrailWidgetSpeech.spoken(
-            status: snapshot.progressStatusText,
+            status: snapshot.spokenProgressStatusText(),
             metrics: TrailWidgetMetric.accessibilityText(for: metrics),
             weather: weather,
             footer: footer

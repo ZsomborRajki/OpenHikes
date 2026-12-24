@@ -121,7 +121,7 @@ private struct WalkCompletionLine: View {
 
     private func spoken(_ left: Double?) -> Text {
         if let left {
-            Text("\(percent) percent complete, \(HikeFormat.length(left)) remaining")
+            Text("\(percent) percent complete, \(HikeFormat.spokenLength(left)) remaining")
         } else {
             Text("\(percent) percent complete")
         }

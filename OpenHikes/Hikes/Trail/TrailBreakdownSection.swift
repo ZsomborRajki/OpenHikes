@@ -168,6 +168,7 @@ struct TrailBreakdownLegendRow<Category: TrailCategoryPresentation>: View {
                 Text(HikeFormat.length(share.meters))
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(HikeFormat.spokenLength(share.meters))
             }
         }
         .accessibilityElement(children: .combine)

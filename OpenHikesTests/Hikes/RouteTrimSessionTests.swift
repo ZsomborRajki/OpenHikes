@@ -146,7 +146,7 @@ struct RouteTrimSessionTests {
         paused[5].boundary = .paused
         let session = await Self.loaded(paused)
         // Nine of the ten legs were walked.
-        let walked = HikeFormat.length(Array(Self.route[0...9]).lengthMeters)
+        let walked = HikeFormat.spokenLength(Array(Self.route[0...9]).lengthMeters)
 
         #expect(session.accessibilityLabel(of: .start) == "Start of route")
         #expect(session.accessibilityLabel(of: .end) == "End of route")
@@ -156,7 +156,7 @@ struct RouteTrimSessionTests {
 
         #expect(session.accessibilityLabel(of: .start) == "Start of stretch")
         #expect(session.accessibilityLabel(of: .end) == "End of stretch")
-        #expect(session.accessibilityValue(of: .start) == HikeFormat.length(session.totalMeters / 3))
+        #expect(session.accessibilityValue(of: .start) == HikeFormat.spokenLength(session.totalMeters / 3))
     }
 
     // MARK: A drive on an end

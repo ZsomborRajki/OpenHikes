@@ -146,19 +146,20 @@ struct TrailProgressView: View {
 
     /// A clause at a time: the older compiler of the CodeQL build gives up on
     /// one `+` chain.
-    private static func spokenValue(
+    static func spokenValue(
         percent: Int,
         covered: Double?,
         timeLeft: TimeInterval?,
-        remaining: Double
+        remaining: Double,
+        locale: Locale = .autoupdatingCurrent
     ) -> String {
-        let remainingClause = String(localized: "\(HikeFormat.length(remaining)) remaining")
+        let remainingClause = String(localized: "\(HikeFormat.spokenLength(remaining, locale: locale)) remaining")
         guard let covered else { return String(localized: "\(percent) percent, \(remainingClause)") }
         // "remaining" stays last: the walk suite reads the distance off the
         // last field.
         var clauses = [
             String(localized: "\(percent) percent hiked"),
-            String(localized: "\(HikeFormat.length(covered)) covered"),
+            String(localized: "\(HikeFormat.spokenLength(covered, locale: locale)) covered"),
         ]
         if let timeLeft {
             clauses.append(String(localized: "about \(HikeFormat.spokenTravelTime(timeLeft)) to go"))

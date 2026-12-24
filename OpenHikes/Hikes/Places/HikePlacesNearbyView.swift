@@ -82,7 +82,7 @@ struct HikePlacesNearbyView: View {
         if !entries.isEmpty {
             VStack(spacing: 0) {
                 ForEach(entries) { nearby in
-                    rows.row(nearby.entry, distance: nearby.meters.map { HikeFormat.length($0) })
+                    rows.row(nearby.entry, distanceMeters: nearby.meters)
                     if nearby.id != entries.last?.id { Divider() }
                 }
             }

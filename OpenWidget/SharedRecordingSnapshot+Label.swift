@@ -12,6 +12,11 @@ nonisolated extension SharedRecordingSnapshot {
         "\(WidgetFormat.length(meters: distanceMeters)) · \(pointCountText)"
     }
 
+    /// ``statusText`` as VoiceOver is given it, with the unit in words.
+    func spokenStatusText(locale: Locale = .current) -> String {
+        "\(WidgetFormat.length(meters: distanceMeters, locale: locale, width: .wide)), \(pointCountText)"
+    }
+
     /// The half of ``statusText`` the Home Screen widget's chips do not
     /// already say.
     ///

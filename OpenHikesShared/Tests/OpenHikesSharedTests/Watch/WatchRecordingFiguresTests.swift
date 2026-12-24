@@ -79,12 +79,31 @@ struct WatchRecordingFiguresTests {
         let figures = Self.figures(in: Self.imperial)
         #expect(figures.distance == .init(
             caption: .distance,
-            value: WidgetFormat.length(meters: 5000, locale: Self.imperial)
+            value: WidgetFormat.length(meters: 5000, locale: Self.imperial),
+            spokenValue: WidgetFormat.length(meters: 5000, locale: Self.imperial, width: .wide)
         ))
         #expect(figures.climb == .init(
             caption: .climb,
-            value: WidgetFormat.elevation(meters: 342, locale: Self.imperial)
+            value: WidgetFormat.elevation(meters: 342, locale: Self.imperial),
+            spokenValue: WidgetFormat.elevation(meters: 342, locale: Self.imperial, width: .wide)
         ))
+    }
+
+    /// VoiceOver reads "km", "ft" and "mph" as letters.
+    @Test("each figure is spoken with its unit in words", arguments: [
+        (metric, ["5 Kilometer", "342 Meter", "5,0 Kilometer pro Stunde"]),
+        (imperial, ["3.1 miles", "1,122 feet", "3.1 miles per hour"]),
+    ])
+    func figuresAreSpokenInWords(locale: Locale, expected: [String]) {
+        let figures = Self.figures(in: locale)
+        #expect([figures.distance, figures.climb, figures.averageSpeed].map(\.spokenValue) == expected)
+    }
+
+    @Test("a figure with nothing to say is the same dash drawn and spoken")
+    func missingFiguresAreSpokenAsDrawn() {
+        let figures = Self.figures(in: Self.metric, climb: nil, speed: nil)
+        #expect(figures.climb.spokenValue == figures.climb.value)
+        #expect(figures.averageSpeed.spokenValue == figures.averageSpeed.value)
     }
 
     /// Before the second fix there is no average, and before HealthKit's

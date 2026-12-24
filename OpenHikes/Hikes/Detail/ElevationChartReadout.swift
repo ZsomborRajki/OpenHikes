@@ -51,14 +51,10 @@ struct ElevationChartReadout: View {
     @ViewBuilder private var extremes: some View {
         if showsExtremes, let range = profile.elevationRange {
             ElevationReadoutExtremes(
-                lowest: Self.elevation(range.lowerBound),
-                highest: Self.elevation(range.upperBound)
+                lowestMeters: range.lowerBound,
+                highestMeters: range.upperBound
             )
         }
-    }
-
-    static func elevation(_ meters: Double) -> String {
-        HikeFormat.elevation(meters)
     }
 }
 
@@ -92,7 +88,7 @@ private struct ElevationReadoutPosition: View {
 
     var body: some View {
         if let sample = profile.sample(atDistance: tracker.trackerDistance) {
-            let elevation = Text(ElevationChartReadout.elevation(sample.elevation))
+            let elevation = Text(HikeFormat.elevation(sample.elevation))
                 .font(.headline.monospacedDigit())
                 .foregroundStyle(.primary)
             let distance = Text(HikeFormat.length(sample.distanceMeters))
@@ -108,13 +104,13 @@ private struct ElevationReadoutPosition: View {
 /// The lowest and the highest the trail reaches, each behind a glyph, and
 /// spoken by name.
 private struct ElevationReadoutExtremes: View {
-    let lowest: String
-    let highest: String
+    let lowestMeters: Double
+    let highestMeters: Double
 
     var body: some View {
         HStack(spacing: 12) {
-            figure(lowest, systemImage: "arrow.down.to.line", label: "Min Elevation")
-            figure(highest, systemImage: "arrow.up.to.line", label: "Max Elevation")
+            figure(lowestMeters, systemImage: "arrow.down.to.line", label: "Min Elevation")
+            figure(highestMeters, systemImage: "arrow.up.to.line", label: "Max Elevation")
         }
         .font(.caption.monospacedDigit())
         .foregroundStyle(.secondary)
@@ -125,10 +121,10 @@ private struct ElevationReadoutExtremes: View {
     /// fourteen points tall, too small a region to land on, so the text is
     /// silent and an element the size of a tap target lies over it. An overlay
     /// takes no room in the layout.
-    private func figure(_ value: String, systemImage: String, label: LocalizedStringKey) -> some View {
+    private func figure(_ meters: Double, systemImage: String, label: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
             Image(systemName: systemImage)
-            Text(value)
+            Text(HikeFormat.elevation(meters))
         }
         .accessibilityHidden(true)
         .overlay {
@@ -136,7 +132,7 @@ private struct ElevationReadoutExtremes: View {
                 .minimumTapTarget()
                 .accessibilityElement()
                 .accessibilityLabel(label)
-                .accessibilityValue(value)
+                .accessibilityValue(HikeFormat.spokenElevation(meters))
         }
     }
 }

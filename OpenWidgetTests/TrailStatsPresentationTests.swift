@@ -80,6 +80,14 @@ struct TrailStatsPresentationTests {
         WidgetFormat.elevation(meters: meters, locale: locale)
     }
 
+    private static func spokenLength(_ meters: Double) -> String {
+        WidgetFormat.length(meters: meters, locale: locale, width: .wide)
+    }
+
+    private static func spokenHeight(_ meters: Double) -> String {
+        WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
+    }
+
     private static func clockTime(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
     }
@@ -188,7 +196,7 @@ struct TrailStatsPresentationTests {
         #expect(presentation.lines.isEmpty)
         #expect(presentation.grid.isEmpty)
         #expect(presentation.profile == nil)
-        #expect(presentation.spokenValue(showing: .grid, weather: nil).words == "\(Self.length(10_000)) long")
+        #expect(presentation.spokenValue(showing: .grid, weather: nil).words == "\(Self.spokenLength(10_000)) long")
     }
 
     // MARK: A recording
@@ -233,7 +241,7 @@ struct TrailStatsPresentationTests {
     func recordingSpeechSaysEachFigureOnce() {
         let presentation = TrailStatsPresentation(recording: Self.recording(), locale: Self.locale)
         #expect(presentation.gridRepeatsDetail)
-        let hiked = "Hiked \(Self.length(2420))"
+        let hiked = "Hiked \(Self.spokenLength(2420))"
         for detail in [TrailStatsPresentation.Detail.grid, .lines] {
             let spoken = presentation.spokenValue(showing: detail, weather: nil).words
             #expect(spoken.components(separatedBy: hiked).count == 2, "\(detail)")
@@ -309,8 +317,26 @@ struct TrailStatsPresentationTests {
         #expect(lines.hasSuffix(weather.spoken()))
 
         let grid = presentation.spokenValue(showing: .grid, weather: nil).words
-        #expect(grid.contains("Climb left \(Self.height(410))"))
-        #expect(grid.contains("Highest point \(Self.height(1014))"))
+        #expect(grid.contains("Climb left \(Self.spokenHeight(410))"))
+        #expect(grid.contains("Highest point \(Self.spokenHeight(1014))"))
         #expect(!grid.contains("still to climb"))
+    }
+
+    /// VoiceOver reads "km", "ft" and "km/h" as letters. What is drawn keeps
+    /// them.
+    @Test("lengths, heights and speeds are spoken with their units in words", arguments: [
+        ("de_DE", ["7,5 Kilometer left", "10 Kilometer long", "742 Meter now", "5,0 Kilometer pro Stunde"]),
+        ("en_US", ["4.7 miles left", "6.2 miles long", "2,434 feet now", "3.1 miles per hour"]),
+    ])
+    func figuresAreSpokenInWords(identifier: String, expected: [String]) {
+        let region = Locale(identifier: identifier)
+        let trail = TrailStatsPresentation(trail: Self.trail(fix: true), now: Self.written, locale: region)
+        let recording = TrailStatsPresentation(recording: Self.recording(), locale: region)
+        let spoken = [trail, recording]
+            .map { $0.spokenValue(showing: .lines, weather: nil).words }
+            .joined(separator: ", ")
+        for figure in expected {
+            #expect(spoken.contains(figure), "\(figure) in \(spoken)")
+        }
     }
 }

@@ -6,7 +6,8 @@
 //  captioned "… Avg Speed", which a voice would have to guess at, and are
 //  spoken in full, as every surface speaks its average (*Settled decisions*
 //  in the repository instructions). Every other figure is spoken by its
-//  caption.
+//  caption. A figure with a unit is spoken with the unit in words, because
+//  VoiceOver reads "km" as letters.
 //
 
 import Foundation
@@ -46,6 +47,47 @@ struct HikeDetailSpokenLabelTests {
 
         #expect(overall.spokenLabel == "Overall Average Speed")
         #expect(moving.spokenLabel == "Moving Average Speed")
+    }
+
+    @Test("a length, a height and a speed are spoken with their units in words")
+    func unitsAreSpokenInWords() async throws {
+        let stats = try await stats()
+        func stat(_ label: String) throws -> Stat {
+            try #require(stats.first { $0.label == label }, "\(label)")
+        }
+
+        #expect(try stat("Distance").spokenValue == HikeFormat.spokenLength(Self.distanceMeters))
+        #expect(try stat("Max Elevation").spokenValue == HikeFormat.spokenElevation(1800))
+        #expect(try stat("Min Elevation").spokenValue == HikeFormat.spokenElevation(800))
+        for label in ["Overall Avg Speed", "Moving Avg Speed"] {
+            #expect(try stat(label).spokenValue?.hasSuffix("per hour") == true, "\(label)")
+        }
+    }
+
+    @Test("a hike's progress is spoken with its distances in words, in the region's unit", arguments: [
+        ("de_DE", "6,2 Kilometer covered", "3,8 Kilometer remaining"),
+        ("en_US", "3.9 miles covered", "2.4 miles remaining"),
+    ])
+    func progressIsSpokenInWords(identifier: String, covered: String, remaining: String) {
+        let locale = Locale(identifier: identifier)
+        let walking = TrailProgressView.spokenValue(
+            percent: 62,
+            covered: 6200,
+            timeLeft: nil,
+            remaining: 3800,
+            locale: locale
+        )
+        let following = TrailProgressView.spokenValue(
+            percent: 62,
+            covered: nil,
+            timeLeft: nil,
+            remaining: 3800,
+            locale: locale
+        )
+
+        #expect(walking.contains(covered))
+        #expect(walking.hasSuffix(remaining))
+        #expect(following.hasSuffix(remaining))
     }
 
     /// Read off every figure the screen draws rather than the two above, so

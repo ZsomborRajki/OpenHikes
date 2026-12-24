@@ -23,7 +23,7 @@ nonisolated extension TrailWidgetMetric {
         }
     }
 
-    var accessibilityPhrase: String { "\(spokenLabel) \(value)" }
+    var accessibilityPhrase: String { "\(spokenLabel) \(spokenValue)" }
     /// The same chips as one phrase, for a widget's single accessibility
     /// element — the glyphs themselves say nothing to VoiceOver.
     static func accessibilityText(for metrics: [TrailWidgetMetric]) -> String {

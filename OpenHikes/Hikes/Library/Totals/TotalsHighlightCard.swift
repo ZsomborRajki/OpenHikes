@@ -27,13 +27,13 @@ struct TotalsHighlightCard: View {
                     .accessibilityIdentifier("library-totals-highlight")
             }
             TotalsHighlightBar(
-                figure: TotalsFormat.distance(highlight.thisYearMeters),
+                figure: .distance(highlight.thisYearMeters),
                 label: yearName,
                 share: highlight.thisYearShare,
                 series: .thisYear
             )
             TotalsHighlightBar(
-                figure: TotalsFormat.distance(highlight.lastYearMeters),
+                figure: .distance(highlight.lastYearMeters),
                 label: previousYearName,
                 share: highlight.lastYearShare,
                 series: .lastYear
@@ -60,7 +60,7 @@ private struct TotalsHighlightBar: View {
     /// A year with nothing in it by this day still has a bar to be seen.
     private static let minimumWidth: CGFloat = 6
 
-    let figure: String
+    let figure: TotalsReading
     let label: String
     /// From 0 to 1 of the card's width.
     let share: Double
@@ -71,7 +71,7 @@ private struct TotalsHighlightBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Self.figureSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: TotalsMetrics.rowSpacing) {
-                TotalsFigure(figure: figure)
+                TotalsFigure(figure: figure.drawn)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text(verbatim: label)
                     .font(.caption.weight(.semibold))
@@ -90,7 +90,7 @@ private struct TotalsHighlightBar: View {
         // length is the figure again.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))
-        .accessibilityValue(figure)
+        .accessibilityValue(figure.spoken)
         .accessibilityIdentifier(
             series == .thisYear ? "library-totals-highlight-this-year" : "library-totals-highlight-last-year"
         )

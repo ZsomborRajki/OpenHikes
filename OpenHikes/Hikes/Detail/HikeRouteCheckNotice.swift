@@ -32,9 +32,10 @@ struct HikeRouteCheckNotice: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                         ForEach(RouteCheckWording.noticeLines(for: edit), id: \.self) { line in
-                            Text(line)
+                            Text(line.text)
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
+                                .accessibilityLabel(line.spokenText)
                         }
                     }
                     .multilineTextAlignment(.leading)

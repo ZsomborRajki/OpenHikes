@@ -137,12 +137,18 @@ private struct TrailRow: View {
             Text(subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .accessibilityLabel(spokenSubtitle)
         }
         .accessibilityElement(children: .combine)
     }
 
+    private var day: String { hike.date.formatted(date: .abbreviated, time: .omitted) }
+
     private var subtitle: String {
-        let day = hike.date.formatted(date: .abbreviated, time: .omitted)
-        return "\(day) · \(WidgetFormat.length(meters: hike.distanceMeters))"
+        "\(day) · \(WidgetFormat.length(meters: hike.distanceMeters))"
+    }
+
+    private var spokenSubtitle: String {
+        "\(day), \(WidgetFormat.length(meters: hike.distanceMeters, width: .wide))"
     }
 }

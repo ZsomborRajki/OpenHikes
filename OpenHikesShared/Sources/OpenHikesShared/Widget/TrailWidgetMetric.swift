@@ -105,15 +105,18 @@ public enum WidgetFormat {
     /// `usage: .general` with no conversion before it. Converting by the locale's
     /// measurement system disagrees with the region's road units in the eighteen
     /// locales ``prefersImperialRoadUnits(in:)`` is about.
+    ///
+    /// `width` is `.wide` for a sentence read aloud.
     public static func speed(
         metersPerSecond: Double,
-        locale: Locale = .current
+        locale: Locale = .current,
+        width: Measurement<UnitSpeed>.FormatStyle.UnitWidth = .abbreviated
     ) -> String {
         guard metersPerSecond.isFinite else { return missing }
         return Measurement(value: metersPerSecond, unit: UnitSpeed.metersPerSecond)
             .formatted(
                 .measurement(
-                    width: .abbreviated,
+                    width: width,
                     usage: .general,
                     numberFormatStyle: .number.precision(.fractionLength(1))
                 )
@@ -250,10 +253,32 @@ public struct TrailWidgetMetric: Sendable, Equatable, Identifiable {
 
     public let kind: Kind
     public let value: String
+    /// ``value`` as VoiceOver is given it, with its unit in words.
+    public let spokenValue: String
 
-    public init(kind: Kind, value: String) {
+    /// - Parameter spokenValue: left out for a figure with no unit to say.
+    public init(kind: Kind, value: String, spokenValue: String? = nil) {
         self.kind = kind
         self.value = value
+        self.spokenValue = spokenValue ?? value
+    }
+
+    /// A distance, drawn short and spoken in words.
+    public init(kind: Kind, lengthMeters meters: Double, locale: Locale) {
+        self.init(
+            kind: kind,
+            value: WidgetFormat.length(meters: meters, locale: locale),
+            spokenValue: WidgetFormat.length(meters: meters, locale: locale, width: .wide)
+        )
+    }
+
+    /// A height, drawn short and spoken in words.
+    init(kind: Kind, heightMeters meters: Double, locale: Locale) {
+        self.init(
+            kind: kind,
+            value: WidgetFormat.elevation(meters: meters, locale: locale),
+            spokenValue: WidgetFormat.elevation(meters: meters, locale: locale, width: .wide)
+        )
     }
 
     public var id: String { kind.rawValue }
@@ -285,20 +310,14 @@ extension TrailWidgetMetric {
     /// Absent for a route with no elevations, and for a flat one.
     public static func ascent(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
-        return Self(
-            kind: .ascent,
-            value: WidgetFormat.elevation(meters: meters, locale: locale)
-        )
+        return Self(kind: .ascent, heightMeters: meters, locale: locale)
     }
 
     /// The whole route, end to end. Absent for a zero length, which is a trail
     /// that failed to import.
     static func length(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
-        return Self(
-            kind: .length,
-            value: WidgetFormat.length(meters: meters, locale: locale)
-        )
+        return Self(kind: .length, lengthMeters: meters, locale: locale)
     }
 
     /// How far a recording has come. Formatted as ``length(meters:locale:)`` is,
@@ -306,19 +325,13 @@ extension TrailWidgetMetric {
     /// Absent before the walk has moved.
     public static func distance(meters: Double?, locale: Locale) -> Self? {
         guard let meters, meters > 0 else { return nil }
-        return Self(
-            kind: .distance,
-            value: WidgetFormat.length(meters: meters, locale: locale)
-        )
+        return Self(kind: .distance, lengthMeters: meters, locale: locale)
     }
 
     /// Sea level is a real height, so this is absent only with no live fix.
     public static func currentElevation(meters: Double?, locale: Locale) -> Self? {
         guard let meters else { return nil }
-        return Self(
-            kind: .currentElevation,
-            value: WidgetFormat.elevation(meters: meters, locale: locale)
-        )
+        return Self(kind: .currentElevation, heightMeters: meters, locale: locale)
     }
 
     /// Absent where ``SharedTrailSnapshot/Walk/secondsLeft`` is, and once the
@@ -333,10 +346,8 @@ extension TrailWidgetMetric {
         guard let metersPerSecond, metersPerSecond > 0 else { return nil }
         return Self(
             kind: .averageSpeed,
-            value: WidgetFormat.speed(
-                metersPerSecond: metersPerSecond,
-                locale: locale
-            )
+            value: WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale),
+            spokenValue: WidgetFormat.speed(metersPerSecond: metersPerSecond, locale: locale, width: .wide)
         )
     }
 

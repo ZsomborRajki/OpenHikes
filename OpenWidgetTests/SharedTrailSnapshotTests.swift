@@ -117,6 +117,22 @@ struct SharedTrailSnapshotTests {
         #expect(idle.statusText == WidgetFormat.length(meters: 10_000))
     }
 
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("the status is spoken with its distance in words, in the region's unit", arguments: [
+        ("de_DE", "3,8 Kilometer left", "10 Kilometer"),
+        ("en_US", "2.4 miles left", "6.2 miles"),
+    ])
+    func statusIsSpokenInWords(identifier: String, left: String, length: String) {
+        let locale = Locale(identifier: identifier)
+        let walked = Self.snapshot(total: 10_000, along: 6200)
+        let idle = Self.snapshot(total: 10_000)
+
+        #expect(walked.spokenStatusText(locale: locale).hasSuffix(left))
+        #expect(walked.spokenProgressStatusText(locale: locale) == walked.spokenStatusText(locale: locale))
+        #expect(idle.spokenProgressStatusText(locale: locale) == nil)
+        #expect(idle.spokenStatusText(locale: locale) == length)
+    }
+
     // MARK: Walks
 
     private static func walk(

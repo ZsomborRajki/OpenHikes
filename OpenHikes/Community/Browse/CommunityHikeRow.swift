@@ -25,7 +25,8 @@ struct CommunityHikeRow: View {
         TrailListRow(
             title: listing.title,
             badge: isImported ? TrailListBadge(title: String(localized: "Saved"), tint: listing.tint) : nil,
-            subtitle: subtitle,
+            subtitle: Self.subtitle(of: listing),
+            spokenSubtitle: Self.subtitle(of: listing, isSpoken: true),
             identifier: "community-hike-row"
         ) {
             CommunityRowMark(listing: listing, browser: browser)
@@ -34,12 +35,24 @@ struct CommunityHikeRow: View {
 
     /// "5.2 km · by Anna · 3 photos", or "5.2 km · Loop · Red waymark 411",
     /// with the parts that have nothing to say left out.
-    private var subtitle: String {
+    ///
+    /// - Parameters:
+    ///   - isSpoken: For VoiceOver, with the length's unit in words.
+    ///   - locale: A test seam: the length is regional.
+    static func subtitle(
+        of listing: CommunityListing,
+        isSpoken: Bool = false,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
         // A curated route whose line was refused has no distance, and *0 m*
         // would be false. See ``CommunityListing/drawnDistanceMeters``.
         var parts: [String] = []
         if let meters = listing.drawnDistanceMeters {
-            parts.append(HikeFormat.length(meters))
+            parts.append(
+                isSpoken
+                    ? HikeFormat.spokenLength(meters, locale: locale)
+                    : HikeFormat.length(meters, locale: locale)
+            )
         }
         if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))
@@ -53,7 +66,7 @@ struct CommunityHikeRow: View {
                 String(localized: "\(listing.photoCount) photos")
             )
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: isSpoken ? ", " : " · ")
     }
 }
 

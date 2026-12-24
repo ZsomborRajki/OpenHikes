@@ -182,6 +182,29 @@ struct HikeActivityPresentationTests {
         #expect(walking.accessibilityValue.hasPrefix("50 percent hiked,"))
     }
 
+    /// VoiceOver reads "km", "ft" and "mph" as letters.
+    @Test("the panel's figures are spoken with their units in words", arguments: [
+        ("de_DE", ["4,2 Kilometer hiked", "320 Meter", "4,2 Kilometer pro Stunde"], "3,8 Kilometer remaining"),
+        ("en_US", ["2.6 miles hiked", "1,050 feet", "2.6 miles per hour"], "2.4 miles remaining"),
+    ])
+    func figuresAreSpokenInWords(identifier: String, recorded: [String], remaining: String) {
+        let region = Locale(identifier: identifier)
+        let recording = Self.recordingAttributes.presentation(
+            for: Self.runningRecording,
+            isStale: false,
+            locale: region
+        )
+        for figure in recorded {
+            #expect(recording.accessibilityValue.contains(figure))
+        }
+        let following = Self.followingAttributes.presentation(
+            for: HikeActivityAttributes.ContentState(distanceMeters: 6200, offRouteMeters: 8),
+            isStale: false,
+            locale: region
+        )
+        #expect(following.accessibilityValue.contains(remaining))
+    }
+
     /// Claiming 0% for a hiker who has merely lost the trail would be a
     /// confident wrong answer; the trail's own length is the honest one.
     @Test("losing the trail falls back to its length rather than claiming zero")

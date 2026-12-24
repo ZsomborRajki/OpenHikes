@@ -14,6 +14,8 @@ struct HikePlaceCard: Equatable {
     var place: TrailPlace
     var title: String
     var subtitle: String?
+    /// ``subtitle`` as VoiceOver is given it, with the distance in words.
+    var spokenSubtitle: String?
     /// How far along the trail it sits, when that can be said.
     var distanceAlongRouteMeters: Double?
     var facts: [TrailPlaceFact]
@@ -47,10 +49,10 @@ struct HikePlaceCard: Equatable {
         distanceAlongRouteMeters = row.anchor?.distanceAlongRouteMeters
         // The kind is left out when it is already the title, so an unnamed
         // spring does not read "Water · Water".
-        subtitle = TrailPlaceCard.subtitle(
-            kind: row.place.name.isEmpty ? nil : row.place.symbol?.label,
-            distance: row.anchor?.distanceAlongRouteMeters
-        )
+        let kind = row.place.name.isEmpty ? nil : row.place.symbol?.label
+        let along = row.anchor?.distanceAlongRouteMeters
+        subtitle = TrailPlaceCard.subtitle(kind: kind, distance: along)
+        spokenSubtitle = TrailPlaceCard.subtitle(kind: kind, distance: along, isSpoken: true)
         facts = row.place.osm?.facts ?? []
         openStreetMapURL = row.place.osm?.url
         wikidataItem = row.place.osm?.wikidata

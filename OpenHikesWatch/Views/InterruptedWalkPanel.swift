@@ -10,6 +10,7 @@
 //  press is answered: each takes the other's line away.
 //
 
+import Foundation
 import OpenHikesShared
 import SwiftUI
 
@@ -36,6 +37,7 @@ struct InterruptedWalkPanel: View {
             }
             Text(WidgetFormat.length(meters: recovered.accumulator.distanceMeters))
                 .font(.title3.monospacedDigit())
+                .accessibilityLabel(WidgetFormat.length(meters: recovered.accumulator.distanceMeters, width: .wide))
             Text("Recording stopped at \(recovered.lastRecordedAt, style: .time). Everything before then is kept.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)

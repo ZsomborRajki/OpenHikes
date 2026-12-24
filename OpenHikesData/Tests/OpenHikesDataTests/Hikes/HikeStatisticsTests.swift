@@ -248,4 +248,13 @@ struct HikeStatisticsTests {
         #expect(halves.last == recorded.formatted(date: .abbreviated, time: .omitted))
         #expect(halves.last != Date.now.formatted(date: .abbreviated, time: .omitted))
     }
+
+    @Test("the spoken subtitle is the same length in words, and the same date")
+    func spokenSubtitle() {
+        let recorded = Date(timeIntervalSince1970: 1_000_000_000)
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 1200, date: recorded)
+        let day = recorded.formatted(date: .abbreviated, time: .omitted)
+
+        #expect(hike.spokenSubtitle == "\(HikeFormat.spokenLength(1200)), \(day)")
+    }
 }

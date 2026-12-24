@@ -101,6 +101,7 @@ struct RouteCheckRow: View {
 
     private func choiceButton(_ choice: RouteCheck.Choice) -> some View {
         let isChosen = check.choice == choice
+        let meters = session.choiceMeters[check.id]?[choice] ?? 0
         return Button {
             Task { await session.choose(choice, forCheck: check.id) }
         } label: {
@@ -112,13 +113,12 @@ struct RouteCheckRow: View {
                     Text(RouteCheckWording.title(for: choice, in: check))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                    Text(RouteCheckWording.subtitle(
-                        for: choice,
-                        in: check,
-                        meters: session.choiceMeters[check.id]?[choice] ?? 0
-                    ))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    Text(RouteCheckWording.subtitle(for: choice, in: check, meters: meters))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(
+                            RouteCheckWording.subtitle(for: choice, in: check, meters: meters, isSpoken: true)
+                        )
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

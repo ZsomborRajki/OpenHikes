@@ -53,6 +53,14 @@ enum TrailPlaceReach: Hashable, Identifiable {
             HikeFormat.length(meters)
         }
     }
+
+    /// ``label`` as VoiceOver is given it.
+    var spokenLabel: String {
+        switch self {
+        case .onTrail: label
+        case .nearby, .around: HikeFormat.spokenLength(meters)
+        }
+    }
 }
 
 nonisolated struct TrailPlaceAroundEntry: Identifiable, Equatable {

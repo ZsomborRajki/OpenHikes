@@ -21,6 +21,14 @@ nonisolated enum TotalsFormat {
         return HikeFormat.length(meters, locale: locale)
     }
 
+    /// The same distance in words, for VoiceOver.
+    static func spokenDistance(_ meters: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        guard meters != 0 else {
+            return axisDistance(0, in: chartUnit(in: locale), locale: locale, width: .wide)
+        }
+        return HikeFormat.spokenLength(meters, locale: locale)
+    }
+
     static func height(_ meters: Double) -> String {
         HikeFormat.elevation(meters)
     }
@@ -37,10 +45,11 @@ nonisolated enum TotalsFormat {
     static func axisDistance(
         _ value: Double,
         in unit: UnitLength,
-        locale: Locale = .autoupdatingCurrent
+        locale: Locale = .autoupdatingCurrent,
+        width: Measurement<UnitLength>.FormatStyle.UnitWidth = .abbreviated
     ) -> String {
         Measurement(value: value, unit: unit)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number).locale(locale))
+            .formatted(.measurement(width: width, usage: .asProvided, numberFormatStyle: .number).locale(locale))
     }
 
     static func chartValue(_ meters: Double, in unit: UnitLength) -> Double {
@@ -48,20 +57,27 @@ nonisolated enum TotalsFormat {
     }
 }
 
-/// A figure as it is drawn and as it is read aloud, which differ only for a
-/// duration: "225h 45m" is shorthand VoiceOver misreads.
+/// A figure as it is drawn and as it is read aloud. "225h 45m" and "12 km" are
+/// shorthand VoiceOver misreads. A count is the same in both.
 nonisolated struct TotalsReading: Equatable, Sendable {
     let drawn: String
     let spoken: String
 
     static func distance(_ meters: Double) -> Self {
-        let text = TotalsFormat.distance(meters)
-        return Self(drawn: text, spoken: text)
+        Self(drawn: TotalsFormat.distance(meters), spoken: TotalsFormat.spokenDistance(meters))
     }
 
     static func height(_ meters: Double) -> Self {
-        let text = TotalsFormat.height(meters)
-        return Self(drawn: text, spoken: text)
+        Self(drawn: TotalsFormat.height(meters), spoken: HikeFormat.spokenElevation(meters))
+    }
+
+    /// "1,200 m up".
+    static func climb(_ meters: Double) -> Self {
+        let climbed = Self.height(meters)
+        return Self(
+            drawn: String(localized: "\(climbed.drawn) up"),
+            spoken: String(localized: "\(climbed.spoken) up")
+        )
     }
 
     static func duration(_ seconds: TimeInterval) -> Self {

@@ -77,6 +77,7 @@ struct RecordingClockAndDistance: View {
             }
             if !recorder.isJournalUnreadable {
                 Text(HikeFormat.length(recorder.stats.distanceMeters))
+                    .accessibilityLabel(HikeFormat.spokenLength(recorder.stats.distanceMeters))
             }
         }
     }

@@ -76,13 +76,13 @@ struct TotalsRecordsCard: View {
     var body: some View {
         TotalsRows {
             record("Longest", id: "longest", systemImage: TotalsGlyph.longest, totals.longest) { outing in
-                TotalsFormat.distance(outing.distanceMeters)
+                .distance(outing.distanceMeters)
             }
             record("Highest", id: "highest", systemImage: TotalsGlyph.highest, totals.highest) { outing in
-                TotalsFormat.height(outing.highestMeters ?? 0)
+                .height(outing.highestMeters ?? 0)
             }
             record("Steepest", id: "steepest", systemImage: TotalsGlyph.steepest, totals.steepest) { outing in
-                String(localized: "\(TotalsFormat.height(outing.climbMeters ?? 0)) up")
+                .climb(outing.climbMeters ?? 0)
             }
         }
     }
@@ -94,7 +94,7 @@ struct TotalsRecordsCard: View {
         id: String,
         systemImage: String,
         _ record: LibraryRecord?,
-        figure: (LibraryOuting) -> String
+        figure: (LibraryOuting) -> TotalsReading
     ) -> some View {
         if let record {
             Button { onOpenHike(record.outing.hikeID) } label: {
@@ -118,7 +118,7 @@ private struct TotalsRecordRow: View {
     let label: LocalizedStringKey
     let systemImage: String
     let hikeTitle: String
-    let figure: String
+    let figure: TotalsReading
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -140,7 +140,7 @@ private struct TotalsRecordRow: View {
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                TotalsFigure(figure: figure, scale: .row)
+                TotalsFigure(figure: figure.drawn, scale: .row)
             }
             Image(systemName: "chevron.forward")
                 .font(.footnote.weight(.semibold))
@@ -157,7 +157,7 @@ private struct TotalsRecordRow: View {
     }
 
     /// A `String`, so it is spoken as it is and not looked up as a key.
-    private var spokenValue: String { "\(hikeTitle) · \(figure)" }
+    private var spokenValue: String { "\(hikeTitle), \(figure.spoken)" }
 
     private var layout: AnyLayout {
         dynamicTypeSize.isAccessibilitySize

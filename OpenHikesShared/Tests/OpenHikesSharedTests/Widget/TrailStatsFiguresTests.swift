@@ -83,6 +83,16 @@ struct TrailStatsFiguresTests {
         ])
     }
 
+    /// VoiceOver reads "m" and "ft" as letters.
+    @Test("the two heights are spoken in words, in the region's unit", arguments: [
+        ("de_DE", ["1.014 Meter", "600 Meter"]),
+        ("en_US", ["3,327 feet", "1,969 feet"]),
+    ])
+    func heightsAreSpokenInWords(identifier: String, expected: [String]) {
+        let grid = Self.snapshot().statsGrid(locale: Locale(identifier: identifier))
+        #expect(grid.map(\.spokenValue) == expected)
+    }
+
     @Test("a trail with no heights offers no figures, and no dashes")
     func idleTrailWithoutHeightsOffersNothing() {
         #expect(Self.snapshot(heights: false).statsGrid(locale: Self.locale).isEmpty)
@@ -100,6 +110,16 @@ struct TrailStatsFiguresTests {
         #expect(
             grid.first { $0.kind == .distance }?.value == WidgetFormat.length(meters: 4000, locale: Self.locale)
         )
+    }
+
+    @Test("a walk's lengths and heights are spoken in words")
+    func walkIsSpokenInWords() {
+        let grid = Self.snapshot(liveElevation: 742, walk: Self.walk()).statsGrid(locale: Self.locale)
+        let spoken = Dictionary(uniqueKeysWithValues: grid.map { ($0.kind, $0.spokenValue) })
+        #expect(spoken[.ascentLeft] == "410 Meter")
+        #expect(spoken[.currentElevation] == "742 Meter")
+        #expect(spoken[.distance] == "4 Kilometer")
+        #expect(spoken[.length] == "10 Kilometer")
     }
 
     /// A position with no walk has no climb ahead, no clock and no coverage,
@@ -193,6 +213,10 @@ struct TrailStatsFiguresTests {
         )
         #expect(
             recording.statsGrid(locale: Self.locale).map(\.kind) == [.distance, .averageSpeed, .ascent, .points]
+        )
+        #expect(
+            recording.statsGrid(locale: Self.locale).map(\.spokenValue)
+                == ["2,4 Kilometer", "5,0 Kilometer pro Stunde", "180 Meter", "312"]
         )
 
         let fresh = SharedRecordingSnapshot(

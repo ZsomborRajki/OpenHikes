@@ -21,15 +21,19 @@ nonisolated struct Stat: Identifiable, Sendable {
     /// Where VoiceOver should not read ``label``: "Average Speed" for "Avg
     /// Speed".
     let spokenLabel: String?
+    /// Where VoiceOver should not read ``value``: "5.2 kilometers" for "5.2 km".
+    let spokenValue: String?
 
     init(
         _ label: LocalizedStringResource,
         _ value: String,
-        spokenAs spokenLabel: LocalizedStringResource? = nil
+        spokenAs spokenLabel: LocalizedStringResource? = nil,
+        spokenValue: String? = nil
     ) {
         self.label = String(localized: label)
         self.value = value
         self.spokenLabel = spokenLabel.map { String(localized: $0) }
+        self.spokenValue = spokenValue
     }
 }
 
@@ -99,6 +103,8 @@ struct StatFigure: View {
     let value: String
     /// See ``Stat/spokenLabel``.
     var spokenLabel: StatCaption?
+    /// See ``Stat/spokenValue``.
+    var spokenValue: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -122,22 +128,33 @@ struct StatFigure: View {
         // VoiceOver would spell out the uppercased text.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel((spokenLabel ?? label).text)
-        .accessibilityValue(value)
+        .accessibilityValue(spokenValue ?? value)
     }
 }
 
-/// Compared by what it draws, written out because the environment reader is
+/// Compared by what it draws and says, written out because the environment reader is
 /// not a value. Without it every pass of the hike detail runs every figure
 /// again.
 extension StatFigure: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.label == rhs.label && lhs.value == rhs.value && lhs.spokenLabel == rhs.spokenLabel
+            && lhs.spokenValue == rhs.spokenValue
     }
 }
 
 extension StatFigure {
-    init(label: LocalizedStringKey, value: String, spokenLabel: LocalizedStringKey? = nil) {
-        self.init(label: .key(label), value: value, spokenLabel: spokenLabel.map(StatCaption.key))
+    init(
+        label: LocalizedStringKey,
+        value: String,
+        spokenLabel: LocalizedStringKey? = nil,
+        spokenValue: String? = nil
+    ) {
+        self.init(
+            label: .key(label),
+            value: value,
+            spokenLabel: spokenLabel.map(StatCaption.key),
+            spokenValue: spokenValue
+        )
     }
 
     /// Whole, so that what it is spoken by comes with it.
@@ -145,7 +162,8 @@ extension StatFigure {
         self.init(
             label: .verbatim(stat.label),
             value: stat.value,
-            spokenLabel: stat.spokenLabel.map(StatCaption.verbatim)
+            spokenLabel: stat.spokenLabel.map(StatCaption.verbatim),
+            spokenValue: stat.spokenValue
         )
     }
 }
@@ -210,7 +228,7 @@ struct StatRow: View {
     let value: String
     /// See ``Stat/spokenLabel``.
     var spokenLabel: StatCaption?
-    /// Where VoiceOver would misread the drawn value, as "20m" for a duration.
+    /// See ``Stat/spokenValue``.
     var spokenValue: String?
 
     var body: some View {
@@ -268,15 +286,16 @@ extension StatRow {
     }
 
     /// For words another type has already resolved.
-    init(verbatim label: String, value: String) {
-        self.init(label: .verbatim(label), value: value)
+    init(verbatim label: String, value: String, spokenValue: String? = nil) {
+        self.init(label: .verbatim(label), value: value, spokenValue: spokenValue)
     }
 
     init(_ stat: Stat) {
         self.init(
             label: .verbatim(stat.label),
             value: stat.value,
-            spokenLabel: stat.spokenLabel.map(StatCaption.verbatim)
+            spokenLabel: stat.spokenLabel.map(StatCaption.verbatim),
+            spokenValue: stat.spokenValue
         )
     }
 }

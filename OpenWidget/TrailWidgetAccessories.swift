@@ -49,6 +49,15 @@ enum TrailWidgetAccessorySubject: Equatable {
         }
     }
 
+    /// ``status`` as VoiceOver is given it, with the units in words.
+    var spokenStatus: String {
+        switch self {
+        case .empty, .unloaded: status
+        case let .recording(recording): recording.spokenStatusText()
+        case let .trail(trail): trail.spokenStatusText()
+        }
+    }
+
     var status: String {
         switch self {
         case .empty: String(localized: "Select a trail")
@@ -76,7 +85,7 @@ struct AccessoryCircularContent: View {
         dial
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(subject.title)
-            .accessibilityValue(subject.status)
+            .accessibilityValue(subject.spokenStatus)
     }
 
     @ViewBuilder private var dial: some View {
@@ -150,7 +159,7 @@ struct AccessoryRectangularContent: View {
         .padding(.horizontal, Metrics.horizontalPadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(subject.title)
-        .accessibilityValue(subject.status)
+        .accessibilityValue(subject.spokenStatus)
     }
 }
 

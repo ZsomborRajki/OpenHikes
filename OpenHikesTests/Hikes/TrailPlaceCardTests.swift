@@ -98,11 +98,14 @@ struct TrailPlaceCardTests {
 
         #expect(fact.displayValue == expected)
         #expect(TrailPlaceFact(kind: .elevation, value: "1250").displayValue == expected)
+        #expect(fact.spokenValue == HikeFormat.spokenElevation(1250))
     }
 
     @Test("An elevation that is not a number is shown as written")
     func unreadableElevation() {
-        #expect(TrailPlaceFact(kind: .elevation, value: "about 1200").displayValue == "about 1200")
+        let fact = TrailPlaceFact(kind: .elevation, value: "about 1200")
+        #expect(fact.displayValue == "about 1200")
+        #expect(fact.spokenValue == nil)
     }
 
     @Test("OpenStreetMap's yes and no are words, whatever their case", arguments: [

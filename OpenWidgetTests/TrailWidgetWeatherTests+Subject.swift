@@ -43,7 +43,7 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
     private static func spoken(_ entry: TrailWidgetEntry) throws -> String {
         let snapshot = try #require(entry.snapshot)
         return TrailWidgetSpeech.spoken(
-            status: snapshot.progressStatusText,
+            status: snapshot.spokenProgressStatusText(),
             metrics: TrailWidgetMetric.accessibilityText(for: snapshot.metrics(limit: 2)),
             weather: entry.weather
         ).words

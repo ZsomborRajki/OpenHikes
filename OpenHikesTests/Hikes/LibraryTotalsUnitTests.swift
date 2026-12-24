@@ -67,6 +67,17 @@ struct LibraryTotalsUnitTests {
         #expect(TotalsFormat.distance(0, locale: locale) == TotalsFormat.axisDistance(0, in: unit, locale: locale))
     }
 
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("a distance is spoken with its unit in words, nothing walked included", arguments: [
+        ("de_DE", "5 Kilometer", "0 Kilometer"),
+        ("en_US", "3.1 miles", "0 miles"),
+    ])
+    func spokenDistances(identifier: String, walked: String, nothing: String) {
+        let locale = Locale(identifier: identifier)
+        #expect(TotalsFormat.spokenDistance(Self.probeMeters, locale: locale) == walked)
+        #expect(TotalsFormat.spokenDistance(0, locale: locale) == nothing)
+    }
+
     @Test("a line of the chart's axis is written with its unit")
     func axisLines() {
         #expect(TotalsFormat.axisDistance(150, in: .kilometers, locale: Locale(identifier: "de_DE")) == "150 km")
@@ -80,9 +91,9 @@ struct LibraryTotalsUnitTests {
         #expect(TotalsFormat.chartValue(1609.344, in: .miles).isApproximatelyEqual(to: 1, absoluteTolerance: 1e-9))
     }
 
-    /// "225h 45m" is what a tile has room for and what VoiceOver misreads,
-    /// so a duration is the one figure spoken otherwise than it is drawn.
-    @Test("only a duration is read aloud otherwise than it is drawn")
+    /// "225h 45m" and "12 km" are what a tile has room for and what VoiceOver
+    /// misreads.
+    @Test("a figure with a unit is read aloud in words, and a count as it is drawn")
     func readings() {
         let duration = TotalsReading.duration(812_700)
         #expect(duration.drawn == HikeFormat.duration(812_700))
@@ -91,10 +102,15 @@ struct LibraryTotalsUnitTests {
 
         let distance = TotalsReading.distance(5000)
         #expect(distance.drawn == TotalsFormat.distance(5000))
-        #expect(distance.spoken == distance.drawn)
+        #expect(distance.spoken == TotalsFormat.spokenDistance(5000))
+        #expect(distance.drawn != distance.spoken)
         let height = TotalsReading.height(1250)
         #expect(height.drawn == TotalsFormat.height(1250))
-        #expect(height.spoken == height.drawn)
+        #expect(height.spoken == HikeFormat.spokenElevation(1250))
+        #expect(height.drawn != height.spoken)
+        let climb = TotalsReading.climb(1250)
+        #expect(climb.drawn == "\(height.drawn) up")
+        #expect(climb.spoken == "\(height.spoken) up")
         let count = TotalsReading.count(42)
         #expect(count.drawn == 42.formatted())
         #expect(count.spoken == count.drawn)

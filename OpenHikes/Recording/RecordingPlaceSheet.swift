@@ -133,11 +133,13 @@ struct RecordingPlaceSheet: View {
     }
 
     private func mappedRow(_ entry: TrailPlaceAroundEntry, from coordinate: CLLocationCoordinate2D) -> some View {
-        HStack(spacing: 12) {
+        let meters = RouteGeometry.distanceMeters(from: coordinate, to: entry.row.place.clCoordinate)
+        return HStack(spacing: 12) {
             TrailPlaceRowView(row: entry.row)
-            Text(Self.distance(from: coordinate, to: entry.row.place))
+            Text(HikeFormat.length(meters))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .accessibilityLabel(HikeFormat.spokenLength(meters))
             if entry.isAdded { PlaceOnHikeMark() }
         }
     }
@@ -218,11 +220,6 @@ struct RecordingPlaceSheet: View {
             return
         }
         exit = .opened(place.id)
-    }
-
-    private static func distance(from coordinate: CLLocationCoordinate2D, to place: TrailPlace) -> String {
-        let meters = RouteGeometry.distanceMeters(from: coordinate, to: place.clCoordinate)
-        return HikeFormat.length(meters)
     }
 }
 

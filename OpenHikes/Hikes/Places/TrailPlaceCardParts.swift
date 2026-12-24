@@ -204,7 +204,7 @@ struct TrailPlaceFactRow: View {
         if let destination = fact.link {
             TrailPlaceLinkRow(label: fact.kind.label, title: fact.value, destination: destination)
         } else {
-            StatRow(verbatim: fact.kind.label, value: fact.displayValue)
+            StatRow(verbatim: fact.kind.label, value: fact.displayValue, spokenValue: fact.spokenValue)
         }
     }
 }

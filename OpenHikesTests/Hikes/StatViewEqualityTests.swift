@@ -6,8 +6,8 @@
 //  detail that changes none of a figure's words skips its body. A render trace
 //  of the walk suite measured all three figures and all nine rows running on
 //  every such pass, words unchanged. What is pinned here is the comparison:
-//  the same words are the same view, and a changed caption, value or spoken
-//  label is not.
+//  the same words are the same view, and a changed caption, value, spoken
+//  label or spoken value is not.
 //
 
 @testable import OpenHikes
@@ -18,6 +18,12 @@ import Testing
 @Suite("Stat view equality")
 struct StatViewEqualityTests {
     private static let speed = Stat("Overall Avg Speed", "4.2 km/h", spokenAs: "Overall Average Speed")
+    private static let spokenSpeed = Stat(
+        "Overall Avg Speed",
+        "4.2 km/h",
+        spokenAs: "Overall Average Speed",
+        spokenValue: "4.2 kilometers per hour"
+    )
 
     @Test("a figure built twice from the same stat is the same figure")
     func figuresCompareByTheirWords() {
@@ -26,6 +32,7 @@ struct StatViewEqualityTests {
         #expect(built == builtAgain)
         #expect(StatFigure(Self.speed) != StatFigure(label: "Overall Avg Speed", value: "4.2 km/h"))
         #expect(StatFigure(Self.speed) != StatFigure(Stat("Overall Avg Speed", "4.3 km/h")))
+        #expect(StatFigure(Self.speed) != StatFigure(Self.spokenSpeed))
     }
 
     @Test("a row built twice from the same stat is the same row")
@@ -39,5 +46,6 @@ struct StatViewEqualityTests {
         #expect(StatRow(label: "Current Speed", value: "3 km/h") != StatRow(label: "Current Speed", value: "4 km/h"))
         #expect(StatRow(verbatim: "Current Speed", value: "3 km/h") != StatRow(label: "Current Speed", value: "3 km/h"))
         #expect(StatRow(Self.speed) != StatRow(Stat("Overall Avg Speed", "4.2 km/h")))
+        #expect(StatRow(Self.speed) != StatRow(Self.spokenSpeed))
     }
 }

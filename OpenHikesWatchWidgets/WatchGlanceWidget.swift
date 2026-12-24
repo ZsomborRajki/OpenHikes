@@ -110,7 +110,7 @@ struct WatchGlanceView: View {
         case let .recording(distance, _), let .paused(distance, _):
             VStack(spacing: 0) {
                 glyph.font(.caption)
-                Text(distance).font(.caption2).minimumScaleFactor(Self.distanceMinimumScale)
+                Text(distance.text).font(.caption2).minimumScaleFactor(Self.distanceMinimumScale)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
@@ -124,11 +124,11 @@ struct WatchGlanceView: View {
             case .idle:
                 Text("Tap to record a hike").foregroundStyle(.secondary)
             case let .recording(distance, timerStart):
-                Text(distance)
+                Text(distance.text).accessibilityLabel(distance.spoken)
                 Text(timerInterval: timerStart...Date.distantFuture, countsDown: false)
                     .foregroundStyle(.secondary)
             case let .paused(distance, elapsed):
-                Text(distance)
+                Text(distance.text).accessibilityLabel(distance.spoken)
                 Text(elapsed).foregroundStyle(.secondary)
             }
         }
@@ -138,7 +138,7 @@ struct WatchGlanceView: View {
     @ViewBuilder private var inline: some View {
         switch display {
         case .idle: Label("OpenHikes", systemImage: symbol)
-        case let .recording(distance, _), let .paused(distance, _): Label(distance, systemImage: symbol)
+        case let .recording(distance, _), let .paused(distance, _): Label(distance.text, systemImage: symbol)
         }
     }
 
@@ -148,7 +148,7 @@ struct WatchGlanceView: View {
             appGlyph.font(.title3)
         case let .recording(distance, _), let .paused(distance, _):
             glyph.font(.title3)
-                .widgetLabel { Text(distance) }
+                .widgetLabel { Text(distance.text) }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(label)
         }
@@ -165,8 +165,8 @@ struct WatchGlanceView: View {
     private var label: LocalizedStringKey {
         switch display {
         case .idle: "OpenHikes"
-        case let .recording(distance, _): "Recording, \(distance)"
-        case let .paused(distance, _): "Paused, \(distance)"
+        case let .recording(distance, _): "Recording, \(distance.spoken)"
+        case let .paused(distance, _): "Paused, \(distance.spoken)"
         }
     }
 }

@@ -74,6 +74,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         #expect(subject == .trail(stored))
         #expect(subject.title == stored.title)
         #expect(subject.status == stored.statusText)
+        #expect(subject.spokenStatus == stored.spokenStatusText())
     }
 
     /// Nothing selected is a state the Lock Screen can sit in for days, so it
@@ -84,6 +85,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
 
         #expect(subject == .empty)
         #expect(subject.status.localizedCaseInsensitiveContains("trail"))
+        #expect(subject.spokenStatus == subject.status)
     }
 
     @Test("an accessory set to a trail the app has not filed does not ask for one to be selected")

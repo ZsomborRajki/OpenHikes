@@ -53,6 +53,22 @@ struct SharedRecordingSnapshotTests {
         #expect(snapshot.statusText.contains(WidgetFormat.length(meters: 1400)))
     }
 
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("the status is spoken with its distance in words, in the region's unit", arguments: [
+        ("de_DE", "4,2 Kilometer, 320 pts"),
+        ("en_US", "2.6 miles, 320 pts"),
+    ])
+    func statusIsSpokenInWords(identifier: String, expected: String) {
+        let snapshot = SharedRecordingSnapshot(
+            sessionID: UUID(),
+            startedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            distanceMeters: 4200,
+            pointCount: 320,
+            polyline: []
+        )
+        #expect(snapshot.spokenStatusText(locale: Locale(identifier: identifier)) == expected)
+    }
+
     /// The recorder counts from the system's uptime, so its clock is carried
     /// and not taken off the two dates, which a clock correction moves apart.
     @Test("the recording's clock is the one it carries, ticked on from when it was written")

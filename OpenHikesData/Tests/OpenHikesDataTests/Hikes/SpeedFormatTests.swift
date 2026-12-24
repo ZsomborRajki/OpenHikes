@@ -49,6 +49,15 @@ struct SpeedFormatTests {
         #expect(Self.speed(metersPerSecond, identifier) == expected)
     }
 
+    @Test("the spoken form is the same figure with its unit in words", arguments: [
+        ("en_US", "3.1 miles per hour"),
+        ("en_GB", "3.1 miles per hour"),
+        ("de_DE", "5,0 Kilometer pro Stunde"),
+    ])
+    func spoken(identifier: String, expected: String) {
+        #expect(HikeFormat.spokenSpeed(1.3888888, locale: Locale(identifier: identifier)) == expected)
+    }
+
     /// Whether a region wants miles is not this suite's to decide: only that
     /// the two rows give one answer.
     @Test(

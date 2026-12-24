@@ -185,6 +185,7 @@ struct TrailPlaceRowView: View {
                     Text(offTrail)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(Self.offTrail(row, isSpoken: true) ?? offTrail)
                 }
                 if !place.note.isEmpty {
                     Text(place.note)
@@ -204,6 +205,7 @@ struct TrailPlaceRowView: View {
                 Text(HikeFormat.length(anchor.distanceAlongRouteMeters))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .accessibilityLabel(HikeFormat.spokenLength(anchor.distanceAlongRouteMeters))
             }
         }
         .padding(.vertical, 8)
@@ -213,8 +215,9 @@ struct TrailPlaceRowView: View {
     }
 
     /// How far off the line a place stands, or `nil` for a place on the line.
-    static func offTrail(_ row: TrailPlaceRow) -> String? {
+    static func offTrail(_ row: TrailPlaceRow, isSpoken: Bool = false) -> String? {
         guard let meters = row.offRouteMeters, !row.isOnTheLine else { return nil }
-        return String(localized: "\(HikeFormat.length(meters)) off trail")
+        let length = isSpoken ? HikeFormat.spokenLength(meters) : HikeFormat.length(meters)
+        return String(localized: "\(length) off trail")
     }
 }

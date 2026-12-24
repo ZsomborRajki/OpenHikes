@@ -175,6 +175,7 @@ private extension CommunityPhotoShareSheet {
         } footer: {
             if let reason = Self.reason(for: hike) {
                 Text(reason.explanation())
+                    .accessibilityLabel(reason.explanation(isSpoken: true))
                     .accessibilityIdentifier("community-photos-reason")
             } else if isOwnListing {
                 Text(Self.publishedExplanation)

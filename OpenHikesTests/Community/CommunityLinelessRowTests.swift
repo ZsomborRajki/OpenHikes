@@ -18,8 +18,8 @@
 //  field, and what is pinned here is that they do: a row saying *0 m* is a
 //  claim about a trail, and it is false about every trail there is.
 //
-//  The list row's own subtitle is private to a SwiftUI view and is asserted
-//  through the callout, which builds the same sentence from the same rule.
+//  The list row's subtitle and the pin's callout each build their sentence
+//  from that rule, so both are asserted.
 //
 
 import CoreLocation
@@ -84,6 +84,24 @@ struct CommunityLinelessRowTests {
     @Test("a published hike always has its distance")
     func aPublishedHikeAlwaysHasADistance() {
         #expect(CommunityListing.stub().drawnDistanceMeters != nil)
+    }
+
+    @Test("a lineless row says the shape rather than zero, drawn and spoken")
+    func theRowDropsTheDistance() {
+        let listing = Self.listing(drawn: false)
+        #expect(CommunityHikeRow.subtitle(of: listing) == TrailShape.loop.displayName)
+        #expect(CommunityHikeRow.subtitle(of: listing, isSpoken: true) == TrailShape.loop.displayName)
+    }
+
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("a row's distance is drawn short and spoken in words, in the region's unit", arguments: [
+        ("de_DE", "8 km · by Anna · 2 photos", "8 Kilometer, by Anna, 2 photos"),
+        ("en_US", "5 mi · by Anna · 2 photos", "5 miles, by Anna, 2 photos"),
+    ])
+    func theRowSpeaksItsDistanceInWords(identifier: String, drawn: String, spoken: String) {
+        let locale = Locale(identifier: identifier)
+        #expect(CommunityHikeRow.subtitle(of: .stub(), locale: locale) == drawn)
+        #expect(CommunityHikeRow.subtitle(of: .stub(), isSpoken: true, locale: locale) == spoken)
     }
 
     /// The callout is the one line a hiker reads before deciding to open the

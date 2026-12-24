@@ -286,7 +286,7 @@ final class RouteTrimSession: SheetSession {
 
     /// How far along the line it says the handle stands.
     func accessibilityValue(of handle: RouteTrimHandle) -> String {
-        HikeFormat.length(position(of: handle))
+        HikeFormat.spokenLength(position(of: handle))
     }
 
     /// Whether the cut takes anything off, a pause on its end of the line
