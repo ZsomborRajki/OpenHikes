@@ -46,25 +46,26 @@ struct TrailStatsEntryView: View {
             .widgetURL(entry.deepLinkURL)
     }
 
-    /// The Trail widget's three states, in its order. Each branch declares a
-    /// container background, for the reason `TrailWidgetEntryView` gives.
+    /// Each branch declares a container background, for the reason
+    /// `TrailWidgetEntryView` gives.
     @ViewBuilder private var content: some View {
-        if let recording = entry.recordingSnapshot {
+        switch entry.subject {
+        case let .recording(recording):
             TrailStatsContent(
                 presentation: TrailStatsPresentation(recording: recording),
                 map: TrailStatsMap(recording: recording),
                 weather: entry.weather,
                 family: family
             )
-        } else if let snapshot = entry.snapshot {
+        case let .trail(trail):
             TrailStatsContent(
-                presentation: TrailStatsPresentation(trail: snapshot, now: entry.date),
-                map: TrailStatsMap(trail: snapshot, basemaps: entry.basemaps),
+                presentation: TrailStatsPresentation(trail: trail, now: entry.date),
+                map: TrailStatsMap(trail: trail, basemaps: entry.basemaps),
                 weather: entry.weather,
                 family: family
             )
-        } else {
-            TrailWidgetEmptyState(isPinned: entry.isPinned)
+        case .empty: TrailWidgetEmptyState(isPinned: false)
+        case .unloaded: TrailWidgetEmptyState(isPinned: true)
         }
     }
 }

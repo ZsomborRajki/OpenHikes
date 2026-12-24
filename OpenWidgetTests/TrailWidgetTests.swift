@@ -115,7 +115,7 @@ struct TrailWidgetTests {
         SharedStore.save(stored)
 
         let now = Date(timeIntervalSince1970: 1_750_000_000)
-        let timeline = TrailWidgetProvider.currentTimeline(date: now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: now))
 
         #expect(timeline.entries.count == 1, "there is nothing to predict — the app pushes updates")
         let entry = try #require(timeline.entries.first)
@@ -185,7 +185,7 @@ struct TrailWidgetTests {
         SharedStore.clear()
         try? SharedStore.clearRecording()
 
-        let timeline = TrailWidgetProvider.currentTimeline()
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry())
         #expect(try #require(timeline.entries.first).snapshot == nil, "a deselected trail must not linger")
     }
 

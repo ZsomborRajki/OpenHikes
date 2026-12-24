@@ -111,7 +111,8 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
         Self.pinBothTrails()
         try Self.publish(about: .trail(hikeID: Self.ridge.hikeID))
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: Self.now, pinnedTo: Self.cityTrail.hikeID)
+        let entry = TrailWidgetProvider.currentEntry(date: Self.now, pinnedTo: Self.cityTrail.hikeID)
+        let timeline = TrailWidgetProvider.timeline(from: entry)
 
         #expect(timeline.entries.count == 1)
         #expect(timeline.entries.first?.weather == nil)

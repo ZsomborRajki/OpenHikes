@@ -50,7 +50,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         let now = Self.written.addingTimeInterval(60)
         let arrival = Self.written.addingTimeInterval(1680)
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: now))
 
         #expect(timeline.entries.map(\.date) == [now, arrival])
         let first = try #require(timeline.entries.first)
@@ -64,7 +64,8 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
     func pastArrivalAddsNoEntry() {
         SharedStore.save(Self.walkedSnapshot())
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: Self.written.addingTimeInterval(1680))
+        let entry = TrailWidgetProvider.currentEntry(date: Self.written.addingTimeInterval(1680))
+        let timeline = TrailWidgetProvider.timeline(from: entry)
 
         #expect(timeline.entries.count == 1)
     }
@@ -74,10 +75,12 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
     ])
     func noArrivalNoEntry(state: SharedTrailSnapshot.Walk.State) {
         SharedStore.save(Self.walkedSnapshot(state: state))
-        #expect(TrailWidgetProvider.currentTimeline(date: Self.written).entries.count == 1)
+        let halted = TrailWidgetProvider.currentEntry(date: Self.written)
+        #expect(TrailWidgetProvider.timeline(from: halted).entries.count == 1)
 
         SharedStore.save(Self.walkedSnapshot(secondsLeft: nil))
-        #expect(TrailWidgetProvider.currentTimeline(date: Self.written).entries.count == 1)
+        let withoutEstimate = TrailWidgetProvider.currentEntry(date: Self.written)
+        #expect(TrailWidgetProvider.timeline(from: withoutEstimate).entries.count == 1)
     }
 
     /// The two go off at their own moments, in order, and an entry after the
@@ -112,7 +115,8 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         SharedStore.save(Self.walkedSnapshot())
         try SharedStore.saveRecording(Self.recordingSnapshot())
 
-        #expect(TrailWidgetProvider.currentTimeline(date: Self.written).entries.count == 1)
+        let entry = TrailWidgetProvider.currentEntry(date: Self.written)
+        #expect(TrailWidgetProvider.timeline(from: entry).entries.count == 1)
     }
 }
 

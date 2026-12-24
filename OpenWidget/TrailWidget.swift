@@ -19,10 +19,9 @@ import WidgetKit
 struct TrailWidgetEntry: TimelineEntry {
     /// `var` for ``advanced(to:)`` alone, which moves a copy forward.
     var date: Date
-    let snapshot: SharedTrailSnapshot?
-    let recordingSnapshot: SharedRecordingSnapshot?
-    /// The map images the app rendered for `snapshot`'s trail. Only the
-    /// manifest, so that an entry never holds a decoded bitmap.
+    let subject: Subject
+    /// The map images the app rendered for the trail. Only the manifest, so that
+    /// an entry never holds a decoded bitmap.
     var basemaps: TrailBasemapSet?
     /// The app's last temperature, if it is about what this entry draws and not
     /// expired.
@@ -32,12 +31,27 @@ struct TrailWidgetEntry: TimelineEntry {
     /// (``SharedWeatherReading/Subject``), and a widget pinned to another trail
     /// draws none: its corner has no room to name the place.
     var weather: SharedWeatherReading?
-    /// Whether the widget is set to a trail of its own, which words what it
-    /// says with nothing to draw.
-    var isPinned = false
+
+    /// What the widget shows, settled once in ``init``. Whatever draws an entry
+    /// switches over it and asks nothing about the order again.
+    enum Subject: Equatable {
+        case empty
+        case recording(SharedRecordingSnapshot)
+        case trail(SharedTrailSnapshot)
+        /// Set to a trail the app has filed nothing for.
+        case unloaded
+    }
+
+    var snapshot: SharedTrailSnapshot? {
+        if case let .trail(snapshot) = subject { snapshot } else { nil }
+    }
+
+    var recordingSnapshot: SharedRecordingSnapshot? {
+        if case let .recording(recording) = subject { recording } else { nil }
+    }
 
     /// Pairs a stored snapshot with the basemaps rendered for its hike, and
-    /// settles which of the two subjects the widget shows.
+    /// settles which subject the widget shows.
     ///
     /// **A live recording outranks the selected trail and takes the whole
     /// widget**, a paused one too (*Settled decisions* in AGENTS.md; *The app*
@@ -51,24 +65,34 @@ struct TrailWidgetEntry: TimelineEntry {
     ///
     /// Nothing here writes, so the trail is back, with its basemaps, at the first
     /// timeline after the recording is cleared.
+    ///
+    /// - Parameter isPinned: whether the widget is set to a trail of its own,
+    ///   which words what it says with nothing to draw.
     init(
         date: Date,
         snapshot: SharedTrailSnapshot?,
-        recordingSnapshot: SharedRecordingSnapshot? = nil
+        recordingSnapshot: SharedRecordingSnapshot? = nil,
+        isPinned: Bool = false
     ) {
         self.date = date
-        self.recordingSnapshot = recordingSnapshot
-        self.snapshot = recordingSnapshot == nil ? snapshot : nil
-        basemaps = self.snapshot.flatMap { snapshot in
-            SharedStore.loadBasemapSet(for: snapshot.hikeID)
+        subject = if let recordingSnapshot {
+            .recording(recordingSnapshot)
+        } else if let snapshot {
+            .trail(snapshot)
+        } else {
+            isPinned ? .unloaded : .empty
+        }
+        if case let .trail(trail) = subject {
+            basemaps = SharedStore.loadBasemapSet(for: trail.hikeID)
         }
         // Dropped here and not at the draw, so that a test can ask the entry.
-        let drawnTrailID = self.snapshot?.hikeID
         weather = SharedStore.loadWeatherReading().flatMap { reading in
             guard !reading.isExpired(asOf: date) else { return nil }
-            let isAboutWhatIsDrawn = recordingSnapshot == nil
-                ? drawnTrailID.map(reading.isAbout(trail:)) ?? false
-                : reading.isAboutHiker
+            let isAboutWhatIsDrawn = switch subject {
+            case .recording: reading.isAboutHiker
+            case let .trail(trail): reading.isAbout(trail: trail.hikeID)
+            case .empty, .unloaded: false
+            }
             return isAboutWhatIsDrawn ? reading : nil
         }
     }
@@ -89,9 +113,10 @@ struct TrailWidgetEntry: TimelineEntry {
     /// Where tapping the widget goes: `nil` with nothing to open, and the app
     /// just launches.
     var deepLinkURL: URL? {
-        if recordingSnapshot != nil { return TrailWidgetDeepLink.recordingURL() }
-        return snapshot.flatMap { snapshot in
-            TrailWidgetDeepLink.url(hikeID: snapshot.hikeID)
+        switch subject {
+        case .recording: TrailWidgetDeepLink.recordingURL()
+        case let .trail(trail): TrailWidgetDeepLink.url(hikeID: trail.hikeID)
+        case .empty, .unloaded: nil
         }
     }
 }
@@ -231,13 +256,12 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         date: Date = .now,
         pinnedTo pinnedHikeID: UUID? = nil
     ) -> TrailWidgetEntry {
-        var entry = TrailWidgetEntry(
+        TrailWidgetEntry(
             date: date,
             snapshot: pinnedHikeID.map(SharedStore.loadTrailSnapshot(for:)) ?? SharedStore.load(),
-            recordingSnapshot: SharedStore.loadRecording()
+            recordingSnapshot: SharedStore.loadRecording(),
+            isPinned: pinnedHikeID != nil
         )
-        entry.isPinned = pinnedHikeID != nil
-        return entry
     }
 
     /// The gallery entry and the redacted placeholder, with the basemaps shipped
@@ -268,13 +292,6 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
         var entry = TrailWidgetEntry(date: date, snapshot: snapshot)
         entry.basemaps = TrailWidgetPlaceholderBasemaps.set
         return entry
-    }
-
-    static func currentTimeline(
-        date: Date = .now,
-        pinnedTo pinnedHikeID: UUID? = nil
-    ) -> Timeline<TrailWidgetEntry> {
-        timeline(from: currentEntry(date: date, pinnedTo: pinnedHikeID))
     }
 
     /// `entry`, and the same entry again at each moment something it draws stops
@@ -443,29 +460,30 @@ struct TrailWidgetEntryView: View {
 
     @ViewBuilder private var accessoryContent: some View {
         switch family {
-        case .accessoryCircular: AccessoryCircularContent(entry: entry)
-        case .accessoryRectangular: AccessoryRectangularContent(entry: entry)
-        default: AccessoryInlineContent(entry: entry)
+        case .accessoryCircular: AccessoryCircularContent(subject: entry.subject)
+        case .accessoryRectangular: AccessoryRectangularContent(subject: entry.subject)
+        default: AccessoryInlineContent(subject: entry.subject)
         }
     }
 
     @ViewBuilder private var systemContent: some View {
-        if let recording = entry.recordingSnapshot {
+        switch entry.subject {
+        case let .recording(recording):
             RecordingWidgetContent(
                 snapshot: recording,
                 weather: entry.weather,
                 family: family
             )
-        } else if let snapshot = entry.snapshot {
+        case let .trail(trail):
             TrailWidgetContent(
-                snapshot: snapshot,
+                snapshot: trail,
                 basemaps: entry.basemaps,
                 weather: entry.weather,
                 family: family,
                 now: entry.date
             )
-        } else {
-            TrailWidgetEmptyState(isPinned: entry.isPinned)
+        case .empty: TrailWidgetEmptyState(isPinned: false)
+        case .unloaded: TrailWidgetEmptyState(isPinned: true)
         }
     }
 }

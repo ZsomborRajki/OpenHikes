@@ -62,15 +62,16 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
 
         let entry = TrailWidgetProvider.currentEntry(pinnedTo: UUID())
 
-        #expect(entry.snapshot == nil)
-        #expect(entry.isPinned)
+        #expect(entry.subject == .unloaded)
+        #expect(entry.deepLinkURL == nil)
     }
 
     @Test("a widget following the selection is not pinned, with a trail selected or none")
     func aFollowingWidgetIsNotPinned() {
-        #expect(!TrailWidgetProvider.currentEntry().isPinned)
-        SharedStore.save(Self.snapshot(title: "Selected Trail"))
-        #expect(!TrailWidgetProvider.currentEntry().isPinned)
+        #expect(TrailWidgetProvider.currentEntry().subject == .empty)
+        let selected = Self.snapshot(title: "Selected Trail")
+        SharedStore.save(selected)
+        #expect(TrailWidgetProvider.currentEntry().subject == .trail(selected))
     }
 
     // MARK: A pinned trail nobody is walking
@@ -121,7 +122,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         let pinned = Self.snapshot(hikeID: UUID(), title: "Rennsteig")
         SharedStore.saveTrailSnapshot(pinned)
 
-        let timeline = TrailWidgetProvider.currentTimeline(pinnedTo: pinned.hikeID)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(pinnedTo: pinned.hikeID))
 
         #expect(timeline.entries.first?.snapshot?.title == "Rennsteig")
     }

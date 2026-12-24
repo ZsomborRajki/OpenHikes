@@ -152,7 +152,7 @@ struct TrailWidgetWeatherTests {
     func timelineCarriesTheEmptiedEntry() throws {
         let reading = try Self.selectTrailWithReading(ageMinutes: 20)
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: Self.now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: Self.now))
 
         #expect(timeline.entries.count == 2)
         let dropped = try #require(timeline.entries.last)
@@ -165,7 +165,7 @@ struct TrailWidgetWeatherTests {
     func expiredReadingAddsNoEntry() throws {
         try Self.selectTrailWithReading(ageMinutes: SharedWeatherReading.maximumAge / 60 + 10)
 
-        let timeline = TrailWidgetProvider.currentTimeline(date: Self.now)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: Self.now))
 
         #expect(timeline.entries.count == 1)
     }

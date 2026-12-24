@@ -18,27 +18,8 @@ import OpenHikesShared
 import SwiftUI
 import WidgetKit
 
-/// What the accessory families say. A recording comes first, as in
-/// ``TrailWidgetEntry/init(date:snapshot:recordingSnapshot:)``, which clears
-/// `snapshot` when there is one, so the order here only repeats the rule.
-enum TrailWidgetAccessorySubject: Equatable {
-    // In the linter's order. ``init(entry:)`` holds the precedence.
-    case empty
-    case recording(SharedRecordingSnapshot)
-    case trail(SharedTrailSnapshot)
-    /// Set to a trail the app has filed nothing for: ``TrailWidgetEmptyState``.
-    case unloaded
-
-    init(entry: TrailWidgetEntry) {
-        if let recording = entry.recordingSnapshot {
-            self = .recording(recording)
-        } else if let snapshot = entry.snapshot {
-            self = .trail(snapshot)
-        } else {
-            self = entry.isPinned ? .unloaded : .empty
-        }
-    }
-
+/// What the accessory families say.
+extension TrailWidgetEntry.Subject {
     /// Drawn first and read first, as one property, so that a widget cannot show
     /// one trail's name and speak another's.
     var title: String {
@@ -62,15 +43,7 @@ enum TrailWidgetAccessorySubject: Equatable {
 /// The round Lock Screen slot: a progress ring while there is progress to
 /// report, and otherwise the app's glyph.
 struct AccessoryCircularContent: View {
-    let entry: TrailWidgetEntry
-
-    private var subject: TrailWidgetAccessorySubject { TrailWidgetAccessorySubject(entry: entry) }
-
-    /// Only a followed trail has a fraction: a recording has no known total.
-    private var progress: Double? {
-        guard case let .trail(trail) = subject else { return nil }
-        return trail.progressFraction
-    }
+    let subject: TrailWidgetEntry.Subject
 
     var body: some View {
         dial
@@ -79,8 +52,9 @@ struct AccessoryCircularContent: View {
             .accessibilityValue(subject.status)
     }
 
+    /// Only a followed trail has a fraction: a recording has no known total.
     @ViewBuilder private var dial: some View {
-        if case let .trail(trail) = subject, let progress {
+        if case let .trail(trail) = subject, let progress = trail.progressFraction {
             Gauge(value: progress) {
                 Image(systemName: "figure.hiking")
                     .accessibilityHidden(true)
@@ -115,19 +89,7 @@ struct AccessoryCircularContent: View {
 /// The wide Lock Screen slot: the name, what is happening, and the progress
 /// hairline the Home Screen families draw for a route with no heights.
 struct AccessoryRectangularContent: View {
-    let entry: TrailWidgetEntry
-
-    private var subject: TrailWidgetAccessorySubject { TrailWidgetAccessorySubject(entry: entry) }
-
-    private var progress: Double? {
-        guard case let .trail(trail) = subject else { return nil }
-        return trail.progressFraction
-    }
-
-    private var tint: Color {
-        guard case let .trail(trail) = subject else { return .green }
-        return trail.tint
-    }
+    let subject: TrailWidgetEntry.Subject
 
     private enum Metrics {
         static let spacing: Double = 2
@@ -143,8 +105,8 @@ struct AccessoryRectangularContent: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            if let progress {
-                TrailWidgetProgressBar(fraction: progress, tint: tint, onMap: false)
+            if case let .trail(trail) = subject, let progress = trail.progressFraction {
+                TrailWidgetProgressBar(fraction: progress, tint: trail.tint, onMap: false)
             }
         }
         .padding(.horizontal, Metrics.horizontalPadding)
@@ -157,10 +119,9 @@ struct AccessoryRectangularContent: View {
 /// The one-line slot above the clock. WidgetKit flattens this family to a
 /// single string, so the text it draws is the text it speaks.
 struct AccessoryInlineContent: View {
-    let entry: TrailWidgetEntry
+    let subject: TrailWidgetEntry.Subject
 
     var body: some View {
-        let subject = TrailWidgetAccessorySubject(entry: entry)
         Text("\(subject.title) · \(subject.status)")
             .lineLimit(1)
     }
