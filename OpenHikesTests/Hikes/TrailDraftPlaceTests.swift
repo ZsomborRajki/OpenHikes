@@ -134,6 +134,35 @@ struct TrailDraftPlaceTests {
         #expect(draft.placeRows.map(\.place.name) == ["Hut"])
     }
 
+    /// So many places that the ranking is still working when the removal comes.
+    @Test("places taken off while they are being ranked do not come back")
+    func aRankingUnderWayIsDropped() async {
+        let draft = Self.drawn()
+        draft.addPlaces((0..<5000).map { index in
+            TrailPlace(coordinate: Self.coordinate(Line.south + Double(index) / 250_000), symbol: .viewpoint)
+        })
+        let ranking = draft.ranking
+        await settleDelegateHop()
+
+        draft.removePlaces(drawnAs: .viewpoint)
+        await ranking?.value
+
+        #expect(draft.placeRows.isEmpty)
+    }
+
+    @Test("a draft let go of while its places are being ranked is released")
+    func aRankingDoesNotKeepTheDraft() {
+        weak var released: TrailDraft?
+        do {
+            let draft = Self.drawn()
+            draft.addPlaces([TrailPlace(coordinate: Self.coordinate(Line.middle))])
+            released = draft
+            #expect(draft.placeRows.isEmpty, "precondition: the ranking is still out")
+        }
+
+        #expect(released == nil)
+    }
+
     /// With no line there is nothing to measure against, and the rows are the
     /// places in the order they were found — at once, with no ranking asked.
     @Test("with no line the rows are the places as found, straight away")
