@@ -134,10 +134,15 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
         (error as? CKError)?.code == .unknownItem
     }
 
-    /// `error` in the hiker's terms, logged with what was being done.
+    /// `error` in the hiker's terms, logged with what was being done. The
+    /// sentence is private because it can name the link, which opens the hike
+    /// for anybody.
     static func failure(from error: any Error, while reason: String) -> HikeLinkFailure {
         logger.error(
-            "Link request failed while \(reason, privacy: .public): \(error.localizedDescription, privacy: .public)"
+            """
+            Link request failed while \(reason, privacy: .public): \
+            \(error.publicLogText, privacy: .public). \(error.localizedDescription, privacy: .private)
+            """
         )
         guard let ckError = error as? CKError else { return .unavailable }
         switch ckError.code {

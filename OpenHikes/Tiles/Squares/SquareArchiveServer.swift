@@ -33,7 +33,7 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
 
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
 
-    enum Failure: Error, Equatable {
+    enum Failure: LogOnlyError, Equatable {
         case status(Int)
         case notHTTP
         /// The call's deadline passed before any of its squares arrived.
@@ -238,11 +238,10 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
                 "\(count - batch.arrived, privacy: .public) \(list, privacy: .public) squares ran out of time"
             )
         } else if let first = batch.failures.first {
-            let reason = String(describing: first)
             Self.logger.error(
                 """
                 \(batch.failures.count, privacy: .public) of \(count, privacy: .public) \(list, privacy: .public) \
-                squares failed: \(reason, privacy: .public)
+                squares failed: \(first.publicLogText, privacy: .public)
                 """
             )
         }

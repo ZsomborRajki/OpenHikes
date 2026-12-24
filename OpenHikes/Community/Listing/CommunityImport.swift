@@ -220,7 +220,7 @@ nonisolated enum CommunityImport {
         copy.attempted(pending.map(\.photo), landed: landed)
         if !copy.isComplete {
             logger.error(
-                "Copied \(detail.listing.id, privacy: .public) without \(copy.failed.count) of its photos."
+                "Copied \(detail.listing.id, privacy: .private) without \(copy.failed.count) of its photos."
             )
         }
         return copy
@@ -262,7 +262,7 @@ nonisolated enum CommunityImport {
         } else {
             logger.error(
                 """
-                Imported \(detail.listing.id, privacy: .public) without its photos: \
+                Imported \(detail.listing.id, privacy: .private) without its photos: \
                 \(detail.photoPins.count) pins for \(detail.photoFileURLs.count) files.
                 """
             )
@@ -271,7 +271,7 @@ nonisolated enum CommunityImport {
             guard contribution.isConsistent else {
                 logger.error(
                     """
-                    Imported \(detail.listing.id, privacy: .public) without a \
+                    Imported \(detail.listing.id, privacy: .private) without a \
                     contributed set: \(contribution.photoPins.count) pins for \
                     \(contribution.photoFileURLs.count) files.
                     """

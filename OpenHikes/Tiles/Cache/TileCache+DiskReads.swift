@@ -126,7 +126,7 @@ nonisolated extension TileCache {
             let data = try Data(contentsOf: file)
             guard let image = TileImage(data: data) else {
                 Self.logger.error(
-                    "Cached tile could not be decoded at \(file.path, privacy: .public)"
+                    "Cached tile could not be decoded at \(file.path, privacy: .private)"
                 )
                 return nil
             }

@@ -60,7 +60,9 @@ final class MovementReminderActions: NSObject {
             _ = try await recording.resumeRecording()
         } catch {
             // Nobody is listening, and the recording screen shows what is true,
-            // a `.preciseLocationRequired` refusal included.
+            // a `.preciseLocationRequired` refusal included. A
+            // ``HikeIntentFailure`` names no place.
+            // swiftlint:disable:next public_error_text
             Self.logger.error("Reminder could not resume the recording: \(error, privacy: .public)")
         }
     }
@@ -69,6 +71,7 @@ final class MovementReminderActions: NSObject {
         do {
             _ = try await recording.pauseRecording()
         } catch {
+            // swiftlint:disable:next public_error_text
             Self.logger.error("Reminder could not pause the recording: \(error, privacy: .public)")
         }
     }

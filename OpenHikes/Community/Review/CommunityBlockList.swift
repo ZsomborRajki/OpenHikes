@@ -89,7 +89,7 @@ final class CommunityBlockList {
         // listing that has none.
         guard let authorID = listing.blockableAuthorID, !authorID.isEmpty else {
             Self.logger.error(
-                "Refused to block listing \(listing.id, privacy: .public): it names no author."
+                "Refused to block listing \(listing.id, privacy: .private): it names no author."
             )
             return
         }

@@ -81,8 +81,9 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     /// The rows on one page. A record that could not be read costs its own row
-    /// and nothing else, and is named in the log, because the only way to fix
-    /// one is to open it in the Console.
+    /// and nothing else. It is named in the log, because the only way to fix
+    /// one is to open it in the Console, but privately: its name says where the
+    /// hiker was looking.
     private static func rows<Row>(
         in matches: [(CKRecord.ID, Result<CKRecord, any Error>)],
         reason: String,
@@ -94,7 +95,7 @@ nonisolated extension CloudKitCommunityTransport {
                 guard let row = decode(record) else {
                     logger.error(
                         """
-                        Dropped record \(id.recordName, privacy: .public) during \
+                        Dropped record \(id.recordName, privacy: .private) during \
                         \(reason, privacy: .public): a required field is missing.
                         """
                     )
@@ -105,7 +106,7 @@ nonisolated extension CloudKitCommunityTransport {
                 logger.error(
                     """
                     Skipped a record during \(reason, privacy: .public): \
-                    \(error.localizedDescription, privacy: .public)
+                    \(error.publicLogText, privacy: .public)
                     """
                 )
                 return nil

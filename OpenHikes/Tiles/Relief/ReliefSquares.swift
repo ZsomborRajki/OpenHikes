@@ -183,7 +183,7 @@ nonisolated private extension ReliefSquares {
             }
             if fetched == nil {
                 let name = ElevationSquareGrid.recordName(for: square)
-                Self.logger.notice("Elevation square \(name, privacy: .public) could not be had: no relief yet.")
+                Self.logger.notice("Elevation square \(name, privacy: .private) could not be had: no relief yet.")
             }
             return fetched
         }

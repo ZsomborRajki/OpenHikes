@@ -55,8 +55,9 @@ nonisolated final class VectorTileArchives: Sendable {
                 try JSONEncoder().encode(self).write(to: file, options: .atomic)
                 return true
             } catch {
-                let reason = String(describing: error)
-                VectorTileArchives.logger.error("Keeping the tile archives: \(reason, privacy: .public)")
+                VectorTileArchives.logger.error(
+                    "Keeping the tile archives: \(error.publicLogText, privacy: .public)"
+                )
                 return false
             }
         }

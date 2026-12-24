@@ -149,6 +149,7 @@ nonisolated extension TileCache {
         }
     }
 
+    /// The path is private because a tile's name is its square.
     func logFileError(
         _ error: Error,
         operation: String,
@@ -156,8 +157,10 @@ nonisolated extension TileCache {
     ) {
         guard !Self.isMissingFileError(error) else { return }
         Self.logger.error(
-            // swiftlint:disable:next line_length
-            "Could not \(operation, privacy: .public) at \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)"
+            """
+            Could not \(operation, privacy: .public): \(error.publicLogText, privacy: .public), \
+            at \(url.path, privacy: .private)
+            """
         )
     }
 

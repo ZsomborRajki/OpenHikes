@@ -391,3 +391,19 @@ custom_rules:
       - doccomment
     message: "Pass `x.indexed()` to ForEach; Array(x.enumerated()) only copies it (#940)."
     severity: error
+
+  # An error printed whole carries the address or the file it failed on, which
+  # can be the map square a hiker looked at. A line regex goes by the name the
+  # error has in the code, `first` being the first of several.
+  #
+  # Left out are the targets with no `publicLogText`, which ask no server, and
+  # the offline countries, whose errors name no more than a downloaded area.
+  public_error_text:
+    name: "Error Printed Whole"
+    regex: 'String\((?:describing|reflecting):\s*(?:first|\w*(?:[eE]rror|[fF]ailure))\s*\)|\\\(\s*\w*(?:[eE]rror|[fF]ailure)\s*,\s*privacy:\s*\.public'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+    excluded: '(^|/)(OpenHikes(Tests|UITests|Shared|Data|Watch|WatchWidgets)|OpenWidget(Tests)?|OpenHikes/Tiles/Countries)/'
+    message: "Log `error.publicLogText`: an error printed whole names the address or the file it failed on."
+    severity: error
