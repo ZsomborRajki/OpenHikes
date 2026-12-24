@@ -294,10 +294,10 @@ extension HikeRecorderTests {
         // The id rather than the hike: a model does not cross out of a task.
         let firstStop = Task { try await recorder.stop().id }
         await settleDelegateHop(until: "the first Stop to wait on the journal") {
-            recorder.phase == .saving
+            recorder.phase == .saving && write.isHolding
         }
-        // Runs once this test waits, which a second Stop that is refused never
-        // makes it do. One let in would wait behind the gate as well.
+        // Runs once this test waits, which a second Stop that is refused at
+        // once never makes it do. One let in would wait behind the gate too.
         Task { @MainActor in write.open() }
         do {
             _ = try await recorder.stop()
@@ -311,7 +311,7 @@ extension HikeRecorderTests {
             Issue.record("the second Stop returned an unexpected error")
             return
         }
-        #expect(recorder.phase == .saving, "refused while the first was still saving")
+        #expect(write.isHolding, "refused before it did anything a Stop waits for")
         let savedID = try await firstStop.value
         let saved = try context.fetch(FetchDescriptor<Hike>())
         let hike = try #require(saved.first { $0.id == savedID })
