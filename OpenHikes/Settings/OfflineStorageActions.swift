@@ -3,7 +3,8 @@
 //  OpenHikes
 //
 //  What Settings' storage page (``StorageSettings``) is allowed to measure and
-//  delete, and what authorises it: a claim set from a fetch that succeeded.
+//  delete, and what authorises it: a claim set from a fetch of the saved hikes
+//  that succeeded (``OpenHikesModel/savedHikes(in:)``).
 //  `OpenHikesModel+LaunchSweeps.swift` says why a failed one must delete
 //  nothing, and why each entry point is `static` and is handed its fetch.
 //
