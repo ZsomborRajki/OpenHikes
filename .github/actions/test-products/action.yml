@@ -1,0 +1,54 @@
+name: Get the test products and a simulator to run them on
+description: >-
+  Unpacks into DerivedData what the iOS Debug build job uploaded, and chooses
+  and boots the one simulator the job tests on. Needs the repository checked
+  out.
+
+inputs:
+  simulator:
+    description: The simulator's name
+    required: true
+
+outputs:
+  udid:
+    description: The UDID of the booted simulator
+    value: ${{ steps.sim.outputs.udid }}
+
+runs:
+  using: composite
+  steps:
+    # One device, on the pinned Xcode's own runtime, addressed by UDID from here
+    # on. By name, a run can find no device on the newest runtime, and a boot can
+    # warm one the tests do not use.
+    - name: Choose the simulator
+      id: sim
+      shell: bash
+      env:
+        SIMULATOR: ${{ inputs.simulator }}
+      run: |
+        source Scripts/lib/simulator.sh
+        udid="$(sdk_simulator_udid "$SIMULATOR")"
+        echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+    # The .xctestrun file among them says what to run and against what, so the
+    # job neither reads the project nor resolves a package.
+    - name: Download the test products
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: test-products
+        path: ${{ runner.temp }}
+
+    - name: Unpack the test products
+      shell: bash
+      run: |
+        mkdir -p DerivedData/Build/Products
+        tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
+
+    # Booted before the tests, because on a cold simulator the watchdog that
+    # times the host app's launch kills it: "Early unexpected exit, operation
+    # never finished bootstrapping", and no test has reported anything.
+    - name: Boot the simulator
+      shell: bash
+      run: |
+        xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+        xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b

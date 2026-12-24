@@ -1,10 +1,13 @@
 version: 2
 
 updates:
-  # The workflows pin each action by its SHA, and Dependabot moves the
-  # `# vX.Y.Z` comment beside it along with it.
+  # Each action is pinned by its SHA, and Dependabot moves the `# vX.Y.Z` comment
+  # beside it along with it. `/` is the workflows alone, so the repository's own
+  # actions, which pin some too, are named beside it.
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
       day: "monday"

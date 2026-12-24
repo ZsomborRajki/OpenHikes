@@ -284,36 +284,10 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # One device, addressed by UDID in every step below: the `iPhone 18 Pro`
-      # on the pinned Xcode's own runtime. By name, a run can find no device on
-      # the newest runtime, and a boot can warm one the tests do not use.
-      - name: Choose the simulator
+      - uses: ./.github/actions/test-products
         id: sim
-        run: |
-          source Scripts/lib/simulator.sh
-          udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-
-      # The .xctestrun file says what to run and against what, so nothing here
-      # reads the project or resolves a package.
-      - name: Download the test products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-products
-          path: ${{ runner.temp }}
-
-      - name: Unpack the test products
-        run: |
-          mkdir -p DerivedData/Build/Products
-          tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
-
-      # Booted before the tests, because on a cold simulator the watchdog that
-      # times the host app's launch kills it: "Early unexpected exit, operation
-      # never finished bootstrapping", and no test has reported anything.
-      - name: Boot the simulator
-        run: |
-          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
-          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+          simulator: ${{ env.IOS_SIMULATOR }}
 
       # PhotosLibraryReaderTests asks the real PhotoKit for an asset, and on a
       # device that has never answered, the permission alert then stays over the
@@ -680,31 +654,10 @@ jobs:
 
       - uses: ./.github/actions/verify-xcode
 
-      # Chosen as the unit tests choose theirs, so that both run on one runtime.
-      - name: Choose the simulator
+      - uses: ./.github/actions/test-products
         id: sim
-        run: |
-          source Scripts/lib/simulator.sh
-          udid="$(sdk_simulator_udid "$IOS_SIMULATOR")"
-          echo "udid=$udid" >> "$GITHUB_OUTPUT"
-
-      - name: Download the test products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: test-products
-          path: ${{ runner.temp }}
-
-      - name: Unpack the test products
-        run: |
-          mkdir -p DerivedData/Build/Products
-          tar -xzf "$RUNNER_TEMP/test-products.tar.gz" -C DerivedData/Build/Products
-
-      # Same reason as the unit-test job: a cold simulator is what turns the
-      # first launch into "never finished bootstrapping".
-      - name: Boot the simulator
-        run: |
-          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
-          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+          simulator: ${{ env.IOS_SIMULATOR }}
 
       # testRecordingScreenIsReadable needs a fix delivered. The grant is keyed
       # by bundle id, so it can be made before the test installs the app.
