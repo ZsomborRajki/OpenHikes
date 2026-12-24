@@ -16,6 +16,8 @@
 //  Only pinned trails get a snapshot, because each carries its whole route.
 //  The rest are deleted once WidgetKit has said what is pinned, and a pinned
 //  one's once the store has said its hike is gone. No answer deletes nothing.
+//  A trail pinned since the launch gets its own when the app is next in front,
+//  which deletes nothing.
 //
 
 import Foundation
@@ -39,6 +41,14 @@ nonisolated enum PinnedTrails: Sendable {
 nonisolated enum SharedHikeCatalogPublisher {
     private static let logger = Logger(subsystem: "OpenHikes", category: "WidgetCatalog")
 
+    /// The sweeps, one at a time and in the order they were asked for. Side by
+    /// side, two would write one trail twice, and the launch's prune, which goes
+    /// by the pins it read as it began, would take the file of a later one.
+    private static let sweeps = SerialAsyncQueue(priority: .utility)
+    /// The pinned trails' maps, one at a time. Not in ``sweeps``, because a map
+    /// waits on the network, and the next trail's file must not wait on a map.
+    private static let maps = SerialAsyncQueue(priority: .utility)
+
     /// Republishes the catalogue, the Spotlight index and the pinned trails'
     /// snapshots. Silent on failure, because the next launch puts it right.
     ///
@@ -54,11 +64,24 @@ nonisolated enum SharedHikeCatalogPublisher {
         writer: BackgroundTrailTracker.SnapshotWriter,
         watch: WatchSessionCoordinator? = nil
     ) {
-        Task.detached(priority: .utility) {
+        sweeps.enqueue {
             await publishLibrary(from: coordinator, to: .live(watch: watch))
             await publishPinnedTrails(
                 .live(container: container, storageIsDurable: storageIsDurable, writer: writer)
             )
+        }
+    }
+
+    /// Publishes the trails pinned since the launch, for an app that comes to the
+    /// front.
+    static func publishNewPins(
+        container: ModelContainer,
+        writer: BackgroundTrailTracker.SnapshotWriter
+    ) {
+        sweeps.enqueue {
+            // `false` does for any launch: it only keeps a sweep from taking a hike
+            // for gone, and this one does nothing about a hike that is.
+            await publishNewPins(.live(container: container, storageIsDurable: false, writer: writer))
         }
     }
 
@@ -126,14 +149,16 @@ nonisolated enum SharedHikeCatalogPublisher {
     ///
     /// Only an answer prunes. When WidgetKit cannot say what is pinned, nothing is
     /// published or deleted: a snapshot nothing draws costs a few bytes, and one
-    /// deleted on a guess costs a pinned widget its trail until the next launch.
+    /// deleted on a guess costs a pinned widget its trail until the app is next in
+    /// front.
     ///
     /// A pinned hike the store no longer holds, deleted here or on another device,
-    /// loses its files, and the widgets are asked to redraw, or a timeline would
-    /// hold the deleted route for hours. A read that failed says nothing about the
-    /// row, and keeps them.
+    /// loses its files. A read that failed says nothing about the row, and keeps
+    /// them. A file that came or went has the widgets asked to redraw, or a
+    /// timeline would go without it, or hold the deleted route, for hours.
     static func publishPinnedTrails(_ sweep: PinnedTrailSweep) async {
         guard case .known(let pinned) = await sweep.pinnedTrails() else { return }
+        let missing = pinned.filter { !sweep.hasTrailSnapshot($0) }
         var gone: Set<UUID> = []
         for hikeID in pinned {
             let files = await sweep.publishTrail(hikeID)
@@ -145,7 +170,20 @@ nonisolated enum SharedHikeCatalogPublisher {
         let kept = pinned.union(sweep.selectedHikeIDs()).subtracting(gone)
         sweep.pruneTrailSnapshots(kept)
         await sweep.pruneBasemaps(kept)
-        guard !gone.isEmpty else { return }
+        guard !gone.isEmpty || missing.contains(where: sweep.hasTrailSnapshot) else { return }
+        await sweep.reloadWidgets()
+    }
+
+    /// Writes the pinned trails that have no snapshot, and has the widgets redraw
+    /// if one came of it. Where every one has its own, that costs the question to
+    /// WidgetKit and a look for each file: no route is read and nothing redraws.
+    ///
+    /// It deletes nothing. A pin whose hike is gone is the launch's to clear.
+    static func publishNewPins(_ sweep: PinnedTrailSweep) async {
+        guard case .known(let pinned) = await sweep.pinnedTrails() else { return }
+        let missing = pinned.filter { !sweep.hasTrailSnapshot($0) }
+        for hikeID in missing { _ = await sweep.publishTrail(hikeID) }
+        guard missing.contains(where: sweep.hasTrailSnapshot) else { return }
         await sweep.reloadWidgets()
     }
 
@@ -298,7 +336,9 @@ nonisolated enum SharedHikeCatalogPublisher {
                     await liveBuild(of: hikeID, in: container, storageIsDurable: storageIsDurable)
                 },
                 refreshBasemap: { hikeID, polyline in
-                    await TrailBasemapRenderer.shared.refreshPinned(hikeID: hikeID, polyline: polyline)
+                    maps.enqueue {
+                        await TrailBasemapRenderer.shared.refreshPinned(hikeID: hikeID, polyline: polyline)
+                    }
                 }
             )
         }
@@ -333,8 +373,10 @@ nonisolated enum SharedHikeCatalogPublisher {
     nonisolated struct PinnedTrailSweep: Sendable {
         let pinnedTrails: @Sendable () async -> PinnedTrails
         let selectedHikeIDs: @Sendable () -> Set<UUID>
-        /// Writes one pinned trail's map, and its snapshot unless the live feed owns
-        /// the trail. Answers whether the trail's files may go.
+        /// Whether a trail has a snapshot to draw.
+        let hasTrailSnapshot: @Sendable (UUID) -> Bool
+        /// Writes one pinned trail's snapshot, unless the live feed owns the trail,
+        /// and asks for its map. Answers whether the trail's files may go.
         let publishTrail: @Sendable (UUID) async -> PinnedTrailFiles
         /// Deletes every per-hike snapshot but these.
         let pruneTrailSnapshots: @Sendable (Set<UUID>) -> Void
@@ -352,6 +394,7 @@ nonisolated enum SharedHikeCatalogPublisher {
             Self(
                 pinnedTrails: SharedHikeCatalogPublisher.pinnedTrails,
                 selectedHikeIDs: SharedHikeCatalogPublisher.selectedHikeIDs,
+                hasTrailSnapshot: { SharedStore.hasTrailSnapshot(for: $0) },
                 publishTrail: { hikeID in
                     await SharedHikeCatalogPublisher.publishTrail(
                         hikeID,

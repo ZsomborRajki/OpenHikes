@@ -28,6 +28,11 @@ extension OpenHikesModel {
         autoSaveController.sceneDidBecomeActive()
         if !AppLaunchEnvironment.isRunningTests {
             backgroundTracker.refreshBasemaps()
+            // A widget is pinned on the Home Screen, while the app is away.
+            SharedHikeCatalogPublisher.publishNewPins(
+                container: container,
+                writer: backgroundTracker.snapshotWriter
+            )
             // A new build of the map may have gone up while the app was away.
             TileCache.shared.refreshVectorArchives()
             // A launch the system made before the device was first unlocked

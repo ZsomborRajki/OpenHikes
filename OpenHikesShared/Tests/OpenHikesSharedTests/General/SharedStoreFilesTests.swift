@@ -106,6 +106,18 @@ struct SharedStoreFilesTests {
         }
     }
 
+    @Test("a hike has a snapshot from the write that files it to the clear that removes it")
+    func hasTrailSnapshotFollowsTheFile() throws {
+        try withSharedStoreSandbox { _ in
+            #expect(!SharedStore.hasTrailSnapshot(for: Kind.hikeID))
+            try Kind.pinnedTrail.save()
+            #expect(SharedStore.hasTrailSnapshot(for: Kind.hikeID))
+            #expect(!SharedStore.hasTrailSnapshot(for: UUID()))
+            SharedStore.clearTrailSnapshot(for: Kind.hikeID)
+            #expect(!SharedStore.hasTrailSnapshot(for: Kind.hikeID))
+        }
+    }
+
     @Test("replacing a file swaps it rather than rewriting it in place", arguments: Kind.allCases)
     func everyWriteIsAtomic(kind: Kind) throws {
         try withSharedStoreSandbox { root in
