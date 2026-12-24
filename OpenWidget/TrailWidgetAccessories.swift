@@ -38,6 +38,12 @@ extension TrailWidgetEntry.Subject {
         case .unloaded: String(localized: "Trail not loaded")
         }
     }
+
+    /// Only a followed trail has a fraction: a recording has no known total.
+    var progress: (fraction: Double, tint: Color)? {
+        guard case let .trail(trail) = self, let fraction = trail.progressFraction else { return nil }
+        return (fraction, trail.tint)
+    }
 }
 
 /// The round Lock Screen slot: a progress ring while there is progress to
@@ -52,20 +58,19 @@ struct AccessoryCircularContent: View {
             .accessibilityValue(subject.status)
     }
 
-    /// Only a followed trail has a fraction: a recording has no known total.
     @ViewBuilder private var dial: some View {
-        if case let .trail(trail) = subject, let progress = trail.progressFraction {
-            Gauge(value: progress) {
+        if let progress = subject.progress {
+            Gauge(value: progress.fraction) {
                 Image(systemName: "figure.hiking")
                     .accessibilityHidden(true)
             } currentValueLabel: {
                 // The figure VoiceOver reads over this ring.
-                Text(WidgetFormat.percent(progress))
+                Text(WidgetFormat.percent(progress.fraction))
             }
             // Explicit, because `DefaultGaugeStyle` is a *linear* bar on iOS, a
             // hairline across a 40 pt circle.
             .gaugeStyle(.accessoryCircular)
-            .tint(trail.tint)
+            .tint(progress.tint)
         } else {
             ZStack {
                 AccessoryWidgetBackground()
@@ -105,8 +110,8 @@ struct AccessoryRectangularContent: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            if case let .trail(trail) = subject, let progress = trail.progressFraction {
-                TrailWidgetProgressBar(fraction: progress, tint: trail.tint, onMap: false)
+            if let progress = subject.progress {
+                TrailWidgetProgressBar(fraction: progress.fraction, tint: progress.tint, onMap: false)
             }
         }
         .padding(.horizontal, Metrics.horizontalPadding)
