@@ -31,11 +31,11 @@ struct MapControlFadeTests {
             control.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
         }
 
-        /// Returns once every fade begun before the call has landed: they are as
-        /// long as the witness's, which begins after them.
+        /// Returns once every fade begun before the call has landed. The witness's
+        /// begins after them and is twice as long, so it cannot land beside one.
         func fadesLand() async throws {
             try #require(control.layer.animationKeys()?.isEmpty == false, "precondition: a fade is under way")
-            UIView.animate(withDuration: UIView.mapControlFadeDuration) { [witness] in
+            UIView.animate(withDuration: 2 * UIView.mapControlFadeDuration) { [witness] in
                 witness.alpha = 0
             } completion: { [witness] _ in
                 witness.isHidden = true
