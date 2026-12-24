@@ -173,8 +173,8 @@ struct CommunityReviewSessionTests {
         #expect(presentation.path == [.totals])
     }
 
-    /// Opened again, the review is a new one, and its screen offers a decision
-    /// about a row the first one has just settled.
+    /// Opened again, which its row does not allow meanwhile, the review is a
+    /// new one, about a row the first one has just settled.
     @Test("a decision leaves its own review's screen, opened again or never left", arguments: [false, true])
     func aDecisionLeavesItsOwnReview(openedAgain: Bool) async throws {
         let pending = CommunityPendingSubmission.stub()

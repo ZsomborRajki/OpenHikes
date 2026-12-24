@@ -172,10 +172,18 @@ private extension CommunityReviewView {
             onOpen: nil
         )
     }
+
+    func decline() {
+        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
+            try await transport.decline(pending)
+        } thenForgetting: {
+            decisions.queue.forget(pending)
+        }
+    }
 }
 
-/// Not private, so that a suite can decide as the buttons do.
 extension CommunityReviewView {
+    /// Not private, so that a suite can publish as the button does.
     func publish() {
         guard review.canPublish(pending), let detail = decisions.subject else { return }
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
@@ -190,14 +198,6 @@ extension CommunityReviewView {
             // photograph anybody can still fetch.
             decided.photoCount = count
             _ = try await transport.publish(decided)
-        } thenForgetting: {
-            decisions.queue.forget(pending)
-        }
-    }
-
-    func decline() {
-        decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
-            try await transport.decline(pending)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }

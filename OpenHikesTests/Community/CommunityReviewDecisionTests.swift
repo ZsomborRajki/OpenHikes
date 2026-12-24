@@ -58,13 +58,14 @@ struct CommunityReviewDecisionTests {
         let second = await desk.openReview(of: kind)
         #expect(!second.canDecide(), "the first decision is still on its way")
         second.publish()
-        second.declineAnyway()
+        var hasDeclined = false
+        second.declineAnyway { hasDeclined = true }
 
         await gate.open()
         await settleDelegateHop(until: "the first publish to fail") { !desk.isDeciding(kind) }
         #expect(desk.queue.workCount == 2, "a failure keeps the row")
         #expect(desk.published(kind) == 1)
-        #expect(desk.declined(kind) == 0)
+        #expect(!hasDeclined, "nor does a decision that gets past the buttons")
 
         #expect(second.canDecide())
         second.publish()
@@ -132,8 +133,9 @@ private final class Desk {
     struct Screen {
         let canDecide: () -> Bool
         let publish: () -> Void
-        /// Past the button, which is disabled while a decision is out.
-        let declineAnyway: () -> Void
+        /// Past the button, which is disabled while a decision is out. Runs
+        /// what it is given where a decline would send its request.
+        let declineAnyway: (_ sending: @escaping () -> Void) -> Void
     }
 
     init() async throws {
@@ -150,10 +152,6 @@ private final class Desk {
 
     func published(_ kind: CommunityReviewDecisionTests.Kind) -> Int {
         kind == .hike ? transport.recording.published.count : transport.recording.publishedPhotos.count
-    }
-
-    func declined(_ kind: CommunityReviewDecisionTests.Kind) -> Int {
-        kind == .hike ? transport.recording.declined.count : transport.recording.declinedPhotos.count
     }
 
     /// Pushes a row's review, as a tap does, and waits for its download.
@@ -193,11 +191,7 @@ private final class Desk {
             photosOnRecord: 0
         )
         await load(detail, into: review.decisions)
-        return Screen(
-            canDecide: { review.decisions.canDecide },
-            publish: screen.publish,
-            declineAnyway: screen.decline
-        )
+        return Self.screen(of: review.decisions, publish: screen.publish)
     }
 
     private func openPhotographs() async -> Screen {
@@ -223,10 +217,24 @@ private final class Desk {
             photosOnRecord: 1
         )
         await load(contribution, into: decisions)
-        return Screen(
+        return Self.screen(of: decisions, publish: screen.publish)
+    }
+
+    private static func screen<Subject>(
+        of decisions: CommunityReviewDecisions<Subject>,
+        publish: @escaping () -> Void
+    ) -> Screen {
+        Screen(
             canDecide: { decisions.canDecide },
-            publish: screen.publish,
-            declineAnyway: screen.decline
+            publish: publish,
+            declineAnyway: { send in
+                decisions.decide(
+                    leaving: { /* the screen stays */ },
+                    ifStill: { false },
+                    { send() },
+                    thenForgetting: { /* and so does the row */ }
+                )
+            }
         )
     }
 
