@@ -22,6 +22,7 @@
 
 import Charts
 import OpenHikesData
+import OpenHikesShared
 import SwiftUI
 
 struct ElevationChartView: View, Equatable {
@@ -186,7 +187,7 @@ struct ElevationChartSpokenPosition: ViewModifier {
         guard let fraction = profile.fractionComplete(atDistance: sample.distanceMeters) else {
             return String(localized: "\(elevation) at \(distance)")
         }
-        let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
+        let percent = WidgetFormat.percent(fraction)
         return String(localized: "\(elevation) at \(distance), \(percent) along the trail")
     }
 }

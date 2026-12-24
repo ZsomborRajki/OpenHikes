@@ -9,6 +9,7 @@
 
 import CoreGraphics
 import Foundation
+import OpenHikesShared
 
 extension WalkShareEditorModel {
     func step(_ widget: WalkShareWidget, _ step: WalkShareStep) {
@@ -45,7 +46,7 @@ extension WalkShareEditorModel {
         let placement = layout[widget]
         let center = WalkShareLayout.drawnCenter(of: placement.center, boxSize: boxSize, canvas: canvasSize)
         let region = WalkShareLayout.region(of: center, canvas: canvasSize).spoken
-        let size = placement.scale.formatted(.percent.precision(.fractionLength(0)))
+        let size = WidgetFormat.percent(placement.scale)
         return String(
             localized: "\(region), at \(size)",
             comment: "VoiceOver, after a share card box moves: where it is (Top left…), then its size (125%)"
