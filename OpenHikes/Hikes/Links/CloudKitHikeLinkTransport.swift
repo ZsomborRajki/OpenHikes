@@ -20,20 +20,27 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
 
     let containerIdentifier: String
 
+    /// What ``checkAccount()`` asks, which a suite scripts. No link is saved
+    /// through it.
+    private let account: any CommunityRecordWriting
+
     /// What makes ``HikeLinkSharing/settleSeconds`` a bound rather than a
     /// guess: a save that was sent is answered or abandoned within this.
     /// CloudKit's own default lets an operation run for days.
     static let publishTimeout: TimeInterval = 60
 
-    init(containerIdentifier: String = CloudSyncCoordinator.containerIdentifier) {
+    init(
+        containerIdentifier: String = CloudSyncCoordinator.containerIdentifier,
+        account: (any CommunityRecordWriting)? = nil
+    ) {
         self.containerIdentifier = containerIdentifier
+        self.account = account ?? CloudKitRecordWriter(containerIdentifier: containerIdentifier)
     }
 
     @concurrent
     func checkAccount() async throws(HikeLinkFailure) {
         do {
-            let status = try await CKContainer(identifier: containerIdentifier).accountStatus()
-            if let refusal = status.refusal { throw refusal }
+            if let refusal = try await account.accountStatus().refusal { throw refusal }
         } catch {
             throw Self.failure(from: error, while: "asking for the account")
         }

@@ -464,14 +464,14 @@ nonisolated extension CloudKitCommunityTransport {
 // MARK: - Plumbing
 
 nonisolated extension CloudKitCommunityTransport {
-    /// Throws unless the iCloud account may save. Asked before anything is
-    /// encoded or uploaded, because a write needs an account and browsing does
-    /// not.
+    /// Throws unless the iCloud account may save. Asked before a draft is
+    /// staged, because a write needs an account and browsing does not.
     func requireAccount() async throws {
         do {
             if let refusal = try await writer.accountStatus().refusal { throw refusal }
         } catch {
-            throw Self.thrown(from: error, while: "asking for the account")
+            if RequestCancellation.covers(error) { throw CancellationError() }
+            throw Self.hikerWriteFailure(from: error, while: "asking for the account")
         }
     }
 

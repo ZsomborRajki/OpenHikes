@@ -75,7 +75,8 @@ nonisolated extension CKAccountStatus {
         switch self {
         case .available: nil
         case .noAccount, .restricted: CKError(.notAuthenticated)
-        default: CKError(.accountTemporarilyUnavailable)
+        case .couldNotDetermine, .temporarilyUnavailable: CKError(.accountTemporarilyUnavailable)
+        @unknown default: CKError(.accountTemporarilyUnavailable)
         }
     }
 }

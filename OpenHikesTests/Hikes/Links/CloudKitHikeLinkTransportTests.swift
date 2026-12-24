@@ -13,15 +13,27 @@ import Testing
 @Suite("A link's account check")
 struct CloudKitHikeLinkTransportTests {
     @Test("only no account, or a restricted one, is the hiker's to sign in to")
-    func accountStatuses() {
-        #expect(failure(for: .available) == nil)
-        #expect(failure(for: .noAccount) == .notSignedIn)
-        #expect(failure(for: .restricted) == .notSignedIn)
-        #expect(failure(for: .temporarilyUnavailable) == .unavailable)
-        #expect(failure(for: .couldNotDetermine) == .unavailable)
+    func accountStatuses() async {
+        #expect(await failure(for: .success(.available)) == nil)
+        #expect(await failure(for: .success(.noAccount)) == .notSignedIn)
+        #expect(await failure(for: .success(.restricted)) == .notSignedIn)
+        #expect(await failure(for: .success(.temporarilyUnavailable)) == .unavailable)
+        #expect(await failure(for: .success(.couldNotDetermine)) == .unavailable)
     }
 
-    private func failure(for status: CKAccountStatus) -> HikeLinkFailure? {
-        status.refusal.map { CloudKitHikeLinkTransport.failure(from: $0, while: "asking for the account") }
+    @Test("an account that cannot be asked for is iCloud out of reach")
+    func accountOutOfReach() async {
+        #expect(await failure(for: .failure(CKError(.networkUnavailable))) == .unreachable)
+    }
+
+    /// What the check throws for one answer.
+    private func failure(for account: Result<CKAccountStatus, CKError>) async -> HikeLinkFailure? {
+        let transport = CloudKitHikeLinkTransport(account: ScriptedRecordWriter(account: account))
+        do throws(HikeLinkFailure) {
+            try await transport.checkAccount()
+            return nil
+        } catch {
+            return error
+        }
     }
 }
