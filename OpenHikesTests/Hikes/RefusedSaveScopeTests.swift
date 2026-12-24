@@ -361,7 +361,7 @@ extension RefusedSaveScopeTests {
         draft.append(CLLocationCoordinate2D(latitude: Line.north, longitude: Line.longitude))
         let spring = TrailPlace(latitude: Line.middle, longitude: Line.longitude, name: "Spring")
         draft.addPlaces([spring])
-        let hike = try #require(TrailDraftSave.hike(from: draft, named: "Ridge", into: context).hike)
+        let hike = try #require(TrailDraftSave.hike(from: draft, named: "Ridge", into: context))
         var photo = HikePhoto()
         photo.placeID = spring.id
         hike.addPhoto(photo)

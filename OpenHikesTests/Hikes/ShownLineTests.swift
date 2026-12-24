@@ -263,7 +263,7 @@ final class ShownLineTests {
         for latitude in [47.6300, 47.6340] {
             draft.append(CLLocationCoordinate2D(latitude: latitude, longitude: 12.86))
         }
-        let hike = try #require(TrailDraftSave.hike(from: draft, named: "Ridge", into: container.mainContext).hike)
+        let hike = try #require(TrailDraftSave.hike(from: draft, named: "Ridge", into: container.mainContext))
         let selection = Self.selection()
         try await select(hike, in: selection)
         let shown = ShownLine()
