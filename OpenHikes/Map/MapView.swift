@@ -77,12 +77,10 @@ struct MapView: MapViewRepresentable, Equatable {
     /// "where a tap goes" below is.
     var drawnRouteTap: DrawnRouteTap
 
-    /// Where a tap on the refused "my location" button goes. Which of the two
-    /// buttons is up is read from ``locationManager``.
-    var locationAccessPrompt: LocationAccessPrompt
-
-    /// Where a tap on the map-modes button goes.
-    var mapModes: MapModesPresentation
+    /// Where a tap on the map-modes button goes, and one on the refused "my
+    /// location" button. Which of the two location buttons is up is read from
+    /// ``locationManager``.
+    var mapControls: MapControlModals
 
     /// Whether a photo can be taken right now, and the requests the camera pill
     /// raises.
@@ -171,7 +169,6 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.community = community
         coordinator.searchCompleter = searchCompleter
         coordinator.drawnRouteTap = drawnRouteTap
-        coordinator.locationAccessPrompt = locationAccessPrompt
         coordinator.weatherFocus = weatherFocus
         coordinator.observeCommunityPins(community, on: mapView)
         coordinator.observeCommunityPhotoPins(community, on: mapView)
@@ -620,8 +617,7 @@ extension MapView {
             && lhs.hikingRouteSquares === rhs.hikingRouteSquares
             && lhs.mapController === rhs.mapController
             && lhs.drawnRouteTap === rhs.drawnRouteTap
-            && lhs.locationAccessPrompt === rhs.locationAccessPrompt
-            && lhs.mapModes === rhs.mapModes
+            && lhs.mapControls === rhs.mapControls
             && lhs.locationManager === rhs.locationManager
             && lhs.photoCapture === rhs.photoCapture
             && lhs.photoPins === rhs.photoPins

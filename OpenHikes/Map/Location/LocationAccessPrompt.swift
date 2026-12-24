@@ -43,30 +43,6 @@ enum LocationAccessNeed {
     }
 }
 
-/// The map's way of asking for the alert above. The tap happens inside a
-/// `UIView` MapKit owns, and the alert is SwiftUI's. ``MapControlModals`` says
-/// what presents it.
-@MainActor
-@Observable
-final class LocationAccessPrompt {
-    var isShowing = false
-
-    /// For ``MapControlModals/binding(_:for:)``.
-    ///
-    /// `Binding(get:set:)` calls its getter as it is made, so whichever body
-    /// builds this reads the flag, and runs again when it changes. A modifier
-    /// builds it in its own body. Built along with the sheet's contents, it
-    /// would run the root view's body again in landscape, where
-    /// ``MapSidePanel`` takes them as a view built there.
-    var isShowingBinding: Binding<Bool> {
-        Binding(get: { self.isShowing }, set: { self.isShowing = $0 })
-    }
-
-    func show() {
-        isShowing = true
-    }
-}
-
 extension View {
     /// Presents the map's refusal from `presenter`: see ``MapControlModals``.
     func locationAccessAlert(
@@ -99,7 +75,7 @@ private struct MapLocationAccessAlert: ViewModifier {
     func body(content: Content) -> some View {
         content.locationAccessAlert(
             .whileUsing,
-            isPresented: modals.binding(modals.locationAccess.isShowingBinding, for: presenter)
+            isPresented: modals.binding(Bindable(modals).showsLocationAccess, for: presenter)
         )
     }
 }

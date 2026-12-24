@@ -46,11 +46,31 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
-        #expect(!mapModes.isPresented, "precondition: nothing showing")
+        #expect(!mapControls.showsMapModes, "precondition: nothing showing")
 
         try mapModesButton(coordinator).sendActions(for: .primaryActionTriggered)
 
-        #expect(mapModes.isPresented)
+        #expect(mapControls.showsMapModes)
+    }
+
+    @Test("raising what the pill's buttons open runs no update of the map")
+    func raisingRunsNoMapUpdate() async {
+        let coordinator = MapView.Coordinator()
+        // A source with nothing to report, because an update reads the location.
+        let view = mapView(locationManager: LocationManager(manager: DormantLocationSource()))
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        let updates = ObservationCounter { view.update(map, coordinator) }
+        let raised = ObservationCounter { _ = (mapControls.showsMapModes, mapControls.showsLocationAccess) }
+        await updates.settle()
+        let before = updates.count
+
+        mapControls.showsMapModes = true
+        await settle(until: "Map Modes was asked for") { raised.count == 1 }
+        mapControls.showsLocationAccess = true
+        await settle(until: "the alert was asked for") { raised.count == 2 }
+
+        #expect(updates.count == before)
     }
 
     @Test("a tap on the map-modes button opens nothing under it")

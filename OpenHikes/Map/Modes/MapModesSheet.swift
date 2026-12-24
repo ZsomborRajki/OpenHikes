@@ -41,15 +41,15 @@ private struct MapModesSheetModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.sheet(
-            isPresented: modals.binding(modals.mapModes.isPresentedBinding, for: presenter),
+            isPresented: modals.binding(Bindable(modals).showsMapModes, for: presenter),
             onDismiss: modals.mapModesDidDismiss
         ) {
             MapModesView(
                 settings: settings,
                 locationManager: locationManager,
                 offlineCountries: offlineCountries,
-                onClose: modals.mapModes.dismiss,
-                onOpenOfflineMaps: modals.mapModes.dismissOpeningOfflineMaps
+                onClose: { modals.showsMapModes = false },
+                onOpenOfflineMaps: modals.dismissMapModesOpeningOfflineMaps
             )
         }
     }

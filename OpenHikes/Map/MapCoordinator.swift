@@ -279,8 +279,6 @@ extension MapView {
 
         weak var drawnRouteTap: DrawnRouteTap?
 
-        weak var locationAccessPrompt: LocationAccessPrompt?
-
         #if canImport(UIKit)
         /// The recognizer that answers a tap on any line drawn here, held so the
         /// delegate can tell it from the map's others.

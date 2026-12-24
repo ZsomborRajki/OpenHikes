@@ -18,33 +18,33 @@ import Testing
 struct MapModesOfflineMapsTests {
     @Test("the row closes Map Modes and opens the list once it has gone")
     func opensAfterDismissal() {
-        let presentation = MapModesPresentation()
+        let modals = MapControlModals()
         var opened = 0
-        presentation.onOpenOfflineMaps { opened += 1 }
-        presentation.present()
+        modals.onOpenOfflineMaps { opened += 1 }
+        modals.showsMapModes = true
 
-        presentation.dismissOpeningOfflineMaps()
-        #expect(!presentation.isPresented)
+        modals.dismissMapModesOpeningOfflineMaps()
+        #expect(!modals.showsMapModes)
         #expect(opened == 0)
 
-        presentation.didDismiss()
+        modals.mapModesDidDismiss()
         #expect(opened == 1)
         // A second dismissal, of a later visit closed with its button.
-        presentation.present()
-        presentation.dismiss()
-        presentation.didDismiss()
+        modals.showsMapModes = true
+        modals.showsMapModes = false
+        modals.mapModesDidDismiss()
         #expect(opened == 1)
     }
 
     @Test("closing Map Modes any other way opens nothing")
     func plainDismissal() {
-        let presentation = MapModesPresentation()
+        let modals = MapControlModals()
         var opened = 0
-        presentation.onOpenOfflineMaps { opened += 1 }
-        presentation.present()
+        modals.onOpenOfflineMaps { opened += 1 }
+        modals.showsMapModes = true
 
-        presentation.dismiss()
-        presentation.didDismiss()
+        modals.showsMapModes = false
+        modals.mapModesDidDismiss()
 
         #expect(opened == 0)
     }

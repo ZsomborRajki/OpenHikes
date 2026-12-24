@@ -137,11 +137,11 @@ extension MapCoordinatorTests {
         let (map, coordinator, _) = makeMapForAccess(.denied)
         defer { detach(map) }
         let refused = try #require(coordinator.refusedTrackingButton)
-        #expect(!locationAccessPrompt.isShowing, "precondition: nothing showing")
+        #expect(!mapControls.showsLocationAccess, "precondition: nothing showing")
 
         refused.sendActions(for: .touchUpInside)
 
-        #expect(locationAccessPrompt.isShowing)
+        #expect(mapControls.showsLocationAccess)
     }
 
     /// A glyph is not a label, and this button replaces one MapKit had named.

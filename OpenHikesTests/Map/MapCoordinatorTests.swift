@@ -39,8 +39,7 @@ struct MapCoordinatorTests {
     let openRequests = HikeOpenRequests()
     let recordingEntry: RecordingEntry
     let drawnRouteTap = DrawnRouteTap()
-    let locationAccessPrompt = LocationAccessPrompt()
-    let mapModes = MapModesPresentation()
+    let mapControls = MapControlModals()
     /// Held here as the app's model holds it: the map keeps no reference of
     /// its own.
     let routeTrim = RouteTrimPreview()
@@ -110,8 +109,7 @@ struct MapCoordinatorTests {
             hikingRouteSquares: hikingRouteSquares,
             mapController: mapController,
             drawnRouteTap: drawnRouteTap,
-            locationAccessPrompt: locationAccessPrompt,
-            mapModes: mapModes,
+            mapControls: mapControls,
             photoCapture: photoCapture,
             photoPins: photoPins,
             placePins: placePins ?? self.placePins,

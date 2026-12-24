@@ -22,9 +22,9 @@ struct MapControlModalsTests {
     func startsDown() {
         let modals = MapControlModals()
 
-        for control in Control.all(of: modals) {
-            #expect(!modals.binding(control.flag, for: .mapSheet).wrappedValue, "\(control.name)")
-            #expect(!modals.binding(control.flag, for: .card).wrappedValue, "\(control.name)")
+        for control in MapControl.all {
+            #expect(!modals.binding(control.binding(in: modals), for: .mapSheet).wrappedValue, "\(control.name)")
+            #expect(!modals.binding(control.binding(in: modals), for: .card).wrappedValue, "\(control.name)")
         }
     }
 
@@ -32,9 +32,9 @@ struct MapControlModalsTests {
     func theMapSheetPresents() {
         let modals = MapControlModals()
 
-        for control in Control.all(of: modals) {
-            control.raise()
-            #expect(modals.binding(control.flag, for: .mapSheet).wrappedValue, "\(control.name)")
+        for control in MapControl.all {
+            modals[keyPath: control.flag] = true
+            #expect(modals.binding(control.binding(in: modals), for: .mapSheet).wrappedValue, "\(control.name)")
         }
     }
 
@@ -43,11 +43,11 @@ struct MapControlModalsTests {
         let modals = MapControlModals()
         modals.cardDidAppear()
 
-        for control in Control.all(of: modals) {
-            control.raise()
-            #expect(modals.binding(control.flag, for: .card).wrappedValue, "\(control.name)")
+        for control in MapControl.all {
+            modals[keyPath: control.flag] = true
+            #expect(modals.binding(control.binding(in: modals), for: .card).wrappedValue, "\(control.name)")
             #expect(
-                !modals.binding(control.flag, for: .mapSheet).wrappedValue,
+                !modals.binding(control.binding(in: modals), for: .mapSheet).wrappedValue,
                 "\(control.name): a sheet would wait for the card to close, and an alert would take it down"
             )
         }
@@ -59,9 +59,9 @@ struct MapControlModalsTests {
         modals.cardDidAppear()
         modals.cardDidDisappear()
 
-        modals.locationAccess.show()
+        modals.showsLocationAccess = true
         #expect(modals.isPresenter(.mapSheet))
-        #expect(modals.binding(modals.locationAccess.isShowingBinding, for: .mapSheet).wrappedValue)
+        #expect(modals.binding(Bindable(modals).showsLocationAccess, for: .mapSheet).wrappedValue)
     }
 
     @Test("a card that goes twice is counted once")
@@ -79,11 +79,11 @@ struct MapControlModalsTests {
     func offlineMapsOverACard() {
         let modals = MapControlModals()
         var opened = 0
-        modals.mapModes.onOpenOfflineMaps { opened += 1 }
+        modals.onOpenOfflineMaps { opened += 1 }
         modals.cardDidAppear()
-        modals.mapModes.present()
+        modals.showsMapModes = true
 
-        modals.mapModes.dismissOpeningOfflineMaps()
+        modals.dismissMapModesOpeningOfflineMaps()
         modals.mapModesDidDismiss()
         #expect(modals.isClosingCard)
         #expect(opened == 0, "a push under the card lands behind it")
@@ -97,11 +97,11 @@ struct MapControlModalsTests {
     func closingMapModesOverACard() {
         let modals = MapControlModals()
         var opened = 0
-        modals.mapModes.onOpenOfflineMaps { opened += 1 }
+        modals.onOpenOfflineMaps { opened += 1 }
         modals.cardDidAppear()
-        modals.mapModes.present()
+        modals.showsMapModes = true
 
-        modals.mapModes.dismiss()
+        modals.showsMapModes = false
         modals.mapModesDidDismiss()
         #expect(!modals.isClosingCard)
 
@@ -113,10 +113,10 @@ struct MapControlModalsTests {
     func offlineMapsWithNoCard() {
         let modals = MapControlModals()
         var opened = 0
-        modals.mapModes.onOpenOfflineMaps { opened += 1 }
-        modals.mapModes.present()
+        modals.onOpenOfflineMaps { opened += 1 }
+        modals.showsMapModes = true
 
-        modals.mapModes.dismissOpeningOfflineMaps()
+        modals.dismissMapModesOpeningOfflineMaps()
         modals.mapModesDidDismiss()
 
         #expect(opened == 1)
@@ -127,39 +127,31 @@ struct MapControlModalsTests {
     func aBindingWritesItsFlag() {
         let modals = MapControlModals()
         modals.cardDidAppear()
-        modals.mapModes.present()
-        modals.locationAccess.show()
+        modals.showsMapModes = true
+        modals.showsLocationAccess = true
 
-        modals.binding(modals.locationAccess.isShowingBinding, for: .card).wrappedValue = false
-        #expect(!modals.locationAccess.isShowing)
-        #expect(modals.mapModes.isPresented, "closing the alert leaves Map Modes asked for")
+        modals.binding(Bindable(modals).showsLocationAccess, for: .card).wrappedValue = false
+        #expect(!modals.showsLocationAccess)
+        #expect(modals.showsMapModes, "closing the alert leaves Map Modes asked for")
 
         modals.cardDidDisappear()
-        modals.binding(modals.mapModes.isPresentedBinding, for: .mapSheet).wrappedValue = false
-        #expect(!modals.mapModes.isPresented)
+        modals.binding(Bindable(modals).showsMapModes, for: .mapSheet).wrappedValue = false
+        #expect(!modals.showsMapModes)
     }
 }
 
-/// One of what the map's controls open: what its control does to raise it,
-/// and the flag that raises.
-private struct Control {
+/// One of what the map's controls open, and the flag its control raises.
+struct MapControl {
     let name: String
-    let raise: () -> Void
-    let flag: Binding<Bool>
+    let flag: ReferenceWritableKeyPath<MapControlModals, Bool>
 
-    static func all(of modals: MapControlModals) -> [Self] {
-        [
-            Self(name: "Map Modes", raise: modals.mapModes.present, flag: modals.mapModes.isPresentedBinding),
-            Self(
-                name: "the location alert",
-                raise: modals.locationAccess.show,
-                flag: modals.locationAccess.isShowingBinding
-            ),
-            Self(
-                name: "the forecast",
-                raise: modals.weatherDetail.present,
-                flag: modals.weatherDetail.isPresentedBinding
-            ),
-        ]
+    static let all = [
+        Self(name: "Map Modes", flag: \.showsMapModes),
+        Self(name: "the location alert", flag: \.showsLocationAccess),
+        Self(name: "the forecast", flag: \.showsWeatherDetail),
+    ]
+
+    func binding(in modals: MapControlModals) -> Binding<Bool> {
+        Bindable(modals)[dynamicMember: flag]
     }
 }

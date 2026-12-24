@@ -234,7 +234,7 @@ struct OpenHikesView: View {
                         state: appModel.weatherManager.state,
                         chrome: activeBase.chrome
                     ) {
-                        mapControls.weatherDetail.present()
+                        mapControls.showsWeatherDetail = true
                     }
                         // Beside the panel in landscape, for the same reason
                         // the map's own controls are moved off that edge —
@@ -294,8 +294,7 @@ struct OpenHikesView: View {
             hikingRouteSquares: appModel.hikingRouteSquares,
             mapController: mapController,
             drawnRouteTap: drawnRouteTap,
-            locationAccessPrompt: mapControls.locationAccess,
-            mapModes: mapControls.mapModes,
+            mapControls: mapControls,
             photoCapture: photoCapture,
             photoPins: photoPins,
             placePins: appModel.placePins,
@@ -327,7 +326,7 @@ struct OpenHikesView: View {
                     appModel.releaseClaimsOnRetiredMaps(in: modelContext)
                 }
                 restoreLastSelectedHike()
-                claimMapTaps(mapModes: mapControls.mapModes)
+                claimMapTaps(mapControls: mapControls)
                 photoPins.gallerySources = sheet.photoGallery.sources
                 if AppLaunchEnvironment.usesLiveLocation {
                     appModel.locationManager.start()
