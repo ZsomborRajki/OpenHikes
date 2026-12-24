@@ -10,9 +10,10 @@ import XCTest
 
 extension RecordingUITests {
     /// The capsule stands where the record button does, so there is no Start
-    /// over the walk until the hiker has discarded it.
+    /// over the walk until the hiker has discarded it. This launch never reads
+    /// it, so what a later read brings back is the unit tests' to hold.
     @MainActor
-    func testAnUnreadableRecordingIsReadAgainUntilItIsDiscarded() {
+    func testAnUnreadableRecordingHoldsEveryStartUntilItIsDiscarded() {
         let app = launchWithUnreadableRecording()
         let record = element("record-hike-button", in: app)
         XCTAssertFalse(record.exists, "nothing may start over a walk that is still on disk")
@@ -21,7 +22,7 @@ extension RecordingUITests {
         tapWhenReady(element("recording-read-again", in: app))
         XCTAssertTrue(
             element("recording-unreadable", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "a read that fails again should leave the walk where it was"
+            "trying again should not lose the walk"
         )
 
         tapWhenReady(app.buttons["Discard Recording"])
@@ -35,10 +36,6 @@ extension RecordingUITests {
         XCTAssertTrue(
             record.waitForExistence(timeout: UITestTimeout.navigation),
             "with the walk discarded, a new one can start"
-        )
-        XCTAssertTrue(
-            app.staticTexts["No hikes yet"].waitForExistence(timeout: UITestTimeout.existence),
-            "and it leaves no hike behind"
         )
     }
 }

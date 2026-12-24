@@ -175,9 +175,12 @@ final class MapActivityCapsule {
     }
 
     /// The clock and, for a recording, the distance, at the moment of asking, for
-    /// VoiceOver: UIKit cannot read the status's self-ticking text.
-    var statusFigures: String {
+    /// VoiceOver: UIKit cannot read the status's self-ticking text. `nil` for a
+    /// recording that cannot be read, whose figures nobody knows.
+    var statusFigures: String? {
         switch activity {
+        case .recording where recorder.isJournalUnreadable:
+            return nil
         case .recording, nil:
             let distance = HikeFormat.spokenLength(recorder.stats.distanceMeters)
             guard recorder.sessionStartedAt != nil else { return distance }

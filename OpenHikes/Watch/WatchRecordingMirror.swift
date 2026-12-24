@@ -131,7 +131,7 @@ final class WatchRecordingMirror {
         if let readsState { return Reading(recording: await readsState(), session: nil) }
         guard let coordinator else { return Reading(recording: .idle(), session: nil) }
         do {
-            let report = try await coordinator.currentRecording()
+            let report = try await coordinator.mirroredRecording()
             return Reading(
                 recording: WatchPhoneRecording(
                     state: report.isPaused ? .paused : .recording,

@@ -310,6 +310,7 @@ final class HikeRecorderTests {
             try context.save()
         },
         photoStore: HikePhotoStore = .shared,
+        storageIsDurable: Bool = true,
         openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
             try FileHandle(forWritingTo: url)
         },
@@ -352,6 +353,7 @@ final class HikeRecorderTests {
             movementReminders: movementReminders,
             placeNames: placeNames,
             journalDirectory: directory,
+            storageIsDurable: storageIsDurable,
             openJournalHandle: openJournalHandle,
             clock: clock.read,
             journalFlushDelay: journalFlushDelay,

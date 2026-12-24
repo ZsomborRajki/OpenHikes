@@ -71,6 +71,7 @@ final class RecordingEntry {
     private let unclaimedSeed: @MainActor () -> RecordingSeed?
     private let letGoOfUnclaimedWalk: @MainActor () -> Void
     private let settleRecovery: @MainActor () async -> Void
+    private let hasFailureToShow: @MainActor () -> Bool
     private let walkIdentity: @MainActor () -> WalkIdentity?
     private let isOffTrailAsked: @MainActor () -> Bool
     private let openRequests: HikeOpenRequests
@@ -112,6 +113,9 @@ final class RecordingEntry {
     ///   - settleRecovery: waits until `isLive` answers about the hiker's
     ///     recording rather than about the launch — see
     ///     ``HikeRecorder/settleAutomaticRecovery()``.
+    ///   - hasFailureToShow: whether a start failed on what is stored and
+    ///     nobody has been told — see
+    ///     ``HikeRecorder/hasStorageFailureToShow``.
     ///   - walkIdentity: which walk `walkUnderWay` names.
     ///   - isOffTrailAsked: whether that walk is asking its own question —
     ///     see ``OffTrailQuestion``.
@@ -125,6 +129,7 @@ final class RecordingEntry {
         unclaimedSeed: @escaping @MainActor () -> RecordingSeed? = { nil },
         letGoOfUnclaimedWalk: @escaping @MainActor () -> Void = { /* nothing kept */ },
         settleRecovery: @escaping @MainActor () async -> Void = { /* nothing to recover */ },
+        hasFailureToShow: @escaping @MainActor () -> Bool = { false },
         walkIdentity: @escaping @MainActor () -> WalkIdentity? = { nil },
         isOffTrailAsked: @escaping @MainActor () -> Bool = { false },
         openRequests: HikeOpenRequests
@@ -137,6 +142,7 @@ final class RecordingEntry {
         self.unclaimedSeed = unclaimedSeed
         self.letGoOfUnclaimedWalk = letGoOfUnclaimedWalk
         self.settleRecovery = settleRecovery
+        self.hasFailureToShow = hasFailureToShow
         self.walkIdentity = walkIdentity
         self.isOffTrailAsked = isOffTrailAsked
         self.openRequests = openRequests
@@ -176,6 +182,7 @@ final class RecordingEntry {
             unclaimedSeed: { [weak recorder] in recorder?.unclaimedSeed },
             letGoOfUnclaimedWalk: { [weak recorder] in recorder?.letGoOfUnclaimedWalk() },
             settleRecovery: { [weak recorder] in await recorder?.settleAutomaticRecovery() },
+            hasFailureToShow: { [weak recorder] in recorder?.hasStorageFailureToShow == true },
             walkIdentity: { [weak walkSession] in walkSession?.walkIdentity },
             isOffTrailAsked: { [weak walkSession] in walkSession?.offTrailQuestion != nil },
             openRequests: openRequests
@@ -214,6 +221,8 @@ final class RecordingEntry {
     /// It can be what launched the app, so a recording the launch is
     /// recovering is waited for: until then it reads as live, and a hiker
     /// with nothing to recover would be shown a recording that never began.
+    /// A start that failed on what is stored is explained on the recording's
+    /// screen, whose own Start is its retry.
     ///
     /// A walk is asked about only where no other question waits for an
     /// answer: SwiftUI holds a second alert back until the first is answered.
@@ -224,7 +233,9 @@ final class RecordingEntry {
     func requestFromHomeScreen(underAlert isAlertUp: Bool = false) {
         Task {
             await settleRecovery()
-            if let trail = walkToEnd {
+            if hasFailureToShow() {
+                openRequests.openRecording()
+            } else if let trail = walkToEnd {
                 guard !isAlertUp, !isOffTrailAsked() else { return }
                 walkAskedAbout = AskedWalk(trail: trail, walk: walkIdentity())
             } else {
@@ -314,5 +325,18 @@ extension HikeRecorder {
     var hasScreenToShow: Bool {
         if case .failed = phase { return true }
         return isActive
+    }
+
+    /// Whether a start failed on what is stored, and nobody has dismissed the
+    /// failure. A start made without saying so would let go of the walk a
+    /// handoff left for the retry (``unclaimedSeed``). A refusal of location is
+    /// not one: the hiker may have lifted it in Settings, and a start asks
+    /// again.
+    var hasStorageFailureToShow: Bool {
+        guard !isActive, case let .failed(failure) = phase else { return false }
+        return switch failure {
+        case .locationDenied, .preciseLocationRequired: false
+        case .save, .storage, .storageUnavailable, .tooShort: true
+        }
     }
 }

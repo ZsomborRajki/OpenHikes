@@ -227,6 +227,56 @@ extension HikeRecorderTests {
         try await expectUntouched(walk)
     }
 
+    /// The journal still holds the fix it could not write, so the flush of an
+    /// app that leaves the front fails too, and would end up reported over the
+    /// phase that holds every Start.
+    @Test("the app leaving the front during a read writes nothing")
+    func leavingTheFrontDuringAReadWritesNothing() async throws {
+        let walk = try await interruptedWalk()
+        let sharedStore = StubRecordingSharedStateStore()
+        await sharedStore.setPendingFixes([widgetFix(for: walk)])
+        let recorder = makeRecorder(
+            sharedStateStore: sharedStore,
+            photoStore: walk.photos.store,
+            openJournalHandle: { url in try FileHandle(forReadingFrom: url) }
+        )
+        await recorder.recoverOpenSession()
+
+        recorder.retryRecovery()
+        // Behind this, so that the flush would land after the read has ended.
+        recorder.journalQueue.enqueue { await recorder.settleAutomaticRecovery() }
+        recorder.sceneWillResignActive()
+        await recorder.journalQueue.drain()
+        await recorder.start()
+
+        #expect(recorder.phase == .unreadableJournal())
+        #expect(source.startCount == 0)
+        try await expectUntouched(walk)
+    }
+
+    /// No later read helps this one, and only the hiker may end it.
+    @Test("a recording whose metadata does not decode is kept until it is discarded")
+    func damagedMetadataIsKept() async throws {
+        let walk = try await interruptedWalk()
+        let fixes = try Data(contentsOf: walk.journal.journalURL)
+        let damaged = Data("not a recording".utf8)
+        try damaged.write(to: walk.journal.metadataURL)
+        let recorder = makeRecorder(photoStore: walk.photos.store)
+
+        await recorder.recoverOpenSession()
+        await recorder.start()
+
+        #expect(recorder.phase == .unreadableJournal())
+        #expect(source.startCount == 0)
+        #expect(try Data(contentsOf: walk.journal.journalURL) == fixes)
+        #expect(try Data(contentsOf: walk.journal.metadataURL) == damaged)
+        #expect(photoCount(walk) == 1)
+
+        await recorder.discard()
+        #expect(recorder.phase == .idle)
+        #expect(!FileManager.default.fileExists(atPath: walk.journal.journalURL.path))
+    }
+
     /// `FileManager.fileExists` answers "no" here.
     @Test("a folder that cannot be looked into is not a missing recording")
     func unreadableFolderIsNotAMissingRecording() async throws {
@@ -244,7 +294,7 @@ extension HikeRecorderTests {
     // MARK: - Read again
 
     enum Reader: CaseIterable {
-        case appInFront, tryAgain, intent
+        case appInFront, tryAgain, intent, report
     }
 
     @Test("a later read takes the recording up again with every point and pause", arguments: Reader.allCases)
@@ -265,6 +315,9 @@ extension HikeRecorderTests {
             await #expect(throws: HikeIntentFailure.alreadyRecording) {
                 try await self.intents(for: recorder).startRecording()
             }
+        case .report:
+            let report = try await intents(for: recorder).currentRecording()
+            #expect(report.sessionID == walk.sessionID)
         }
         await recorder.settleAutomaticRecovery()
 
@@ -278,8 +331,8 @@ extension HikeRecorderTests {
         #expect(source.startCount == 1)
     }
 
-    @Test("asking how the recording is going reads nothing again")
-    func reportReadsNothingAgain() async throws {
+    @Test("the watch's mirror reads nothing again")
+    func mirrorReadsNothingAgain() async throws {
         let walk = try await interruptedWalk()
         try setReadable(false, walk)
         let recorder = makeRecorder(photoStore: walk.photos.store)
@@ -287,10 +340,32 @@ extension HikeRecorderTests {
         try setReadable(true, walk)
 
         await #expect(throws: HikeIntentFailure.recordingUnreadable) {
-            try await self.intents(for: recorder).currentRecording()
+            try await self.intents(for: recorder).mirroredRecording()
         }
 
         #expect(recorder.phase == .unreadableJournal())
+    }
+
+    /// A launch before the first unlock can open neither the journal nor the
+    /// saved hikes. Read again there, the walk would be saved into memory, and
+    /// its journal deleted.
+    @Test("a launch on temporary storage leaves the recording for the next one")
+    func temporaryStorageReadsNothingAgain() async throws {
+        let walk = try await interruptedWalk()
+        try setReadable(false, walk)
+        let recorder = makeRecorder(photoStore: walk.photos.store, storageIsDurable: false)
+        await recorder.recoverOpenSession()
+        try setReadable(true, walk)
+
+        recorder.sceneDidBecomeActive()
+        recorder.retryRecovery()
+        await #expect(throws: HikeIntentFailure.recordingUnreadable) {
+            try await self.intents(for: recorder).startRecording()
+        }
+        await recorder.settleAutomaticRecovery()
+
+        #expect(recorder.phase == .unreadableJournal())
+        try await expectUntouched(walk)
     }
 
     /// The panel would tick on for a recording nothing is writing to. The

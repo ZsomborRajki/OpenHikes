@@ -76,10 +76,11 @@ extension RecordingEntryTests {
         let entry = RecordingEntry(
             isLive: { false },
             start: { _ in Issue.record("nothing may record beside the walk") },
-            // The question is decided on in the turn that reads this.
-            walkUnderWay: {
+            walkUnderWay: { "Ridge Loop" },
+            // Read in the same turn as the walk is.
+            hasFailureToShow: {
                 decisions += 1
-                return "Ridge Loop"
+                return false
             },
             isOffTrailAsked: { isOffTrail },
             openRequests: requests

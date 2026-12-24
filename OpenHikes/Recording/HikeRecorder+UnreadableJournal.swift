@@ -24,26 +24,33 @@ extension HikeRecorder {
         Self.logger.error(
             "An interrupted recording could not be read back: \(error.localizedDescription, privacy: .public)"
         )
+        let readSession = sessionID
         // Whatever the attempt had read, and a failure it met on the way.
         resetSession()
         endRecordingActivity(.abandoned)
-        // The journal says which hike is its draft, and cannot be asked.
-        currentHike = try? ownedRecordingDrafts().first
+        // Only a journal that was read says which draft is its own, claimed by
+        // this phone or not.
+        currentHike = readSession.flatMap { try? recordingDraft(sessionID: $0) }
+            ?? (try? ownedRecordingDrafts().first)
         phase = .unreadableJournal()
     }
 
     /// Reads an unreadable journal again, and does nothing in any other phase.
     /// ``settleAutomaticRecovery()`` waits for the answer.
+    ///
+    /// Never on temporary storage, which a launch before the first unlock has
+    /// too: a walk taken up there is gone with the launch, and its journal with
+    /// it. The next launch reads it.
     func retryRecovery() {
-        guard isJournalUnreadable, !isDiscarding else { return }
+        guard isJournalUnreadable, storageIsDurable, !isDiscarding else { return }
         phase = .recovering
         automaticRecoveryTask = Task { [weak self] in
             await self?.recoverOpenSession()
         }
     }
 
-    /// ``discard()`` for a recording nothing is known about: by the draft this
-    /// phone owns, because there is no session to name it.
+    /// ``discard()`` for a recording with no session: its draft is the one
+    /// ``holdUnreadableJournal(_:)`` found.
     func discardUnreadableJournal() async {
         guard let journal, !isDiscarding else { return }
         isDiscarding = true
@@ -55,6 +62,14 @@ extension HikeRecorder {
                 "An unreadable recording could not be discarded: \(error.localizedDescription, privacy: .public)"
             )
             phase = .unreadableJournal(discardRefused: true)
+            return
+        }
+        let draftID = currentHike?.id
+        currentHike = nil
+        do {
+            try deleteRecordingHike(sessionID: draftID)
+        } catch {
+            fail(error, endLocationUpdates: false)
             return
         }
         await cleanUpMissingSession()

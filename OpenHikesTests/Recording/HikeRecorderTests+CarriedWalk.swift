@@ -17,6 +17,7 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import RealModule
 import SwiftData
 import Synchronization
@@ -253,6 +254,30 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.stats.pointCount == seed.points.count)
         let journal = try #require(hikeRecorder.journal)
         #expect(try await journal.loadSession()?.points == seed.points)
+    }
+
+    /// It starts as the map's button does, which would let go of the walk
+    /// before anybody was told that its recording never began.
+    @Test("the Home Screen shows a handoff that failed on storage, and keeps its walk")
+    func theHomeScreenKeepsAFailedHandoffsWalk() async {
+        struct Refused: Error {}
+        let hikeRecorder = makeRecorder(openJournalHandle: { _ in throw Refused() })
+        let seed = carriedWalk()
+        await hikeRecorder.start(carrying: seed)
+        #expect(hikeRecorder.hasStorageFailureToShow)
+        let requests = HikeOpenRequests()
+        let sent = FeedReader(requests.links())
+        let entry = RecordingEntry(
+            recorder: hikeRecorder,
+            walkSession: TrailWalkSession(context: context, clock: clock.read) { nil },
+            openRequests: requests
+        )
+
+        entry.requestFromHomeScreen()
+        await settleDelegateHop(until: "the screen to be asked for") { sent.received.count == 1 }
+
+        #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
+        #expect(hikeRecorder.unclaimedSeed == seed)
     }
 
     /// The map's button is a recording of its own, whatever failed before it.
