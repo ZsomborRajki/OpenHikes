@@ -59,8 +59,8 @@ struct HikePlacesAroundView: View {
             onSearchArea: {
                 around.finder.search(along: route, avoiding: hike.places)
             },
-            onFound: { [search, line] places in
-                search.receiveArea(places, along: line.current?.route ?? [])
+            onFound: { [search, line] answer in
+                search.receiveArea(answer.places, along: line.current?.route ?? [])
             },
             content: { rows in
                 VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
@@ -68,7 +68,15 @@ struct HikePlacesAroundView: View {
                         TrailPlaceKindChips(filter: filter)
                         reachPicker
                     }
-                    status(listing)
+                    PlacesSearchStatus(
+                        search: search,
+                        needsKind: needsKind,
+                        offersNothing: candidates.isEmpty,
+                        listsNothing: listing.isEmpty,
+                        searching: "Looking around the trail…",
+                        nothingMapped: "OpenStreetMap has nothing of these kinds this close to the trail.",
+                        onRetry: searchNow
+                    )
                     section("On This Trail", entries: listing.onTrail, rows: rows, identifier: "places-around-on-trail")
                     section("Nearby", entries: listing.nearby, rows: rows, identifier: "places-around-nearby")
                     footer
@@ -100,36 +108,6 @@ struct HikePlacesAroundView: View {
     /// nothing to look around whatever is switched on.
     private var needsKind: Bool {
         around.finder.needsKind && line.current.map { HikePlacesAroundSearch.isSearchable($0.route) } ?? true
-    }
-
-    @ViewBuilder
-    private func status(_ listing: TrailPlaceAroundListing) -> some View {
-        if needsKind {
-            TrailPlaceKindPrompt()
-        } else {
-            searchStatus(listing)
-        }
-    }
-
-    @ViewBuilder
-    private func searchStatus(_ listing: TrailPlaceAroundListing) -> some View {
-        switch search.phase {
-        case .idle:
-            EmptyView()
-        case .searching:
-            PlacesSearchingRow(title: "Looking around the trail…", identifier: "places-around-searching")
-        case .failed(let outage):
-            PlacesSearchFailedView(outage: outage, onRetry: searchNow)
-        case .found:
-            if let outage = search.outage {
-                PlacesSearchOutageRow(outage: outage)
-            }
-            if listing.isEmpty {
-                PlacesNothingMappedView(
-                    description: "OpenStreetMap has nothing of these kinds this close to the trail."
-                )
-            }
-        }
     }
 
     @ViewBuilder

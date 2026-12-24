@@ -151,7 +151,7 @@ struct TrailPlaceHoldingTests {
         hike.addPlace(Self.found("Hut", "way", 42, at: Spot.hut), in: context)
         let finder = TrailPointFinder(source: AnsweringSource(answer: Self.answer))
         var delivered: [TrailPlace] = []
-        finder.onFound { delivered = $0 }
+        finder.onFound { delivered = $0.places }
 
         #expect(finder.search(in: Spot.area, along: Spot.line, avoiding: hike.places))
         await finder.task?.value
@@ -161,10 +161,10 @@ struct TrailPlaceHoldingTests {
     }
 
     @Test("Places Nearby keeps the spring on offer once the hut beside it is added")
-    func placesNearbyKeepsTheSpring() async throws {
+    func placesNearbyKeepsTheSpring() throws {
         let (hike, context) = try hike()
         let session = HikePlacesNearbySession()
-        await session.search.receiveArea(Self.answer(), along: []).value
+        session.search.receive(TrailPointAnswer(places: Self.answer()))
         let offered = { session.candidates(showing: Self.everything, held: hike.places).map(\.place.name) }
         #expect(Set(offered()) == ["Hut", "Spring"])
         let hut = try #require(session.search.found.first { $0.place.name == "Hut" })

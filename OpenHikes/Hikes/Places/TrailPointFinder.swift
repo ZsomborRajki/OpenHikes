@@ -106,7 +106,7 @@ final class TrailPointFinder {
     @ObservationIgnored let source: (any TrailPointSourcing)?
     /// The search in flight.
     @ObservationIgnored private(set) var task: Task<Void, Never>?
-    @ObservationIgnored private var deliver: (([TrailPlace]) -> Void)?
+    @ObservationIgnored private var deliver: ((TrailPointAnswer) -> Void)?
 
     init(source: (any TrailPointSourcing)? = nil, filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil)) {
         self.source = source
@@ -115,7 +115,7 @@ final class TrailPointFinder {
 
     /// Where an answer goes: set by the maker's controller, and by each places
     /// screen as it claims the map, which takes it back with `nil`.
-    func onFound(_ deliver: (([TrailPlace]) -> Void)?) {
+    func onFound(_ deliver: ((TrailPointAnswer) -> Void)?) {
         self.deliver = deliver
     }
 
@@ -176,7 +176,7 @@ final class TrailPointFinder {
         isSearching = true
         task?.cancel()
         task = Task { [weak self] in
-            let outcome = await Self.answer(
+            let answer = await Self.answer(
                 from: source,
                 near: area,
                 showing: symbols,
@@ -184,7 +184,7 @@ final class TrailPointFinder {
                 avoiding: placed
             )
             guard let self, !Task.isCancelled else { return }
-            receive(outcome)
+            receive(answer)
         }
         return true
     }
@@ -202,78 +202,59 @@ final class TrailPointFinder {
         notice = nil
     }
 
-    private enum Outcome {
-        /// What is offered, and what was answered before the places already
-        /// held were taken out, which tells an empty area from one whose places
-        /// are all on the trail.
-        case found([TrailPlace], answered: [TrailPlace])
-        case refused(CuratedTrailOutage, standingIn: [TrailPlace])
-        case cancelled
-    }
-
+    /// `nil` for a search that was cancelled.
     private static func answer(
         from source: any TrailPointSourcing,
         near area: CommunitySearchArea,
         showing symbols: Set<TrailPlaceSymbol>,
         along route: [RouteCoordinate],
         avoiding placed: [TrailPlace]
-    ) async -> Outcome {
+    ) async -> TrailPointAnswer? {
         // Filtered here as well as in the request, before the ranking spends
         // any of its limit on a kind that is switched off: a source is only
         // asked to leave the others out.
         let wanted = { (place: TrailPlace) in place.symbol.map(symbols.contains) ?? true }
         do {
             let found = try await source.places(near: area, showing: symbols).filter(wanted)
-            return .found(
-                await TrailPointRanking.offered(from: found, along: route, in: area, excluding: placed),
-                answered: found
-            )
+            return await TrailPointRanking.offered(from: found, along: route, in: area, excluding: placed)
         } catch {
-            guard let outage = CuratedTrailOutage(error) else { return .cancelled }
+            guard let outage = CuratedTrailOutage(error) else { return nil }
             let stored = await source
                 .cachedPlaces(near: area, showing: symbols, limit: TrailPointQuery.maximumStoredResults)
                 .filter(wanted)
-            return .refused(
-                outage,
-                standingIn: await TrailPointRanking.offered(
-                    from: stored,
-                    along: route,
-                    in: area,
-                    excluding: placed
-                )
-            )
+            var standingIn = await TrailPointRanking.offered(from: stored, along: route, in: area, excluding: placed)
+            standingIn.outage = outage
+            return standingIn
         }
     }
 
     /// Hands over what landed, less any kind switched off while it was out:
     /// that switch has taken its pins off the map, and this must not put them
     /// back.
-    private func receive(_ outcome: Outcome) {
+    private func receive(_ landed: TrailPointAnswer?) {
         isSearching = false
-        switch outcome {
-        case .cancelled:
-            return
-        case let .found(found, answered):
-            let places = found.filter(filter.admits)
-            notice = Self.notice(offering: places, answered: answered.contains(where: filter.admits))
-            deliver?(places)
-        case let .refused(outage, standingIn):
+        guard var answer = landed else { return }
+        if let outage = answer.outage {
             Self.logger.info(
                 """
                 A place search was refused: \
                 \(String(describing: outage), privacy: .public); \
-                adding \(standingIn.count, privacy: .public) places already on this device.
+                adding \(answer.places.count, privacy: .public) places already on this device.
                 """
             )
-            notice = .outage(outage)
-            deliver?(standingIn.filter(filter.admits))
         }
+        answer.places.removeAll { !filter.admits($0) }
+        answer.held.removeAll { !filter.admits($0) }
+        notice = Self.notice(for: answer)
+        deliver?(answer)
     }
 
-    /// What a search that landed says: nothing when it offers places, and
-    /// otherwise whether the area is empty or the trail holds all of it.
-    private static func notice(offering places: [TrailPlace], answered: Bool) -> TrailPointNotice? {
-        guard places.isEmpty else { return nil }
-        return answered ? .everythingHeld : .nothingHere
+    /// What a search that landed says: why it was refused, nothing when it
+    /// offers places, and otherwise whether the area is empty or the trail
+    /// holds all of it.
+    private static func notice(for answer: TrailPointAnswer) -> TrailPointNotice? {
+        if let outage = answer.outage { return .outage(outage) }
+        guard answer.places.isEmpty else { return nil }
+        return answer.held.isEmpty ? .nothingHere : .everythingHeld
     }
 }

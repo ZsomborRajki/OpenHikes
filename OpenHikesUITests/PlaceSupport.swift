@@ -36,6 +36,8 @@ nonisolated enum PlaceFixture {
 /// stands under them while every one is off.
 nonisolated enum PlaceKindFixture {
     static let kinds = ["Camp", "Parking", "Shelter", "Summit", "Viewpoint", "Water"]
+    /// A kind none of the seeded places is of.
+    static let camp = "trail-place-kind-Camp"
     static let shelter = "trail-place-kind-Shelter"
     /// The hut the seeded places have on the line.
     static let shelterName = "Lakeshore Hut"

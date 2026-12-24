@@ -63,7 +63,18 @@ struct HikePlacesNearbyView: View {
             content: { rows in
                 VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {
                     TrailPlaceKindChips(filter: filter)
-                    PlacesNearbyStatus(finder: around.finder, isEmpty: entries.isEmpty, onRetry: retry)
+                    PlacesSearchStatus(
+                        search: session.search,
+                        finder: around.finder,
+                        needsKind: around.finder.needsKind,
+                        offersNothing: candidates.isEmpty,
+                        listsNothing: entries.isEmpty,
+                        searching: "Looking around here…",
+                        nothingMapped: """
+                        OpenStreetMap has nothing of these kinds here. Move the map to look somewhere else.
+                        """,
+                        onRetry: retry
+                    )
                     list(entries, rows: rows)
                     footer
                 }
@@ -115,11 +126,9 @@ struct HikePlacesNearbyView: View {
         ask(PlacesNearbyFrame.area(of: region))
     }
 
-    private func receive(_ places: [TrailPlace]) {
-        // No line to measure along: the rows are ordered by distance from the
-        // hiker.
-        session.search.receiveArea(places, along: [])
-        session.asked.answer(keeping: filter.shown)
+    private func receive(_ answer: TrailPointAnswer) {
+        session.search.receive(answer)
+        session.asked.answer(keeping: filter.shown, isCut: answer.isCut)
         // A kind switched on while this was out was refused then.
         askAgainIfOwed()
     }
@@ -135,11 +144,15 @@ struct HikePlacesNearbyView: View {
         if let area = session.asked.area { ask(area) }
     }
 
-    /// Asks the last area again when a kind it left out has been switched on,
-    /// or when it never answered.
+    /// Asks the last area again when ``PlacesNearbySearch`` says it is owed.
     private func askAgainIfOwed() {
-        let isSearching = around.finder.isSearching
-        if let area = session.asked.owed(showing: filter.shown, isSearching: isSearching) { ask(area) }
+        let area = session.asked.owed(
+            showing: filter.shown,
+            isSearching: around.finder.isSearching,
+            listsNothing: hike.places.isEmpty
+                && session.search.candidates(showing: filter.shown, held: []).isEmpty
+        )
+        if let area { ask(area) }
     }
 }
 
@@ -155,6 +168,8 @@ struct PlacesNearbySearch: Equatable {
     /// so the first kind switched on asks.
     private(set) var symbols: Set<TrailPlaceSymbol> = []
     private(set) var isAnswered = false
+    /// ``TrailPointAnswer/isCut`` of the last answer.
+    private(set) var isCut = false
 
     /// Whether the screen has framed the map and asked about it, which it does
     /// once.
@@ -172,10 +187,18 @@ struct PlacesNearbySearch: Equatable {
     }
 
     /// The area to ask again now that `shown` are the kinds switched on: one a
-    /// kind was left out of, or one whose request was cut off.
-    func owed(showing shown: Set<TrailPlaceSymbol>, isSearching: Bool) -> CommunitySearchArea? {
+    /// kind was left out of, one whose request was cut off, or one that holds
+    /// more than was handed over while nothing of `shown` is on the list. In a
+    /// town the nearest places can all be car parks, and an empty list without
+    /// them would say that no hut is mapped.
+    func owed(
+        showing shown: Set<TrailPlaceSymbol>,
+        isSearching: Bool,
+        listsNothing: Bool = false
+    ) -> CommunitySearchArea? {
         guard !shown.isEmpty else { return nil }
-        return widened(showing: shown) ?? (isSearching ? nil : interrupted)
+        let unfinished = isCut && listsNothing ? area : interrupted
+        return widened(showing: shown) ?? (isSearching ? nil : unfinished)
     }
 
     /// Records asking about `area` for `symbols`. Only the area is kept when
@@ -189,8 +212,9 @@ struct PlacesNearbySearch: Equatable {
 
     /// Records that the request out has answered. The finder drops a kind
     /// switched off while it was out, so switching it back on must ask again.
-    mutating func answer(keeping shown: Set<TrailPlaceSymbol>) {
+    mutating func answer(keeping shown: Set<TrailPlaceSymbol>, isCut: Bool = false) {
         isAnswered = true
+        self.isCut = isCut
         symbols.formIntersection(shown)
     }
 }
@@ -221,44 +245,5 @@ struct PlacesNearbyEntry: Identifiable, Equatable {
             )
         }
         return measured.sorted { ($0.meters ?? .infinity) < ($1.meters ?? .infinity) }
-    }
-}
-
-/// What the last search has to say, over the list. Its own view, because the
-/// finder's area moves every time the map settles, and a pan must not redraw
-/// the list.
-private struct PlacesNearbyStatus: View {
-    let finder: TrailPointFinder
-    let isEmpty: Bool
-    let onRetry: () -> Void
-
-    var body: some View {
-        // Before the spinner: with every kind off, what is still out can add
-        // nothing to the list.
-        if finder.needsKind {
-            TrailPlaceKindPrompt()
-        } else if finder.isSearching {
-            PlacesSearchingRow(title: "Looking around here…", identifier: "places-nearby-searching")
-        } else if case .outage(let outage) = finder.notice {
-            if isEmpty {
-                PlacesSearchFailedView(outage: outage, onRetry: onRetry)
-            } else {
-                PlacesSearchOutageRow(outage: outage)
-            }
-        } else if isEmpty, finder.notice == .nothingHere {
-            PlacesNothingMappedView(
-                description: "OpenStreetMap has nothing of these kinds here. Move the map to look somewhere else."
-            )
-        } else if isEmpty, finder.notice == .everythingHeld {
-            Label(TrailPointNotice.everythingHeld.caption.text, systemImage: "checkmark.circle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        } else if isEmpty, finder.searchableArea == nil {
-            ContentUnavailableView(
-                "Zoom In to Search",
-                systemImage: "plus.magnifyingglass",
-                description: Text("The map shows too wide an area to search. Zoom in, then tap Search This Area.")
-            )
-        }
     }
 }

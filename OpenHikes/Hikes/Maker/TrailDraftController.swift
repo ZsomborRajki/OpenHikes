@@ -208,8 +208,8 @@ final class TrailDraftController {
         namer.onMeasured { [weak self] question, height in
             self?.receiveHeight(height, for: question)
         }
-        finder.onFound { [weak self] places in
-            self?.addPlaces(places)
+        finder.onFound { [weak self] answer in
+            self?.addPlaces(answer.places)
         }
         elevation.onMeasured { [weak self] samples in
             self?.shading.heightsDidLand(samples)
