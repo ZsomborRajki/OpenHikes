@@ -146,13 +146,13 @@ enum CommunityUploadQueueing {
         defer { underWay.remove(submissionID) }
         do {
             let landed = try await uploading()
-            record(kind, submissionID: landed, photoIDs: photoIDs, isQueued: true, on: hike, save: save)
+            record(kind, upload, submissionID: landed, isQueued: true, on: hike, save: save)
             return .submitted
         } catch let unqueued as CommunityQueueingFailure where unqueued.failure != .uploadGone {
             log(unqueued.failure, as: kind == .route
                 ? "Shared a hike but could not queue it for review"
                 : "Contributed photos but could not queue them for review")
-            record(kind, submissionID: unqueued.submissionID, photoIDs: photoIDs, isQueued: false, on: hike, save: save)
+            record(kind, upload, submissionID: unqueued.submissionID, isQueued: false, on: hike, save: save)
             return .unfinished(unqueued.failure)
         } catch let unanswered as CommunityUnansweredUpload {
             // Without the name: whoever holds it can read the upload.
@@ -175,7 +175,8 @@ enum CommunityUploadQueueing {
     /// and finishing it again settles that.
     ///
     /// - Parameters:
-    ///   - photoIDs: The pictures whose files left the device.
+    ///   - upload: What this device wrote down before it was sent.
+    ///   - submissionID: The name it landed under.
     ///   - isQueued: Whether the review notice was saved too. Everything but the
     ///     marker is recorded the same either way.
     ///   - hike: The hike the upload was made from, which may have been deleted
@@ -184,8 +185,8 @@ enum CommunityUploadQueueing {
     ///     the upload is real.
     private static func record(
         _ kind: CommunityUploadKind,
+        _ upload: UnansweredCommunityUpload,
         submissionID: String,
-        photoIDs: [UUID],
         isQueued: Bool,
         on hike: Hike,
         save: (ModelContext) throws -> Void
@@ -200,7 +201,7 @@ enum CommunityUploadQueueing {
         hike[keyPath: kind.result] = nil
         // In the same commit, or the form would offer these pictures again as
         // new. When only the notice failed as well: they did leave the device.
-        CommunityPublisher.markSent(photoIDs, on: hike)
+        CommunityPublisher.markSent(upload.photoIDs, by: submissionID, on: hike, at: upload.lastSentAt)
         guard commit(hike, save: save, failureMessage: "Sent an upload but could not record it locally")
         else { return }
         hike[keyPath: kind.marker] = isQueued ? nil : submissionID
@@ -319,7 +320,7 @@ enum CommunityUploadQueueing {
         guard current == nil || current == submissionID || current == upload.replacedSubmissionID else {
             return await finishBesideAnother(kind, upload, hike: hike, transport: transport, save: save)
         }
-        record(kind, submissionID: submissionID, photoIDs: upload.photoIDs, isQueued: false, on: hike, save: save)
+        record(kind, upload, submissionID: submissionID, isQueued: false, on: hike, save: save)
         return nil
     }
 
@@ -334,7 +335,7 @@ enum CommunityUploadQueueing {
         transport: any CommunityTransporting,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
-        CommunityPublisher.markSent(upload.photoIDs, on: hike)
+        CommunityPublisher.markSent(upload.photoIDs, by: upload.submissionID, on: hike, at: upload.lastSentAt)
         // Asked by name, because the check reads the columns.
         let resultID = try? await CommunityUploadCheck.publishedRecord(
             of: kind,
@@ -395,7 +396,8 @@ enum CommunityUploadQueueing {
     /// Lets go of an upload whose submission is not there: it never landed, or
     /// was declined or taken down. The mirrored column goes with this device's
     /// own notes, or it would read *waiting for review* about a record that is
-    /// gone and refuse a fresh share.
+    /// gone and refuse a fresh share. So do the marks of its photographs, or the
+    /// form would leave out what it has just said can be sent again.
     private static func abandon(
         _ kind: CommunityUploadKind,
         submissionID: String,
@@ -407,6 +409,7 @@ enum CommunityUploadQueueing {
         if hike[keyPath: kind.submission] == submissionID {
             hike[keyPath: kind.submission] = nil
         }
+        CommunityPublisher.unmarkSent(by: submissionID, on: hike)
         clearDebt(of: kind, for: submissionID, on: hike)
         commit(hike, save: save, failureMessage: "Dropped a vanished upload but could not record it locally")
     }

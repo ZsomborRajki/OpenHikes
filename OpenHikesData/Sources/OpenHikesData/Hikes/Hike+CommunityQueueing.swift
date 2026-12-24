@@ -27,6 +27,21 @@ nonisolated public struct UnansweredCommunityUpload: Codable, Equatable, Sendabl
     }
 }
 
+/// The photographs of one upload that arrived, a hike's or a contributed set.
+nonisolated public struct SentCommunityPhotos: Codable, Equatable, Sendable {
+    public let submissionID: String
+    public let photoIDs: [UUID]
+    /// The ``HikePhoto/sentToCommunityAt`` this upload gave those of them that
+    /// had none. A photograph with another date was up there before it.
+    public let sentAt: Date
+
+    public init(submissionID: String, photoIDs: [UUID], sentAt: Date) {
+        self.submissionID = submissionID
+        self.photoIDs = photoIDs
+        self.sentAt = sentAt
+    }
+}
+
 /// Apart from the columns it reads, so that a suite can ask it without a store.
 nonisolated enum CommunityQueueingMarker {
     /// The submission still owed a review-queue entry, or `nil`.

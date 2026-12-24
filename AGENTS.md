@@ -669,8 +669,9 @@ is promoted, and stamps the version at build time: the tags, not
   - Those in `OpenHikesSchema.localStateModels` live in an unmirrored
     configuration. They hold everything about *this* device: tile claims, the
     walk in progress, recording ownership, a drawing in progress, what is still
-    owed to Health or to the review queue, what deleted hikes leave behind, and
-    when each link was first seen here.
+    owed to Health or to the review queue, which photographs each community
+    upload holds, what deleted hikes leave behind, and when each link was first
+    seen here.
   - The split matters. The tile sweep deletes what no hike claims, so mirrored
     claims would strip another device of its tiles.
 - **Build containers only through `ModelContainer.openHikes(…)`.**
@@ -1330,6 +1331,10 @@ world-readable: browsing needs no account.
   taps. The submission is fetched by record name, because publishing leaves it
   in place while a query can miss a new listing. Only the server's own
   *unknown item* for that record may offer *Reset*; any failure clears nothing.
+- **Whatever forgets an upload gives its photographs back**
+  (`CommunityPublisher.unmarkSent(by:on:)`), or the form leaves out what it
+  offers to send again. Only the device that sent it knows which they are; on
+  any other they stay marked as sent.
 - **Reporting is an email; blocking is device-local**, because browsing needs
   no account. `CommunityBlockList` keeps blocks in unsynced `UserDefaults`,
   keyed on `CommunityHike.authorID` (the CloudKit creator, which the app copies

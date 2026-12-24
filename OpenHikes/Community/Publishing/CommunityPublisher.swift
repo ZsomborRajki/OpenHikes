@@ -167,14 +167,23 @@ nonisolated enum CommunityPublisher {
         Set(ownPhotos(of: hike).filter(\.hasBeenSentToCommunity).map(\.id))
     }
 
-    /// Writes down that these pictures are now in the public database. It does
-    /// not save: the caller does, in the same commit as the submission's name,
-    /// so that neither is ever there without the other.
+    /// Writes down that these pictures are now in the public database, in the
+    /// upload `submissionID` names. It does not save: the caller does, in the
+    /// same commit as the submission's name, so that neither is ever there
+    /// without the other.
     ///
     /// A picture sent twice keeps its first stamp.
+    ///
+    /// - Parameter date: The same one each time this upload is written down, and
+    ///   no other upload's: ``unmarkSent(by:on:)`` finds its pictures by it.
     @MainActor
-    static func markSent(_ photoIDs: [UUID], on hike: Hike, at date: Date = .now) {
+    static func markSent(_ photoIDs: [UUID], by submissionID: String, on hike: Hike, at date: Date) {
         guard !photoIDs.isEmpty else { return }
+        if !hike.sentCommunityPhotos.contains(where: { $0.submissionID == submissionID }) {
+            hike.sentCommunityPhotos.append(
+                SentCommunityPhotos(submissionID: submissionID, photoIDs: photoIDs, sentAt: date)
+            )
+        }
         let sent = Set(photoIDs)
         // Read out, stamped and written back once. Changed in place, every
         // stamp would copy and write the whole array again.
@@ -187,6 +196,26 @@ nonisolated enum CommunityPublisher {
         }
         guard stampedAny else { return }
         hike.photos = photos
+    }
+
+    /// Takes back what ``markSent(_:by:on:at:)`` wrote about an upload that is
+    /// gone, so that its pictures are offered again. It does not save either.
+    ///
+    /// A picture that another upload from this device holds too stays marked,
+    /// by that one. So does one with another date: an upload that this device
+    /// may know nothing of had it before. An upload sent from another device,
+    /// or by a build that kept no list, takes nothing back.
+    @MainActor
+    static func unmarkSent(by submissionID: String, on hike: Hike) {
+        guard let gone = hike.sentCommunityPhotos.first(where: { $0.submissionID == submissionID }) else { return }
+        let others = hike.sentCommunityPhotos.filter { $0.submissionID != submissionID }
+        hike.sentCommunityPhotos = others
+        hike.photos = hike.photos.map { photo in
+            guard photo.sentToCommunityAt == gone.sentAt else { return photo }
+            var photo = photo
+            photo.sentToCommunityAt = others.first { $0.photoIDs.contains(photo.id) }?.sentAt
+            return photo
+        }
     }
 
     /// Every photograph the form offers, in the order the upload would take

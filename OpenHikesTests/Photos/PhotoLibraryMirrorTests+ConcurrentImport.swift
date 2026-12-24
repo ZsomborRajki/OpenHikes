@@ -34,7 +34,7 @@ extension PhotoLibraryMirrorTests {
                 store: sandbox.store
             )
             if let imported {
-                CommunityPublisher.markSent([imported.id], on: hike, at: Self.capturedAt)
+                CommunityPublisher.markSent([imported.id], by: "set-1", on: hike, at: Self.capturedAt)
             }
         }
 

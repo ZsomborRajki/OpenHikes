@@ -141,6 +141,8 @@ enum CommunityUploadCheck {
     /// - **The device-local marker goes too** (``CommunityUploadKind/marker``),
     ///   or it would read as a debt again and offer *Finish Sending* for a
     ///   submission this hike has forgotten.
+    /// - **So do the marks of its photographs**
+    ///   (``CommunityPublisher/unmarkSent(by:on:)``).
     /// - **The other upload's columns stay.** They are about records of their
     ///   own, and contributed photographs can outlive the trail.
     ///
@@ -159,9 +161,12 @@ enum CommunityUploadCheck {
         let submissionID = hike[keyPath: kind.submission]
         let resultID = hike[keyPath: kind.result]
         let marker = hike[keyPath: kind.marker]
+        let sentPhotos = hike.sentCommunityPhotos
+        let photos = hike.photos
         hike[keyPath: kind.submission] = nil
         hike[keyPath: kind.result] = nil
         if marker != nil { hike[keyPath: kind.marker] = nil }
+        if let submissionID { CommunityPublisher.unmarkSent(by: submissionID, on: hike) }
         do {
             try save(context)
         } catch {
@@ -172,6 +177,10 @@ enum CommunityUploadCheck {
             hike[keyPath: kind.submission] = submissionID
             hike[keyPath: kind.result] = resultID
             if marker != nil { hike[keyPath: kind.marker] = marker }
+            if hike.sentCommunityPhotos != sentPhotos {
+                hike.sentCommunityPhotos = sentPhotos
+                hike.photos = photos
+            }
             logger.error(
                 "Could not forget an upload locally: \(error.localizedDescription, privacy: .public)"
             )

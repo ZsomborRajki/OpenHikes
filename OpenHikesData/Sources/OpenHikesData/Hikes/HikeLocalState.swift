@@ -116,6 +116,12 @@ public final class HikeLocalState {
     /// The same for contributed photographs.
     public var unansweredPhotoUpload: UnansweredCommunityUpload?
 
+    /// Which photographs each upload from this device holds, until the upload
+    /// is found to be gone and they can be sent again. An upload the hike no
+    /// longer names is kept too: a photograph in it stays sent, whatever
+    /// becomes of a later one.
+    public var sentCommunityPhotos: [SentCommunityPhotos] = []
+
     public init(hikeID: UUID) {
         self.hikeID = hikeID
     }
