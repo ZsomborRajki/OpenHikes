@@ -22,9 +22,8 @@ permissions:
 # gate on the SDK included (*CI* in `AGENTS.md`). The path is the versioned
 # symlink, because the image can rename the directory behind it.
 #
-# The image has an `iPhone 18 Pro` on more than one iOS runtime, so the name is
-# not a device: a job that uses one of them reads its UDID back once, on the
-# pinned Xcode's own runtime.
+# IOS_SIMULATOR is a name and not yet a device: `.github/actions/test-products`
+# chooses one, and says why.
 #
 # `xcode-27` is a preview image: GitHub warns that it can be unstable and slow
 # to get a machine.

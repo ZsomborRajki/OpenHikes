@@ -186,13 +186,17 @@ while [[ -n "$unread" ]]; do
 done
 current="ci-changed-code starts a job for every script it runs, whatever that calls, and every file its tests read"
 unanswered=""
+missing=""
 while IFS='|' read -r job path; do
+    [[ -f "$repository_root/$path" ]] || missing+="$job runs $path"$'\n'
     answers="$(printf '%s\n' "$path" | "$changed_code" 2> /dev/null)"
     grep -qxF -- "$job=true" <<< "$answers" || unanswered+="$job is not started by $path"$'\n'
 done < <(sort -u <<< "$wanted")
 [[ "$verbose" == false ]] || printf '%s\n' "$wanted"
 if [[ "$(sort -u <<< "$wanted" | wc -l)" -lt 10 ]]; then
     fail "found hardly any script in the workflow" "$wanted"
+elif [[ -n "$missing" ]]; then
+    fail "a job runs a file that is not there" "$missing"
 elif ! grep -qxF -- "unit-tests|Scripts/lib/simulator.sh" <<< "$wanted"; then
     # That job runs it through an action alone.
     fail "did not read what the workflow's own actions run" "$wanted"
