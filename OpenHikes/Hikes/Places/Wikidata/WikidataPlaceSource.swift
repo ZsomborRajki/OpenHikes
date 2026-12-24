@@ -62,7 +62,7 @@ nonisolated struct WikidataPlaceSource: WikidataPlaceSourcing {
             // A picture that could not be had is not a picture there is none
             // of.
             guard let summary else { throw error }
-            Self.logger.info("A place's photograph failed: \(String(describing: error), privacy: .public)")
+            Self.logger.info("A place's photograph failed: \(error.publicLogText, privacy: .public)")
             return WikidataPlace(item: item, article: summary, photo: nil, isComplete: false)
         }
     }
