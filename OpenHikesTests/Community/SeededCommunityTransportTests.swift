@@ -42,13 +42,17 @@ struct SeededCommunityTransportTests {
 
     /// Exact sets, because a scenario that stopped serving rows would leave the
     /// suites that name it green against an empty list.
-    @Test("seven scenarios serve rows, one serves a queue and five serve curated trails")
+    @Test("eight scenarios serve rows, two serve a queue and five serve curated trails")
     func scenarioCapabilities() {
         let serving = SeededCommunityTransport.Scenario.allCases.filter(\.servesListings)
-        #expect(Set(serving) == [.seeded, .published, .declined, .reviewing, .curated, .showcase, .commons])
+        #expect(
+            Set(serving) == [
+                .seeded, .published, .declined, .reviewing, .reviewingCutShort, .curated, .showcase, .commons,
+            ]
+        )
 
         let queueing = SeededCommunityTransport.Scenario.allCases.filter(\.servesQueue)
-        #expect(queueing == [.reviewing])
+        #expect(Set(queueing) == [.reviewing, .reviewingCutShort])
 
         // A launch that names none of these gets no curated source, so no suite
         // reaches Overpass by default.

@@ -149,21 +149,27 @@ struct CommunityPhotoViewer: View {
         var review: CommunityReviewQueue?
     }
 
-    /// A preview's photographs as they stand now.
-    ///
-    /// Filtered as the strip filters them, through
-    /// ``CommunityHikeDetail/visible(to:review:)``, so that the gallery never
-    /// shows one the strip has hidden.
+    /// A preview's photographs as they stand now: what the strip shows, and any
+    /// taken down since this was made.
     struct Live {
-        let session: CommunityPreviewSession
-        let blockList: CommunityBlockList
-        let review: CommunityReviewQueue?
+        private let session: CommunityPreviewSession
+        private let blockList: CommunityBlockList
+        /// Taken down before the gallery opened. A set taken down in it keeps
+        /// its pages, whose menu is the only way to finish a takedown that half
+        /// failed. A whole one closes the gallery.
+        private let takenDown: Set<String>
 
-        /// The photographs the strip shows now, or `opening` before the visit
+        init(session: CommunityPreviewSession, blockList: CommunityBlockList, review: CommunityReviewQueue?) {
+            self.session = session
+            self.blockList = blockList
+            takenDown = review?.takenDownContributions ?? []
+        }
+
+        /// The photographs to page through now, or `opening` before the visit
         /// has a detail.
         func photos(otherwise opening: [CommunityGalleryPhoto]) -> [CommunityGalleryPhoto] {
             guard case .loaded(let detail) = session.phase else { return opening }
-            return detail.visible(to: blockList, review: review).galleryPhotos
+            return detail.excluding(authors: blockList.blockedIDs, contributions: takenDown).galleryPhotos
         }
     }
 

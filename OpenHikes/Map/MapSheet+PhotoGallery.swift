@@ -28,6 +28,14 @@ extension MapSheet {
     /// One of a shared hike's photographs, over its preview.
     func openGallery(of listing: CommunityListing, photos: [CommunityGalleryPhoto], at index: Int) {
         guard let opening = photos.first(where: { $0.index == index }) else { return }
+        // So a gallery opened before the last of a curated route's Commons
+        // photographs landed pages on to them. Made once, as the gallery opens:
+        // it leaves out what was taken down before that.
+        let live = CommunityPhotoViewer.Live(
+            session: presentation.communityPreview(of: listing),
+            blockList: appModel.communityBlocks,
+            review: appModel.communityReview
+        )
         presentation.photoGallery.open(at: .file(opening.fileURL)) {
             CommunityPhotoViewer(
                 photos: photos,
@@ -36,13 +44,7 @@ extension MapSheet {
                 listing: listing,
                 onShowOnMap: presentation.makeRoomForTheMap,
                 community: appModel.community,
-                // So a gallery opened before the last of a curated route's Commons
-                // photographs landed pages on to them.
-                live: CommunityPhotoViewer.Live(
-                    session: presentation.communityPreview(of: listing),
-                    blockList: appModel.communityBlocks,
-                    review: appModel.communityReview
-                ),
+                live: live,
                 // Absent on a launch with no transport, so a menu is never drawn
                 // over an action the launch could not perform.
                 actions: appModel.communityTransport.map { transport in

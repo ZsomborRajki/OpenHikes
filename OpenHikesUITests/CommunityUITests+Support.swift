@@ -84,6 +84,9 @@ nonisolated enum SeededCommunityScenario: String {
     /// ``seeded``, with a queue in front of it. Every other scenario refuses
     /// the queue, as the server refuses anybody who is not a reviewer.
     case reviewing = "reviewing"
+    /// ``reviewing``, whose first photo takedown unlists the photographs and
+    /// cannot delete the submission behind them.
+    case reviewingCutShort = "reviewingCutShort"
     case seeded = "seeded"
     /// Two walks and two waymarked routes around the Königssee, for the App
     /// Store frame of the nearby list alone.

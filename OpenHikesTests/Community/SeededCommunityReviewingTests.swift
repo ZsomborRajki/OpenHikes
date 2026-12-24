@@ -7,11 +7,12 @@
 //
 //  Split from ``SeededCommunityTransportTests`` for length alone — the case
 //  for asserting on this stand-in at all is made there. What is particular to
-//  this half is that two of the scenarios it separates are otherwise
-//  identical: ``SeededCommunityTransport/Scenario/seeded`` and
-//  ``SeededCommunityTransport/Scenario/published`` differ in one answer, and
-//  ``SeededCommunityTransport/Scenario/reviewing`` is the only one that has a
-//  queue at all. Each is the sole route to a screen no other launch can reach,
+//  this half is that the scenarios it separates are otherwise identical:
+//  ``SeededCommunityTransport/Scenario/seeded`` and
+//  ``SeededCommunityTransport/Scenario/published`` differ in one answer, as
+//  ``SeededCommunityTransport/Scenario/reviewing`` and
+//  ``SeededCommunityTransport/Scenario/reviewingCutShort`` do, and only those
+//  two have a queue. Each is the sole route to a screen no other launch can reach,
 //  so a scenario that stopped differing would take a screen out of the UI
 //  suite's reach without taking a test with it.
 //
@@ -167,5 +168,17 @@ struct SeededCommunityReviewingTests {
         await #expect(throws: CommunityFailure.unreachable) {
             _ = try await broken.publication(of: pending.submissionID)
         }
+    }
+
+    /// In one test, because the once is a launch's and this bundle is one
+    /// process.
+    @Test("a photo takedown cut short leaves its submission once, and the second try finishes")
+    func aTakedownIsCutShortOnce() async throws {
+        let photos = try #require(SeededCommunityTransport.contribution(files: []).galleryAttribution)
+        #expect(try await Seed.transport(.reviewing).takeDownPhotos(photos) == .complete)
+
+        let transport = Seed.transport(.reviewingCutShort)
+        #expect(try await transport.takeDownPhotos(photos) == .unlisted(cleanupFailure: .unreachable))
+        #expect(try await transport.takeDownPhotos(photos) == .complete)
     }
 }

@@ -20,7 +20,6 @@
 import CoreLocation
 import Foundation
 import OpenHikesData
-import Synchronization
 
 #if DEBUG
 
@@ -55,6 +54,10 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         /// ``seeded``, plus a review queue with something in it: the stand-in
         /// for an account in the role.
         case reviewing = "reviewing"
+        /// ``reviewing``, and a connection lost between the two deletes of the
+        /// first photo takedown: the photographs are unlisted, and their
+        /// submission is still there.
+        case reviewingCutShort = "reviewingCutShort"
         /// Three published hikes, one of them with photographs.
         case seeded = "seeded"
         /// Two published walks and two waymarked routes around the Königssee,
@@ -351,24 +354,18 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
+        // Once, so that trying again finishes it.
+        if scenario == .reviewingCutShort, !Self.alreadyDone(Self.takedownCutShort) {
+            return .unlisted(cleanupFailure: .unreachable)
+        }
         return .complete
     }
-
-    /// Whether ``Scenario/takenDown`` has already given out its one yes.
-    private static let takedownAnswered = Mutex(false)
 
     @concurrent
     func publication(of submissionID: String) async throws -> CommunityListing? {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Static, because this transport is a struct that is copied freely and
-        // a `Mutex` cannot be shared between copies. A UI test is one process a
-        // case, so nothing leaks into the next.
         if scenario == .takenDown {
-            let answeredAlready = Self.takedownAnswered.withLock { answered in
-                defer { answered = true }
-                return answered
-            }
-            return answeredAlready ? nil : Self.publishedListing(of: submissionID)
+            return Self.alreadyDone(Self.takedownAnswered) ? nil : Self.publishedListing(of: submissionID)
         }
         // Not published: a hike waiting for a reviewer looks the same as one
         // that was declined.
@@ -399,7 +396,8 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     /// One read's worth of answer, or the failure the scenario promises.
     private func answer(_ listings: [CommunityListing]) throws -> [CommunityListing] {
         switch scenario {
-        case .seeded, .published, .reviewing, .curated, .declined, .takenDown, .showcase, .commons: listings
+        case .seeded, .published, .curated, .declined, .takenDown, .showcase, .commons: listings
+        case .reviewing, .reviewingCutShort: listings
         case .empty, .curatedAlone: []
         // The merge draws the routes over this failure for as long as there are
         // any.
