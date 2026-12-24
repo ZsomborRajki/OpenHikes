@@ -18,6 +18,7 @@ struct HikeImportBatchTests {
     enum File {
         case canceled
         case imported
+        case importedTwoTracks
         case refused
     }
 
@@ -99,19 +100,26 @@ struct HikeImportBatchTests {
     @Test("an imported hike deleted while the files after it are read is not shown")
     func deletedHikeIsNotShown() async throws {
         let screen = try ImportScreen()
-        var earlier: Hike?
 
         await screen.importFiles([.imported, .imported, .refused]) { file in
-            if file == 1 { earlier = screen.imported.last }
-            guard file == 2, let latest = screen.imported.last else { return }
-            #expect(throws: Never.self) {
-                try screen.context.save()
-                screen.context.delete(latest)
-                try screen.context.save()
-            }
+            if file == 2 { try? screen.delete(screen.imported[1]) }
         }
 
-        #expect(screen.selections == [try #require(earlier).id])
+        #expect(!screen.imported[1].isAttached)
+        #expect(screen.selections == [screen.imported[0].id])
+    }
+
+    @Test("a file whose first track is deleted while the next file is read is shown by its second")
+    func deletedTrackLeavesTheFileItsOthers() async throws {
+        let screen = try ImportScreen()
+
+        await screen.importFiles([.imported, .importedTwoTracks, .refused]) { file in
+            if file == 2 { try? screen.delete(screen.imported[1]) }
+        }
+
+        #expect(screen.imported.count == 3)
+        #expect(!screen.imported[1].isAttached)
+        #expect(screen.selections == [screen.imported[2].id])
     }
 
     @Test("a file opened from another app during a pick keeps the map")
@@ -144,7 +152,7 @@ struct HikeImportBatchTests {
                     screen.runChangeHandlers()
                     return [1, 2]
                 }
-                return kept.hikes.first.map { .imported($0) } ?? .canceled
+                return kept.hikes.isEmpty ? .canceled : .imported(kept.hikes)
             } catch {
                 return .refused(error)
             }
@@ -222,12 +230,22 @@ private final class ImportScreen {
             switch files[index] {
             case .canceled: return .canceled
             case .refused: return .refused(.file(.unreadable))
-            case .imported:
-                let hike = Fixture.hike(in: context)
-                imported.append(hike)
-                return .imported(hike)
+            case .imported: return importHikes(1)
+            case .importedTwoTracks: return importHikes(2)
             }
         }
         .run(files.indices.map { URL(filePath: "/tmp/\($0).gpx") })
+    }
+
+    private func importHikes(_ count: Int) -> HikeImportOutcome {
+        let hikes = (0..<count).map { _ in Fixture.hike(in: context) }
+        imported += hikes
+        return .imported(hikes)
+    }
+
+    func delete(_ hike: Hike) throws {
+        try context.save()
+        context.delete(hike)
+        try context.save()
     }
 }

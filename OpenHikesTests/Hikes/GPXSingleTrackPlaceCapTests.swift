@@ -112,7 +112,7 @@ struct GPXSingleTrackPlaceCapTests {
         let result = try await imported(Self.file(places: GPXImport.maximumPlaces + 1))
         let hike = try #require(result.hikes.first)
 
-        #expect(HikeImportOutcome.imported(hike, placesPastLimit: 1).discardsSourceCopy)
-        #expect(HikeImportOutcome.imported(hike, placesPastLimit: 1).placesPastLimit == 1)
+        #expect(HikeImportOutcome.imported([hike], placesPastLimit: 1).discardsSourceCopy)
+        #expect(HikeImportOutcome.imported([hike], placesPastLimit: 1).placesPastLimit == 1)
     }
 }

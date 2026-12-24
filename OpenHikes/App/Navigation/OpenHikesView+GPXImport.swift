@@ -71,26 +71,24 @@ extension OpenHikesView {
     /// Canceled when the hiker chose none of a file's tracks, which is nothing
     /// to report.
     private func performImport(from url: URL, reportsOutcome: Bool) async -> HikeImportOutcome {
-        let importedHike: Hike
-        let placesPastLimit: Int
+        let kept: HikeImport.Imported
         // Typed, so that the catch below cannot quietly widen to `any Error`.
         do throws(HikeImportFailure) {
             let choice = gpxTrackChoice
-            let kept = try await HikeImport.hikes(from: url, into: modelContext) { tracks, unplaced in
+            kept = try await HikeImport.hikes(from: url, into: modelContext) { tracks, unplaced in
                 await choice.ask(fileName: url.lastPathComponent, tracks: tracks, unplacedWaypoints: unplaced)
             }
-            guard let first = kept.hikes.first else { return .canceled }
-            importedHike = first
-            placesPastLimit = kept.unannouncedPlacesPastLimit
         } catch {
             if reportsOutcome { importReport.failure = error }
             return .refused(error)
         }
+        guard !kept.hikes.isEmpty else { return .canceled }
+        let placesPastLimit = kept.unannouncedPlacesPastLimit
         if reportsOutcome, placesPastLimit > 0 {
             importReport.placeNotice = HikeImportPlaceNotice(
                 files: [.init(fileName: url.lastPathComponent, placesPastLimit: placesPastLimit)]
             )
         }
-        return .imported(importedHike, placesPastLimit: placesPastLimit)
+        return .imported(kept.hikes, placesPastLimit: placesPastLimit)
     }
 }

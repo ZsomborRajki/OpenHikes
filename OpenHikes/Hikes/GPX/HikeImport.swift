@@ -63,15 +63,17 @@ nonisolated enum HikeImportFailure: LocalizedError, Equatable, Sendable {
 enum HikeImportOutcome {
     /// The hiker was asked which tracks and chose none. Nothing to report.
     case canceled
-    /// The hike, and how many places on it the import left out with nothing
-    /// having said so first: see
+    /// The hikes, at least one and in the file's order, and how many places the
+    /// import left out with nothing having said so first: see
     /// ``HikeImport/Imported/unannouncedPlacesPastLimit``.
-    case imported(Hike, placesPastLimit: Int = 0)
+    case imported([Hike], placesPastLimit: Int = 0)
     case refused(HikeImportFailure)
 
+    /// The file's first hike that is still in the library: the hiker can delete
+    /// one while the files picked with it are read.
     var hike: Hike? {
-        guard case .imported(let hike, _) = self else { return nil }
-        return hike
+        guard case .imported(let hikes, _) = self else { return nil }
+        return hikes.first(where: \.isAttached)
     }
 
     /// The places the hiker has yet to be told were left out.
