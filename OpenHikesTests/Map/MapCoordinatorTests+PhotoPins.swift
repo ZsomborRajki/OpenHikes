@@ -110,73 +110,59 @@ extension MapCoordinatorTests {
     /// The gallery and the camera both change the list under an open callout.
     @Test("a photograph open in its callout stays open while others are added, deleted and reordered")
     func anOpenPhotoStaysOpenWhileOthersChange() async throws {
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
-
+        #if os(iOS)
+        let hosted = try HostedPhotoMap(at: Self.bend)
+        defer { hosted.dismiss() }
         let first = Self.photo(at: Self.bend, offset: 0)
         let second = Self.photo(at: Self.summit, offset: 60)
         let third = Self.photo(at: Self.saddle, offset: 120)
-        let token = photoPins.attach([first, second]) { _ in /* unused */ }
-        await settle(until: "the photo pins to reach the map") {
-            coordinator.photoAnnotations.count == 2
-        }
-        let open = try #require(coordinator.photoAnnotations.first)
-        map.selectAnnotation(open, animated: false)
+        let token = hosted.pins.attach([first, second]) { _ in /* unused */ }
+        let open = try await hosted.openFirstPhoto()
 
         for photos in [[first, second, third], [first, third], [third, first]] {
-            photoPins.update(photos, token: token)
-            await settle(until: "the pins to be the published ones") {
-                coordinator.photoAnnotations.map(\.pin.id) == photos.map(\.id)
+            hosted.pins.update(photos, token: token)
+            await hosted.window.settle(until: "the pins to be the published ones") {
+                hosted.coordinator.photoAnnotations.map(\.pin.id) == photos.map(\.id)
             }
-            #expect(coordinator.photoAnnotations.contains { $0 === open })
-            #expect(map.selectedAnnotations.contains { $0 === open })
-            #expect(map.annotations.count { $0 is PhotoMapAnnotation } == photos.count)
+            #expect(hosted.map.selectedAnnotations.contains { $0 === open.annotation })
+            #expect(hosted.coordinator.hasOpenCallout)
+            #expect(open.preview.window != nil, "the photograph is still on the screen")
+            #expect(hosted.map.annotations.count { $0 is PhotoMapAnnotation } == photos.count)
         }
 
-        photoPins.update([third], token: token)
-        await settle(until: "the deleted photo's pin to go") { coordinator.photoAnnotations.count == 1 }
-        #expect(!map.annotations.contains { $0 === open })
-        #expect(map.selectedAnnotations.isEmpty)
+        hosted.pins.update([third], token: token)
+        await hosted.window.settle(until: "the deleted photo's callout to close") { open.preview.window == nil }
+        #expect(!hosted.map.annotations.contains { $0 === open.annotation })
+        #expect(!hosted.coordinator.hasOpenCallout)
+        #endif
     }
 
     @Test("another photograph at the open one's point changes what its pin says, and leaves it open")
     func aSharedPointKeepsItsPin() async throws {
         #if os(iOS)
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
-        // Only a map in a window has views of its own to bring up to date.
-        let controller = UIViewController()
-        controller.view = map
-        let host = try HostedWindow(controller: controller)
-        defer { host.dismiss() }
-
+        let hosted = try HostedPhotoMap(at: Self.bend)
+        defer { hosted.dismiss() }
         let first = Self.photo(at: Self.bend, offset: 0)
-        map.setCenter(Self.bend, animated: false)
-        let token = photoPins.attach([first]) { _ in /* unused */ }
-        await host.settle(until: "the photo pin to be drawn") {
-            coordinator.photoAnnotations.first.flatMap { map.view(for: $0) } != nil
+        let token = hosted.pins.attach([first]) { _ in /* unused */ }
+        let open = try await hosted.openFirstPhoto()
+
+        hosted.pins.update([first, Self.photo(at: Self.bend, offset: 60)], token: token)
+        await hosted.window.settle(until: "the pin to speak for both") {
+            hosted.coordinator.photoAnnotations.first?.pin.count == 2
         }
-        let open = try #require(coordinator.photoAnnotations.first)
-        map.selectAnnotation(open, animated: false)
-        let view = try #require(map.view(for: open))
-        let preview = try #require(view.detailCalloutAccessoryView as? PhotoCalloutPreview)
+        #expect(hosted.coordinator.photoAnnotations.first === open.annotation)
+        #expect(open.preview.window != nil, "the photograph is still on the screen")
+        #expect(open.annotation.subtitle == "First of 2 photos taken here")
+        #expect(open.view.accessibilityLabel?.hasPrefix("2 photos taken here") == true)
+        #expect(open.preview.accessibilityLabel?.contains("first of 2 taken here") == true)
 
-        photoPins.update([first, Self.photo(at: Self.bend, offset: 60)], token: token)
-        await settle(until: "the pin to speak for both") { coordinator.photoAnnotations.first?.pin.count == 2 }
-
-        #expect(coordinator.photoAnnotations.first === open)
-        #expect(map.selectedAnnotations.contains { $0 === open })
-        #expect(open.subtitle == "First of 2 photos taken here")
-        #expect(view.accessibilityLabel?.hasPrefix("2 photos taken here") == true)
-        #expect(preview.accessibilityLabel?.contains("first of 2 taken here") == true)
-
-        photoPins.update([first], token: token)
-        await settle(until: "the pin to speak for one again") { coordinator.photoAnnotations.first?.pin.count == 1 }
-        #expect(coordinator.photoAnnotations.first === open)
-        #expect(open.subtitle == nil)
-        #expect(view.accessibilityLabel?.hasPrefix("Photo taken") == true)
+        hosted.pins.update([first], token: token)
+        await hosted.window.settle(until: "the pin to speak for one again") {
+            hosted.coordinator.photoAnnotations.first?.pin.count == 1
+        }
+        #expect(hosted.coordinator.photoAnnotations.first === open.annotation)
+        #expect(open.annotation.subtitle == nil)
+        #expect(open.view.accessibilityLabel?.hasPrefix("Photo taken") == true)
         #endif
     }
 
@@ -543,3 +529,67 @@ private final class MarkerCountingMap: MKMapView {
         super.removeAnnotations(annotations)
     }
 }
+
+#if os(iOS)
+/// Photo pins on a map in a window, the only place MapKit makes their views
+/// and opens their callouts. Its photographs and its tiles are its own, and no
+/// request leaves it.
+@MainActor
+private final class HostedPhotoMap {
+    struct OpenPhoto {
+        let annotation: PhotoMapAnnotation
+        let view: MKAnnotationView
+        let preview: PhotoCalloutPreview
+    }
+
+    /// How much ground the map shows, up and across.
+    private static let meters: CLLocationDistance = 5000
+
+    let coordinator = MapView.Coordinator()
+    let map = MKMapView()
+    let pins = PhotoMapPinController(store: HikePhotoStore(storageRoot: Scratch.path()))
+    let window: HostedWindow
+    private let sandbox = TileSandbox(reachable: false)
+
+    init(at center: CLLocationCoordinate2D) throws {
+        let controller = UIViewController()
+        controller.view = map
+        let tiles = TileOverlay(
+            providerID: MapCoordinatorTests.osm.providerID,
+            urlTemplate: MapCoordinatorTests.osm.urlTemplate,
+            cache: sandbox.cache,
+            autoSaveStore: sandbox.store
+        )
+        tiles.canReplaceMapContent = true
+        map.addOverlay(tiles, level: .aboveLabels)
+        map.delegate = coordinator
+        window = try HostedWindow(controller: controller)
+        map.setRegion(
+            MKCoordinateRegion(center: center, latitudinalMeters: Self.meters, longitudinalMeters: Self.meters),
+            animated: false
+        )
+        coordinator.observePhotoPins(pins, on: map)
+    }
+
+    /// Opens the callout of the first pin and waits for its photograph to be
+    /// on the screen.
+    func openFirstPhoto() async throws -> OpenPhoto {
+        await window.settle(until: "the photo pin to be drawn") { [self] in
+            coordinator.photoAnnotations.first.flatMap { map.view(for: $0) } != nil
+        }
+        let annotation = try #require(coordinator.photoAnnotations.first)
+        map.selectAnnotation(annotation, animated: false)
+        let view = try #require(map.view(for: annotation))
+        let preview = try #require(view.detailCalloutAccessoryView as? PhotoCalloutPreview)
+        await window.settle(until: "the callout to open") { [self] in
+            preview.window != nil && coordinator.hasOpenCallout
+        }
+        return OpenPhoto(annotation: annotation, view: view, preview: preview)
+    }
+
+    func dismiss() {
+        map.delegate = nil
+        window.dismiss()
+    }
+}
+#endif

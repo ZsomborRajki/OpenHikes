@@ -23,7 +23,11 @@ extension MapCoordinatorTests {
         static let takenAt = Date(timeIntervalSince1970: takenTimestamp)
     }
 
-    private static func pinnedPhoto(_ index: Int, standing: Bool = true) -> CommonsPhoto {
+    private static func pinnedPhoto(
+        _ index: Int,
+        standing: Bool = true,
+        in folder: URL = FileManager.default.temporaryDirectory
+    ) -> CommonsPhoto {
         CommonsPhoto(
             pin: CommunityPhotoPin(
                 capturedAt: PinCamera.takenAt,
@@ -34,7 +38,7 @@ extension MapCoordinatorTests {
                     )
                     : nil
             ),
-            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("pins-\(index).jpeg"),
+            fileURL: folder.appendingPathComponent("pins-\(index).jpeg"),
             credit: CommonsPhotoCredit(
                 author: nil,
                 license: HikePhotoLicense(
@@ -110,6 +114,28 @@ extension MapCoordinatorTests {
         let joined = Self.drawn(TrailDraftPhotoAnnotation.self, on: map)
         #expect(joined.count == 3)
         #expect(joined.isSuperset(of: standing))
+        #endif
+    }
+
+    /// Each search of the *Community* tab downloads into a folder of its own,
+    /// and deletes the one before the last.
+    @Test("a photograph found again keeps its thumbnail and takes on the new file")
+    func aPhotographFoundAgainKeepsItsPin() {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        coordinator.applyCommunityCommonsPhotos([Self.pinnedPhoto(0), Self.pinnedPhoto(1)], on: map)
+        let standing = Self.drawn(CommunityCommonsPhotoAnnotation.self, on: map)
+
+        let folder = Scratch.path()
+        let again = (0...2).map { Self.pinnedPhoto($0, in: folder) }
+        coordinator.applyCommunityCommonsPhotos(again, on: map)
+
+        let drawn = Self.drawn(CommunityCommonsPhotoAnnotation.self, on: map)
+        #expect(drawn.count == 3)
+        #expect(drawn.isSuperset(of: standing))
+        #expect(coordinator.communityCommonsPhotoAnnotations.map(\.photo) == again, "a tap opens the new files")
         #endif
     }
 
