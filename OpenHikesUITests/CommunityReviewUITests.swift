@@ -146,6 +146,39 @@ nonisolated final class CommunityReviewUITests: XCTestCase {
         )
     }
 
+    /// *Back* works while a publish is out, and a second review of the same
+    /// submission would offer *Decline* over it. The seeded database never
+    /// answers this publish.
+    @MainActor
+    func testASubmissionBeingPublishedCannotBeOpenedAgain() {
+        let app = launchCommunity(scenario: .reviewing)
+        selectCommunityTab(in: app)
+        openQueuedSubmission(titled: SeededQueuedHike.photographedTitle, in: app)
+        let publish = element("review-publish", in: app)
+        XCTAssertTrue(scrollUntilVisible(publish, in: app), "precondition: the decision is reachable")
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.trace) { publish.isEnabled },
+            "precondition: the submission has loaded"
+        )
+        publish.tap()
+        popScreen(in: app)
+
+        let row = communityRow(titled: SeededQueuedHike.photographedTitle, in: app)
+        XCTAssertTrue(awaitCommunityAnswer(row, in: app), "the row stays until the answer comes")
+        XCTAssertFalse(row.isEnabled, "and cannot be opened meanwhile")
+        XCTAssertEqual(row.value as? String, "Sending", "which it says")
+
+        // Tapped all the same. The next row can be opened only from the list,
+        // so this one opened nothing.
+        row.tap()
+        openQueuedSubmission(titled: SeededQueuedHike.title, in: app)
+        XCTAssertEqual(
+            element("review-title-field", in: app).value as? String,
+            SeededQueuedHike.title,
+            "the other submission is still open to a decision"
+        )
+    }
+
     /// A published hike has no queue row, so what decides whether to offer the
     /// takedown is whether the server let this account read the queue:
     /// `CommunityReviewQueue.isReviewer`, a separate answer from an empty list.

@@ -238,7 +238,7 @@ extension MapSheetHikes {
         if review.hasWork {
             Section {
                 ForEach(review.pending) { pending in
-                    Button {
+                    CommunityReviewRow(submissionID: pending.submissionID, queue: review) {
                         onSelectPending(pending)
                     } label: {
                         // Drawn from what publishing would write, so the
@@ -248,17 +248,14 @@ extension MapSheetHikes {
                             listing: pending.prospectiveListing,
                             isImported: false
                         )
-                            .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
                 }
                 ForEach(review.pendingPhotos) { pending in
-                    Button {
+                    CommunityReviewRow(submissionID: pending.photoSubmissionID, queue: review) {
                         onSelectPendingPhotos(pending)
                     } label: {
                         pendingPhotosRow(pending)
                     }
-                    .buttonStyle(.plain)
                 }
             } header: {
                 // On the header and not on the `Section`: every element inside
@@ -306,7 +303,6 @@ extension MapSheetHikes {
             }
             Spacer(minLength: 0)
         }
-        .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("community-review-photos-row")
     }

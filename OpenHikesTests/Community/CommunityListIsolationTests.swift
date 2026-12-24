@@ -40,8 +40,12 @@ struct CommunityListIsolationTests {
         ),
     ]
 
-    /// The list of hikes the sheet draws, over `browser`.
-    private func hikes(over browser: CommunityBrowser) throws -> MapSheetHikes {
+    /// The list of hikes the sheet draws, over `browser` and a reviewer's
+    /// `queue`.
+    private func hikes(
+        over browser: CommunityBrowser,
+        reviewing queue: CommunityReviewQueue = CommunityReviewQueue(transport: nil)
+    ) throws -> MapSheetHikes {
         let container = try Fixture.modelContainer()
         let defaults = Scratch.defaults()
         return MapSheetHikes(
@@ -52,7 +56,7 @@ struct CommunityListIsolationTests {
             recorder: HikeRecorder(container: container, automaticallyRecovers: false),
             walkSession: TrailWalkSession(context: ModelContext(container)),
             community: browser,
-            review: CommunityReviewQueue(transport: nil),
+            review: queue,
             settings: StoredSettings(defaults: defaults),
             history: ShownHistory(),
             selectedHike: nil,
@@ -197,6 +201,35 @@ struct CommunityListIsolationTests {
             map.count > 0 && list.count > 0 && result.count > 0
         }
         #expect(browser.routeLines.map(\.id) == ["ridge"])
+    }
+
+    @Test("a decision on its way builds the queue's rows again and not the list")
+    func aDecisionStaysWithTheRows() async throws {
+        let pending = CommunityPendingSubmission.stub()
+        let transport = StubCommunityTransport()
+        transport.pendingResult = .success(CommunityReviewBatch(hikes: [pending], photographs: [.stub()]))
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settleDelegateHop(until: "the queue to arrive") { queue.workCount == 2 }
+
+        let sheet = try hikes(over: CommunityBrowser(transport: nil, blockList: .scratch()), reviewing: queue)
+        let list = ObservationCounter { _ = sheet.communityList }
+        let row = ObservationCounter {
+            _ = CommunityReviewRow(submissionID: pending.submissionID, queue: queue) {
+                /* nothing is opened here */
+            } label: {
+                Text(verbatim: pending.title)
+            }
+            .body
+        }
+
+        #expect(queue.beginDecision(about: pending.submissionID))
+        await settleDelegateHop(until: "the row sees the decision go out") { row.count == 1 }
+        queue.endDecision(about: pending.submissionID)
+        await settleDelegateHop(until: "the row sees it end") { row.count == 2 }
+
+        await list.settle()
+        #expect(list.count == 0, "nothing joined the queue or left it")
     }
 
     @Test("rows that land do build the list again")

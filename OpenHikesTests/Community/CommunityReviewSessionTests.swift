@@ -29,9 +29,10 @@ struct CommunityReviewSessionTests {
     func aHikesReviewFollowsItsRoute() async throws {
         let pending = CommunityPendingSubmission.stub()
         let route = SheetRoute.pendingSubmission(pending)
+        let queue = CommunityReviewQueue(transport: nil)
         let presentation = SheetPresentation()
         presentation.path = [route]
-        let review = presentation.review(of: pending)
+        let review = presentation.review(of: pending, in: queue)
         #expect(review.titleDraft == pending.title, "the title starts as the one that was sent")
         review.titleDraft = Self.correctedTitle
         review.decisions.toggleRemoval(of: 1) { _ in /* nothing has arrived to show */ }
@@ -39,7 +40,7 @@ struct CommunityReviewSessionTests {
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.review(of: pending) === review)
+            #expect(presentation.review(of: pending, in: queue) === review)
             #expect(review.titleDraft == Self.correctedTitle, "the correction stays")
             #expect(review.decisions.removedPhotos == [1], "and so does the photograph struck off")
             #expect(!review.decisions.hasEnded && FileManager.default.fileExists(atPath: staging.path))
@@ -52,7 +53,7 @@ struct CommunityReviewSessionTests {
         }
 
         presentation.path = [route]
-        let next = presentation.review(of: pending)
+        let next = presentation.review(of: pending, in: queue)
         #expect(next !== review, "opening it again is a new review")
         #expect(next.titleDraft == pending.title && next.decisions.removedPhotos.isEmpty)
     }
@@ -61,15 +62,16 @@ struct CommunityReviewSessionTests {
     func aContributionsReviewFollowsItsRoute() async throws {
         let pending = CommunityPendingPhotos.stub()
         let route = SheetRoute.pendingPhotos(pending)
+        let queue = CommunityReviewQueue(transport: nil)
         let presentation = SheetPresentation()
         presentation.path = [route]
-        let decisions = presentation.review(of: pending)
+        let decisions = presentation.review(of: pending, in: queue)
         decisions.toggleRemoval(of: 0) { _ in /* nothing has arrived to show */ }
         let staging = try Self.download(into: decisions)
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
-            #expect(presentation.review(of: pending) === decisions)
+            #expect(presentation.review(of: pending, in: queue) === decisions)
             #expect(decisions.removedPhotos == [0])
             #expect(!decisions.hasEnded)
         }
@@ -81,7 +83,7 @@ struct CommunityReviewSessionTests {
             !FileManager.default.fileExists(atPath: staging.path)
         }
         presentation.path = [route]
-        #expect(presentation.review(of: pending) !== decisions)
+        #expect(presentation.review(of: pending, in: queue) !== decisions)
     }
 
     /// A turn takes one screen away and brings another up for the same
@@ -90,7 +92,11 @@ struct CommunityReviewSessionTests {
     /// answer in, and put that answer back on the map.
     @Test("the screens that come up for a review ask for it once, and each shows the map what has arrived")
     func screensComingUpForAReviewAskOnce() async {
-        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(listing: .stub())
+        let decisions = CommunityReviewDecisions<CommunityPhotoContribution>(
+            submissionID: "submission-1",
+            listing: .stub(),
+            queue: CommunityReviewQueue(transport: nil)
+        )
         let gate = AsyncGate()
         let requests = RequestCount()
         let arriving = Self.contribution
@@ -126,7 +132,7 @@ struct CommunityReviewSessionTests {
         presentation.path = [.pendingSubmission(decided)]
         let gate = AsyncGate()
         Self.decide(
-            on: presentation.review(of: decided).decisions,
+            on: presentation.review(of: decided, in: queue).decisions,
             of: .pendingSubmission(decided),
             in: presentation,
             waitingOn: gate
@@ -134,14 +140,14 @@ struct CommunityReviewSessionTests {
 
         presentation.path = []
         presentation.path = [.pendingSubmission(other)]
-        let next = presentation.review(of: other)
+        let next = presentation.review(of: other, in: queue)
         next.titleDraft = Self.correctedTitle
         next.decisions.toggleRemoval(of: 1) { _ in /* nothing has arrived to show */ }
         await gate.open()
         await settleDelegateHop(until: "the queue to forget the row") { queue.pending == [other] }
 
         #expect(presentation.path == [.pendingSubmission(other)], "the review opened since stays up")
-        #expect(presentation.review(of: other) === next && !next.decisions.hasEnded)
+        #expect(presentation.review(of: other, in: queue) === next && !next.decisions.hasEnded)
         #expect(next.titleDraft == Self.correctedTitle && next.decisions.removedPhotos == [1])
     }
 
@@ -153,7 +159,7 @@ struct CommunityReviewSessionTests {
         presentation.path = [.pendingPhotos(decided)]
         let gate = AsyncGate()
         Self.decide(
-            on: presentation.review(of: decided),
+            on: presentation.review(of: decided, in: queue),
             of: .pendingPhotos(decided),
             in: presentation,
             waitingOn: gate
@@ -176,14 +182,14 @@ struct CommunityReviewSessionTests {
         let route = SheetRoute.pendingSubmission(pending)
         let presentation = SheetPresentation()
         presentation.path = [route]
-        let review = presentation.review(of: pending)
+        let review = presentation.review(of: pending, in: queue)
         let gate = AsyncGate()
         Self.decide(on: review.decisions, of: route, in: presentation, waitingOn: gate) { queue.forget(pending) }
 
         if openedAgain {
             presentation.path = []
             presentation.path = [route]
-            #expect(presentation.review(of: pending) !== review)
+            #expect(presentation.review(of: pending, in: queue) !== review)
         }
         await gate.open()
         await settleDelegateHop(until: "the queue to forget the row") { queue.pending.isEmpty }
