@@ -84,7 +84,8 @@ extension OpenHikesModel {
     /// Before the map selects a hike, because auto-save then holds that hike's
     /// keys, and the claims on retired maps have to be out of them.
     ///
-    /// - Returns: The photo sweep's task, or `nil` when nothing was swept.
+    /// - Returns: The photo sweep's task, or `nil` where there is none: the
+    ///   run was refused, or the hikes could not be read.
     @discardableResult func runLaunchSweeps(
         in modelContext: ModelContext,
         files: LaunchSweepFiles? = .forThisLaunch()
@@ -92,19 +93,21 @@ extension OpenHikesModel {
         guard let files, storageIsDurable, !hasRunLaunchSweeps else { return nil }
         hasRunLaunchSweeps = true
         // One read of each for all the sweeps, and one that failed refuses
-        // every sweep that spends it. The device-only rows first: with the
-        // hikes first, one saved in between would leave its row an orphan.
+        // every sweep that spends it. A hike can be saved or imported at any
+        // moment, so its row must not look orphaned: the rows are read before
+        // the hikes and swept right after, and the tiles, whose claims take a
+        // read for every hike, go last.
         let states = Result { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) }
         Self.releaseClaimsOnRetiredMaps(fetchingLocalStates: states.get) { try modelContext.save() }
         // Auto-save can have tiles on disk that no manifest claims yet.
         autoSaveController.flushPendingKeys()
         let hikes = Result { try modelContext.fetch(FetchDescriptor<Hike>()) }
-        Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingHikes: hikes.get)
-        let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
         Self.reclaimOrphanedLocalStates(fetchingHikes: hikes.get, fetchingLocalStates: states.get) { orphans in
             for orphan in orphans { modelContext.delete(orphan) }
             try modelContext.save()
         }
+        let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
+        Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingHikes: hikes.get)
         if let hikeLinks {
             Task { await hikeLinks.sweep(in: modelContext) }
         }
