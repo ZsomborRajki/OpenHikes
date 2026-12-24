@@ -12,8 +12,7 @@
 //  row draws again only the areas whose look it changed.
 //
 //  Colored for the map and not for the phone, as the trail maker's line is:
-//  `MapTrailDraftTint.swift` says why. So every outline is drawn again when the
-//  map's appearance changes.
+//  `MapTrailDraftTint.swift` says why.
 //
 
 import MapKit
@@ -55,14 +54,6 @@ extension MapView.Coordinator {
     func observeCountryOutlines(_ outlines: OfflineCountryOutlines, on mapView: MKMapView) {
         countryOutlineMap.outlines = outlines
         trackCountryOutlines(outlines, on: mapView)
-        #if os(iOS)
-        // Another map drawn, or the phone turning over under Apple's.
-        mapView.registerForTraitChanges(
-            [UITraitUserInterfaceStyle.self]
-        ) { [weak self] (map: MKMapView, _: UITraitCollection) in
-            self?.restyleCountryOutlines(on: map)
-        }
-        #endif
     }
 
     private func trackCountryOutlines(_ outlines: OfflineCountryOutlines, on mapView: MKMapView) {
@@ -101,6 +92,11 @@ extension MapView.Coordinator {
                 mapView.insertOverlay(polygon, at: ground + index, level: .aboveLabels)
             }
         }
+        styleCountryOutlines(outlines, on: mapView)
+    }
+
+    /// Draws again the outlines whose look has changed since they were drawn.
+    private func styleCountryOutlines(_ outlines: OfflineCountryOutlines, on mapView: MKMapView) {
         for polygon in countryOutlineMap.polygons {
             let look = Self.countryOutlineLook(of: polygon.countryID, outlines: outlines)
             guard countryOutlineMap.looks[polygon.countryID] != look,
@@ -112,14 +108,10 @@ extension MapView.Coordinator {
     }
 
     /// Draws every outline again in the colors the map now calls for.
-    private func restyleCountryOutlines(on mapView: MKMapView) {
+    func restyleCountryOutlines(on mapView: MKMapView) {
         guard let outlines = countryOutlineMap.outlines else { return }
-        for polygon in countryOutlineMap.polygons {
-            guard let renderer = countryOutlineMap.renderers[ObjectIdentifier(polygon)] else { continue }
-            let look = Self.countryOutlineLook(of: polygon.countryID, outlines: outlines)
-            style(renderer, as: look, for: polygon.countryID, on: mapView)
-            renderer.setNeedsDisplay()
-        }
+        countryOutlineMap.looks = [:]
+        styleCountryOutlines(outlines, on: mapView)
     }
 
     /// How many overlays at the bottom are the map itself.

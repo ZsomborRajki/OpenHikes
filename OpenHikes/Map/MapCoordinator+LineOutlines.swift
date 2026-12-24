@@ -8,10 +8,7 @@
 //  did pick stays as it is, black included.
 //
 //  Resolved against the map's appearance, never the app's: a map kept light on
-//  a dark phone draws a light page. The map turns over under lines already
-//  drawn, when another map is chosen or the phone turns dark or light, and a
-//  renderer holds the color it was given. So one observer of that change
-//  reaches every such line and draws it again.
+//  a dark phone draws a light page.
 //
 
 import MapKit
@@ -38,14 +35,18 @@ extension MapView.Coordinator {
         mapOutlinedLines.add(renderer)
     }
 
-    /// Keeps the outlines following the map's appearance for as long as the map
-    /// lives.
-    func observeLineOutlines(on mapView: MKMapView) {
+    /// Draws again what holds a color resolved with ``mapTraits(of:)`` when the
+    /// map turns light or dark: another map was chosen, or the phone turned over
+    /// under Apple's. A renderer and a layer keep the color they were given, so
+    /// whatever else is given such a color is reached from here too.
+    func observeMapAppearance(on mapView: MKMapView) {
         #if os(iOS)
         mapView.registerForTraitChanges(
             [UITraitUserInterfaceStyle.self]
         ) { [weak self] (map: MKMapView, _: UITraitCollection) in
             self?.restyleLineOutlines(on: map)
+            self?.restyleCountryOutlines(on: map)
+            self?.refreshTrailDraftTint(on: map)
         }
         #endif
     }
