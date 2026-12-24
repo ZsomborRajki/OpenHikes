@@ -10,6 +10,7 @@
 //
 
 import CoreGraphics
+import Foundation
 @testable import OpenHikes
 import RealModule
 import Synchronization
@@ -147,6 +148,38 @@ struct VectorTilePaletteTests {
             #expect(drawn === icons.picture)
         }
         #expect(icons.asked == 1, "the picture is kept, and its pixels are not read again")
+    }
+
+    // A tie left to a dictionary's order can come out right by luck, so each of
+    // these has thousands of ways to come out wrong.
+
+    @Test("a pattern's color as near to several of a table's is always drawn as the lowest of them")
+    func equallyNearColorsTakeTheLowest() throws {
+        let grays: [UInt32] = [0x202020, 0x606060, 0xA0A0A0, 0xE0E0E0]
+        // Seventeen for each gray, all eight from it in red and no further in
+        // blue, and each drawn as its complement.
+        let near = grays.flatMap { gray in (0...16).map { gray - 0x080008 + $0 } }
+        let tied = VectorTilePalette(
+            name: "tied",
+            isDark: true,
+            shared: near.map { (String(format: "#%06X", $0), String(format: "#%06X", $0 ^ 0xFFFFFF)) },
+            otherwise: { _, _ in 0 }
+        )
+        let icons = PatternStub(picture: try PatternStub.picture(rows: grays.map { ($0, 255) }))
+        let drawn = try #require(tied.pattern("carto-pattern-tied", unit: 2, from: icons))
+        let expected = grays.map { ($0 - 0x080008) ^ 0xFFFFFF }
+        #expect(try PatternStub.pixels(of: drawn).map(\.rgb) == expected)
+    }
+
+    @Test("of a pattern's equally common colors the lowest four are always kept, the lowest of all first")
+    func equallyCommonColorsKeepTheLowest() throws {
+        let lowest: [UInt32] = [0x000000, 0x000040, 0x000080, 0x0000C0]
+        // As far from one of those four as from another, so drawn as the first.
+        let others: [UInt32] = (0..<12).map { 0xF00000 | $0 << 4 }
+        let icons = PatternStub(picture: try PatternStub.picture(rows: (others + lowest).map { ($0, 255) }))
+        let drawn = try #require(palette.pattern("carto-pattern-tied", unit: 2, from: icons))
+        let expected = others.map { _ in 0xFFFFFF } + lowest.map { $0 ^ 0xFFFFFF }
+        #expect(try PatternStub.pixels(of: drawn).map(\.rgb) == expected)
     }
 }
 
