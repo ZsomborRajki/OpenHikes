@@ -31,6 +31,16 @@ struct WeatherSkyTests {
         civilDusk: noon.addingTimeInterval(6.5 * 3600)
     )
 
+    /// Times ``WeatherSunPath`` draws no sun from: a sunset before its
+    /// sunrise, one at the same moment, and one more than a day after it.
+    /// Compared as they stand, each has the sun down at ``noon``.
+    private static let notOneDay = [(-9.0, -11.0), (-6, -6), (1, 26)].map { sunrise, sunset in
+        WeatherDaylight(
+            sunrise: noon.addingTimeInterval(sunrise * 3600),
+            sunset: noon.addingTimeInterval(sunset * 3600)
+        )
+    }
+
     private static func sky(
         _ symbolName: String,
         daylight: WeatherDaylight? = daylight,
@@ -95,17 +105,11 @@ struct WeatherSkyTests {
         #expect(Self.sky("cloud.sun.fill", asOf: midnight).isDaylight == false)
     }
 
-    /// No day in progress, a day with no sunrise or sunset, and one whose
-    /// sunset is dated before its sunrise, by which it would be night at noon.
     @Test("where the Daylight card has no sun, the one in the symbol decides")
     func symbolDecidesDayOrNight() {
         let midnight = Self.noon.addingTimeInterval(12 * 3600)
-        let outOfOrder = WeatherDaylight(
-            sunrise: Self.noon.addingTimeInterval(-9 * 3600),
-            sunset: Self.noon.addingTimeInterval(-11 * 3600)
-        )
 
-        for light in [nil, WeatherDaylight(), outOfOrder] {
+        for light in [nil, WeatherDaylight()] + Self.notOneDay {
             #expect(Self.sky("moon.stars.fill", daylight: light, asOf: Self.noon).isDaylight == false)
             #expect(Self.sky("cloud.moon.rain.fill", daylight: light, asOf: Self.noon).isDaylight == false)
             #expect(Self.sky("sun.max.fill", daylight: light, asOf: midnight).isDaylight)
@@ -126,8 +130,9 @@ struct WeatherSkyTests {
         #expect(Self.sky("cloud.fill", asOf: sunset).isDaylight == false)
     }
 
-    /// A polar summer has no sunset, and a reading with no day in progress has
-    /// no daylight at all. Neither is a reason to draw a night.
+    /// A polar summer has no sunset, a reading with no day in progress has no
+    /// daylight at all, and some times are not those of one day. None of it is
+    /// a reason to draw a night.
     @Test("with no sunrise or sunset to ask, it is day")
     func missingDaylightIsDay() {
         let polar = WeatherDaylight(sunrise: nil, sunset: nil, civilDusk: nil)
@@ -135,6 +140,9 @@ struct WeatherSkyTests {
         #expect(Self.sky("cloud.fill", daylight: nil).isDaylight)
         #expect(Self.sky("cloud.fill", daylight: polar).isDaylight)
         #expect(Self.sky("snowflake", daylight: WeatherDaylight(sunrise: Self.noon)).isDaylight)
+        for light in Self.notOneDay {
+            #expect(Self.sky("cloud.fill", daylight: light).isDaylight)
+        }
     }
 
     @Test("a reading's sky is its symbol's")
