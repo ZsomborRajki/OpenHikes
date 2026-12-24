@@ -20,7 +20,7 @@ public final class Hike {
     // Every stored column below is mirrored to the hiker's other devices, and
     // every non-optional one needs an inline default: CloudKit mirroring
     // refuses to open a store whose mandatory attributes cannot be backfilled,
-    // and the launch fails.
+    // and the launch falls back to temporary storage.
 
     public var id = UUID()
     public var title: String = ""

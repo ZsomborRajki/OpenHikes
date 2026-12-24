@@ -6,20 +6,15 @@
 //
 //  *Map Modes* comes from the pill's upper half, the refused "my location"
 //  button's alert from its lower half, and the forecast from the weather badge.
-//  Each is raised on the map and presented from inside the map sheet's
-//  contents, for the reason ``MapScreenAlerts`` gives: a modal attached beside
-//  a sheet that is never dismissed is never presented.
+//  All are attached to the map sheet's contents: see ``MapScreenAlerts``.
 //
 //  A place card breaks that. *Places Around Trail*'s card and the trail
 //  maker's leave the map live behind them, the pill and the badge included,
 //  and the map sheet's contents are what present the card. So they are
-//  already presenting something when one of those controls is tapped.
-//  Measured on `--ui-testing` launches:
-//
-//  - A sheet asked for from under the card — the forecast, and *Map Modes*
-//    before it went through here — waited, and came up when the card was
-//    closed, over a map the hiker had moved on from.
-//  - The alert came up at once, and took the card down with it.
+//  already presenting something when one of those controls is tapped. Measured:
+//  a sheet asked for from under the card waits, and comes up when the card is
+//  closed, over a map the hiker has moved on from. An alert comes up at once,
+//  and takes the card down with it.
 //
 //  So a card says when it is up, and while it is, it presents them over
 //  itself. The counter lives here rather than on any one of them so that

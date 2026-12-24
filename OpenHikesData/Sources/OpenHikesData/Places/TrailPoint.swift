@@ -19,8 +19,7 @@ public final class TrailPoint {
     /// `#Index` and not `#Unique`: mirroring forbids a uniqueness constraint.
     #Index<TrailPoint>([\.id], [\.hikeID])
 
-    // Every non-optional column carries an inline default, because mirroring
-    // refuses to open a store whose mandatory attributes cannot be backfilled.
+    // Every non-optional column needs its inline default: see ``Hike``.
 
     public var id = UUID()
     /// The host's id, by value, beside the relationship: a query that filters

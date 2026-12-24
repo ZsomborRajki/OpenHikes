@@ -23,8 +23,7 @@ public final class HikeWalk {
     /// constraint.
     #Index<HikeWalk>([\.id], [\.hikeID], [\.startedAt])
 
-    // Every non-optional column carries an inline default, because mirroring
-    // refuses to open a store whose mandatory attributes cannot be backfilled.
+    // Every non-optional column needs its inline default: see ``Hike``.
 
     public var id = UUID()
     /// The host's id, by value, for the queries to filter on.
