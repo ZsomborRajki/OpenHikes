@@ -187,7 +187,12 @@ nonisolated final class TileServerManifestReader: Sendable {
             }
             read = try JSONDecoder().decode(TileServerManifest.self, from: data)
         } catch {
-            Self.logger.error("The tile server's manifest was not read: \(error.publicLogText, privacy: .public)")
+            Self.logger.error(
+                """
+                The tile server's manifest was not read: \
+                \(error.publicLogText, privacy: .public). \(error, privacy: .private)
+                """
+            )
         }
         let instant = now()
         state.withLock { state in

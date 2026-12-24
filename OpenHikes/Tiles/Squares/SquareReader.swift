@@ -131,7 +131,7 @@ nonisolated extension SquareReader {
             logger.error(
                 """
                 The \(set.rawValue, privacy: .public) squares could not be reached: \
-                \(error.localizedDescription, privacy: .public)
+                \(error.publicLogText, privacy: .public)
                 """
             )
             return Reading(shortfall: .unreachable)

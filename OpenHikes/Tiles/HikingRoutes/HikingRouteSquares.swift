@@ -406,7 +406,7 @@ nonisolated private extension HikingRouteSquares {
             answer = try await server.fetch(cellsNamed: names)
         } catch {
             Self.logger.error(
-                "Hiking route squares could not be reached: \(error.localizedDescription, privacy: .public)"
+                "Hiking route squares could not be reached: \(error.publicLogText, privacy: .public)"
             )
             fail(squares)
             return
