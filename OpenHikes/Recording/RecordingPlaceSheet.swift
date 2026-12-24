@@ -120,21 +120,29 @@ struct RecordingPlaceSheet: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("recording-place-suggestion")
             }
-            if finder.isSearching, finder.suggestions.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Looking on OpenStreetMap…").foregroundStyle(.secondary)
-                }
-            } else if finder.suggestions.isEmpty {
-                Text("Nothing mapped right here.")
-                    .foregroundStyle(.secondary)
-            }
+            if finder.suggestions.isEmpty { noSuggestionsRow }
         } header: {
             Text("Mapped Here")
         } footer: {
-            if let outage = finder.outage {
+            if case .failed(let outage) = finder.phase, !finder.suggestions.isEmpty {
                 Text(TrailPointNotice.outage(outage).caption.text)
             }
+        }
+    }
+
+    @ViewBuilder private var noSuggestionsRow: some View {
+        switch finder.phase {
+        case .idle, .searching:
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Looking on OpenStreetMap…").foregroundStyle(.secondary)
+            }
+        case .found:
+            Text("Nothing mapped right here.")
+                .foregroundStyle(.secondary)
+        case .failed(let outage):
+            Text(TrailPointNotice.outage(outage).caption.text)
+                .foregroundStyle(.secondary)
         }
     }
 

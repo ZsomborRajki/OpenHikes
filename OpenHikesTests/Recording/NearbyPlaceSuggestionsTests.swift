@@ -190,11 +190,47 @@ struct NearbyPlaceSuggestionsTests {
         let live = Self.place(2, metersNorth: 12)
         let finder = NearbyPlaceFinder()
 
-        let source = NearbySource(stored: [stored], live: [live], refuses: false)
+        let source = NearbySource(stored: [stored], live: [live])
         await finder.start(around: Self.here, excluding: [], from: source).value
 
         #expect(finder.suggestions.map(\.osm?.elementID) == [2])
-        #expect(finder.outage == nil)
+        #expect(finder.phase == .found)
+    }
+
+    @Test("an empty list is an answer only once OpenStreetMap has given one")
+    func emptyListWaitsForTheAnswer() async {
+        let finder = NearbyPlaceFinder()
+        #expect(finder.phase == .idle)
+
+        let search = finder.start(around: Self.here, excluding: [], from: NearbySource())
+        #expect(finder.phase == .searching)
+
+        await search.value
+        #expect(finder.phase == .found)
+        #expect(finder.suggestions.isEmpty)
+    }
+
+    @Test(
+        "a refused search with nothing stored is a refusal and not an answer of nothing, until it is asked again",
+        arguments: [
+            (URLError(.notConnectedToInternet), .unavailable),
+            (TrailGraphProviderError.server(statusCode: NearbySource.gatewayTimeout), .busy),
+            (TrailGraphProviderError.rateLimited(retryAfter: 60), .rateLimited(retryAfter: 60)),
+            // From below, of a search nobody withdrew.
+            (URLError(.cancelled), .unavailable),
+        ] as [(any Error, CuratedTrailOutage)]
+    )
+    func refusalWithNothingStored(error: any Error, outage: CuratedTrailOutage) async {
+        let finder = NearbyPlaceFinder()
+
+        await finder.start(around: Self.here, excluding: [], from: NearbySource(refusal: error)).value
+        #expect(finder.suggestions.isEmpty)
+        #expect(finder.phase == .failed(outage))
+
+        let again = finder.start(around: Self.here, excluding: [], from: NearbySource())
+        #expect(finder.phase == .searching)
+        await again.value
+        #expect(finder.phase == .found)
     }
 
     @Test("a refused search leaves what the device had, and says why")
@@ -202,11 +238,12 @@ struct NearbyPlaceSuggestionsTests {
         let stored = Self.place(1, metersNorth: 10)
         let finder = NearbyPlaceFinder()
 
-        let source = NearbySource(stored: [stored], live: [], refuses: true)
+        let refusal = TrailGraphProviderError.server(statusCode: NearbySource.gatewayTimeout)
+        let source = NearbySource(stored: [stored], refusal: refusal)
         await finder.start(around: Self.here, excluding: [], from: source).value
 
         #expect(finder.suggestions.map(\.osm?.elementID) == [1])
-        #expect(finder.outage != nil)
+        #expect(finder.phase == .failed(.busy))
     }
 
     @Test("the list is short")
@@ -217,18 +254,18 @@ struct NearbyPlaceSuggestionsTests {
     }
 }
 
-/// Answers from the device with `stored`, and from the network with `live` —
-/// or refuses, as a busy Overpass does.
+/// Answers from the device with `stored`, and from the network with `live` or
+/// with `refusal`.
 private struct NearbySource: TrailPointSourcing {
-    let stored: [TrailPlace]
-    let live: [TrailPlace]
-    let refuses: Bool
-
     /// What a gateway in front of a busy Overpass answers with.
-    private static let gatewayTimeout = 504
+    static let gatewayTimeout = 504
+
+    var stored: [TrailPlace] = []
+    var live: [TrailPlace] = []
+    var refusal: (any Error)?
 
     func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) throws -> [TrailPlace] {
-        guard !refuses else { throw TrailGraphProviderError.server(statusCode: Self.gatewayTimeout) }
+        if let refusal { throw refusal }
         return live
     }
 
