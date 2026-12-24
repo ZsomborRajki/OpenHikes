@@ -90,11 +90,7 @@ extension RouteTrimSession {
     /// A cut that became a step when that one was made is a cut again.
     func undo() async {
         guard canUndo else { return }
-        await holdingSteps { await takeBackLastStep() }
-    }
-
-    private func takeBackLastStep() async {
-        await redrawGivingBackCut(of: steps.dropLast())
+        await holdingSteps { await redrawGivingBackCut(of: steps.dropLast()) }
     }
 
     /// A cut that `made` ends on goes back to the handles.
@@ -113,10 +109,8 @@ extension RouteTrimSession {
         guard line != nil, canMakeSteps, !isSelectingStretch else { return }
         await holdingSteps {
             var next = steps
-            let cut = trim
-            if let cut { next.append(.trim(cut, endPauses: pausesTakenOff)) }
-            let picking = await redraw(with: next, selectingStretch: true, trimStepIsOnlyForTheStretch: cut != nil)
-            guard picking else { return }
+            if let range = trim { next.append(.trim(range, endPauses: pausesTakenOff)) }
+            guard await redraw(with: next, selectingStretch: true) else { return }
             let total = totalMeters
             select((total / Self.thirds)...(total * 2 / Self.thirds))
         }
@@ -125,15 +119,12 @@ extension RouteTrimSession {
     private static let thirds = 3.0
 
     /// Leaves the stretch as it was, and gives the handles back to the cuts.
+    /// The steps end on a cut only where ``beginStretch()`` put it there: a
+    /// step is made after its cut, and nothing is saved while a stretch is
+    /// picked out.
     func endStretch() async {
         guard isSelectingStretch, !isSaving else { return }
-        await holdingSteps {
-            if trimStepIsOnlyForTheStretch {
-                await redrawGivingBackCut(of: steps)
-            } else {
-                await redraw(with: steps)
-            }
-        }
+        await holdingSteps { await redrawGivingBackCut(of: steps) }
     }
 
     func straightenStretch() async {
@@ -265,8 +256,8 @@ extension RouteTrimSession {
         guard let line, canMakeSteps, !isSelectingStretch, asked == stepGround else { return false }
         // Across a pause at an edge, the walk's side of it: see
         // `RouteStep.swift`.
-        let from = line.startSpot(at: stretch.lowerBound, takingOffPause: true).coordinate
-        let to = line.endSpot(at: stretch.upperBound, takingOffPause: true).coordinate
+        let from = line.spot(of: .start, at: stretch.lowerBound, takingOffPause: true).coordinate
+        let to = line.spot(of: .end, at: stretch.upperBound, takingOffPause: true).coordinate
         let begins = cuts(.start) ? startMeters : 0
         let made = (stretch.lowerBound - begins)...(stretch.upperBound - begins)
         return await holdingSteps {

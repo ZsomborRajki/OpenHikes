@@ -97,19 +97,18 @@ nonisolated struct EditedLine: Equatable, Sendable {
     /// - distances: ``RouteTrim/distances(along:)`` of its line.
     /// - cuts: Where the kept line begins and ends on it.
     /// - current: The line the hike has now.
+    /// - recordedBefore: Its recorded time.
     /// - cutBefore: The ends the hike's trim had already cut.
     /// - assembly: The whole line's pieces, for a hike that has any.
-    /// - recordedBefore: The recorded time of the line the hike has now, or
-    ///   `nil` to read it off `current`.
     init?(
         _ applied: RouteSteps.Applied,
         steps: [RouteStep],
         distances: [Double],
         cuts: Cuts,
         replacing current: [RouteCoordinate],
+        recordedBefore: TimeInterval,
         cutBefore: Set<RouteTrimHandle> = [],
-        assembly: RouteAssembly? = nil,
-        recordedBefore: TimeInterval? = nil
+        assembly: RouteAssembly? = nil
     ) {
         let kept = cuts.range.map { range in
             RouteTrim.trimmed(applied.route, distances: distances, keeping: range, takingOff: cuts.takingOff)
@@ -122,9 +121,8 @@ nonisolated struct EditedLine: Equatable, Sendable {
         lengthMeters = length
         removedMeters = current.lengthMeters - length
         // A line with no times leaves the walk's time as it was.
-        let before = recordedBefore ?? RouteTrim.recordedSeconds(of: current)
         let now = Self.recordedSeconds(of: applied, cutTo: kept)
-        removedSeconds = before > 0 && now > 0 ? before - now : 0
+        removedSeconds = recordedBefore > 0 && now > 0 ? recordedBefore - now : 0
         revision = TrailWalkRecord.routeRevision(of: kept)
         let cutNow = cuts.ends(alongWholeOf: distances.last ?? 0).union(applied.movedEnds)
         start = Self.clock(
@@ -228,9 +226,7 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
 
 enum RouteEditOutcome: Equatable, Sendable {
     case refused(RouteEditRefusal)
-    /// With the line Health's workout is written from: see
-    /// ``EditedLine/workoutRoute``.
-    case saved([RouteCoordinate])
+    case saved
 }
 
 enum RouteEditSave {
@@ -252,7 +248,6 @@ enum RouteEditSave {
         replacingWorkout: Bool = false,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> RouteEditOutcome {
-        guard edited.route.count > 1 else { return .refused(.notSaved) }
         // Or this would pass for a first edit, and write over the original.
         guard !hike.hasUnreadableRouteEdit else { return .refused(.newerVersion) }
         guard commitPending(in: context, save: save) else { return .refused(.notSaved) }
@@ -364,9 +359,9 @@ enum RouteEditSave {
         in context: ModelContext,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> RouteEdit? {
-        guard let edit = hike.routeEdit?.looked, edit.isOwedALook == false, hike.routeEdit?.isOwedALook == true else {
-            return hike.routeEdit
-        }
+        guard let stored = hike.routeEdit else { return nil }
+        guard stored.isOwedALook else { return stored }
+        let edit = stored.looked
         let before = hike.routeEditData
         hike.routeEdit = edit
         do {
@@ -445,7 +440,7 @@ enum RouteEditSave {
         )
         do {
             try save(context)
-            return .saved(route)
+            return .saved
         } catch {
             context.rollback()
             before.putBack(into: hike)

@@ -59,7 +59,7 @@ struct RouteTrimLineTests {
         let line = try await RouteTrimLine.measuring(Self.straight)
         let meters = line.totalMeters * 0.375
 
-        let spot = line.endSpot(at: meters)
+        let spot = line.spot(of: .end, at: meters)
 
         #expect(spot.coordinate.latitude.isApproximatelyEqual(
             to: Line.latitude + 1.5 * Line.spacing,
@@ -67,16 +67,16 @@ struct RouteTrimLineTests {
         ))
         #expect(spot.drawnFraction.isApproximatelyEqual(to: 0.375, absoluteTolerance: 0.001))
         #expect(line.timestamp(of: .end, at: meters) == Line.start.addingTimeInterval(90))
-        #expect(line.startSpot(at: meters).drawnFraction == spot.drawnFraction)
+        #expect(line.spot(of: .start, at: meters).drawnFraction == spot.drawnFraction)
     }
 
     @Test("the ends of the line are its first and last points")
     func theEnds() async throws {
         let line = try await RouteTrimLine.measuring(Self.straight)
 
-        #expect(line.startSpot(at: 0).drawnFraction == 0)
-        #expect(line.endSpot(at: line.totalMeters).drawnFraction == 1)
-        #expect(line.endSpot(at: line.totalMeters).coordinate.latitude == Self.straight[4].latitude)
+        #expect(line.spot(of: .start, at: 0).drawnFraction == 0)
+        #expect(line.spot(of: .end, at: line.totalMeters).drawnFraction == 1)
+        #expect(line.spot(of: .end, at: line.totalMeters).coordinate.latitude == Self.straight[4].latitude)
     }
 
     @Test("at a pause, an end stands before it and a start after it")
@@ -85,8 +85,8 @@ struct RouteTrimLineTests {
         let atThePause = line.distances[2]
         #expect(line.distances[3] == atThePause, "a paused leg has no length")
 
-        let end = line.endSpot(at: atThePause)
-        let start = line.startSpot(at: atThePause)
+        let end = line.spot(of: .end, at: atThePause)
+        let start = line.spot(of: .start, at: atThePause)
 
         #expect(end.coordinate.latitude == Self.paused[2].latitude)
         #expect(start.coordinate.latitude == Self.paused[3].latitude)

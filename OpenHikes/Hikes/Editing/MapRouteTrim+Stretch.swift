@@ -102,9 +102,7 @@ extension MapView.Coordinator {
 extension MapView.Coordinator {
     // MARK: A pull
 
-    /// Adds the recognizer that pulls the line. Idempotent.
     func installRoutePull(on mapView: MKMapView) {
-        guard routeTrimMap.stretch.pullRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRoutePull(_:)))
         recognizer.minimumPressDuration = Self.pullPressDuration
         // The delegate's `gestureRecognizerShouldBegin` lets it begin only on

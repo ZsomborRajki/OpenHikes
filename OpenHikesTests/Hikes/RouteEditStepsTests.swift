@@ -254,6 +254,35 @@ struct RouteEditStepsTests {
         #expect(session.steps.count == 2, "the cut is a step for good once one is made on it")
     }
 
+    @Test("a stretch left alone on an edit saved before gives back its own cut, and no step made before it")
+    func leavingAStretchAloneOnASavedEdit() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let before = await visit(hike, in: context)
+        before.move(.end, to: Self.distances[8])
+        await before.reverse()
+        before.move(.start, to: Self.distances[2])
+        #expect(await before.save(to: destination(for: hike, in: context)))
+        let saved = [RouteStep.trim(0...Self.distances[8], endPauses: []), .reverse]
+        let session = await visit(hike, in: context)
+        #expect(session.steps == saved, "precondition")
+
+        await session.beginStretch()
+        #expect(session.steps.count == saved.count + 1)
+        await session.endStretch()
+
+        #expect(session.steps == saved)
+        #expect(session.startMeters == Self.distances[2])
+        #expect(!session.hasChanges, "the visit is where it opened")
+
+        session.move(.start, to: 0)
+        await session.beginStretch()
+        await session.endStretch()
+
+        #expect(session.steps == saved, "with nothing cut there is no cut to give back")
+        #expect(session.trim == nil)
+    }
+
     // MARK: A pull
 
     @Test("a pull is bounded by the junctions either side, and by the map's reach where none is known")

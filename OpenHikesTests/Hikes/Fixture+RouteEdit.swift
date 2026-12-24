@@ -25,7 +25,8 @@ extension Fixture {
             steps: [],
             distances: RouteTrim.distances(along: line),
             cuts: EditedLine.Cuts(range: range),
-            replacing: current
+            replacing: current,
+            recordedBefore: RouteTrim.recordedSeconds(of: current)
         )
     }
 
@@ -33,7 +34,7 @@ extension Fixture {
     /// line redrawn in *Edit Route* is saved, and says whether it was.
     static func redraw(_ hike: Hike, as line: [RouteCoordinate], in context: ModelContext) -> Bool {
         guard let edited = edited(line, keeping: nil, replacing: hike.route) else { return false }
-        return RouteEditSave.write(edited, to: hike, replacing: hike.route, in: context).isSaved
+        return RouteEditSave.write(edited, to: hike, replacing: hike.route, in: context) == .saved
     }
 }
 
@@ -53,12 +54,6 @@ extension RouteEditSources {
     /// The whole line the editor opens on, as a session's load measures it.
     func openedLine() async throws -> RouteTrimLine {
         try await RouteTrimLine.measuring(self, under: edit?.assembly, steps: edit?.routeSteps ?? [])
-    }
-}
-
-extension RouteEditOutcome {
-    var isSaved: Bool {
-        if case .saved = self { true } else { false }
     }
 }
 
