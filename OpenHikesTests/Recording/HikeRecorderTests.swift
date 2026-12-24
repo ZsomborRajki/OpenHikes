@@ -297,6 +297,7 @@ final class HikeRecorderTests {
         trailGraphRetryJitter: @escaping @Sendable () -> Double = {
             Double.random(in: 0...1)
         },
+        distanceEvidenceSource: (any RecordingDistanceEvidenceSource)? = nil,
         trailGraphNetworkDecision: @escaping @Sendable (
             TileFetchPurpose
         ) -> TileNetworkDecision = { _ in .allowed },
@@ -337,6 +338,7 @@ final class HikeRecorderTests {
             trailGraphProvider: trailGraphProvider,
             trailGraphRetryPolicy: trailGraphRetryPolicy,
             trailGraphRetryJitter: trailGraphRetryJitter,
+            distanceEvidenceSource: distanceEvidenceSource,
             trailGraphNetworkDecision: trailGraphNetworkDecision,
             defaults: defaults,
             powerMonitor: powerMonitor
