@@ -37,14 +37,10 @@ struct CommunityShareSheet: View {
     /// What the hiker has written about this walk, held here until
     /// ``commitNotes()``, because a `@Model`'s property is a store write on
     /// every keystroke.
-    @State private var notesDraft = ""
-    /// Whether ``notesDraft`` has been filled from the hike. A second
-    /// appearance would otherwise overwrite what the hiker has typed.
-    @State private var hasSeededNotes = false
+    @State private var notesDraft: String
     /// What the hike will be called, held as ``notesDraft`` is. It renames the
     /// hike itself and not only the shared copy (``commitTitle()``).
-    @State private var titleDraft = ""
-    @State private var hasSeededTitle = false
+    @State private var titleDraft: String
     /// The photographs struck off the strip, by id: the list is worked out
     /// again on every pass, so an index would follow whatever moved into it.
     @State private var excludedPhotoIDs: Set<UUID> = []
@@ -68,6 +64,10 @@ struct CommunityShareSheet: View {
         self.line = line
         self.transport = transport
         self.store = store
+        // SwiftUI takes these once, for the life of the form. Read again when it
+        // comes back from under a photograph, they would replace what was typed.
+        _notesDraft = State(initialValue: hike.trackDescription ?? "")
+        _titleDraft = State(initialValue: hike.displayTitle)
         // Read here and not in a `.task`, so that an unfinished upload never shows
         // the form for a frame and offers to send it all again.
         _phase = State(initialValue: hike.pendingCommunityQueueing == nil ? .editing : .awaitingQueue(nil))
@@ -147,10 +147,6 @@ struct CommunityShareSheet: View {
             #endif
             .toolbar { toolbarContent }
             .interactiveDismissDisabled(phase.isSending)
-            .onAppear {
-                seedNotes()
-                seedTitle()
-            }
             .onDisappear {
                 commitNotes()
                 commitTitle()
@@ -400,26 +396,11 @@ private extension CommunityShareSheet {
         }
     }
 
-    /// Fills the notes field from the hike, once.
-    func seedNotes() {
-        guard !hasSeededNotes else { return }
-        hasSeededNotes = true
-        notesDraft = hike.trackDescription ?? ""
-    }
-
-    /// Fills the title field from the hike, once.
-    func seedTitle() {
-        guard !hasSeededTitle else { return }
-        hasSeededTitle = true
-        titleDraft = hike.displayTitle
-    }
-
     /// Renames the hike, if the field says something the hike does not
     /// (``HikeTitleEdit``). Untouched text must not become a custom name that
     /// only matches the title, and an emptied field goes back to what the hike
     /// was called.
     func commitTitle() {
-        guard hasSeededTitle else { return }
         guard case .renamed(let name) = HikeTitleEdit.of(titleDraft, against: hike.displayTitle)
         else { return }
         hike.customName = name
@@ -429,7 +410,6 @@ private extension CommunityShareSheet {
     /// description. Called on the way out too, so a hiker who does not share
     /// keeps what they wrote.
     func commitNotes() {
-        guard hasSeededNotes else { return }
         let bounded = BoundedText.bounded(notesDraft, to: .notes)
         // SwiftData mirrors this column, so a change to nothing would be a
         // sync.
