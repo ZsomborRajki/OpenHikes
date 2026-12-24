@@ -31,7 +31,7 @@ enum OfflineStorageActions {
         in cache: TileCache,
         fetchingHikes fetch: () throws -> [Hike]
     ) -> Task<TileCache.DiskUsage?, Never>? {
-        guard let claims = try? TileOwnership.claims(of: fetch()) else { return nil }
+        guard let claims = try? fetch().map({ try $0.claimedTileKeys() }) else { return nil }
         return Task { await diskUsage(claimedBy: claims, in: cache) }
     }
 
@@ -40,7 +40,7 @@ enum OfflineStorageActions {
         in cache: TileCache,
         fetchingHikes fetch: () throws -> [Hike]
     ) -> Task<Void, Never>? {
-        guard let claims = try? TileOwnership.claims(of: fetch()) else { return nil }
+        guard let claims = try? fetch().map({ try $0.claimedTileKeys() }) else { return nil }
         return Task(priority: .utility) { await removeTiles(unclaimedBy: claims, from: cache) }
     }
 
@@ -72,15 +72,15 @@ enum OfflineStorageActions {
 
     @concurrent
     private static func diskUsage(
-        claimedBy claims: [TileOwnership],
+        claimedBy claims: [[String]],
         in cache: TileCache
     ) async -> TileCache.DiskUsage {
-        cache.diskUsage(claimedBy: claims.claimedKeys)
+        cache.diskUsage(claimedBy: Set(claims.joined()))
     }
 
     @concurrent
-    private static func removeTiles(unclaimedBy claims: [TileOwnership], from cache: TileCache) async {
-        cache.removeTiles(unclaimedBy: claims.claimedKeys)
+    private static func removeTiles(unclaimedBy claims: [[String]], from cache: TileCache) async {
+        cache.removeTiles(unclaimedBy: Set(claims.joined()))
     }
 
     @concurrent

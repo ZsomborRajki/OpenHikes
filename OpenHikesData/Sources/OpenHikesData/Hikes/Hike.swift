@@ -270,8 +270,8 @@ extension Hike {
     public var localState: HikeLocalState? { try? resolveLocalState() }
 
     /// ``localState``, with a failed fetch thrown rather than read as "nothing
-    /// stored". ``tileClaim()`` and recording ownership need the difference,
-    /// because their answers authorize deletion.
+    /// stored". ``claimedTileKeys()`` and recording ownership need the
+    /// difference, because their answers authorize deletion.
     ///
     /// Resolving through here also warms the cache the passthroughs read, so a
     /// later fetch that fails cannot contradict a claim taken this way.
