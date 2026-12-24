@@ -79,9 +79,9 @@ public final class Hike {
     public var autoFollowEnabled: Bool = true
 
     /// The public-database submission this hike was shared as, or `nil` if it
-    /// was never shared from this account. Written only once CloudKit has
-    /// accepted the upload. It says *sent* and never *published*: only
-    /// ``communityListingID`` can say that.
+    /// was never shared from this account. Written once CloudKit has accepted
+    /// the upload, or may have (``HikeLocalState/unansweredUpload``). It says
+    /// *sent* and never *published*: only ``communityListingID`` can say that.
     ///
     /// Mirrored, as the three below are, because sharing is an act of the
     /// account: a second device must not offer to send the hike again.
@@ -376,6 +376,16 @@ extension Hike {
     public var unqueuedPhotoSubmissionID: String? {
         get { localState?.unqueuedPhotoSubmissionID }
         set { mutableLocalState?.unqueuedPhotoSubmissionID = newValue }
+    }
+
+    public var unansweredUpload: UnansweredCommunityUpload? {
+        get { localState?.unansweredUpload }
+        set { mutableLocalState?.unansweredUpload = newValue }
+    }
+
+    public var unansweredPhotoUpload: UnansweredCommunityUpload? {
+        get { localState?.unansweredPhotoUpload }
+        set { mutableLocalState?.unansweredPhotoUpload = newValue }
     }
 
     /// For a hike on its way out of the store. Explicit because nothing

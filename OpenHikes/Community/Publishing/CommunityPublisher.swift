@@ -8,9 +8,8 @@
 //    after one, a row deleted during the upload is a crash and not a failure.
 //  - **Everything the attempt writes goes in one directory** that is made here
 //    and deleted here on every exit (``CommunityStaging``).
-//  - **``Hike/communitySubmissionID`` is written only once the upload has
-//    landed**, or a failed share would look sent for good. It is then written
-//    whether or not the queueing worked (see `CommunityQueueing.swift`).
+//  - **What is written about the upload, and when**, is
+//    ``CommunityUploadQueueing``'s.
 //  - **The photographs are re-encoded**, which strips the camera's data and the
 //    original location.
 //
@@ -54,8 +53,9 @@ nonisolated enum CommunityPublisher {
     /// Shares `hike`, waiting for CloudKit to accept it.
     ///
     /// A refusal means nothing was uploaded, so trying again is safe. An upload
-    /// that was not queued is ``CommunitySendOutcome/uploadedNotQueued(_:)``,
-    /// and ``CommunityUploadQueueing/finish(_:hike:transport:save:)`` repairs
+    /// that was not queued, or whose answer was lost, is
+    /// ``CommunitySendOutcome/unfinished(_:)``, and
+    /// ``CommunityUploadQueueing/finish(_:hike:transport:now:save:)`` repairs
     /// it.
     ///
     /// - Parameter authorName: What to publish it under, in the hiker's own
@@ -122,6 +122,7 @@ nonisolated enum CommunityPublisher {
 
         return await CommunityUploadQueueing.send(
             .route,
+            submissionID: staged.draft.submissionID,
             photoIDs: staged.photoIDs,
             of: hike,
             save: save

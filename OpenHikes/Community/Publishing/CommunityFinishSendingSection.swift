@@ -3,15 +3,15 @@
 //  OpenHikes
 //
 //  What a send form shows for an upload that the review queue has not been told
-//  about (`CommunityQueueing.swift`). It offers the one thing that is left,
-//  which uploads nothing
-//  (``CommunityUploadQueueing/finish(_:hike:transport:save:)``).
+//  about, or that nobody knows the end of (`CommunityQueueing.swift`). Its words
+//  are true of both. It offers the one thing that is left, which uploads nothing
+//  (``CommunityUploadQueueing/finish(_:hike:transport:now:save:)``).
 //
 
 import OpenHikesShared
 import SwiftUI
 
-/// The sections a form is replaced by while its upload waits for a notice.
+/// The sections a form is replaced by while its upload is unfinished.
 struct CommunityFinishSendingSection: View {
     /// The three leaves' identifiers, which each form names for itself.
     struct Identifiers {
@@ -23,7 +23,7 @@ struct CommunityFinishSendingSection: View {
     /// Where the form is. One value and not two flags, so that a retry and its
     /// failure are one view, and the button does not move.
     let phase: CommunitySendPhase
-    /// What was uploaded and what finishing does, in this form's own words.
+    /// What was being sent and what finishing does, in this form's own words.
     let detail: LocalizedStringKey
     let identifiers: Identifiers
     let finish: () -> Void
@@ -39,7 +39,7 @@ struct CommunityFinishSendingSection: View {
         CommunityOutcomeSection(
             symbol: "exclamationmark.icloud",
             tint: AnyShapeStyle(.orange),
-            headline: Text("Uploaded, not yet sent for review"),
+            headline: Text("Not yet sent for review"),
             detail: Text(detail),
             identifier: identifiers.outcome,
             // A form opened on an upload that an earlier launch left behind has

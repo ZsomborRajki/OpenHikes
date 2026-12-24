@@ -34,7 +34,10 @@ nonisolated extension CloudKitCommunityTransport {
         guard !draft.photoFileURLs.isEmpty else { throw CommunityFailure.noPhotosToShare }
         try await requireAccount()
 
-        let record = CKRecord(recordType: CommunitySchema.photoSubmissionType)
+        let record = CKRecord(
+            recordType: CommunitySchema.photoSubmissionType,
+            recordID: CKRecord.ID(recordName: draft.submissionID)
+        )
         record[CommunitySchema.PhotoSubmission.listing] = draft.target.listingID
         record[CommunitySchema.PhotoSubmission.authorName] = draft.authorName
         record[CommunitySchema.PhotoSubmission.takenOn] = draft.takenOn
@@ -60,13 +63,7 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "staging contributed photos")
         }
 
-        let submissionID: String
-        do {
-            submissionID = try await writer.save(record).recordID.recordName
-        } catch {
-            if RequestCancellation.covers(error) { throw CancellationError() }
-            throw Self.hikerWriteFailure(from: error, while: "contributing photos")
-        }
+        let submissionID = try await saveSubmission(record, while: "contributing photos")
 
         // Thrown with the submission's name, or a retry uploads everything
         // again.

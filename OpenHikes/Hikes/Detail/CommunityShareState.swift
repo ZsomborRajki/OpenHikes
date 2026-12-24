@@ -19,7 +19,8 @@ enum CommunityShareState: Equatable {
     case published(CommunityContributionState)
     case refused(CommunityPublishingEligibility.Reason)
     case shareable
-    /// Uploaded, and the review queue was never told. `photoTarget` is where
+    /// Uploaded, or it may have been, and the review queue was never told
+    /// (``CommunitySendOutcome/unfinished(_:)``). `photoTarget` is where
     /// the photographs were going, when this hike alone can say.
     case unfinished(CommunityUploadKind, photoTarget: CommunityPhotoTarget?)
     /// Sent, with no listing seen. Never *rejected*

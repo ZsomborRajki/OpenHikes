@@ -19,6 +19,8 @@ import Foundation
 /// A set of photographs offered to a hike that already exists, ready to upload.
 /// File URLs and not `Data`, because CloudKit takes an asset as a file.
 nonisolated struct CommunityPhotoDraft: Sendable {
+    /// ``CommunitySubmissionDraft/submissionID``, for these.
+    var submissionID = UUID().uuidString
     /// The hike these belong to.
     var target: CommunityPhotoTarget
     /// The hiker's own copy of the walk, which names the staging directory.

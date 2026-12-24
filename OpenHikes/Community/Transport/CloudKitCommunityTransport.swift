@@ -47,7 +47,10 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         guard !draft.route.isEmpty else { throw CommunityFailure.nothingToShare }
         try await requireAccount()
 
-        let record = CKRecord(recordType: CommunitySchema.submissionType)
+        let record = CKRecord(
+            recordType: CommunitySchema.submissionType,
+            recordID: CKRecord.ID(recordName: draft.submissionID)
+        )
         record[CommunitySchema.Submission.title] = draft.title
         record[CommunitySchema.Submission.authorName] = draft.authorName
         record[CommunitySchema.Submission.trackDescription] = draft.trackDescription
@@ -79,14 +82,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
             record[CommunitySchema.Submission.photos] = draft.photoFileURLs.map(CKAsset.init(fileURL:))
         }
 
-        let submissionID: String
-        do {
-            let saved = try await writer.save(record)
-            submissionID = saved.recordID.recordName
-        } catch {
-            if RequestCancellation.covers(error) { throw CancellationError() }
-            throw Self.hikerWriteFailure(from: error, while: "submitting a hike")
-        }
+        let submissionID = try await saveSubmission(record, while: "submitting a hike")
 
         // Thrown with the submission's name, or a retry uploads everything
         // again (``queueUploaded(_:through:)``).

@@ -11,7 +11,7 @@
 //    ``CommunityPublicationCheck``'s question, on the hike's own screen.
 //  - **The title and the notes are committed to the hike before the upload**,
 //    which reads them off it.
-//  - **A hike that was uploaded and not queued opens on**
+//  - **A hike whose upload is unfinished opens on**
 //    ``CommunityFinishSendingSection``, on a later launch too
 //    (``Hike/pendingCommunityQueueing``). The fields drawn again would offer a
 //    second upload (see `CommunityQueueing.swift`).
@@ -68,7 +68,7 @@ struct CommunityShareSheet: View {
         self.line = line
         self.transport = transport
         self.store = store
-        // Read here and not in a `.task`, so that an uploaded hike never shows
+        // Read here and not in a `.task`, so that an unfinished upload never shows
         // the form for a frame and offers to send it all again.
         _phase = State(initialValue: hike.pendingCommunityQueueing == nil ? .editing : .awaitingQueue(nil))
     }
@@ -334,13 +334,13 @@ private extension CommunityShareSheet {
         )
     }
 
-    /// What replaces the form for a hike that was uploaded but never queued.
+    /// What replaces the form for a hike whose upload is unfinished.
     var finishSection: some View {
         CommunityFinishSendingSection(
             phase: phase,
             detail: """
-            Your hike and photos are uploaded, but the review request didn’t go through, \
-            so other hikers can’t see it yet. Finishing sends only the request.
+            Your hike didn’t finish sending, so other hikers can’t see it yet. Finishing \
+            checks that it was uploaded and asks for its review, without uploading it again.
             """,
             identifiers: .init(
                 outcome: "community-share-unfinished",

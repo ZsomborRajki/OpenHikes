@@ -53,6 +53,14 @@
     ]
   },
   {
+    "path": "OpenHikes/Community/Publishing/CommunityUploadQueueing.swift",
+    "reason": "Diagnostics inside CommunityFailure.unavailable, which a screen shows in its own localized words.",
+    "literals": [
+      "\"An earlier upload has not been answered for.\"",
+      "\"The upload may still be on its way.\""
+    ]
+  },
+  {
     "path": "OpenHikes/Community/Publishing/CommunityWithdrawal.swift",
     "reason": "Reviewer emails intentionally stay in English (AGENTS.md, The community feature).",
     "literals": [

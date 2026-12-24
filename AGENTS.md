@@ -1324,11 +1324,14 @@ world-readable: browsing needs no account.
   dropped, and blocked authors are excluded before a page's `limit` is spent
   (`CommunityPageBudget`). Report and Block sit on the content's screen, never
   on a row.
-- **A submission and its review notice are two saves, and a failed notice must
-  not lose the upload** (`CommunityUploadQueueing`).
-  - *Finish Sending* saves the notice and nothing else; it never re-uploads.
-    The notice is named `notice-<submissionID>`, so a retry saves the same
-    record.
+- **A submission and its review notice are two saves, and neither a failed
+  notice nor a lost answer may lose the upload** (`CommunityUploadQueueing`).
+  - An upload's name is on the device's disk before it is sent. Only an error
+    that proves nothing was saved lets go of it (`CommunityUploadAnswer`), or
+    later the server's own *unknown item* for it, once it can no longer land.
+  - *Finish Sending* asks after an unanswered upload by its name, then saves the
+    notice; it never re-uploads. The notice is named `notice-<submissionID>`, so
+    a retry saves the same record.
   - A published record is named after its submission too
     (`CloudKitCommunityTransport+Publishing.swift`), so *Publish* repeated
     after a lost answer makes one listing. Older ones have random names, so only

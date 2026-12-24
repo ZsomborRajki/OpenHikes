@@ -5,6 +5,24 @@
 
 import Foundation
 
+/// An upload to the community that this device began and has no answer to: one
+/// on its way, one whose answer was lost, or one the app was closed over.
+nonisolated public struct UnansweredCommunityUpload: Codable, Equatable, Sendable {
+    public let submissionID: String
+    /// The photographs that went with it, to be marked sent once it is known to
+    /// have arrived.
+    public let photoIDs: [UUID]
+    /// When it was last known to be on its way: as it began, and again as its
+    /// answer was lost.
+    public let lastSentAt: Date
+
+    public init(submissionID: String, photoIDs: [UUID], lastSentAt: Date) {
+        self.submissionID = submissionID
+        self.photoIDs = photoIDs
+        self.lastSentAt = lastSentAt
+    }
+}
+
 /// Apart from the columns it reads, so that a suite can ask it without a store.
 nonisolated enum CommunityQueueingMarker {
     /// The submission still owed a review-queue entry, or `nil`.
@@ -26,18 +44,21 @@ nonisolated enum CommunityQueueingMarker {
 }
 
 public extension Hike {
+    /// The submission this device still has to finish sending:
+    /// ``HikeLocalState/unansweredUpload``, whatever the columns say, because it
+    /// is the only name that copy has, or else
     /// ``HikeLocalState/unqueuedSubmissionID``, while it still counts.
     var pendingCommunityQueueing: String? {
-        CommunityQueueingMarker.pendingID(
+        unansweredUpload?.submissionID ?? CommunityQueueingMarker.pendingID(
             marker: unqueuedSubmissionID,
             submissionID: communitySubmissionID,
             resultID: communityListingID
         )
     }
 
-    /// ``HikeLocalState/unqueuedPhotoSubmissionID``, while it still counts.
+    /// ``pendingCommunityQueueing`` for contributed photographs.
     var pendingCommunityPhotoQueueing: String? {
-        CommunityQueueingMarker.pendingID(
+        unansweredPhotoUpload?.submissionID ?? CommunityQueueingMarker.pendingID(
             marker: unqueuedPhotoSubmissionID,
             submissionID: communityPhotoSubmissionID,
             resultID: communityPhotoContributionID

@@ -14,7 +14,9 @@
 //  - `CKError(.operationCancelled)`, from CloudKit.
 //
 //  ``CloudKitCommunityTransport`` rethrows CloudKit's as a `CancellationError`,
-//  so a caller of a ``CommunityTransporting`` can catch that.
+//  so a caller of a ``CommunityTransporting`` can catch that. Not the one an
+//  upload's save ends in, which may have come too late to stop it
+//  (``CommunityUnansweredUpload``).
 //
 
 import CloudKit

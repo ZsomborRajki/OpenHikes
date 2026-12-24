@@ -35,7 +35,7 @@ struct CloudKitCommunityTransportQueueingTests {
     /// A scratch directory for one test, with the two places an upload touches
     /// beneath it: where the transport stages the route and the pins, and where
     /// the photographs a draft names already are.
-    private struct UploadFolder {
+    struct UploadFolder {
         let root: URL
 
         var staging: URL { root.appendingPathComponent("staging", isDirectory: true) }
@@ -49,7 +49,7 @@ struct CloudKitCommunityTransportQueueingTests {
         }
     }
 
-    private func routeDraft(in scratch: UploadFolder) -> CommunitySubmissionDraft {
+    func routeDraft(in scratch: UploadFolder) -> CommunitySubmissionDraft {
         CommunitySubmissionDraft(
             hikeID: UUID(),
             title: "Ridge Loop",
@@ -64,7 +64,7 @@ struct CloudKitCommunityTransportQueueingTests {
         )
     }
 
-    private func photoDraft(in scratch: UploadFolder) throws -> CommunityPhotoDraft {
+    func photoDraft(in scratch: UploadFolder) throws -> CommunityPhotoDraft {
         let photo = scratch.photos.appendingPathComponent("photo-0.jpg")
         try Data([0xFF, 0xD8, 0xFF, 0xD9]).write(to: photo)
         return CommunityPhotoDraft(

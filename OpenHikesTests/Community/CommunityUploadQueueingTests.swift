@@ -30,7 +30,7 @@ struct CommunityUploadQueueingTests {
 
         let outcome = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
 
-        #expect(outcome == .uploadedNotQueued(.unreachable))
+        #expect(outcome == .unfinished(.unreachable))
         #expect(hike.communitySubmissionID == "submission-7")
         #expect(hike.unqueuedSubmissionID == "submission-7")
         #expect(hike.pendingCommunityQueueing == "submission-7")
@@ -56,7 +56,7 @@ struct CommunityUploadQueueingTests {
             store: sandbox.store
         )
 
-        #expect(outcome == .uploadedNotQueued(.unreachable))
+        #expect(outcome == .unfinished(.unreachable))
         #expect(hike.photos.count == 2)
         #expect(hike.photos.allSatisfy { $0.sentToCommunityAt != nil })
     }
@@ -79,7 +79,7 @@ struct CommunityUploadQueueingTests {
             store: sandbox.store
         )
 
-        #expect(outcome == .uploadedNotQueued(.unreachable))
+        #expect(outcome == .unfinished(.unreachable))
         #expect(hike.communityPhotoSubmissionID == "photo-submission-7")
         #expect(hike.unqueuedPhotoSubmissionID == "photo-submission-7")
         #expect(hike.pendingCommunityPhotoQueueing == "photo-submission-7")
@@ -125,7 +125,7 @@ struct CommunityUploadQueueingTests {
 
         let refused = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
-        #expect(refused == .uploadedNotQueued(.unreachable))
+        #expect(refused == .unfinished(.unreachable))
         #expect(hike.pendingCommunityQueueing == "submission-7")
         #expect(hike.communitySubmissionID == "submission-7")
 
@@ -149,7 +149,7 @@ struct CommunityUploadQueueingTests {
             let hike = Fixture.hike(in: context)
             let transport = stubFailingTheNotice(submissionID: "submission-7")
             let outcome = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
-            #expect(outcome == .uploadedNotQueued(.unreachable))
+            #expect(outcome == .unfinished(.unreachable))
             id = hike.id
         }
 

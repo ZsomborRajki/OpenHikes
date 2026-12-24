@@ -31,8 +31,8 @@ struct CommunitySendPhaseTests {
     /// failure — the route is out there — and drawing it as one is what sent it
     /// twice.
     @Test("an upload that is out but not queued is its own state, not a failure")
-    func uploadedNotQueuedIsAwaitingQueue() {
-        let phase = CommunitySendPhase(.uploadedNotQueued(.unreachable))
+    func unfinishedIsAwaitingQueue() {
+        let phase = CommunitySendPhase(.unfinished(.unreachable))
 
         #expect(phase == .awaitingQueue(.unreachable))
         #expect(phase != .failed(.unreachable))

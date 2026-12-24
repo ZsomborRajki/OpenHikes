@@ -19,7 +19,7 @@ struct CommunityShareButtonAppearance {
     init(_ state: CommunityShareState) {
         switch state {
         case .unfinished(let kind, _):
-            self = Self.uploadedNotQueued(kind)
+            self = Self.unfinished(kind)
         case .shareable:
             self.init(
                 symbol: "person.2",
@@ -61,9 +61,9 @@ struct CommunityShareButtonAppearance {
         self.hint = hint
     }
 
-    /// On the server, and shown to no reviewer until the hiker finishes
-    /// sending it. So it is never said to be waiting.
-    private static func uploadedNotQueued(_ kind: CommunityUploadKind) -> Self {
+    /// Shown to no reviewer until the hiker finishes sending it, so it is never
+    /// said to be waiting. Nor to be uploaded, which nobody may know.
+    private static func unfinished(_ kind: CommunityUploadKind) -> Self {
         switch kind {
         case .route:
             Self(
@@ -71,8 +71,8 @@ struct CommunityShareButtonAppearance {
                 label: String(localized: "Finish sending to the community"),
                 hint: String(
                     localized: """
-                    Uploaded, but not yet sent for review, so it can’t appear for \
-                    other hikers. Finish sending it, or ask for it to be taken down.
+                    Not yet sent for review, so it can’t appear for other hikers. \
+                    Finish sending it, or ask for it to be taken down.
                     """
                 )
             )
@@ -82,9 +82,9 @@ struct CommunityShareButtonAppearance {
                 label: String(localized: "Finish sending your photos"),
                 hint: String(
                     localized: """
-                    Your photos are uploaded, but not yet sent for review, so they \
-                    can’t appear on the trail. Finish sending them, or ask for them \
-                    to be taken down.
+                    Your photos are not yet sent for review, so they can’t appear \
+                    on the trail. Finish sending them, or ask for them to be taken \
+                    down.
                     """
                 )
             )
