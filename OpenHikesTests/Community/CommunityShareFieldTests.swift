@@ -14,7 +14,7 @@ import Testing
 struct CommunityShareFieldTests {
     private static let name = "Pilis Ridge"
 
-    private var field = CommunityShareField(name, bound: .title)
+    private var field = CommunityShareField(name)
 
     @Test("an untouched field takes the hike's new text, and only new text")
     func followsTheHike() throws {
@@ -42,23 +42,34 @@ struct CommunityShareFieldTests {
         #expect(field.following("Renamed elsewhere")?.text == "Renamed elsewhere")
     }
 
-    @Test("a text longer than a hike may hold is no change until it is edited")
-    func anOverlongTextIsNoChange() {
-        let overlong = String(repeating: "a", count: TextBound.title.characters + 1)
+    @Test("a text longer than a hike may hold is no change until it is shortened")
+    func anOverlongText() {
+        let limit = TextBound.title.characters
+        var overlong = CommunityShareField(String(repeating: "a", count: limit + 1))
+        #expect(!overlong.isChanged)
 
-        #expect(!CommunityShareField(overlong, bound: .title).isChanged)
+        overlong.text.removeLast()
+        #expect(overlong.isChanged, "what the hike would hold of either is the same")
     }
 
-    @Test("typing the old text back is no change, unless the new one has gone onto the hike")
+    @Test("typing the old text back is no change, unless the hike has the new one")
     mutating func typingBack() {
         field.text = "Pilis with Anna"
         field.text = Self.name
         #expect(!field.isChanged)
 
         field.text = "Pilis with Anna"
-        field.wasWritten()
+        field.wasCommitted()
         field.text = Self.name
         #expect(field.isChanged, "the hike says the name typed in between")
         #expect(field.following("Renamed elsewhere") == nil)
+    }
+
+    @Test("a field the hiker has not changed still follows the hike after a share wrote it there")
+    mutating func anUnchangedFieldStaysTheHikes() {
+        field.wasCommitted()
+
+        #expect(!field.isChanged)
+        #expect(field.following("Renamed elsewhere")?.text == "Renamed elsewhere")
     }
 }
