@@ -49,15 +49,20 @@ struct PinnedTrailSweepTests {
     ///   - gone: the pins whose hike the store no longer holds, which
     ///     publication answers by letting their files go.
     ///   - missing: the pins with no snapshot until the sweep publishes one.
-    private static func sweep(
+    ///   - whenAsked: runs before the sweep hears what is pinned.
+    static func sweep(
         answering answer: PinnedTrails,
         selected: Set<UUID>,
         into log: WriteLog,
         gone: Set<UUID> = [],
-        missing: Set<UUID> = []
+        missing: Set<UUID> = [],
+        whenAsked: @escaping @Sendable () async -> Void = { /* Most sweeps are not held. */ }
     ) -> SharedHikeCatalogPublisher.PinnedTrailSweep {
         SharedHikeCatalogPublisher.PinnedTrailSweep(
-            pinnedTrails: { answer },
+            pinnedTrails: {
+                await whenAsked()
+                return answer
+            },
             selectedHikeIDs: { selected },
             hasTrailSnapshot: { !missing.contains($0) || log.recorded.published.contains($0) },
             publishTrail: { hikeID in

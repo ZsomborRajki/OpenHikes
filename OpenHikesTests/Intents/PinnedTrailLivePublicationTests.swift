@@ -192,7 +192,8 @@ struct PinnedTrailLivePublicationTests {
                 guard let snapshot else { return .unavailable }
                 return .snapshot(snapshot)
             },
-            refreshBasemap: { hikeID, _ in await maps.record(hikeID) }
+            isGone: { _ in false },
+            refreshBasemap: { hikeID in await maps.record(hikeID) }
         )
     }
 

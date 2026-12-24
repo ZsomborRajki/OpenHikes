@@ -212,9 +212,8 @@ struct TrailWidgetProgressBar: View {
 /// in the app, or the app has filed nothing for the one the widget is set to.
 ///
 /// **The second has to be true of a deleted hike too.** The widget cannot tell
-/// one from a trail the app has yet to file, because ``SharedHikeCatalog`` goes
-/// on listing it until the next launch. So it never promises that opening the
-/// app is enough.
+/// one from a trail the app has yet to file, because ``SharedHikeCatalog`` can
+/// still list it. So it never promises that opening the app is enough.
 struct TrailWidgetEmptyState: View {
     let isPinned: Bool
 

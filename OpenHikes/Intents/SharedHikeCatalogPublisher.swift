@@ -64,11 +64,22 @@ nonisolated enum SharedHikeCatalogPublisher {
         writer: BackgroundTrailTracker.SnapshotWriter,
         watch: WatchSessionCoordinator? = nil
     ) {
+        queueLaunch(
+            from: coordinator,
+            to: .live(watch: watch),
+            sweeping: .live(container: container, storageIsDurable: storageIsDurable, writer: writer)
+        )
+    }
+
+    /// The launch's place in ``sweeps``, for a suite with writes of its own.
+    static func queueLaunch(
+        from coordinator: HikeIntentCoordinator,
+        to consumers: LibraryConsumers,
+        sweeping sweep: PinnedTrailSweep
+    ) {
         sweeps.enqueue {
-            await publishLibrary(from: coordinator, to: .live(watch: watch))
-            await publishPinnedTrails(
-                .live(container: container, storageIsDurable: storageIsDurable, writer: writer)
-            )
+            await publishLibrary(from: coordinator, to: consumers)
+            await publishPinnedTrails(sweep)
         }
     }
 
@@ -78,11 +89,14 @@ nonisolated enum SharedHikeCatalogPublisher {
         container: ModelContainer,
         writer: BackgroundTrailTracker.SnapshotWriter
     ) {
-        sweeps.enqueue {
-            // `false` does for any launch: it only keeps a sweep from taking a hike
-            // for gone, and this one does nothing about a hike that is.
-            await publishNewPins(.live(container: container, storageIsDurable: false, writer: writer))
-        }
+        // `false` does for any launch: it only keeps a sweep from taking a hike for
+        // gone, and this one does nothing about a hike that is.
+        queueNewPins(.live(container: container, storageIsDurable: false, writer: writer))
+    }
+
+    /// A return to the front's place in ``sweeps``, for the same suite.
+    static func queueNewPins(_ sweep: PinnedTrailSweep) {
+        sweeps.enqueue { await publishNewPins(sweep) }
     }
 
     /// Reads the finished hikes once and hands the one list to every consumer.
@@ -211,10 +225,32 @@ nonisolated enum SharedHikeCatalogPublisher {
         // writer, because a selection or a pause can arrive while the build
         // suspends.
         await writer.savePinned(snapshot)
-        // Framed from the polyline the widget draws. Does nothing when the map on
-        // disk already frames it.
-        await publication.refreshBasemap(hikeID, snapshot.polyline)
+        // Asked after the write. A deletion saves first and then clears the
+        // files, so one this read misses has its clearing still to come.
+        if await publication.isGone(hikeID) {
+            SharedStore.clearTrailSnapshot(for: hikeID)
+            return .discard
+        }
+        await publication.refreshBasemap(hikeID)
         return .keep
+    }
+
+    /// A pinned trail's map, framed from the polyline the widget draws: the one
+    /// filed once the map's turn has come, and again where that changed under the
+    /// render. An edit draws the new route's map meanwhile, and one of the old
+    /// route would replace it.
+    ///
+    /// - Parameter render: does nothing when the map on disk already frames the
+    ///   polyline.
+    static func refreshFiledMap(
+        of hikeID: UUID,
+        render: @Sendable (UUID, [SharedTrailSnapshot.CodableCoordinate]) async -> Void
+    ) async {
+        var drawn: [SharedTrailSnapshot.CodableCoordinate] = []
+        while let filed = SharedStore.loadTrailSnapshot(for: hikeID)?.polyline, filed != drawn {
+            await render(hikeID, filed)
+            drawn = filed
+        }
     }
 
     /// One hike read into values, for each pinned trail at launch and for the
@@ -240,6 +276,16 @@ nonisolated enum SharedHikeCatalogPublisher {
         } catch {
             Self.logger.debug("Hike route read failed: \(error.localizedDescription, privacy: .public)")
             return .failed
+        }
+    }
+
+    /// Whether the store holds no such hike. A read that fails does not say so.
+    @concurrent
+    nonisolated static func isGone(_ hikeID: UUID, from container: ModelContainer) async -> Bool {
+        do {
+            return try fetchHike(ModelContext(container), hikeID) == nil
+        } catch {
+            return false
         }
     }
 
@@ -328,16 +374,21 @@ nonisolated enum SharedHikeCatalogPublisher {
         }
 
         let build: @Sendable (UUID) async -> Build
-        let refreshBasemap: @Sendable (UUID, [SharedTrailSnapshot.CodableCoordinate]) async -> Void
+        /// Whether the hike was deleted since the build read it.
+        let isGone: @Sendable (UUID) async -> Bool
+        let refreshBasemap: @Sendable (UUID) async -> Void
 
         static func live(container: ModelContainer, storageIsDurable: Bool) -> Self {
             Self(
                 build: { hikeID in
                     await liveBuild(of: hikeID, in: container, storageIsDurable: storageIsDurable)
                 },
-                refreshBasemap: { hikeID, polyline in
+                isGone: { await SharedHikeCatalogPublisher.isGone($0, from: container) },
+                refreshBasemap: { hikeID in
                     maps.enqueue {
-                        await TrailBasemapRenderer.shared.refreshPinned(hikeID: hikeID, polyline: polyline)
+                        await refreshFiledMap(of: hikeID) { hikeID, polyline in
+                            await TrailBasemapRenderer.shared.refreshPinned(hikeID: hikeID, polyline: polyline)
+                        }
                     }
                 }
             )
