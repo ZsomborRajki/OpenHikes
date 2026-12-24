@@ -58,12 +58,10 @@ struct CommunityPublicationCheckTests {
 
     // MARK: The three states
 
-    /// Each kind reads its own two columns: a hike can have sent both.
     @Test("an upload is unshared, waiting, or published — and never anything else", arguments: kinds)
     func statesFollowTheTwoColumns(kind: CommunityUploadKind) throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let other: CommunityUploadKind = kind == .route ? .photos : .route
         #expect(kind.state(of: hike) == .notShared)
 
         hike[keyPath: kind.submission] = "sub-1"
@@ -77,7 +75,41 @@ struct CommunityPublicationCheckTests {
             kind.state(of: hike) == .published,
             "a published record is positive evidence; a missing submission id is only an absence"
         )
-        #expect(other.state(of: hike) == .notShared)
+    }
+
+    /// Written by name, because a kind that named the wrong column would write
+    /// and read the same one.
+    @Test("a hike and its photographs are read from columns of their own")
+    func eachKindHasItsOwnColumns() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+
+        hike.communityPhotoSubmissionID = "photos-1"
+        #expect(CommunityUploadKind.photos.state(of: hike) == .awaitingReview)
+        #expect(CommunityUploadKind.route.state(of: hike) == .notShared)
+
+        hike.communitySubmissionID = "hike-1"
+        hike.communityListingID = "listing-1"
+        #expect(CommunityUploadKind.route.state(of: hike) == .published)
+        #expect(CommunityUploadKind.photos.state(of: hike) == .awaitingReview)
+
+        hike.communityPhotoContributionID = "contribution-1"
+        #expect(CommunityUploadKind.photos.state(of: hike) == .published)
+    }
+
+    /// A submission cannot be amended, so a second set stands beside the first.
+    @Test("the photograph form warns of a second set, whether or not the first was reviewed")
+    func photoFormWarnsOfASecondSet() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communitySubmissionID = "hike-1"
+        hike.communityListingID = "listing-1"
+        #expect(!CommunityPhotoShareSheet.isSecondSet(from: hike), "only the hike was sent")
+
+        hike.communityPhotoSubmissionID = "photos-1"
+        #expect(CommunityPhotoShareSheet.isSecondSet(from: hike))
+        hike.communityPhotoContributionID = "contribution-1"
+        #expect(CommunityPhotoShareSheet.isSecondSet(from: hike))
     }
 
     // MARK: The check

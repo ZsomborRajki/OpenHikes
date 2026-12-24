@@ -48,24 +48,28 @@ struct HikeDeletionPrompt: Equatable {
 
     /// Fetches the hike's links, so build it only once the question is asked.
     init(hike: Hike) {
+        let ownCopy = CommunityWithdrawal(hike: hike)
+        let photographs = CommunityWithdrawal(contributedPhotosOf: hike)
         self.init(
             title: hike.displayTitle,
             photoCount: hike.photos.count,
             walkCount: hike.walks?.count ?? 0,
             hasSharedLink: Self.hasSharedLink(hike),
-            publication: Self.state(of: .route, on: hike),
-            contribution: Self.state(of: .photos, on: hike),
-            removalRequests: [
-                CommunityWithdrawal(hike: hike),
-                CommunityWithdrawal(contributedPhotosOf: hike),
-            ].compactMap(\.self)
+            publication: Self.state(of: .route, on: hike, request: ownCopy),
+            contribution: Self.state(of: .photos, on: hike, request: photographs),
+            removalRequests: [ownCopy, photographs].compactMap(\.self)
         )
     }
 
-    /// An unfinished upload may be up there before any column names it.
-    private static func state(of kind: CommunityUploadKind, on hike: Hike) -> CommunityUploadState {
+    /// An unfinished upload may be up there before any column names it, and then
+    /// only `request` does.
+    private static func state(
+        of kind: CommunityUploadKind,
+        on hike: Hike,
+        request: CommunityWithdrawal?
+    ) -> CommunityUploadState {
         let state = kind.state(of: hike)
-        return state == .notShared && kind.pendingSubmissionID(of: hike) != nil ? .awaitingReview : state
+        return state == .notShared && request != nil ? .awaitingReview : state
     }
 
     /// A link not yet confirmed was never handed out, so it is not one the
