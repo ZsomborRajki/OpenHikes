@@ -83,6 +83,28 @@ extension RouteEditSaveTests {
         )
     }
 
+    @Test("Save is refused for a record a newer version wrote since the editor opened")
+    func aSaveOverAnUnreadableRecordIsRefused() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: Unreadable.line)
+        try context.save()
+        let session = RouteTrimSession()
+        await session.load(RouteEditSources.reading(hike, drawn: hike.route, in: context.container))
+        session.move(.end, to: RouteTrim.distances(along: Unreadable.line)[Unreadable.kept.upperBound])
+        #expect(session.hasChanges, "precondition: a cut to save")
+        hike.routeEditData = Unreadable.record
+        try context.save()
+
+        let destination = RouteTrimSession.Destination(hike: hike, context: context) { hike.route }
+        #expect(await !session.save(to: destination, tappedOn: session.sourcesRevision))
+
+        #expect(session.refusal == .newerVersion)
+        #expect(hike.route == Unreadable.line)
+        #expect(hike.routeEditData == Unreadable.record)
+        #expect(hike.originalRoute.isEmpty)
+        #expect(!context.hasChanges)
+    }
+
     @Test("a record holding a figure that is not a number is still written")
     func aNonFiniteFigureIsKept() throws {
         let context = try Fixture.modelContext()

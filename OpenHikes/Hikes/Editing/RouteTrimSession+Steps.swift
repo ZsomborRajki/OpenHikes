@@ -81,7 +81,7 @@ extension RouteTrimSession {
         if let range = trim { next.append(.trim(range, endPauses: pausesTakenOff)) }
         next.append(step)
         guard RouteSteps.pathCoordinateCount(of: next) <= RouteSteps.maximumPathCoordinates else {
-            refusal = .tooMuchToKeep
+            refuse(.tooMuchToKeep)
             return false
         }
         return await redraw(with: next, isNewStep: true)
@@ -153,7 +153,7 @@ extension RouteTrimSession {
               let from = spot(of: .start)?.coordinate, let to = spot(of: .end)?.coordinate
         else { return }
         guard let router = routing?.router else {
-            refusal = .noMappedWay
+            refuse(.noMappedWay)
             return
         }
         await holdingSteps { await follow(from: from, to: to, using: router) }
@@ -172,7 +172,7 @@ extension RouteTrimSession {
         // A handle moved meanwhile is a new question.
         guard stepGround == asked else { return }
         guard way.isMapped else {
-            refusal = .noMappedWay
+            refuse(.noMappedWay)
             return
         }
         await make(.replace(asked.start...asked.end, with: RoutePath(way.coordinates)), on: asked)

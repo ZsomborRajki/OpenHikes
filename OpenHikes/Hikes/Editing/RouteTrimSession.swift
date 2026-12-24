@@ -114,8 +114,9 @@ final class RouteTrimSession: SheetSession {
 
     /// Holds the buttons.
     var isSaving = false
-    /// Why the last save did not land, while its alert is up.
-    var refusal: RouteEditRefusal?
+    /// Why a change, or the route itself, was refused, while its alert is up:
+    /// see ``refuse(_:)``.
+    private(set) var refusal: RouteEditRefusal?
 
     /// The Health replacement the last save started, kept for a suite to wait
     /// on.
@@ -213,13 +214,15 @@ final class RouteTrimSession: SheetSession {
     /// Starts over on `sources`. The same ones again change nothing, so coming
     /// back to the screen keeps what was moved.
     func load(_ sources: RouteEditSources) async {
-        guard sources.current.count > 1, sources != self.sources else { return }
+        // What a newer edit overtook while it was being read is no reason to
+        // refuse the route as it is now.
+        guard sources.current.count > 1, sources != self.sources, !Task.isCancelled else { return }
         if sources.isUnreadable {
-            refusal = .newerVersion
+            refuse(.newerVersion)
             return
         }
         if sources.isMissingOriginal || sources.isMissingTrace {
-            refusal = .notHereYet
+            refuse(.notHereYet)
             return
         }
         loads += 1
@@ -379,6 +382,21 @@ final class RouteTrimSession: SheetSession {
 
 // In this file, because it writes the state the class keeps private.
 extension RouteTrimSession {
+    // MARK: Refusing
+
+    /// Raises the alert, or changes what the one that is up answers for. A
+    /// refused change never takes the place of a refused route: one edit from
+    /// the hiker's other device can refuse a *Save* under way and the load, in
+    /// either order.
+    func refuse(_ reason: RouteEditRefusal) {
+        guard refusal?.closesTheEditor != true else { return }
+        refusal = reason
+    }
+
+    func dismissRefusal() {
+        refusal = nil
+    }
+
     // MARK: The stretches to check
 
     /// `nil` for none.

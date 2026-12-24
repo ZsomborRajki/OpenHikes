@@ -223,13 +223,13 @@ private struct RouteEditRefusalAlert: ViewModifier {
             session.refusal?.errorDescription ?? "",
             isPresented: Binding(
                 get: { session.refusal != nil },
-                set: { if !$0 { session.refusal = nil } }
+                set: { if !$0 { session.dismissRefusal() } }
             ),
             presenting: session.refusal
         ) { shown in
             Button("OK", role: .cancel) {
-                // An edit from the hiker's other device can refuse a *Save* and
-                // then the load, and the alert keeps the words it came up with.
+                // The alert keeps the refusal it came up with, and the route
+                // can be refused under it.
                 if shown.closesTheEditor || session.refusal?.closesTheEditor == true { onClose() }
             }
         } message: { refusal in
