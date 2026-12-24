@@ -43,7 +43,7 @@ final class CommunityCommonsPhotoAnnotation: CommonsPhotoAnnotation {
 extension MapView.Coordinator {
     func applyCommunityCommonsPhotos(_ photos: [CommonsPhoto], on mapView: MKMapView) {
         showPins(photos, in: \.communityCommonsPhotoAnnotations, on: mapView) { pin, photo in
-            pin.update(to: photo)
+            pin.photo == photo
         } make: { photo in
             CommunityCommonsPhotoAnnotation(photo: photo)
         }
