@@ -78,7 +78,7 @@ extension MapCoordinatorTests {
         #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
+        let map = makeMap(mapView(base: .system(.standard), community: browser), coordinator)
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
         try #require(!pill.isHidden, "precondition: the tab has its pill up")
