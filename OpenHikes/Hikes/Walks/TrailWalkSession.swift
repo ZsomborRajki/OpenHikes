@@ -35,7 +35,6 @@ final class TrailWalkSession {
     // MARK: Coarse — changes on a tap
 
     private(set) var walkedHikeID: UUID?
-    private(set) var walkedHikeTitle: String = ""
     private(set) var phase: TrailWalkPhase?
     /// The walk that just ended with a row to show, for the screen that pushes
     /// its summary. Cleared by the next start.
@@ -133,6 +132,16 @@ final class TrailWalkSession {
     /// Whether a recording is under way. A hiker walks a trail or records one,
     /// never both, so while this is true nothing starts a walk.
     var isRecording: Bool { hasActiveRecording() || activeRecordingHikeID() != nil }
+
+    /// The walked hike's name as it is now. ``walkedHikeID`` is read first,
+    /// because ``walkedHike`` is not observed. A hike deleted during the walk
+    /// still answers, since neither column of a name is a decoded one
+    /// (``Hike/resolveDecodedColumns()``), and the question that ends its walk
+    /// has to name it.
+    var walkedHikeTitle: String {
+        guard walkedHikeID != nil, let walkedHike else { return "" }
+        return walkedHike.displayTitle
+    }
 
     var walkUnderWayTitle: String? { walkedHikeID == nil ? nil : walkedHikeTitle }
 
@@ -315,7 +324,6 @@ final class TrailWalkSession {
         pendingStart = nil
         lastEndedWalk = nil
         walkedHikeID = hike.id
-        walkedHikeTitle = hike.displayTitle
         phase = walk.phase
         coveredFraction = walk.coveredFraction
         metersLeft = Self.metersLeft(of: walk)
@@ -453,7 +461,6 @@ final class TrailWalkSession {
         lastPersistenceAttemptAt = nil
         persistenceFailures = 0
         walkedHikeID = nil
-        walkedHikeTitle = ""
         startNotice = nil
         offTrailQuestion = nil
         phase = nil
@@ -751,7 +758,7 @@ private extension TrailWalkSession {
     /// ``TrailWalkRecord/phaseChangedAt``, because a pause adopted at launch
     /// can be hours old.
     func updateReminder(for walk: TrailWalkRecord) {
-        guard walk.phase == .paused else {
+        guard walk.phase == .paused, let walkedHike else {
             reminders?.walkDidResumeOrEnd()
             return
         }
@@ -759,7 +766,7 @@ private extension TrailWalkSession {
         // following.
         withdrawOffTrailQuestion()
         reminders?.walkDidPause(
-            trailTitle: walkedHikeTitle,
+            trailTitle: walkedHike.displayTitle,
             atDistance: walk.lastFollowedDistanceMeters
                 ?? walk.coverage.furthestDistanceMeters,
             on: walk.phaseChangedAt

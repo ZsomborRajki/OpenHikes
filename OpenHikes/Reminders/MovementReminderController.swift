@@ -34,7 +34,7 @@ final class MovementReminderController {
     private struct PausedWalk {
         /// As ``PausedRecording/id``.
         let id = UUID()
-        let trailTitle: String
+        let trailTitle: @MainActor () -> String
         let anchorDistance: Double
         /// A fix taken before this says nothing about the pause.
         let pausedAt: Date
@@ -256,9 +256,15 @@ extension MovementReminderController {
     /// walk has no feed of its own, so this answers nothing: it is watched by
     /// the fixes that arrive anyway, and is silent without them.
     ///
+    /// - Parameter trailTitle: read as the reminder is worded, for the name the
+    ///   trail has by then.
     /// - Parameter date: from the record and not the clock, so that a pause
     ///   restored at launch is measured from when the hiker made it.
-    func walkDidPause(trailTitle: String, atDistance distance: Double, on date: Date) {
+    func walkDidPause(
+        trailTitle: @autoclosure @escaping @MainActor () -> String,
+        atDistance distance: Double,
+        on date: Date
+    ) {
         warnings.cancelWalkWarnings()
         guard isEnabled, distance.isFinite else {
             pausedWalk = nil
@@ -452,7 +458,7 @@ extension MovementReminderController {
         case .resumeWalk:
             guard let trailTitle = pausedWalk?.trailTitle,
                   let meters = pausedWalk?.watch.startPosting(at: now) else { return nil }
-            return MovementReminderWording.resumeWalk(trailTitle: trailTitle, movedMeters: meters)
+            return MovementReminderWording.resumeWalk(trailTitle: trailTitle(), movedMeters: meters)
         default:
             return nil
         }

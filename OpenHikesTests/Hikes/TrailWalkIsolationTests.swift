@@ -88,6 +88,30 @@ struct TrailWalkIsolationTests {
         #expect(fine.count == 0)
     }
 
+    /// The record button on the map builds its question ahead of the tap, so it
+    /// has to hear of a new name.
+    @Test("a rename wakes what names the walk, and neither the controls nor the bar")
+    func renameWakesOnlyWhatNamesTheWalk() async {
+        match(at: 0)
+        match(at: 1)
+        match(at: 2)
+        let named = ObservationCounter { _ = session.walkUnderWayTitle }
+        let coarse = ObservationCounter {
+            _ = session.walkedHikeID
+            _ = session.phase
+            _ = session.startNotice
+        }
+        let fine = ObservationCounter { _ = session.coveredFraction }
+        await named.settle()
+
+        hike.customName = "Sunday Loop"
+        await named.settle()
+
+        #expect(named.count == 1)
+        #expect(coarse.count == 0)
+        #expect(fine.count == 0)
+    }
+
     /// Back over ground the walk has already covered, the coverage stands
     /// still and the distance left does not — so it is what tells the
     /// progress row that its figures moved, and it tells nobody else (#1304).
