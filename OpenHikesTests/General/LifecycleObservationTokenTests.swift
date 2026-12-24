@@ -2,28 +2,17 @@
 //  LifecycleObservationTokenTests.swift
 //  OpenHikesTests
 //
-//  Three pieces of Foundation behaviour that `MapView.Coordinator`,
-//  `HikeLiveActivityController` and `MovementReminderController` all now rest
-//  on, none of which any of their own suites can see.
+//  The two pieces of Foundation behaviour `LifecycleObservation` rests on from
+//  iOS 26, held here in case the runtime ever changes them.
 //
-//  All three replaced a named `Notification.Name` registration with a typed
-//  `UIApplication.DidBecomeActiveMessage` / `DidEnterBackgroundMessage` /
-//  `WillEnterForegroundMessage` observer, and with it the manual isolation
-//  plumbing the old `NSObjectProtocol` tokens needed — the map lost its
-//  `deinit` outright. What makes that safe is that a
-//  `NotificationCenter.ObservationToken` *owns* its registration: observation
-//  ends when the token goes out of scope. That is documented rather than
-//  incidental, but it is the opposite of how a block-based observer behaves,
-//  it is invisible at the call site, and getting it backwards costs either a
-//  leak or an observer that was never live. So it is pinned here, as the
-//  observation-behaviour pins in `RenderIsolationTests+Observation.swift` are,
-//  and for the same reason: this is the tripwire if the runtime ever changes.
+//  A `NotificationCenter.ObservationToken` *owns* its registration: observation
+//  ends when the token goes out of scope. That is the opposite of how a
+//  block-based observer behaves and is invisible at the call site, and getting
+//  it backwards costs either a leak or an observer that was never live.
 //
-//  The third is the interoperability #217 asks for. UIKit still posts the
-//  untyped notification, and the whole app is on the typed side of it now, so
-//  every one of those observers depends on the bridge in between — which is
-//  also what lets a test drive a lifecycle gate at all, having no way to
-//  background a test host.
+//  And UIKit's untyped post reaches a typed observer. Every observer in the app
+//  depends on that bridge, and it is what lets a test drive a lifecycle gate at
+//  all, having no way to background a test host.
 //
 
 #if os(iOS)

@@ -8,21 +8,16 @@
 //  take (``CommunityPublisher/selectedPhotos(from:excluding:onThisDevice:)``).
 //
 //  The rule is anchored photographs first, each half in the order it was
-//  taken, with a tie broken the way ``Hike/orderedPhotos`` breaks one. It is
-//  written once, in the strip's list, and the upload's list is that one less
-//  what was struck off and cut at the cap (#1001). Every assertion here was
-//  first run against the code from before that, when each list spelled the
-//  rule out for itself, and passed there: the suite pins behaviour that did
-//  not change rather than a fix.
+//  taken, with a tie broken the way ``Hike/orderedPhotos`` breaks one.
 //
 //  Each test names the order it expects outright and asks both lists for it,
-//  rather than comparing one list with the other. Two readings of a rule
-//  agreeing with each other is not the claim; both agreeing with the rule is.
+//  rather than comparing one list with the other, which could agree on a wrong
+//  order.
 //
-//  The rows carry no pixels, because the order is settled on the rows before
-//  anything touches the disk — except in the last two tests, which follow it
-//  into a real draft from each publisher, identified by the minute each
-//  picture was taken because a pin's `capturedAt` is what survives the trip.
+//  The rows carry no pixels, because the order is settled before anything
+//  touches the disk. The last two tests follow it into a real draft, where a
+//  picture is known by the minute it was taken: a pin's `capturedAt` is what
+//  survives the trip.
 //
 
 import CoreLocation

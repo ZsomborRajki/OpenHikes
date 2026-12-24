@@ -362,9 +362,8 @@ and `CONTRIBUTING.md` ask for it too.
     `ForEach` over `x.indexed()`, never over `Array(x.enumerated())`; an error
     in the public log only as its `publicLogText`, because printed whole it
     says where the hiker looked; and the length of a file header
-    (*Documentation*), whose limit is only ever lowered. Somebody else's
-    vocabulary, such as an OSM tag or a wire key, carries
-    `swiftlint:disable:this`.
+    (*Documentation*). Somebody else's vocabulary, such as an OSM tag or a
+    wire key, carries `swiftlint:disable:this`.
 - **The Xcode build lints too**, through the SwiftLint build-tool plugin, but
   without `--strict`. Warnings never show there, but an *error* fails the
   prebuild step and with it every target, and some rules (`force_cast`,

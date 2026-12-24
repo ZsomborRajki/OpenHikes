@@ -2,38 +2,24 @@
 //  MapControlModals.swift
 //  OpenHikes
 //
-//  What the map's own controls open, and which sheet puts each of them up.
+//  What the map's own controls open, and which sheet puts each of them up: the
+//  map sheet's contents (``MapScreenAlerts`` says why), or a place card while
+//  one is up.
 //
-//  *Map Modes* comes from the pill's upper half, the refused "my location"
-//  button's alert from its lower half, and the forecast from the weather badge.
-//  All are attached to the map sheet's contents: see ``MapScreenAlerts``.
+//  A place card leaves the map live behind it, its controls included, and the
+//  map sheet's contents are already presenting the card. Measured: a sheet
+//  asked for from under the card waits, and comes up when the card is closed,
+//  over a map the hiker has moved on from. An alert comes up at once, and
+//  takes the card down with it. So a card says when it is up, and presents
+//  them over itself.
 //
-//  A place card breaks that. *Places Around Trail*'s card and the trail
-//  maker's leave the map live behind them, the pill and the badge included,
-//  and the map sheet's contents are what present the card. So they are
-//  already presenting something when one of those controls is tapped. Measured:
-//  a sheet asked for from under the card waits, and comes up when the card is
-//  closed, over a map the hiker has moved on from. An alert comes up at once,
-//  and takes the card down with it.
+//  The question off the trail (``OffTrailQuestion``) is here because a fix can
+//  raise it while a card is up. A Stop's (``RecordingStopQuestion``) and an
+//  End's (``WalkEndQuestion``) are here because the capsule on the map asks
+//  them as well as a screen's bar.
 //
-//  So a card says when it is up, and while it is, it presents them over
-//  itself. The counter lives here rather than on any one of them so that
-//  anything else a map control opens has one place to join.
-//
-//  The question a walk asks once its hiker has left the trail
-//  (``OffTrailQuestion``) is here too, though no control opens it. A fix
-//  raises it, at any moment, a card's included, so it is put up by whichever
-//  of the two is in front, for the reason the alert above is.
-//
-//  And so is what a control on the map and a screen's bar both open: the
-//  question a recording's Stop asks (``RecordingStopQuestion``) and the
-//  one a walk's End asks (``WalkEndQuestion``). The activity's capsule on the
-//  map asks them, and so does the bar of its own screen, and one copy of
-//  each is presented from whichever is in front.
-//
-//  And one thing *Map Modes* opens goes the other way: *Offline Maps* is
-//  pushed onto the map sheet, and a push under a card lands behind it. So
-//  over a card, the card closes first, and the list opens once it has gone.
+//  *Offline Maps* goes the other way: it is pushed onto the map sheet, and a
+//  push under a card lands behind it. So the card closes first.
 //
 
 import SwiftUI

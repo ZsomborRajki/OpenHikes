@@ -13,9 +13,7 @@
 //
 //  **What an answer means.** A tile is the square's file. No tile (204) is
 //  ground with nothing on it, because only a build of the whole planet goes up.
-//  With no archive this build reads, the library goes on without squares. Any
-//  other answer is a square that could not be read, and a call in which every
-//  square failed throws.
+//  With no archive this build reads, the library goes on without squares.
 //
 //  **A call has one archive and one deadline.** When the archive is gone, or
 //  replaced while it was asked, every square of the call is asked again of the

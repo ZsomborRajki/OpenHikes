@@ -5,26 +5,16 @@
 //  The state machine between the button and the photos: ask, search, offer,
 //  import.
 //
-//  Driven against a stub library for the three reasons ``PhotoLibrarySource``
-//  lays out — a `PHAsset` cannot be constructed, an authorization prompt
-//  cannot be answered from a test, and the Simulator's library holds whatever
-//  the last person to use it left there. Everything below the library is real:
-//  the matcher, ``HikePhotoImport``, and a ``HikePhotoStore`` rooted in a
-//  temporary directory, so what a passing test has watched is files landing on
-//  disk and metadata landing on a `Hike`.
+//  Only the library is a stub, because a `PHAsset` cannot be constructed and a
+//  permission prompt cannot be answered from a test. The matcher,
+//  ``HikePhotoImport`` and a ``HikePhotoStore`` in a temporary directory are
+//  real, so a passing test has watched files land on disk and metadata land on
+//  a `Hike`.
 //
-//  The two orderings worth pinning are both about not asking for things. A
-//  hike whose route carries no timestamps must reach `empty` without the
-//  permission prompt ever being raised — prompting for access to somebody's
-//  photo library in order to then tell them the feature cannot work is the
-//  worst possible sequence. And a refusal must stop the flow before the fetch,
-//  rather than fetching and finding nothing.
-//
-//  The third thing pinned here is the difference between an empty answer and
-//  an empty *library*. Under limited access the app is looking at a subset
-//  somebody chose for it; under a revocation it is looking at nothing at all.
-//  Both come back as no assets, and reporting either as "your walk has no
-//  photographs" would be the sheet stating something it has no way to know.
+//  What has to hold: a hike with nothing to match by never raises the
+//  permission prompt, a refusal stops the flow before the fetch, and an empty
+//  answer from a library the app sees only part of, or none of, is not reported
+//  as a walk without photographs.
 //
 
 import CoreLocation

@@ -2,34 +2,23 @@
 //  TrailLegRouterDownloadTests.swift
 //  OpenHikesTests
 //
-//  A drawn leg the hiking router has settled, and an area downloaded over
-//  its ground afterwards.
-//
-//  The router keeps every settled answer for as long as the app runs, and a
-//  download changes what the provider reads of the regions it holds: a
-//  region kept from the server or Overpass gives way to the download's
-//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``), and a region
-//  that could not be fetched is read off the device. The claims held still
-//  here:
+//  A drawn leg the hiking router has settled, and an area downloaded over its
+//  ground afterwards, which changes what the provider reads there
+//  (``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``).
 //
 //  - **A leg settled before an area came down over its ground is asked
-//    again**, so it follows the path the download brings, as a router made
-//    afresh would — whether it was drawn straight with no mapped path, or
-//    along half a graph while a region was missing.
-//  - **A leg whose ground is unchanged is not**, nor one beside an area that
-//    came down elsewhere: asking twice stays free.
+//    again**, drawn straight or along half a graph, and one whose ground is
+//    unchanged is not.
 //  - **An area that comes down while a leg is being asked about leaves that
 //    answer to be asked again**, since the graph it was worked out over may
-//    be the one from before — the server's answer for a region included,
-//    when it was still out as the area opened.
+//    be the one from before.
 //  - **A leg asked about once an area has opened is worked out over it**,
 //    and does not wait on a request for its region sent before.
 //  - **An area going leaves a leg as a router made afresh draws it**: the
 //    provider keeps what it read out of the newer build that went.
 //
-//  The first, the server's answers and the area going through the real
-//  provider and squares over stub downloads, the rest through a stub
-//  provider, and never the network — see *Deliberate test seams*.
+//  Over stub downloads or a stub provider, and never the network: see
+//  *Deliberate test seams*.
 //
 
 import CoreLocation

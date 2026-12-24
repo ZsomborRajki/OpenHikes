@@ -2,16 +2,10 @@
 //  HikeDeletionFailureTests.swift
 //  OpenHikesTests
 //
-//  Deleting one hike's tiles when a claim read fails.
-//
-//  The third site that spends a tile claim set, after the launch sweeps and
-//  the Settings actions, and the rule it follows is theirs:
-//  `StoredTileDeletionPlan` deletes what its survivor set does *not* name, so
-//  a set that is short by one hike is not a cautious answer — it is the
-//  destructive one. Cache keys carry no hike identity, so the tiles the
-//  missing hike saved for a valley with no signal are deleted along with
-//  the doomed hike's, while its manifest goes on listing them, and
-//  `trimCache(claimedBy:)` cannot see the hole, because a claim with no file
+//  Deleting one hike's tiles when a claim read fails. `StoredTileDeletionPlan`
+//  deletes what its survivor set does *not* name, so a set that is short by one
+//  hike takes the tiles that hike shares with the doomed one. Its manifest keeps
+//  listing them, and `trimCache(claimedBy:)` cannot see it: a claim with no file
 //  behind it looks exactly like a claim that is satisfied.
 //
 //  The plan takes both claim reads as closures, so that a test can fail
@@ -22,9 +16,9 @@
 //
 //  The shape is the one `SettingsStorageFailureTests` settled on: two tiles in
 //  durable storage, one of them shared with a surviving hike, a *failing*
-//  plan, then a *healthy* one whose effect on the doomed hike's own tile is
-//  the positive result waited for. The shared tile still being there
-//  afterwards is the assertion.
+//  plan, then a *healthy* one. The doomed hike's own tile going shows that the
+//  first could have deleted something, and the shared tile still being there is
+//  the assertion.
 //
 
 import Foundation

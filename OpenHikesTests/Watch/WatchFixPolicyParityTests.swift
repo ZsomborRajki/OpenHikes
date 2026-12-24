@@ -2,27 +2,17 @@
 //  WatchFixPolicyParityTests.swift
 //  OpenHikesTests
 //
-//  Holds `WatchFixPolicy`'s thresholds to `RecordingFixPolicy`'s.
+//  Holds `WatchFixPolicy`'s thresholds to `RecordingFixPolicy`'s, and
+//  `WatchRouteTracker`'s matching to `RouteProfile`'s: a watch and a phone on
+//  one walk must not disagree about which fixes were real, or about whether the
+//  hiker is on the trail.
 //
-//  They are the same numbers because a hiker recording the same walk with a
-//  watch and a phone should not end up with two tracks that disagree about
-//  which fixes were real — one keeping a fix through the trees that the other
-//  threw away. `WatchFixPolicy` restates them rather than importing them
-//  because `RecordingFixPolicy` lives in this target and takes `CLLocation`s,
-//  which the shared package deliberately cannot.
+//  The shared package restates them because it can import neither the app nor
+//  `OpenHikesData`, so this is what fails when one of them moves and the other
+//  does not.
 //
-//  This is the gate that fails when one of them moves and the other does not.
-//  It is deliberately *not* a claim that the two policies are the same policy:
-//  the watch's has no speed gate and no course-change escape, because it takes
-//  neither a speed nor a course. See `WatchFixPolicy`'s header for why those
-//  two were left out rather than forgotten.
-//
-//  `WatchRouteTracker`'s matching is held to `RouteProfile`'s the same way,
-//  for the same reason: a phone and a watch on one walk must not disagree
-//  about whether the hiker is on the trail. The constants, the tie-break
-//  bar they make and the rule that keeps a window's reading against a twin
-//  outside it are spelled in both packages, because the shared one cannot
-//  import `OpenHikesData`.
+//  It is *not* a claim that the two fix policies are the same: `WatchFixPolicy`
+//  says why it has no speed gate and no course-change escape.
 //
 
 import CoreLocation

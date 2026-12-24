@@ -5,10 +5,9 @@
 //  What this app asks Wikimedia Commons, and how it reads what comes back.
 //
 //  Two questions, in this order. `list=geosearch` gives a page id and the
-//  camera's position for each geotagged file in a circle, nearest the center
-//  first, which is enough to choose by place. `prop=imageinfo` then describes
-//  the chosen ones only: asked of every candidate, it would fetch hundreds of
-//  descriptions to show a dozen.
+//  camera's position for each geotagged file in a circle, which is enough to
+//  choose by place. `prop=imageinfo` then describes the chosen ones only: asked
+//  of every candidate, it would fetch hundreds of descriptions to show a dozen.
 //
 //  What Commons requires, measured against the live service in 2026:
 //
@@ -20,10 +19,9 @@
 //  - **Patience.** The geosearch answered `cirrussearch-too-busy-error` to 11
 //    of 115 requests made one a second.
 //
-//  What is kept is a JPEG at least ``minimumWidth`` wide, with no use
-//  restrictions, under a license this app can honor with a credit and a link
-//  (``CommonsLicense``). That leaves out survey tiles, maps, scans and pictures
-//  flagged for consent.
+//  What is kept is a JPEG with no use restrictions, under a license this app
+//  can honor (``CommonsLicense``). That leaves out survey tiles, maps, scans and
+//  pictures flagged for consent.
 //
 
 import CoreLocation

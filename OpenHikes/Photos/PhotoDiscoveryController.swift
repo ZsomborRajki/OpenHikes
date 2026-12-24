@@ -3,10 +3,8 @@
 //  OpenHikes
 //
 //  The state behind "Find Photos of This Hike": ask, search, offer, import.
-//
 //  Held by a ``PhotoDiscoverySession``, so a rotation keeps the search and the
-//  choice. Each presentation starts from nothing: the button calls ``reset()``
-//  before the sheet is up, and closing the sheet cancels a running import.
+//  choice, while ``reset()`` starts each presentation from nothing.
 //
 //  - Permission is asked for after the plan is built, so nobody is prompted for
 //    a hike that has nothing to match against.
@@ -20,7 +18,7 @@
 //  compared with the store before a search writes its answer, at each save
 //  while the sheet is up (``followSaves(of:)``), and before each photo is
 //  attached. A plan that no longer matches is built again, and what the hiker
-//  unticked stays unticked. Only the newest search may write its answer.
+//  unticked stays unticked.
 //
 //  A failed read ends in ``Phase/readFailed`` and never counts as a hike that
 //  has gone. ``PhotoDiscoveryWork`` has where the work runs.

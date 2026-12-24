@@ -2,29 +2,17 @@
 //  PrivacyManifestTests.swift
 //  OpenHikesTests
 //
-//  What the shipping privacy manifest says, held against what the app does.
+//  What the shipping privacy manifest declares, held against what the app does.
 //
-//  `PrivacyInfo.xcprivacy` is part of the upload rather than documentation,
-//  and it is the one file in the tree that nothing else in the tree can
-//  contradict out loud. A field added to a submission, a new identifier kept
-//  for moderation, a required-reason API reached for in a refactor — none of
-//  those touch this file, and none of them fail a build. The rejection arrives
-//  from App Store Connect, long afterwards, naming an API rather than the
-//  manifest; or worse, it does not arrive at all and the app ships a
-//  declaration that is no longer true.
+//  Nothing in a build fails when `PrivacyInfo.xcprivacy` stops being true: a
+//  field added to a submission, or a required-reason API reached for in a
+//  refactor, does not touch it. App Store Connect's rejection arrives long
+//  afterwards and names an API rather than the manifest, or it does not arrive
+//  and the app ships an untrue declaration.
 //
-//  That is what these are for. They read the manifest out of the built bundle
-//  — the copy that actually ships, not a path in the repository — and assert
-//  the shape of what it declares. They cannot know whether a declaration is
-//  *right*; that argument lives in the manifest's own comments and in
-//  the terms. What they can do is make a silent removal loud, and make
-//  anybody adding a collected type say so here as well.
-//
-//  The User ID and Fitness entries are the reason this file exists. Both were
-//  missing while the code they describe was already shipping: CloudKit's
-//  creator ID has been copied onto every published listing and used to block
-//  an author since Community was written, and a published route has always
-//  carried the timestamps that make it a workout as well as a place.
+//  These cannot know whether a declaration is *right*: that argument is in the
+//  manifest's own comments and in the terms. They make a silent removal loud,
+//  and make anybody who adds a collected type say so here as well.
 //
 
 import Foundation

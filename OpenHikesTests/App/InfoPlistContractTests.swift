@@ -2,55 +2,20 @@
 //  InfoPlistContractTests.swift
 //  OpenHikesTests
 //
-//  The bundle keys whose absence is silent.
+//  The bundle keys whose absence is silent: nothing fails to build, and each
+//  failure looks like a feature that was never made. Each test says what its
+//  key's absence does. Without a usage description, the prompt never appears
+//  and the feature behind it fails.
 //
-//  Three bundle-level contracts already had a test that reads `Bundle.main` —
-//  `GPXDocumentTypeTests` for the document declarations, `PrivacyManifestTests`
-//  for the collected types, `TileUserAgentTests` for the header. The keys below
-//  are the ones nobody had got to, and they are the ones that fail *quietly*:
-//  every one is a string in a plist or a build setting, none is referenced by
-//  any Swift symbol, and each failure looks like a feature that was never
-//  built rather than a key that went missing.
+//  A permission string can come from `OpenHikes/Info.plist` or from an
+//  `INFOPLIST_KEY_…` build setting, and only the built bundle has both.
+//  `GENERATE_INFOPLIST_FILE` is `NO`, so such a setting added back would do
+//  nothing, and reading the bundle is what says so.
 //
-//  | Key | What its absence does |
-//  |---|---|
-//  | `NSSupportsLiveActivities` | `Activity.request` throws; nothing appears |
-//  | `UIBackgroundModes` → `location` | a recording stops when the phone is pocketed |
-//  | `UIBackgroundModes` → `remote-notification` | CloudKit pushes stop arriving |
-//  | `UIBackgroundModes` → `audio` | a junction warning is never heard with the phone in a pocket |
-//  | `NSLocationTemporaryUsageDescriptionDictionary` → `RecordHike` | full accuracy is never granted |
-//  | `NSLocationWhenInUseUsageDescription` | the authorization prompt never appears |
-//  | `NSLocationAlwaysAndWhenInUseUsageDescription` | Background Trail Tracking cannot be granted |
-//  | `NSMotionUsageDescription` | barometric fusion and motion state fail |
-//  | `NSCameraUsageDescription` | in-hike capture fails |
-//  | `NSPhotoLibraryUsageDescription` / `…AddUsageDescription` | the photo features fail |
-//  | `UIDeviceFamily` → `2` | an iPad runs the iPhone app, scaled up |
-//  | the widget's `UIDeviceFamily` → `2` | the archive passes, and an iPad has no widget |
-//  | `UISupportedInterfaceOrientations~ipad` | short of every orientation, App Store Connect refuses the upload |
-//  | `UIApplicationSceneManifest~ipad` | a second iPad window runs the map screen's `.task`s again |
-//
-//  Two things make this more than theoretical.
-//
-//  **Nothing else lists the permission strings in one place.** This does, and
-//  it reads the *merged* dictionary the build produces rather than the file —
-//  a string can reach the bundle from `OpenHikes/Info.plist` or from an
-//  `INFOPLIST_KEY_…` build setting, and the merged dictionary is where the two
-//  halves meet. They all live in the plist today, which is also the one of the
-//  two a reviewer of a diff can see: `GENERATE_INFOPLIST_FILE` is `NO` here
-//  (an Xcode 27 crash workaround — see the repository instructions), so an
-//  `INFOPLIST_KEY_…` setting added back would be inert, and reading the
-//  bundle is what would say so.
-//
-//  **`RecordHike` is a matched pair of string literals** — a plist dictionary
-//  key and an argument at the call site. It is asserted against
-//  ``LocationPurposeKey/recordHike``, the constant the recorder actually
-//  passes, rather than against the same spelling written out again: a test
-//  that restated the literal would agree with itself no matter which half was
-//  renamed.
-//
-//  This covers the class of breakage an archive check cannot: the archive job
-//  verifies what the bundle does *not* carry, and nothing verified what it
-//  must.
+//  `RecordHike` is a key in the plist and an argument in the recorder. It is
+//  asserted against ``LocationPurposeKey/recordHike``, which the recorder
+//  passes: against the same literal written out again, the test would agree
+//  with itself whichever half was renamed.
 //
 
 import Foundation

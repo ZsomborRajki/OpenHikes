@@ -3,12 +3,8 @@
 //  OpenHikesTests
 //
 //  The controller's half of routing a leg: who gets asked, when, and what
-//  happens to the answer.
-//
-//  ``TrailLegRouterTests`` owns the routing itself and ``TrailDraftLegTests``
-//  owns what a leg is. What is only true of the controller is the policy
-//  between them, and every claim below is one a hiker would notice as a bill
-//  or as a stall rather than as a wrong line:
+//  happens to the answer. ``TrailLegRouterTests`` owns the routing itself and
+//  ``TrailDraftLegTests`` owns what a leg is.
 //
 //  - **One question per leg, once.** A hiker putting down ten points must not
 //    re-ask about the nine legs already answered, and must not ask twice
@@ -19,10 +15,6 @@
 //    costs nothing on the wire because the router remembers.
 //  - **A launch with no graph provider draws straight lines and says so**, by
 //    not offering a switch it could not honour.
-//
-//  Everything here waits on the effect rather than on a number of scheduler
-//  turns: `SettleSupport.swift` says why a fixed count of `Task.yield()` is not
-//  a wait.
 //
 
 import CoreLocation
