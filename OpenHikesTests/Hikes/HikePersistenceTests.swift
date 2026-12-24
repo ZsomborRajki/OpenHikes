@@ -47,17 +47,17 @@ struct HikePersistenceTests {
                 id: id,
                 date: date,
                 tintHex: "#FF9500FF",
-                routeWidth: 7,
-                routeLinePatternID: RouteLinePattern.dotted.rawValue,
-                routeBorderHex: "#FFFFFFCC",
                 route: Fixture.ridgeRoute,
                 rawRoute: Array(Fixture.ridgeRoute.reversed()),
                 isRecording: true,
-                autoFollowEnabled: false,
                 trackDescription: "A ridge",
                 author: "Someone",
                 keywords: "ridge, loop"
             )
+            hike.routeWidth = 7
+            hike.routeLinePattern = .dotted
+            hike.routeBorderHex = "#FFFFFFCC"
+            hike.autoFollowEnabled = false
             hike.customName = "My Ridge"
             context.insert(hike)
             // After the insert, and only then: these live in the sidecar

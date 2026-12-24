@@ -167,7 +167,7 @@ struct HikeLinkDocumentTests {
             recorded: false,
             sharedBy: nil,
             notes: nil,
-            tint: HikeLinkDocument.defaultTint,
+            tint: Hike.defaultTintHex,
             line: line,
             figures: figures,
             places: [place]
@@ -198,7 +198,7 @@ struct HikeLinkDocumentTests {
         source.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .gmt
         #expect(try Self.decoded(source)["date"] as? String == "2026-05-29")
         #expect(try Self.decoded(source)["tint"] as? String == "#C2410C")
-        #expect(HikeLinkDocument.tint("not a colour") == HikeLinkDocument.defaultTint)
+        #expect(HikeLinkDocument.tint("not a colour") == Hike.defaultTintHex)
     }
 
     @Test("a title is trimmed and bounded, and a hike with none is called Hike")

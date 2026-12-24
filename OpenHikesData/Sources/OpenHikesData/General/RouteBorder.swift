@@ -33,9 +33,6 @@ nonisolated public enum RouteBorder {
     /// Empty rather than a transparent colour, because the picker can hand back
     /// every one of those, and ``pickedHex(_:over:)`` has to tell a first pick
     /// apart.
-    ///
-    /// ``Hike/routeBorderHex`` repeats this literal, because a mirrored
-    /// column's default has to be written inline.
     public static let noneHex = ""
 
     /// What to store when the picker hands back `picked` over a border that is

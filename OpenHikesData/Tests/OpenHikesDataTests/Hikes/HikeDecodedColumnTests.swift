@@ -52,13 +52,10 @@ struct HikeDecodedColumnTests {
     @Test("a hike saved with changes of its own still answers its decoded columns once deleted")
     func resolvedColumnsSurviveTheDeletion() throws {
         let context = try Fixture.modelContext()
-        let hike = Hike(
-            title: "Ridge",
-            distanceMeters: 1200,
-            surfaceMetersByCategory: ["paved": 400],
-            difficultyMetersByGrade: ["T1": 1200],
-            photos: [HikePhoto(coordinate: CLLocationCoordinate2D(latitude: 47, longitude: 19))]
-        )
+        let hike = Hike(title: "Ridge", distanceMeters: 1200)
+        hike.surfaceMetersByCategory = ["paved": 400]
+        hike.difficultyMetersByGrade = ["T1": 1200]
+        hike.photos = [HikePhoto(coordinate: CLLocationCoordinate2D(latitude: 47, longitude: 19))]
         context.insert(hike)
         try context.save()
         _ = hike.photos

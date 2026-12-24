@@ -35,10 +35,8 @@ public extension Hike {
         set { routeLinePatternID = newValue.rawValue }
     }
 
-    /// The tint a hike has when nothing chose one for it: the default of
-    /// ``Hike/tintHex``, for the callers without a `Hike` in hand, the Live
-    /// Activity among them. The two are changed together.
-    static let defaultTintHex = "#1B7F3B"
+    /// The tint a hike has when nothing chose one for it.
+    nonisolated static let defaultTintHex = "#1B7F3B"
 
     /// "5.2 km · Jun 12, 2026" — length and record/import date.
     var subtitle: String {

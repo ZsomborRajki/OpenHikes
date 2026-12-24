@@ -201,14 +201,10 @@ nonisolated extension HikeLinkDocument {
     static func tint(_ hex: String) -> String {
         let digits = hex.dropFirst().prefix(6)
         guard hex.hasPrefix("#"), digits.count == 6, digits.allSatisfy(\.isHexDigit) else {
-            return defaultTint
+            return Hike.defaultTintHex
         }
         return "#" + digits.uppercased()
     }
-
-    /// `Hike.defaultTintHex`, spelled here because that one is the main actor's
-    /// and this runs off it.
-    static let defaultTint = "#1B7F3B"
 
     /// In whole metres and seconds, as the hike's screen shows them: a duration
     /// and a moving time for a walk, and for a trail with heights the time

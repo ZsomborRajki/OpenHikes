@@ -14,12 +14,8 @@ extension HikeRecorderTests {
     /// journal. Browsing its map can create a sidecar on the receiving phone.
     private func foreignDraft(withLocalTiles: Bool) throws -> (UUID, HikePhoto) {
         let photo = HikePhoto(capturedAt: clock.now)
-        let hike = Hike(
-            title: "Other phone's recording",
-            distanceMeters: 0,
-            isRecording: true,
-            photos: [photo]
-        )
+        let hike = Hike(title: "Other phone's recording", distanceMeters: 0, isRecording: true)
+        hike.photos = [photo]
         container.mainContext.insert(hike)
         if withLocalTiles {
             hike.autoSavedTileKeys = ["osm/16/34567/22345"]
