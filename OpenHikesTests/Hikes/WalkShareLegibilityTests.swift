@@ -49,8 +49,7 @@ struct WalkShareLegibilityTests {
         // Inside the box's padding, left of the name's first letter, on the
         // name's line: the top line of the box, clear of a card's corner.
         let spot = CGPoint(x: box.minX + 3, y: box.minY + 20)
-        let pixel = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: spot.x * scale, y: spot.y * scale)))
-        return pixel.green
+        return try Picture(image).pixel(at: CGPoint(x: spot.x * scale, y: spot.y * scale)).green
     }
 
     /// Where the export draws the figures, measured as it measures them.

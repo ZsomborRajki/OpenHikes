@@ -89,35 +89,6 @@ nonisolated enum WalkShareFixture {
         model.setCanvasSize(canvas)
         return (model, defaults)
     }
-
-    /// The red, green and blue of the pixel at `point`, counted from the top
-    /// left of `image`.
-    static func pixel(in image: CGImage, at point: CGPoint) -> (red: Int, green: Int, blue: Int)? {
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(
-                data: bytes.baseAddress,
-                width: 1,
-                height: 1,
-                bitsPerComponent: 8,
-                bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            // Core Graphics counts up from the bottom.
-            context.draw(
-                image,
-                in: CGRect(
-                    x: -point.x.rounded(),
-                    y: -(CGFloat(image.height) - 1 - point.y.rounded()),
-                    width: CGFloat(image.width),
-                    height: CGFloat(image.height)
-                )
-            )
-            return true
-        }
-        return drawn ? (Int(pixel[0]), Int(pixel[1]), Int(pixel[2])) : nil
-    }
 }
 
 /// The shapes a stub map renderer was asked for, in order.

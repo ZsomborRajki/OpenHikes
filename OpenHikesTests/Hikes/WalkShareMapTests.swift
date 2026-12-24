@@ -95,18 +95,15 @@ struct WalkShareMapTests {
         let request = WalkShareMapRequest(track: .empty, shape: shape, format: .story, tint: .systemGreen)
 
         let poster = await WalkShareMap.poster(request)
-        let image = try #require(poster.cgImage)
+        let picture = try Picture(#require(poster.cgImage))
         let size = WalkShareMap.pointSize(for: .story)
         let frame = WalkShareMap.trailFrame(on: size)
-        let scale = CGFloat(image.width) / size.width
+        let scale = CGFloat(picture.width) / size.width
 
         #expect(poster.size == size)
-        #expect(CGFloat(image.width) >= WalkShareFormat.pixelWidth, "as sharp as the picture that is sent")
-        let onLine = try #require(WalkShareFixture.pixel(
-            in: image,
-            at: CGPoint(x: frame.midX * scale, y: frame.midY * scale)
-        ))
-        let ground = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: 20 * scale, y: frame.midY * scale)))
+        #expect(CGFloat(picture.width) >= WalkShareFormat.pixelWidth, "as sharp as the picture that is sent")
+        let onLine = try picture.pixel(at: CGPoint(x: frame.midX * scale, y: frame.midY * scale))
+        let ground = try picture.pixel(at: CGPoint(x: 20 * scale, y: frame.midY * scale))
         #expect(onLine.red > 240 && onLine.green > 240 && onLine.blue > 240, "a white line: \(onLine)")
         #expect(ground.green > ground.red + 20 && ground.green < 200, "on the hike's green, darkened: \(ground)")
     }
@@ -119,17 +116,17 @@ struct WalkShareMapTests {
             walked: [[CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 0.5)]]
         )
         let request = WalkShareMapRequest(track: .empty, shape: shape, format: .story, tint: .systemGreen)
-        let image = try #require(await WalkShareMap.poster(request).cgImage)
+        let picture = try Picture(#require(await WalkShareMap.poster(request).cgImage))
         let size = WalkShareMap.pointSize(for: .story)
         let frame = WalkShareMap.trailFrame(on: size)
-        let scale = CGFloat(image.width) / size.width
+        let scale = CGFloat(picture.width) / size.width
         let quarter = min(frame.width, frame.height) / 4
         let figures = WalkShareTrailLine.map
 
         // How light the card is at `x`, as a share of the ground in that row.
         func lightness(x: CGFloat, y: CGFloat) throws -> CGFloat {
-            let pixel = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: x * scale, y: y * scale)))
-            let ground = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: 20 * scale, y: y * scale)))
+            let pixel = try picture.pixel(at: CGPoint(x: x * scale, y: y * scale))
+            let ground = try picture.pixel(at: CGPoint(x: 20 * scale, y: y * scale))
             return CGFloat(pixel.green) / CGFloat(ground.green)
         }
         // How dark the casing of a line of `width` is towards its outer edge:

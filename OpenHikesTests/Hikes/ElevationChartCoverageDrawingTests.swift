@@ -97,44 +97,13 @@ struct ElevationChartCoverageDrawingTests {
     }
 }
 
-/// A drawn view's pixels.
-@MainActor
-private struct Picture {
-    let width: Int
-    let height: Int
-    private let pixels: [UInt8]
-
-    init(of view: some View, size: CGSize) throws {
-        let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage, "the plot should render")
-        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let context = try #require(
-            CGContext(
-                data: &bytes,
-                width: image.width,
-                height: image.height,
-                bitsPerComponent: 8,
-                bytesPerRow: image.width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        )
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        width = image.width
-        height = image.height
-        pixels = bytes
-    }
-
+nonisolated private extension Picture {
     func alphas(inRow row: Int) -> [Int] {
-        (0..<width).map { Int(pixels[(row * width + $0) * 4 + 3]) }
+        (0..<width).map { self[$0, row].alpha }
     }
 
     func reds(inRow row: Int, contrast: Int) -> [Bool] {
-        (0..<width).map { column in
-            let offset = (row * width + column) * 4
-            return Int(pixels[offset]) - Int(pixels[offset + 1]) >= contrast
-        }
+        (0..<width).map { self[$0, row].red - self[$0, row].green >= contrast }
     }
 
     /// A row through the fill under the profile, a little over its foot:

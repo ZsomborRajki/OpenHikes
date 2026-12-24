@@ -85,32 +85,12 @@ struct ElevationChartShadeRenderingTests {
     /// of the plot with the most colour in it, which is the one just over
     /// the baseline, where the fill is as wide as the profile is long.
     private static func fillRow(of plot: some View) throws -> [Tone] {
-        let renderer = ImageRenderer(content: plot.frame(width: size.width, height: size.height))
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage, "the plot should render")
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(
-            CGContext(
-                data: &pixels,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        )
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        let rows = (0..<height).map { y in
-            (0..<width).map { x -> Tone in
-                let offset = (y * width + x) * 4
-                let red = Int(pixels[offset])
-                let green = Int(pixels[offset + 1])
-                if red - green >= contrast { return .red }
-                if green - red >= contrast { return .green }
+        let picture = try Picture(of: plot, size: size)
+        let rows = (0..<picture.height).map { y in
+            (0..<picture.width).map { x -> Tone in
+                let pixel = picture[x, y]
+                if pixel.red - pixel.green >= contrast { return .red }
+                if pixel.green - pixel.red >= contrast { return .green }
                 return .neither
             }
         }

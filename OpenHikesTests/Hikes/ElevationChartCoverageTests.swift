@@ -167,30 +167,9 @@ struct ElevationChartCoverageTests {
     /// One row of the picture, through the fill under the profile, as
     /// whether each pixel is the hike's red: the row with the most of it.
     private static func fillRow(of plot: some View) throws -> [Bool] {
-        let renderer = ImageRenderer(content: plot.frame(width: size.width, height: size.height))
-        renderer.scale = 1
-        let image = try #require(renderer.cgImage, "the plot should render")
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(
-            CGContext(
-                data: &pixels,
-                width: width,
-                height: height,
-                bitsPerComponent: 8,
-                bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        )
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        let rows = (0..<height).map { y in
-            (0..<width).map { x -> Bool in
-                let offset = (y * width + x) * 4
-                return Int(pixels[offset]) - Int(pixels[offset + 1]) >= contrast
-            }
+        let picture = try Picture(of: plot, size: size)
+        let rows = (0..<picture.height).map { y in
+            (0..<picture.width).map { x in picture[x, y].red - picture[x, y].green >= contrast }
         }
         let fullest = rows.max { first, second in
             first.count { $0 } < second.count { $0 }

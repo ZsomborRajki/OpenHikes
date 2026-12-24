@@ -34,7 +34,7 @@ struct WalkShareImageTests {
         picture: WalkSharePicture?,
         layout: WalkShareLayout,
         named name: String
-    ) throws -> (image: CGImage, scale: CGFloat) {
+    ) throws -> (picture: Picture, scale: CGFloat) {
         let data = try #require(WalkShareImage(
             card: WalkShareFixture.card(),
             picture: picture,
@@ -45,18 +45,15 @@ struct WalkShareImageTests {
         // Kept in the result bundle, so the picture a change draws can be
         // looked at rather than only measured.
         Attachment.record(data, named: "\(name).jpeg")
-        let image = try #require(UIImage(data: data)?.cgImage)
-        return (image, CGFloat(image.width) / canvas.width)
+        let drawn = try Picture(#require(UIImage(data: data)?.cgImage))
+        return (drawn, CGFloat(drawn.width) / canvas.width)
     }
 
     private static func pixel(
-        _ rendered: (image: CGImage, scale: CGFloat),
+        _ rendered: (picture: Picture, scale: CGFloat),
         at point: CGPoint
-    ) throws -> (red: Int, green: Int, blue: Int) {
-        try #require(WalkShareFixture.pixel(
-            in: rendered.image,
-            at: CGPoint(x: point.x * rendered.scale, y: point.y * rendered.scale)
-        ))
+    ) throws -> Picture.Pixel {
+        try rendered.picture.pixel(at: CGPoint(x: point.x * rendered.scale, y: point.y * rendered.scale))
     }
 
     @Test("the card is a JPEG the export's width, in the shape chosen", arguments: WalkShareFormat.allCases)
@@ -170,15 +167,12 @@ struct WalkShareImageTests {
             casing: .black.opacity(WalkShareLineColor.darkCasingOpacity),
             metric: 1
         )
-        let renderer = ImageRenderer(content: box.background(.white))
-        renderer.scale = 2
-        let image = try #require(renderer.cgImage)
         // The diagonal ends at the bottom right of the square, inset by twice
         // the line's width, inside the bare padding.
         let line: CGFloat = 4.5
         let padding = WalkShareBacking.barePadding
         let end = padding + WalkShareRouteBox.naturalSide - line * 2
-        let finish = try #require(WalkShareFixture.pixel(in: image, at: CGPoint(x: end * 2, y: end * 2)))
+        let finish = try Picture(of: box.background(.white), scale: 2).pixel(at: CGPoint(x: end * 2, y: end * 2))
 
         #expect(finish.red < 30 && finish.green < 30 && finish.blue < 30, "the casing's black, solid: \(finish)")
     }

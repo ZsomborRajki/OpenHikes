@@ -76,11 +76,8 @@ struct WalkSharePausedTrailTests {
     }
 
     /// The route box drawn on nothing, at one pixel a point.
-    private static func rendered(_ shape: WalkShareRouteShape) throws -> CGImage {
-        let renderer = ImageRenderer(content: WalkShareRouteBox(shape: shape, style: .bare, color: .white, metric: 1))
-        renderer.scale = 1
-        renderer.isOpaque = false
-        return try #require(renderer.cgImage)
+    private static func rendered(_ shape: WalkShareRouteShape) throws -> Picture {
+        try Picture(of: WalkShareRouteBox(shape: shape, style: .bare, color: .white, metric: 1))
     }
 
     /// Where the unit square's `point` is drawn in a box rendered at a metric
@@ -94,14 +91,14 @@ struct WalkSharePausedTrailTests {
 
     @Test("no solid trail is drawn across the transfer", arguments: Break.allCases, [false, true])
     func transferIsNotDrawn(cut: Break, walked: Bool) async throws {
-        let image = try Self.rendered(await Self.shape(cut, walked: walked))
+        let picture = try Self.rendered(await Self.shape(cut, walked: walked))
 
         // The middle of the west walk is drawn, so the box drew a line …
-        let onTrail = try #require(Self.alpha(in: image, at: Self.drawn(CGPoint(x: 0, y: 0.5))))
+        let onTrail = try picture.pixel(at: Self.drawn(CGPoint(x: 0, y: 0.5))).alpha
         #expect(onTrail > 200)
         // … and the middle of the diagonal, which only the transfer crosses,
         // is left as it was.
-        let onTransfer = try #require(Self.alpha(in: image, at: Self.drawn(CGPoint(x: 0.5, y: 0.5))))
+        let onTransfer = try picture.pixel(at: Self.drawn(CGPoint(x: 0.5, y: 0.5))).alpha
         #expect(onTransfer == 0, "the line across the \(cut.rawValue) transfer was drawn")
     }
 
@@ -137,33 +134,5 @@ struct WalkSharePausedTrailTests {
         try #require(shape.trail.count == 2)
         #expect(shape.trail.joined().allSatisfy { $0.x <= 1 + 1e-6 })
         #expect(shape.trail[1].first?.x.isApproximatelyEqual(to: 1, absoluteTolerance: 1e-6) == true)
-    }
-
-    /// The alpha of the pixel at `point`, counted from the top left.
-    private static func alpha(in image: CGImage, at point: CGPoint) -> Int? {
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let drawn = pixel.withUnsafeMutableBytes { bytes -> Bool in
-            guard let context = CGContext(
-                data: bytes.baseAddress,
-                width: 1,
-                height: 1,
-                bitsPerComponent: 8,
-                bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            // Core Graphics counts up from the bottom.
-            context.draw(
-                image,
-                in: CGRect(
-                    x: -point.x.rounded(.down),
-                    y: -(CGFloat(image.height) - 1 - point.y.rounded(.down)),
-                    width: CGFloat(image.width),
-                    height: CGFloat(image.height)
-                )
-            )
-            return true
-        }
-        return drawn ? Int(pixel[3]) : nil
     }
 }

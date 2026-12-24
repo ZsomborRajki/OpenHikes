@@ -61,27 +61,42 @@ struct TrailWidgetRecordingTraceTests {
         return try #require(ImageRenderer(content: line).uiImage).size.height
     }
 
-    /// The alpha of every pixel `view` draws, row by row from the top.
+    /// The alpha of every pixel `view` draws, row by row from the top. `view`
+    /// has to draw something: the system waits two seconds for a `Canvas`, and
+    /// on a busy machine hands back an empty picture, so one is drawn again.
     private static func alphas(of view: some View) throws -> [[UInt8]] {
+        var rows = try renderedAlphas(of: view)
+        for _ in 1...3 where isEmpty(rows) {
+            rows = try renderedAlphas(of: view)
+        }
+        let timedOut = isEmpty(rows)
+        try #require(!timedOut, "the render timed out")
+        return rows
+    }
+
+    private static func isEmpty(_ rows: [[UInt8]]) -> Bool {
+        rows.allSatisfy { row in row.allSatisfy { $0 == 0 } }
+    }
+
+    private static func renderedAlphas(of view: some View) throws -> [[UInt8]] {
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
         let image = try #require(renderer.cgImage)
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let context = try #require(
-            pixels.withUnsafeMutableBytes { buffer in
-                CGContext(
-                    data: buffer.baseAddress,
-                    width: width,
-                    height: height,
-                    bitsPerComponent: 8,
-                    bytesPerRow: width * 4,
-                    space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                )
-            }
-        )
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // The context draws through the pointer, which is good only in here.
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try #require(CGContext(
+                data: buffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
         return (0..<height).map { row in (0..<width).map { pixels[(row * width + $0) * 4 + 3] } }
     }
 

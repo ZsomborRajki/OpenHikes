@@ -232,8 +232,8 @@ struct PhotoMetadataStampTests {
             }
         )
 
-        let before = try #require(await offMain { Self.pixels(of: original) })
-        let after = try #require(await offMain { Self.pixels(of: stamped) })
+        let before = try await offMain { try Self.pixels(of: original) }
+        let after = try await offMain { try Self.pixels(of: stamped) }
         #expect(!before.isEmpty, "an empty comparison would pass for the wrong reason")
         #expect(before == after)
     }
@@ -328,34 +328,8 @@ struct PhotoMetadataStampTests {
     }
 
     /// The decoded bitmap, so two encodings can be compared by what they draw.
-    ///
-    /// Drawn into a context of this test's own rather than read off the
-    /// `CGImage`'s data provider: for a JPEG the provider hands back the
-    /// *compressed* bytes, which differ here by design — one of the two
-    /// carries metadata the other does not — and comparing those would fail on
-    /// a correct implementation.
-    nonisolated private static func pixels(of data: Data) -> Data? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else { return nil }
-        let bytesPerRow = image.width * 4
-        var buffer = Data(count: bytesPerRow * image.height)
-        let drew = buffer.withUnsafeMutableBytes { raw -> Bool in
-            guard let context = CGContext(
-                data: raw.baseAddress,
-                width: image.width,
-                height: image.height,
-                bitsPerComponent: 8,
-                bytesPerRow: bytesPerRow,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.draw(
-                image,
-                in: CGRect(x: 0, y: 0, width: image.width, height: image.height)
-            )
-            return true
-        }
-        return drew ? buffer : nil
+    nonisolated private static func pixels(of data: Data) throws -> [UInt8] {
+        let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+        return try Picture(#require(CGImageSourceCreateImageAtIndex(source, 0, nil))).rgba
     }
 }

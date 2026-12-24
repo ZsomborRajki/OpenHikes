@@ -22,23 +22,10 @@ struct RouteLinePatternSwatchTests {
     private static let size = CGSize(width: 60, height: 26)
 
     /// A pixel's relative luminance, as WCAG works it out.
-    private static func luminance(_ image: CGImage, x: Int, y: Int) throws -> Double {
-        var bytes = [UInt8](repeating: 0, count: 4)
-        let context = try #require(
-            CGContext(
-                data: &bytes,
-                width: 1,
-                height: 1,
-                bitsPerComponent: 8,
-                bytesPerRow: 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        )
-        context.draw(image, in: CGRect(x: -x, y: y + 1 - image.height, width: image.width, height: image.height))
-        #expect(bytes[3] == .max, "a swatch is opaque, so nothing behind it can change how it reads")
-        let channels = bytes.prefix(3).map { byte in
-            let encoded = Double(byte) / 255
+    private static func luminance(_ pixel: Picture.Pixel) -> Double {
+        #expect(pixel.alpha == 255, "a swatch is opaque, so nothing behind it can change how it reads")
+        let channels = [pixel.red, pixel.green, pixel.blue].map { channel in
+            let encoded = Double(channel) / 255
             return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
@@ -54,9 +41,9 @@ struct RouteLinePatternSwatchTests {
         .frame(width: size.width, height: size.height)
         .routeSwatchGround(onDarkMap: isDark, cornerRadius: 0)
         .environment(\.colorScheme, phone)
-        let image = try #require(ImageRenderer(content: swatch).cgImage)
-        let line = try luminance(image, x: image.width / 2, y: image.height / 2)
-        let ground = try luminance(image, x: image.width / 2, y: 2)
+        let picture = try Picture(of: swatch)
+        let line = luminance(picture[picture.width / 2, picture.height / 2])
+        let ground = luminance(picture[picture.width / 2, 2])
         return (max(line, ground) + 0.05) / (min(line, ground) + 0.05)
     }
 
