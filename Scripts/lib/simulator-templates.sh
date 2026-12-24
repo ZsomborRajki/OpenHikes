@@ -53,17 +53,13 @@ template_prefix="OpenHikes Template"
 # 27.1 runtime runs the iPhone Duo and nothing else. A runtime whose listing
 # names no device types at all is not ruled out.
 newest_simulator_runtime() {
-    local platform="$1" device_type="${2:-}" json index=0 identifier types
-    json="$(xcrun simctl list runtimes --json 2>/dev/null)" || return 0
-    while identifier="$(/usr/bin/plutil -extract "runtimes.$index.identifier" raw -o - -- - <<< "$json" 2>/dev/null)"; do
-        types="$(/usr/bin/plutil -extract "runtimes.$index.supportedDeviceTypes" json -o - -- - <<< "$json" 2>/dev/null || true)"
-        index=$((index + 1))
-        [[ "$identifier" == "com.apple.CoreSimulator.SimRuntime.$platform-"* ]] || continue
-        if [[ -n "$device_type" && -n "$types" && "$types" != *"\"name\":\"$device_type\""* ]]; then
-            continue
-        fi
-        printf '%s\n' "$identifier"
-    done | sort -V | tail -1
+    xcrun simctl list runtimes --json 2>/dev/null \
+        | jq -r --arg prefix "com.apple.CoreSimulator.SimRuntime.$1-" --arg type "${2:-}" '
+            .runtimes[]
+            | select(.identifier | startswith($prefix))
+            | select($type == "" or .supportedDeviceTypes == null or any(.supportedDeviceTypes[]; .name == $type))
+            | .identifier' \
+        | sort -V | tail -1 || true
 }
 
 # The identifier `simctl` gives the device type with exactly this name, or
@@ -71,15 +67,8 @@ newest_simulator_runtime() {
 # (M5)` is `…SimDeviceType.iPad-Pro-13-inch-M5-12GB`, and the `iPad Pro 13-inch
 # (M5) (16GB)` listed beside it begins with the same name.
 simulator_device_type_identifier() {
-    local json index=0 name
-    json="$(xcrun simctl list devicetypes --json 2>/dev/null)" || return 0
-    while name="$(/usr/bin/plutil -extract "devicetypes.$index.name" raw -o - -- - <<< "$json" 2>/dev/null)"; do
-        if [[ "$name" == "$1" ]]; then
-            /usr/bin/plutil -extract "devicetypes.$index.identifier" raw -o - -- - <<< "$json" 2>/dev/null || true
-            return 0
-        fi
-        index=$((index + 1))
-    done
+    xcrun simctl list devicetypes --json 2>/dev/null \
+        | jq -r --arg name "$1" 'first(.devicetypes[] | select(.name == $name)).identifier // empty' || true
 }
 
 # `OpenHikes Template (iPhone 18 Pro, iOS 27.0)` for an iPhone 18 Pro on

@@ -330,6 +330,14 @@ set_location_access() {
     fi
 }
 
+# The identifiers of a result bundle's tests that passed every time they ran.
+passed_screenshot_tests() {
+    xcrun xcresulttool get test-results tests --path "$1" | jq -r '
+        [.testNodes[] | recurse(.children[]?) | select(.nodeType == "Test Case" and .nodeIdentifier)]
+        | group_by(.nodeIdentifier)[]
+        | select(all(.result == "Passed"))[0].nodeIdentifier'
+}
+
 # Lifts the frames out of a result bundle into the output directory under their
 # own names, and prints the number of each frame it wrote. `xcresulttool export
 # attachments` writes them under generated UUID names, with a manifest.json that
@@ -337,8 +345,10 @@ set_location_access() {
 export_screenshot_frames() {
     local result_bundle="$1" staging="$2"
     local passed
-    passed="$(xcrun xcresulttool get test-results tests --path "$result_bundle" \
-        | swift "$screenshots_lib_dir/screenshot-passed-tests.swift")" || return 0
+    if ! passed="$(passed_screenshot_tests "$result_bundle")"; then
+        echo "Could not read screenshot test results from $result_bundle." >&2
+        return 0
+    fi
     [[ -n "$passed" ]] || return 0
     rm -rf "$staging"
     xcrun xcresulttool export attachments \
@@ -348,32 +358,22 @@ export_screenshot_frames() {
     local manifest="$staging/manifest.json"
     [[ -f "$manifest" ]] || return 0
 
-    # `plutil -extract` rather than jq, which is not a dependency of this
-    # repository. The outer loop walks *tests*, and its condition asks whether
-    # the manifest has an entry at that index, not whether that entry has an
-    # attachment: that would stop the walk at the first test that shot nothing.
-    local test_index=0 attachment_index exported readable frame identifier
-    while /usr/bin/plutil -extract "$test_index" raw -o /dev/null -- "$manifest" 2>/dev/null; do
-        identifier="$(/usr/bin/plutil -extract "$test_index.testIdentifier" raw -o - "$manifest" 2>/dev/null || true)"
-        if ! printf '%s\n' "$passed" | grep -Fxq -- "$identifier"; then
-            test_index=$((test_index + 1))
-            continue
-        fi
-        attachment_index=0
-        while exported="$(/usr/bin/plutil -extract "$test_index.attachments.$attachment_index.exportedFileName" raw -o - "$manifest" 2>/dev/null)"; do
-            readable="$(/usr/bin/plutil -extract "$test_index.attachments.$attachment_index.suggestedHumanReadableName" raw -o - "$manifest" 2>/dev/null)"
-            # "01-trail-and-its-photos_0_<uuid>.png" -> "01-trail-and-its-photos"
-            frame="${readable%%_*}"
-            if [[ -f "$staging/$exported" && "$frame" =~ ^[0-9][0-9]- ]]; then
-                if fit_screenshot_frame "$staging/$exported"; then
-                    mv -f "$staging/$exported" "$output_dir/$frame.png"
-                    printf '%s\n' "${frame%%-*}"
-                fi
+    local exported readable frame
+    while IFS=$'\t' read -r exported readable; do
+        # "01-trail-and-its-photos_0_<uuid>.png" -> "01-trail-and-its-photos"
+        frame="${readable%%_*}"
+        if [[ -f "$staging/$exported" && "$frame" =~ ^[0-9][0-9]- ]]; then
+            if fit_screenshot_frame "$staging/$exported"; then
+                mv -f "$staging/$exported" "$output_dir/$frame.png"
+                printf '%s\n' "${frame%%-*}"
             fi
-            attachment_index=$((attachment_index + 1))
-        done
-        test_index=$((test_index + 1))
-    done
+        fi
+    done < <(jq -r --arg passed "$passed" '
+        .[]
+        | select(.testIdentifier | IN($passed | split("\n")[]))
+        | .attachments[]?
+        | [.exportedFileName, .suggestedHumanReadableName]
+        | @tsv' "$manifest")
     rm -rf "$staging"
 }
 

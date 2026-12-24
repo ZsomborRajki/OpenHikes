@@ -2349,17 +2349,24 @@ if expect_status 0 && expect_absent "$calls" "swiftlint" "the recorded calls"; t
     fi
 fi
 
-# Without a SwiftLintPlugins pin the lint could not run, which is not a clean
-# one. The plugin's identity is renamed, so every other pin is still there.
-sed 's/"swiftlintplugins"/"renamed-plugin"/' "$swiftlint_resolved" \
-    > "$work/resolved-without-swiftlint.json"
-OPENHIKES_SWIFTLINT_RESOLVED="$work/resolved-without-swiftlint.json" \
-    run_script "lint refuses to run without a SwiftLintPlugins pin" "$lint"
-if expect_status 1 \
-    && expect_contains "$output" "pins no version of SwiftLintPlugins" "the error" \
-    && expect_absent "$calls" "swiftlint lint" "the recorded calls"; then
-    pass
-fi
+# Without a SwiftLintPlugins version the lint could not run, which is not a
+# clean one. In the first two every other pin is still there.
+mkdir -p "$work/resolved"
+sed 's/"swiftlintplugins"/"renamed-plugin"/' "$swiftlint_resolved" > "$work/resolved/renamed.json"
+jq '(.pins[] | select(.identity == "swiftlintplugins").state) |= {branch: "main", revision}' "$swiftlint_resolved" \
+    > "$work/resolved/on-a-branch.json"
+printf '{"pins": []}' > "$work/resolved/no-pins.json"
+sed '$d' "$swiftlint_resolved" > "$work/resolved/cut-short.json"
+: > "$work/resolved/empty.json"
+for resolved in renamed on-a-branch no-pins cut-short empty missing; do
+    OPENHIKES_SWIFTLINT_RESOLVED="$work/resolved/$resolved.json" \
+        run_script "lint refuses to run without a SwiftLintPlugins version ($resolved)" "$lint"
+    if expect_status 1 \
+        && expect_contains "$output" "pins no version of SwiftLintPlugins" "the error" \
+        && expect_absent "$calls" "swiftlint lint" "the recorded calls"; then
+        pass
+    fi
+done
 
 run_script "lint --pinned-version takes no --fix" "$lint" --pinned-version --fix
 if expect_status 64 && expect_absent "$calls" "swiftlint" "the recorded calls"; then
@@ -4086,11 +4093,59 @@ if expect_status 1 \
     && expect_contains "$output" "FAILED — not shot: 03" "the output" \
     && expect_absent "$calls" "xcresulttool export attachments" "the recorded calls"; then pass; fi
 
-printf 'not a test result' > "$work/screens-invalid.json"
-run_script "screenshots refuses unreadable structured test results" \
-    bash -c 'swift "$1" < "$2"' _ \
-    "$repository_root/Scripts/lib/screenshot-passed-tests.swift" "$work/screens-invalid.json"
-if expect_status 1 && expect_contains "$output" "Could not read screenshot test results" "the error"; then pass; fi
+for unreadable in 'not a test result' '{"testNodes": ' '{"devices": []}'; do
+    printf '%s' "$unreadable" > "$work/screens-invalid.json"
+    STUB_SCREENSHOT_RESULTS="$work/screens-invalid.json" STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" \
+        run_script "screenshots refuses unreadable structured test results ($unreadable)" \
+        bash -c 'set -o pipefail; source "$1"; export_screenshot_frames "$2" "$2-staging"' _ \
+        "$repository_root/Scripts/lib/screenshots.sh" "$work/screens-invalid"
+    if expect_status 0 \
+        && expect_contains "$output" "Could not read screenshot test results" "the error" \
+        && expect_absent "$calls" "xcresulttool export attachments" "the recorded calls"; then pass; fi
+done
+
+# Every frame of every test that passed, past a test that shot nothing, an
+# attachment that names no file, and a test that failed one of its two runs.
+screens_walk="$work/screens-walk"
+mkdir -p "$screens_walk" "$work/screens-walk-out"
+for frame in first second twice last; do cp "$fit_work/inner-portrait.png" "$screens_walk/$frame.png"; done
+cat > "$screens_walk/manifest.json" <<'EOF'
+[
+  {"testIdentifier":"ScreenshotUITests/testShootsNothing()"},
+  {"attachments":[{"exportedFileName":"twice.png","suggestedHumanReadableName":"05-nameless_0_uuid.png"}]},
+  {"testIdentifier":"ScreenshotUITests/testRunsTwice()","attachments":[
+    {"exportedFileName":"twice.png","suggestedHumanReadableName":"04-twice_0_uuid.png"}]},
+  {"testIdentifier":"ScreenshotUITests/testShootsTwo()","attachments":[
+    {"exportedFileName":"first.png","suggestedHumanReadableName":"01-first_0_uuid.png"},
+    {"suggestedHumanReadableName":"06-no-file_0_uuid.png"},
+    {"exportedFileName":"twice.png"},
+    {"exportedFileName":"second.png","suggestedHumanReadableName":"02-second_0_uuid.png"}]},
+  {"testIdentifier":"ScreenshotUITests/testShootsLast()","attachments":[
+    {"exportedFileName":"last.png","suggestedHumanReadableName":"03-last_0_uuid.png"}]}
+]
+EOF
+cat > "$work/screens-walk.json" <<'EOF'
+{"testNodes":[{"nodeType":"Test Plan","children":[{"nodeType":"Test Suite","children":[
+  {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testShootsNothing()","result":"Passed"},
+  {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testRunsTwice()","result":"Passed"},
+  {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testRunsTwice()","result":"Failed"},
+  {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testShootsTwo()","result":"Passed",
+   "children":[{"nodeType":"Repetition","result":"Passed"}]},
+  {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testShootsLast()","result":"Passed"}
+]}]}]}
+EOF
+STUB_SCREENSHOT_RESULTS="$work/screens-walk.json" STUB_SCREENSHOT_ATTACHMENTS="$screens_walk" \
+    run_script "screenshots exports every frame of every test that passed, and of no other" \
+    bash -c 'source "$1"; output_dir="$2"; export_screenshot_frames "$3" "$3-staging" 2> /dev/null' _ \
+    "$repository_root/Scripts/lib/screenshots.sh" "$work/screens-walk-out" "$work/screens-walk-run"
+if expect_status 0; then
+    walked="$(tr '\n' ' ' <<< "$output")$(cd "$work/screens-walk-out" && printf '%s ' *)"
+    if [[ "$walked" == "01 02 03 01-first.png 02-second.png 03-last.png " ]]; then
+        pass
+    else
+        fail "expected the three passing frames and no other" "$walked"
+    fi
+fi
 
 screens_runs="$work/screens-retention"
 for run_number in 01 02 03 04 05 06 07; do
@@ -4640,6 +4695,34 @@ if expect_status 0 \
         pass
     fi
 fi
+
+# The newest runtime is one the listing says runs the device type, or one it
+# names no device types for.
+cat > "$work/runtimes-silent.json" <<'EOF'
+{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-26-5","supportedDeviceTypes":[{"name":"iPhone 18 Pro"}]},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0"},{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-1","supportedDeviceTypes":[{"name":"iPhone 18 Pro Max"}]},{"identifier":"com.apple.CoreSimulator.SimRuntime.watchOS-27-2"}]}
+EOF
+STUB_RUNTIMES="$work/runtimes-silent.json" \
+    run_script "a runtime listed with no device types is not ruled out" \
+    bash -c 'source "$1"; newest_simulator_runtime iOS "iPhone 18 Pro"' _ \
+    "$repository_root/Scripts/lib/simulator-templates.sh"
+if expect_status 0; then
+    if [[ "$output" == com.apple.CoreSimulator.SimRuntime.iOS-27-0 ]]; then pass
+    else fail "expected the iOS 27.0 runtime" "$output"; fi
+fi
+
+# A listing that cannot be read is one with nothing in it, which the script
+# that asked says. Failing instead would end that script without a word.
+for listing in "" "not a listing" '{"runtimes": [{"ident' "{}"; do
+    printf '%s' "$listing" > "$work/listing-unreadable.json"
+    STUB_RUNTIMES="$work/listing-unreadable.json" STUB_DEVICE_TYPES="$work/listing-unreadable.json" \
+        run_script "the simulator listings find nothing in one they cannot read ($listing)" \
+        bash -c 'set -euo pipefail; source "$1"
+            runtime="$(newest_simulator_runtime iOS "iPhone 18 Pro")"
+            identifier="$(simulator_device_type_identifier "iPhone 18 Pro")"
+            echo "found [$runtime$identifier]"' _ \
+        "$repository_root/Scripts/lib/simulator-templates.sh"
+    if expect_status 0 && expect_contains "$output" "found []" "the output"; then pass; fi
+done
 
 echo "Render trace"
 
@@ -8016,6 +8099,18 @@ if expect_status 1 \
 fi
 rm "$STUB_BUCKET/planet-20261115.pmtiles"
 
+cp "$STUB_PROTOMAPS/builds.json" "$bucket_work/builds.json"
+for builds in '{"error": "unavailable"}' '[{"key": "20261118.pm' ""; do
+    printf '%s' "$builds" > "$STUB_PROTOMAPS/builds.json"
+    run_script "vector-archives basemap refuses an index that lists no builds ($builds)" "$vector_archives" basemap
+    if expect_status 1 \
+        && expect_contains "$output" "$OPENHIKES_PROTOMAPS_INDEX is not a list of builds" "the error" \
+        && expect_absent "$calls" "curl -sI" "the requests"; then
+        pass
+    fi
+done
+cp "$bucket_work/builds.json" "$STUB_PROTOMAPS/builds.json"
+
 run_script "vector-archives basemap refuses a day Protomaps built in a schema the app does not read" \
     "$vector_archives" basemap 20261119
 if expect_status 1 \
@@ -8386,6 +8481,40 @@ if expect_status 0; then
     fi
 fi
 
+# `publish` holds the file to the server's copy byte for byte, so the manifest
+# the app bundles comes back as it is laid out when `use` puts the head of any
+# of its lists back.
+bundled_manifest="$repository_root/OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json"
+bundled_revision="$(jq .revision "$bundled_manifest")"
+for list in $(jq -r 'to_entries[] | select(.value | type == "array").key' "$bundled_manifest"); do
+    head_archive="$(jq -r --arg list "$list" '.[$list][0].name' "$bundled_manifest")"
+    sed -e "s/\"revision\": $bundled_revision,/\"revision\": $(( bundled_revision - 1 )),/" \
+        -e "s/\"$head_archive\"/\"${head_archive%%-*}-20200101\"/" "$bundled_manifest" > "$STUB_SERVED_MANIFEST"
+    cp "$STUB_SERVED_MANIFEST" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
+    STUB_TILESET_ZOOM="$(jq --arg list "$list" '.[$list][0].zoom // 0' "$bundled_manifest")" \
+        run_script "vector-archives use writes the bundled manifest as it stands, with the head of its $list put back" \
+        "$vector_archives" use "$head_archive"
+    if expect_status 0; then
+        if cmp -s "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" "$bundled_manifest"; then pass
+        else fail "the manifest differs from the bundled one" "$(cat "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST")"; fi
+    fi
+done
+
+# A manifest with a hole in it is refused rather than written again around it.
+jq 'del(.basemaps[0].schema) | .basemaps += [{name: "planet-20250101", maximumZoom: 14}]' "$bundled_manifest" \
+    > "$bucket_work/no-schema.json"
+cp "$bucket_work/no-schema.json" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
+cp "$bucket_work/no-schema.json" "$STUB_SERVED_MANIFEST"
+for level in "" "--schema 4"; do
+    # shellcheck disable=SC2086
+    run_script "vector-archives use refuses a list whose archives have no schema (${level:-none given})" \
+        "$vector_archives" use planet-20270101 $level
+    if expect_status 1 && expect_contains "$output" "schema" "the error"; then
+        if cmp -s "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" "$bucket_work/no-schema.json"; then pass
+        else fail "the manifest was edited" "$(cat "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST")"; fi
+    fi
+done
+
 # prune reads a kind off the start of a name, so the hiking routes' archives
 # are a kind of their own beside the routing graph's: each loses only one
 # earlier than its own the server names, and a set the server names none of
@@ -8499,34 +8628,46 @@ if expect_status 1 \
     pass
 fi
 
-# The server's manifest names extras this checkout's does not, and the server
-# answers with a manifest cut short, or with one that has lost its extras.
-# Read as naming nothing, either would have prune delete the extras the apps
-# are drawing.
+# Each manifest names extras the other does not, and one of the two is not a
+# whole manifest. Read as naming nothing, or no extras, it would have prune
+# delete the extras the apps, or the checkout's next publish, draw from.
 printf 'bytes' > "$STUB_BUCKET/planet-20261118.pmtiles"
 printf 'bytes' > "$STUB_BUCKET/extras-20261121.pmtiles"
-for broken in "cut short" "without its extras"; do
-    if [[ "$broken" == "cut short" ]]; then
-        sed 's/"extras-20261120"/"extras-20261121"/' "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" | head -c 60 \
-            > "$STUB_SERVED_MANIFEST"
-        reason="is not a version 1 manifest"
-    else
-        printf '%s\n' '{"version": 1, "revision": 4,' \
-            '"basemaps": [{"name": "planet-20261118", "schema": 4, "maximumZoom": 15}]}' > "$STUB_SERVED_MANIFEST"
-        reason="has no extras"
-    fi
-    run_script "vector-archives prune deletes nothing when the server's manifest is $broken" "$vector_archives" prune
-    if expect_status 1 \
-        && expect_contains "$output" "the manifest on https://tiles.example.invalid $reason" "the error" \
-        && expect_contains "$output" "prune nothing without it" "the error" \
-        && expect_absent "$calls" "-X DELETE" "the requests"; then
-        if [[ -f "$STUB_BUCKET/extras-20261121.pmtiles" ]]; then
-            pass
+cp "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" "$bucket_work/checkout.json"
+sed 's/"extras-20261120"/"extras-20261121"/' "$bucket_work/checkout.json" > "$bucket_work/server.json"
+for whose in server checkout; do
+    for broken in "cut short" empty "written twice" "of a later version" "without its extras" \
+        "with extras that are no list" "with extras that have no name" "with routes that are no list"; do
+        cp "$bucket_work/server.json" "$STUB_SERVED_MANIFEST"
+        cp "$bucket_work/checkout.json" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
+        if [[ "$whose" == server ]]; then
+            file="$STUB_SERVED_MANIFEST" what="the manifest on https://tiles.example.invalid"
         else
-            fail "the server's extras were deleted"
+            file="$OPENHIKES_VECTOR_ARCHIVE_MANIFEST" what="$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
         fi
-    fi
+        reason="$what is not a version 1 manifest"
+        whole="$(cat "$file")"
+        case "$broken" in
+            "cut short") head -c 60 <<< "$whole" > "$file" ;;
+            empty) : > "$file" ;;
+            "written twice") printf '%s\n%s\n' "$whole" "$whole" > "$file" ;;
+            "of a later version") jq '.version = 2' <<< "$whole" > "$file" ;;
+            "without its extras") jq 'del(.extras)' <<< "$whole" > "$file"; reason="$what has no extras" ;;
+            "with extras that are no list") jq '.extras = 0' <<< "$whole" > "$file"; reason="$what has no extras" ;;
+            "with extras that have no name")
+                jq 'del(.extras[0].name)' <<< "$whole" > "$file"; reason="extras 0 in $what has no name" ;;
+            "with routes that are no list") jq '.routes = "none"' <<< "$whole" > "$file"; reason="$what has no routes" ;;
+        esac
+        run_script "vector-archives prune deletes nothing when the $whose's manifest is $broken" "$vector_archives" prune
+        if expect_status 1 \
+            && expect_contains "$output" "$reason" "the error" \
+            && expect_contains "$output" "prune nothing without it" "the error" \
+            && expect_absent "$calls" "-X DELETE" "the requests"; then
+            pass
+        fi
+    done
 done
+cp "$bucket_work/checkout.json" "$OPENHIKES_VECTOR_ARCHIVE_MANIFEST"
 rm -f "$STUB_BUCKET/planet-20261118.pmtiles" "$STUB_BUCKET/extras-20261121.pmtiles"
 
 # Scripts/offline-countries.sh prune deletes the countries' archives of a
