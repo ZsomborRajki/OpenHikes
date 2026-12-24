@@ -48,7 +48,7 @@ struct HikeDeleteRow: View {
         ) {
             Button(prompt?.confirmTitle ?? "", role: .destructive) { onDelete(hike) }
             // Above Cancel, as in the list's question.
-            if hike.communitySubmissionID != nil {
+            if hike.communitySubmissionToWithdraw != nil {
                 Button("Ask for Removal First") { onWithdraw(hike) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }

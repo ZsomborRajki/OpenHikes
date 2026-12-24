@@ -57,6 +57,7 @@
     "reason": "Diagnostics inside CommunityFailure.unavailable, which a screen shows in its own localized words.",
     "literals": [
       "\"An earlier upload has not been answered for.\"",
+      "\"The name of the upload could not be written down.\"",
       "\"The upload may still be on its way.\""
     ]
   },
@@ -69,8 +70,9 @@
       "\"The hike the photos came from\"",
       "\"Title: \\(title)\"",
       "\"Hiked: \\(CommunityReport.reviewerDate.string(from: hikeDate))\"",
-      "\"Status: \\(isPublished ? \"published\" : \"awaiting review\")\"",
+      "\"Status: \\(reviewerStatus)\"",
       "\"awaiting review\"",
+      "\"not in the review queue. If there is no record of this name, the upload never arrived\"",
       "\"From the hiker:\"",
       "\"Records to remove\"",
       "\"The hiker who shared this hike is asking for it to be taken down.\"",

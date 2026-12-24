@@ -12,14 +12,18 @@ nonisolated public struct UnansweredCommunityUpload: Codable, Equatable, Sendabl
     /// The photographs that went with it, to be marked sent once it is known to
     /// have arrived.
     public let photoIDs: [UUID]
+    /// The submission the hike named as this one began, which this one takes the
+    /// place of. Any other name there since is another device's upload.
+    public let replacedSubmissionID: String?
     /// When it was last known to be on its way: as it began, and again as its
     /// answer was lost.
-    public let lastSentAt: Date
+    public var lastSentAt: Date
 
-    public init(submissionID: String, photoIDs: [UUID], lastSentAt: Date) {
+    public init(submissionID: String, photoIDs: [UUID], lastSentAt: Date, replacedSubmissionID: String? = nil) {
         self.submissionID = submissionID
         self.photoIDs = photoIDs
         self.lastSentAt = lastSentAt
+        self.replacedSubmissionID = replacedSubmissionID
     }
 }
 
@@ -55,6 +59,11 @@ public extension Hike {
             resultID: communityListingID
         )
     }
+
+    /// The submission a removal request about this hike names, or `nil` for a
+    /// hike that was never sent. An unfinished upload comes first: for one the
+    /// app was closed over, no column names it.
+    var communitySubmissionToWithdraw: String? { pendingCommunityQueueing ?? communitySubmissionID }
 
     /// ``pendingCommunityQueueing`` for contributed photographs.
     var pendingCommunityPhotoQueueing: String? {

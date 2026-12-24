@@ -55,6 +55,9 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     /// The published record's name, or `nil` while the submission is still in
     /// the queue.
     var listingID: String?
+    /// Whether no reviewer has been told of it yet, and it may not even have
+    /// arrived (``Hike/pendingCommunityQueueing``).
+    var isUnfinished = false
     /// ``Hike/displayTitle``, so that a reviewer can recognize the hike.
     var title: String
     /// When the hike was walked, which tells two hikes with one name apart.
@@ -68,11 +71,13 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
         title: String,
         hikeDate: Date,
         kind: Subject = .hike,
+        isUnfinished: Bool = false,
         note: String = ""
     ) {
         self.kind = kind
         self.submissionID = submissionID
         self.listingID = listingID
+        self.isUnfinished = isUnfinished
         self.title = title
         self.hikeDate = hikeDate
         self.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -81,16 +86,17 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
     /// Built from the hiker's own row, or `nil` for a hike that was never sent.
     ///
     /// An unfinished upload is named before what the columns say
-    /// (``Hike/pendingCommunityQueueing``), because it is the one the screen
+    /// (``Hike/communitySubmissionToWithdraw``), because it is the one the screen
     /// speaks of, and no listing is its own.
     init?(hike: Hike, note: String = "") {
+        guard let sent = hike.communitySubmissionToWithdraw else { return nil }
         let pending = hike.pendingCommunityQueueing
-        guard let sent = pending ?? hike.communitySubmissionID else { return nil }
         self.init(
             submissionID: sent,
             listingID: pending == nil ? hike.communityListingID : nil,
             title: hike.displayTitle,
             hikeDate: hike.date,
+            isUnfinished: pending != nil,
             note: note
         )
     }
@@ -107,6 +113,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
             title: hike.displayTitle,
             hikeDate: hike.date,
             kind: .photographs,
+            isUnfinished: pending != nil,
             note: note
         )
     }
@@ -132,7 +139,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
             kind == .hike ? "The hike" : "The hike the photos came from",
             "Title: \(title)",
             "Hiked: \(CommunityReport.reviewerDate.string(from: hikeDate))",
-            "Status: \(isPublished ? "published" : "awaiting review")",
+            "Status: \(reviewerStatus)",
         ]
         if !note.isEmpty {
             lines.append(contentsOf: ["", "From the hiker:", note])
@@ -145,6 +152,12 @@ nonisolated struct CommunityWithdrawal: Equatable, Sendable {
         lines.append("")
         lines.append(contentsOf: Self.closing(kind: kind, isPublished: isPublished))
         return lines.joined(separator: "\n")
+    }
+
+    private var reviewerStatus: String {
+        if isPublished { return "published" }
+        guard isUnfinished else { return "awaiting review" }
+        return "not in the review queue. If there is no record of this name, the upload never arrived"
     }
 
     private static func opening(kind: Subject, isPublished: Bool) -> String {
@@ -209,7 +222,11 @@ nonisolated extension CommunityWithdrawal {
     }
 
     var statusValue: String {
-        guard isPublished else { return String(localized: "Waiting for review") }
+        guard isPublished else {
+            return isUnfinished
+                ? String(localized: "Not yet sent for review")
+                : String(localized: "Waiting for review")
+        }
         // A key of its own: several languages make the word agree with what was
         // published.
         return isAboutPhotographs

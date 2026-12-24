@@ -152,6 +152,37 @@ extension CommunityUploadQueueingTests {
         #expect(kind.pendingSubmissionID(of: hike) == nil)
     }
 
+    /// The write is dropped without a word when this device's row cannot be
+    /// fetched, and the save after it succeeds.
+    @Test("an upload whose name is not written down is not sent", arguments: [CommunityUploadKind.route, .photos])
+    func droppedNameSendsNothing(_ kind: CommunityUploadKind) async throws {
+        struct LookupFailed: Error {}
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        var uploads = 0
+
+        let outcome = await HikeLocalState.$lookupFault.withValue(.init(LookupFailed())) {
+            await CommunityUploadQueueing.send(
+                kind,
+                submissionID: Self.uploadID,
+                photoIDs: [],
+                of: hike,
+                save: { try $0.save() },
+                uploading: {
+                    uploads += 1
+                    return Self.uploadID
+                }
+            )
+        }
+
+        guard case .refused = outcome else {
+            Issue.record("Expected a refusal, got \(outcome)")
+            return
+        }
+        #expect(uploads == 0)
+        #expect(hike[keyPath: kind.submission] == nil)
+    }
+
     // MARK: It had landed
 
     @Test("finishing queues an upload that had landed", arguments: [CommunityUploadKind.route, .photos])
@@ -233,25 +264,78 @@ extension CommunityUploadQueueingTests {
         }
     }
 
-    /// Only a launch that ended mid-upload leaves the mirrored column empty,
-    /// and then another device can share the hike. Its copy is the one the hike
-    /// speaks of, and this one still has to be seen by somebody.
-    @Test("a hike shared from another device since keeps that name, and this copy is queued too")
-    func otherDevicesNameStays() async throws {
+    /// Another device can share the hike, or send a set of its own, while this
+    /// one has yet to finish. Its copy is the one the columns speak of, and may
+    /// be owed a notice there, and this one still has to be seen by somebody.
+    @Test("an upload another device has sent since keeps its name, and this copy is queued too", arguments: [
+        CommunityUploadKind.route, .photos,
+    ])
+    func otherDevicesNameStays(_ kind: CommunityUploadKind) async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        _ = await loseTheAnswer(to: .route, of: hike)
-        hike.communitySubmissionID = "submission-elsewhere"
-        hike.communityListingID = "listing-elsewhere"
+        _ = await loseTheAnswer(to: kind, of: hike)
+        hike[keyPath: kind.submission] = "submission-elsewhere"
+        hike[keyPath: kind.result] = "result-elsewhere"
         let transport = StubCommunityTransport()
 
-        let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
+        let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
-        #expect(transport.recording.queueAttempts == [Self.uploadID])
-        #expect(hike.communitySubmissionID == "submission-elsewhere")
-        #expect(hike.communityListingID == "listing-elsewhere")
-        #expect(hike.pendingCommunityQueueing == nil)
+        #expect(queueAttempts(kind, on: transport) == [Self.uploadID])
+        #expect(hike[keyPath: kind.submission] == "submission-elsewhere")
+        #expect(hike[keyPath: kind.result] == "result-elsewhere")
+        #expect(kind.pendingSubmissionID(of: hike) == nil)
+        #expect(hike.photos.allSatisfy { $0.sentToCommunityAt != nil }, "they are in this copy")
+    }
+
+    /// Its notice had been saved, and a reviewer has dealt with it since.
+    @Test("an upload published beside another device's is not queued again", arguments: [
+        CommunityUploadKind.route, .photos,
+    ])
+    func publishedBesideAnotherIsNotQueued(_ kind: CommunityUploadKind) async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        _ = await loseTheAnswer(to: kind, of: hike)
+        hike[keyPath: kind.submission] = "submission-elsewhere"
+        let transport = StubCommunityTransport()
+        transport.publicationResult = .success(listing(id: "listing-7", submissionID: Self.uploadID))
+        transport.contributionResult = .success("contribution-7")
+
+        let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
+
+        #expect(outcome == .submitted)
+        #expect(queueAttempts(kind, on: transport).isEmpty)
+        #expect(hike[keyPath: kind.submission] == "submission-elsewhere")
+        #expect(hike[keyPath: kind.result] == nil)
+        #expect(kind.pendingSubmissionID(of: hike) == nil)
+    }
+
+    /// The columns are in one store and the name in another, and one commit
+    /// over both can land in one alone. The first set was published, so a
+    /// marker beside its columns would read as stale.
+    @Test("the hike names a landed set of photographs before this device lets go of its name")
+    func columnsAreSavedBeforeTheNameGoes() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.communityPhotoSubmissionID = "photo-submission-1"
+        hike.communityPhotoContributionID = "contribution-1"
+        _ = await loseTheAnswer(to: .photos, of: hike)
+        let transport = StubCommunityTransport()
+        transport.queueingScript = [.unreachable]
+        var saved: [[String?]] = []
+
+        _ = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport) { context in
+            saved.append([
+                hike.communityPhotoSubmissionID,
+                hike.unansweredPhotoUpload?.submissionID,
+                hike.unqueuedPhotoSubmissionID,
+            ])
+            try context.save()
+        }
+
+        #expect(saved == [[Self.uploadID, Self.uploadID, nil], [Self.uploadID, nil, Self.uploadID]])
+        #expect(hike.communityPhotoContributionID == nil)
+        #expect(hike.pendingCommunityPhotoQueueing == Self.uploadID)
     }
 
     // MARK: It never landed

@@ -46,7 +46,7 @@ struct HikeDeletionPrompt: Equatable {
             walkCount: hike.walks?.count ?? 0,
             hasSharedLink: Self.hasSharedLink(hike),
             publication: CommunityPublicationState(
-                submissionID: hike.communitySubmissionID,
+                submissionID: hike.communitySubmissionToWithdraw,
                 listingID: hike.communityListingID
             )
         )

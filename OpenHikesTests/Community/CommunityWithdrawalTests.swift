@@ -256,6 +256,9 @@ struct CommunityWithdrawalTests {
 
         #expect(photos.submissionID == "photo-submission-2")
         #expect(!photos.isPublished)
+        #expect(photos.statusValue == "Not yet sent for review")
+        #expect(!photos.body.contains("awaiting review"), "no reviewer has been told of it")
+        #expect(photos.body.contains("the upload never arrived"))
     }
 
     // MARK: - What the form says
