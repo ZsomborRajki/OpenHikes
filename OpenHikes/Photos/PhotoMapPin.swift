@@ -271,9 +271,13 @@ extension View {
         photos: PhotoMapPinPhotos,
         onOpen: @escaping (UUID) -> Void
     ) -> some View {
-        modifier(
-            PhotoMapPinsModifier(controller: controller, photos: photos, onOpen: onOpen)
-        )
+        screenClaim(on: photos) { depth in
+            controller?.attach(photos, depth: depth, onOpen: onOpen)
+        } update: { token in
+            controller?.update(photos, token: token)
+        } detach: { token in
+            controller?.detach(token: token)
+        }
     }
 }
 
@@ -296,43 +300,5 @@ struct HikePhotoPinClaim: View {
                 guard let photo = hike.photos.first(where: { $0.id == photoID }) else { return }
                 onOpen(photo)
             }
-    }
-}
-
-private struct PhotoMapPinsModifier: ViewModifier {
-    let controller: PhotoMapPinController?
-    let photos: PhotoMapPinPhotos
-    let onOpen: (UUID) -> Void
-
-    @State private var token: Int?
-    @Environment(\.sheetDepth) private var depth
-
-    func body(content: Content) -> some View {
-        content
-            // On every appearance: a screen pushed over this one makes it
-            // disappear, and the pins have to be back when that one pops.
-            .onAppear { claim() }
-            .onDisappear { release() }
-            .onChange(of: photos) { _, updated in
-                guard let controller, let token else {
-                    claim()
-                    return
-                }
-                controller.update(updated, token: token)
-            }
-    }
-
-    private func claim() {
-        guard let controller else { return }
-        // A screen SwiftUI appears twice without a disappear between holds one
-        // claim, not two — see ``ScreenClaims``.
-        if let token { controller.detach(token: token) }
-        token = controller.attach(photos, depth: depth, onOpen: onOpen)
-    }
-
-    private func release() {
-        guard let controller, let token else { return }
-        controller.detach(token: token)
-        self.token = nil
     }
 }

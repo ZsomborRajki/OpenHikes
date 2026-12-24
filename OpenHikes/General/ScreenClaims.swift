@@ -63,3 +63,70 @@ nonisolated extension EnvironmentValues {
     /// pushed screen.
     @Entry var sheetDepth = 0
 }
+
+extension View {
+    /// Holds this screen's claim on a piece of the map for as long as it is up.
+    ///
+    /// Claimed on every appearance, because a screen pushed over this one makes
+    /// it disappear, and the claim has to be back when that one pops.
+    ///
+    /// - Parameters:
+    ///   - subject: What the claim says. A change to it while another screen
+    ///     covers this one waits for the next appearance: this one has
+    ///     disappeared already, and a claim it made then would be left standing
+    ///     if the stack were emptied from there.
+    ///   - attach: Claims for a screen this deep in the stack and answers the
+    ///     token, or `nil` where there is nothing to claim yet.
+    ///   - update: Tells the claim that stands of a change. Without it, a
+    ///     change makes the claim anew.
+    ///   - detach: Withdraws the claim.
+    func screenClaim(
+        on subject: some Equatable,
+        attach: @escaping (_ depth: Int) -> Int?,
+        update: ((_ token: Int) -> Void)? = nil,
+        detach: @escaping (_ token: Int) -> Void
+    ) -> some View {
+        modifier(ScreenClaim(subject: subject, attach: attach, update: update, detach: detach))
+    }
+}
+
+private struct ScreenClaim<Subject: Equatable>: ViewModifier {
+    let subject: Subject
+    let attach: (Int) -> Int?
+    let update: ((Int) -> Void)?
+    let detach: (Int) -> Void
+
+    /// Apart from the token, which a screen that is up can still be without.
+    @State private var isUp = false
+    @State private var token: Int?
+    @Environment(\.sheetDepth) private var depth
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                isUp = true
+                claim()
+            }
+            .onDisappear {
+                isUp = false
+                release()
+            }
+            .onChange(of: subject) {
+                guard isUp else { return }
+                if let token, let update { update(token) } else { claim() }
+            }
+    }
+
+    private func claim() {
+        // A screen SwiftUI appears twice without a disappear between holds one
+        // claim, not two.
+        release()
+        token = attach(depth)
+    }
+
+    private func release() {
+        guard let token else { return }
+        detach(token)
+        self.token = nil
+    }
+}
