@@ -207,7 +207,7 @@ private struct UnsavedWalkPanel: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Button("Try Again") { Task { await model.recorder.retrySave() } }
-            DiscardHikeButton { model.recorder.discardUnsaved() }
+            DiscardHikeButton()
         }
     }
 }

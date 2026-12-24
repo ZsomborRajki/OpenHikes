@@ -84,16 +84,24 @@ struct WatchLinkTests {
         #expect(WatchLink.walkSessionID(inFileMetadata: ["session": Fixture.sessionID.uuidString]) == nil)
     }
 
+    /// The bytes 1.8.1 writes for the fixture's walk, on its queue and across
+    /// the link, with a `trailHikeID` this build no longer has.
     @Test("A walk an earlier watch build sent as a user info still reads")
     func walkInAUserInfoReads() throws {
         let walk = try #require(Fixture.walk)
-        let userInfo: [String: Any] = [
-            "kind": "recordedWalk",
-            "session": walk.sessionID.uuidString,
-            "body": try JSONEncoder().encode(walk),
-        ]
+        let body = Data("""
+        {"activeSeconds":30,"distanceMeters":44.478032094099596,"elevationGainMeters":8,"elevationLossMeters":0,
+        "endedAt":721692830,"fixes":[{"elevationMeters":610,"horizontalAccuracy":8,"latitude":47.55,"longitude":12.98,
+        "resumesAfterPause":false,"timestamp":721692800},{"elevationMeters":618,"horizontalAccuracy":8,
+        "latitude":47.5504,"longitude":12.98,"resumesAfterPause":false,"timestamp":721692830}],"schemaVersion":1,
+        "sessionID":"22222222-2222-2222-2222-222222222222","startedAt":721692800,"title":"Rinnkendlsteig",
+        "trailHikeID":"11111111-1111-1111-1111-111111111111"}
+        """.utf8)
+        let userInfo: [String: Any] = ["kind": "recordedWalk", "session": walk.sessionID.uuidString, "body": body]
         #expect(WatchLink.kind(of: userInfo) == .recordedWalk)
-        #expect(try WatchLink.recordedWalk(from: userInfo) == walk)
+        let read = try WatchLink.recordedWalk(from: userInfo)
+        #expect(read.sessionID == walk.sessionID && read.title == walk.title)
+        #expect(read.fixes == walk.fixes && read.endedAt == walk.endedAt)
     }
 
     @Test("A kind this build does not know reads as no kind rather than throwing")
@@ -153,7 +161,6 @@ struct WatchLinkTests {
                 sessionID: sessionID,
                 startedAt: stamp,
                 endedAt: stamp.addingTimeInterval(30),
-                trailHikeID: hikeID,
                 title: "Rinnkendlsteig"
             )
         }

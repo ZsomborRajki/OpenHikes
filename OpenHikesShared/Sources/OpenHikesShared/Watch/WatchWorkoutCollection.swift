@@ -24,8 +24,8 @@
 
 import Foundation
 
-/// Which of the types a live workout data source would collect it goes on
-/// collecting, and which it is told to stop.
+/// Which of the types a live workout data source would collect it is told to
+/// stop.
 public struct WatchWorkoutCollection: Equatable, Sendable {
     /// `HKQuantityTypeIdentifier.heartRate`'s raw value.
     static let heartRate = "HKQuantityTypeIdentifierHeartRate"
@@ -34,13 +34,11 @@ public struct WatchWorkoutCollection: Equatable, Sendable {
     /// starts reading another adds it here, or it is never collected.
     static let read: Set<String> = [heartRate]
 
-    public let kept: Set<String>
     public let stopped: Set<String>
 
     /// - Parameter defaults: the identifiers of the data source's
     ///   `typesToCollect`, as HealthKit filled them in.
     public init(defaults: Set<String>) {
-        kept = defaults.intersection(Self.read)
         stopped = defaults.subtracting(Self.read)
     }
 }

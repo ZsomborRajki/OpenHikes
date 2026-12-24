@@ -17,11 +17,8 @@ import Testing
 /// than with the noise.
 @Suite("Elevation deadband")
 struct ElevationDeadbandTests {
-    private static func gain(
-        _ elevations: [Double],
-        threshold: Double = ElevationAccumulator.reversalThresholdMeters
-    ) -> ElevationAccumulator {
-        var accumulator = ElevationAccumulator(reversalThresholdMeters: threshold)
+    private static func gain(_ elevations: [Double]) -> ElevationAccumulator {
+        var accumulator = ElevationAccumulator()
         for elevation in elevations { accumulator.record(elevation) }
         return accumulator
     }
@@ -137,20 +134,8 @@ struct ElevationDeadbandTests {
         arguments: [(2.9, 0.0), (3.0, 3.0)]
     )
     func reversalBoundary(drop: Double, expectedLoss: Double) {
-        let accumulator = Self.gain([500, 510, 510 - drop], threshold: 3)
+        let accumulator = Self.gain([500, 510, 510 - drop])
         #expect(accumulator.gainMeters == 10)
         #expect(accumulator.lossMeters == expectedLoss)
-    }
-
-    /// Pins the mutation: with the deadband set to zero the accumulator is
-    /// the old one, and the noise test above stops holding. A test that
-    /// passes against the unfixed code is not evidence.
-    @Test("a zero deadband restores the behaviour this replaced")
-    func zeroThresholdRestoresTheOldBehavior() {
-        let elevations = (0..<1000).map { idx in
-            600 + (idx.isMultiple(of: 2) ? 1.0 : -1.0)
-        }
-        let accumulator = Self.gain(elevations, threshold: 0)
-        #expect(accumulator.gainMeters > 900)
     }
 }

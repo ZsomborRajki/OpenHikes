@@ -51,9 +51,6 @@ struct WatchWorkoutCollectionTests {
     @Test("energy and distance stop, and heart rate goes on as HealthKit set it up")
     func onlyHeartRateGoesOn() {
         let collection = WatchWorkoutCollection(defaults: Self.outdoorRun)
-        // Before #1210 the data source kept all four, and every discarded
-        // workout left in Health whatever they had collected.
-        #expect(collection.kept == [Self.heartRate])
         #expect(collection.stopped == [Self.activeEnergy, Self.basalEnergy, Self.distance])
     }
 
@@ -63,18 +60,15 @@ struct WatchWorkoutCollectionTests {
         let collection = WatchWorkoutCollection(defaults: defaults)
         // A session that shows no heart rate, as it did before, rather than
         // a collection this app picked and HealthKit never offered.
-        #expect(collection.kept.isEmpty)
         #expect(collection.stopped == defaults)
     }
 
     @Test(
-        "every default is kept or stopped, and only heart rate is kept",
+        "every default but heart rate stops",
         arguments: [Self.outdoorRun, Self.wheelchair, Self.laterWatchOS, []]
     )
     func everyDefaultIsDecided(defaults: Set<String>) {
         let collection = WatchWorkoutCollection(defaults: defaults)
-        #expect(collection.kept.union(collection.stopped) == defaults)
-        #expect(collection.kept.isDisjoint(with: collection.stopped))
-        #expect(collection.kept.isSubset(of: [Self.heartRate]))
+        #expect(collection.stopped == defaults.subtracting([Self.heartRate]))
     }
 }

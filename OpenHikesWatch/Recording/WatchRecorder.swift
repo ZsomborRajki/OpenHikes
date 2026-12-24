@@ -55,7 +55,7 @@ final class WatchRecorder: NSObject {
         case saved(WatchRecordedWalk)
         /// Stopped, and the walk could not be written. This is the only copy of
         /// it, so nothing starts over it until ``retrySave()`` writes it or
-        /// ``discardUnsaved()`` throws it away.
+        /// ``discard()`` throws it away.
         case unsaved(WatchRecordedWalk)
         /// A recording the last process never finished, waiting for the hiker
         /// to say what becomes of it.
@@ -119,10 +119,6 @@ final class WatchRecorder: NSObject {
 
     /// Called once whenever a recording ends with a walk it wrote to the disk
     /// queue, with the queue as the write left it.
-    ///
-    /// A callback and not only what ``stop()`` returns, because a workout
-    /// session that fails ends a recording too, and its walk has to be offered
-    /// to the phone the same way.
     var onWalkQueued: (@MainActor (WatchRecordedWalk, WatchQueuedWalks) -> Void)?
 
     /// Called once whenever a recording ends and has taken the location
@@ -250,12 +246,10 @@ final class WatchRecorder: NSObject {
         publishGlance()
     }
 
-    /// Stops, writes the walk to disk and hands it back for sending.
-    ///
-    /// Returns `nil` for a recording too short to keep, and for a walk the disk
-    /// refused, which stays in hand as ``Phase/unsaved(_:)``.
-    @discardableResult func stop() async -> WatchRecordedWalk? {
-        guard phase.isActive else { return nil }
+    /// Stops, and writes the walk to disk. A walk the disk refuses stays in
+    /// hand as ``Phase/unsaved(_:)``.
+    func stop() async {
+        guard phase.isActive else { return }
         let wasPaused = phase == .paused
         // Before anything is awaited, so a second Stop finds nothing to stop.
         phase = .saving
@@ -271,10 +265,9 @@ final class WatchRecorder: NSObject {
             sessionID: sessionID,
             startedAt: startedAt,
             endedAt: .now,
-            trailHikeID: trailHikeID,
             title: trailTitle
         )
-        return await settle(walk)
+        await settle(walk)
     }
 
     /// Clears a finished or failed recording once the hiker has seen it. Never
@@ -526,26 +519,39 @@ extension WatchRecorder {
     /// Writes an unsaved walk again, and offers it to the phone once it is on
     /// disk. The same session ID, so the phone is sent one walk however often
     /// this is pressed.
-    @discardableResult func retrySave() async -> WatchRecordedWalk? {
-        guard case .unsaved(let walk) = phase else { return nil }
+    func retrySave() async {
+        guard case .unsaved(let walk) = phase else { return }
         sessionID = walk.sessionID
         phase = .saving
-        return await settle(walk)
+        await settle(walk)
     }
 
-    /// Throws away a walk that could not be written, which only the hiker
-    /// decides. The walk stays until its journal is gone, or the next launch
-    /// would offer it back. Answers whether it went.
-    @discardableResult func discardUnsaved() -> Bool {
-        guard case .unsaved = phase, closeJournal() else { return false }
-        phase = .idle
-        return true
+    /// Throws away a walk that could not be written, an interrupted one or an
+    /// unreadable journal, which only the hiker decides. Answers whether it
+    /// went.
+    ///
+    /// Only once the journal is gone: the disk can refuse the removal, and a
+    /// later launch that could read what is left would offer the discarded walk
+    /// again. So the choice stays on screen until a Discard takes.
+    @discardableResult func discard() -> Bool {
+        switch phase {
+        case .unsaved, .interrupted, .unreadableJournal:
+            guard closeJournal() else {
+                // The refused Discard is the news now.
+                if case .interrupted(let recovered, _?) = phase { phase = .interrupted(recovered) }
+                return false
+            }
+            phase = .idle
+            return true
+        case .idle, .preparing, .recording, .paused, .saving, .checkingJournal, .saved, .failed:
+            return false
+        }
     }
 
     /// Puts a stopped walk on the disk queue, and leaves the phase and the
     /// journal as that went. On disk before anything is told it exists, so
     /// ``onWalkQueued`` is never called for an unsaved walk.
-    private func settle(_ walk: WatchRecordedWalk?) async -> WatchRecordedWalk? {
+    private func settle(_ walk: WatchRecordedWalk?) async {
         var queued: WatchQueuedWalks?
         let stopped = await WatchStoppedWalk.settle(walk) { walk in
             queued = await self.store.walks.enqueue(walk)
@@ -555,13 +561,11 @@ extension WatchRecorder {
         case .tooShort:
             closeJournal()
             phase = .failed(String(localized: "That hike was too short to keep."))
-            return nil
         case .unsaved(let walk):
             // The journal stays, with everything waiting written out: it is now
             // the walk's only copy on disk.
             journaling { try $0.flush() }
             phase = .unsaved(walk)
-            return nil
         case .saved(let walk):
             // After the enqueue, never before. A process killed between the two
             // leaves both, which ``WatchRecordingRecovery`` recognizes; the
@@ -569,7 +573,6 @@ extension WatchRecorder {
             closeJournal()
             phase = .saved(walk)
             if let queued { onWalkQueued?(walk, queued) }
-            return walk
         }
     }
 
@@ -644,28 +647,7 @@ extension WatchRecorder {
             phase = .saved(queued)
             return
         }
-        _ = await settle(recovered.finishedWalk())
-    }
-
-    /// Throws an interrupted walk or an unreadable journal away, which only the
-    /// hiker decides. Answers whether it went.
-    ///
-    /// Only once the journal is gone: the disk can refuse the removal, and a
-    /// later launch that could read what is left would offer the discarded walk
-    /// again. So the choice stays on screen until a Discard takes.
-    @discardableResult func discardInterrupted() -> Bool {
-        switch phase {
-        case .interrupted, .unreadableJournal:
-            guard closeJournal() else {
-                // The refused Discard is the news now.
-                if case .interrupted(let recovered, _?) = phase { phase = .interrupted(recovered) }
-                return false
-            }
-            phase = .idle
-            return true
-        case .idle, .preparing, .recording, .paused, .saving, .checkingJournal, .saved, .unsaved, .failed:
-            return false
-        }
+        await settle(recovered.finishedWalk())
     }
 
     /// Asks HealthKit for the workout session the last process was running. At
@@ -696,7 +678,7 @@ extension WatchRecorder {
         }
         guard let recoveredSession else {
             // A walk Stop would have refused as too short is not offered.
-            if recovered.finishedWalk() == nil { discardInterrupted() }
+            if recovered.finishedWalk() == nil { discard() }
             return
         }
         attach(recoveredSession)

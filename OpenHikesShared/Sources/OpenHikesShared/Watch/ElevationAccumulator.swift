@@ -31,9 +31,6 @@ public struct ElevationAccumulator: Sendable, Equatable {
     public private(set) var minimumMeters: Double?
     public private(set) var maximumMeters: Double?
 
-    /// A parameter only for the tests; every caller takes the default.
-    public let reversalThresholdMeters: Double
-
     private var committedGain = 0.0
     private var committedLoss = 0.0
 
@@ -43,9 +40,7 @@ public struct ElevationAccumulator: Sendable, Equatable {
     private var anchor: Double?
     private var extreme: Double?
 
-    public init(reversalThresholdMeters: Double = Self.reversalThresholdMeters) {
-        self.reversalThresholdMeters = reversalThresholdMeters
-    }
+    public init() { /* nothing climbed yet */ }
 
     /// Feeds one point's elevation in. A point without one is skipped, and the
     /// next height is compared with the last there was. So is one that is not
@@ -67,7 +62,7 @@ public struct ElevationAccumulator: Sendable, Equatable {
             // Short of the threshold below the high is noise on the way up.
             if elevation > runPeak {
                 extreme = elevation
-            } else if runPeak - elevation >= reversalThresholdMeters {
+            } else if runPeak - elevation >= Self.reversalThresholdMeters {
                 committedGain += runPeak - runStart
                 anchor = runPeak
                 extreme = elevation
@@ -75,7 +70,7 @@ public struct ElevationAccumulator: Sendable, Equatable {
         } else {
             if elevation < runPeak {
                 extreme = elevation
-            } else if elevation - runPeak >= reversalThresholdMeters {
+            } else if elevation - runPeak >= Self.reversalThresholdMeters {
                 committedLoss += runStart - runPeak
                 anchor = runPeak
                 extreme = elevation

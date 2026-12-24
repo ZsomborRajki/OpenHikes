@@ -46,7 +46,7 @@ public struct WatchRecordedFix: Codable, Sendable, Equatable {
     }
 }
 
-public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
+public struct WatchRecordedWalk: SharedPayload, Equatable {
     public static let currentSchemaVersion = 1
 
     public let schemaVersion: Int
@@ -54,10 +54,6 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
     /// Stable for the life of the recording and reused on every retry, which is
     /// how `WatchWalkImport` recognizes a walk that arrives twice.
     public var sessionID: UUID
-    /// The trail being followed while recording, if any. The phone never reads
-    /// it: it names the walk from ``title``, and saves no `HikeWalk` along that
-    /// trail, whose coverage only its own matcher can produce.
-    public var trailHikeID: UUID?
     /// The followed trail's name, or `nil` for a free recording, which the
     /// phone names.
     public var title: String?
@@ -71,8 +67,6 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
     public var elevationLossMeters: Double?
     public var fixes: [WatchRecordedFix]
 
-    public var id: UUID { sessionID }
-
     public init(
         sessionID: UUID,
         startedAt: Date,
@@ -80,7 +74,6 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
         distanceMeters: Double,
         activeSeconds: TimeInterval,
         fixes: [WatchRecordedFix],
-        trailHikeID: UUID? = nil,
         title: String? = nil,
         elevationGainMeters: Double? = nil,
         elevationLossMeters: Double? = nil
@@ -91,7 +84,6 @@ public struct WatchRecordedWalk: SharedPayload, Equatable, Identifiable {
         self.distanceMeters = distanceMeters
         self.activeSeconds = activeSeconds
         self.fixes = fixes
-        self.trailHikeID = trailHikeID
         self.title = title
         self.elevationGainMeters = elevationGainMeters
         self.elevationLossMeters = elevationLossMeters

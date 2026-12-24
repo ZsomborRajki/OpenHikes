@@ -163,7 +163,6 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
             sessionID: header.sessionID,
             startedAt: header.startedAt,
             endedAt: lastRecordedAt,
-            trailHikeID: header.trailHikeID,
             title: header.title
         )
     }

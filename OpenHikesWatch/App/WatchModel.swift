@@ -310,11 +310,9 @@ final class WatchModel {
         await recorder.continueInterrupted()
     }
 
-    /// Offers a walk the recorder has just put on the disk queue. The hook
-    /// rather than what ``WatchRecorder/stop()`` returns, because a failed
-    /// workout session ends a recording too. At once rather than by a drain,
-    /// which reads the walk back first: with its workout session over, the app
-    /// can be suspended by then.
+    /// Offers a walk the recorder has just put on the disk queue. At once
+    /// rather than by a drain, which reads the walk back first: with its
+    /// workout session over, the app can be suspended by then.
     private func walkQueued(_ walk: WatchRecordedWalk, queued: WatchQueuedWalks) {
         apply(queued)
         if let file = queued.written { link.send(walk.sessionID, file: file) }
