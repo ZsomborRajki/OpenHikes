@@ -90,8 +90,9 @@ run_file() {
 }
 
 # One file prints as it runs. Of several, four at once, each is printed whole
-# when it ends: the longest takes a third of the time of all, so more at once
-# would only wait for it. A status is not read here, because the count says more.
+# when it ends: the longest takes a fifth of the time of all, so more at once
+# would soon only wait for it. A status is not read here, because the count says
+# more.
 if (( ${#chosen[@]} == 1 )); then
     run_file "$results" "$tests" "$verbose" "${chosen[0]}" || true
 else
