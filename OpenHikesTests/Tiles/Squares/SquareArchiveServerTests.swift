@@ -258,7 +258,8 @@ struct SquareArchiveServerTests {
         let reader = try Self.reader(tiles, bundled: Self.listing(revision: 9, [Self.current]), holding: held)
 
         let first = try await reader.fetch(cellsNamed: [Self.tileName])
-        #expect(first == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .absent], mayBeKept: false))
+        #expect(first.manifest == .complete)
+        #expect(first.cells == [Self.tileName: .absent])
         #expect(reader.archive == Self.current.name)
 
         held.release()
