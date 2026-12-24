@@ -66,7 +66,7 @@ struct PlacesNearbyRanking {
 
     private struct Excluded {
         let eligible: [TrailPlaceRow]
-        /// A set, because a hike's places come in no particular order.
+        /// A set, because their order changes nothing about what is offered.
         let held: Set<TrailPlace>
         let candidates: [TrailPlaceRow]
     }

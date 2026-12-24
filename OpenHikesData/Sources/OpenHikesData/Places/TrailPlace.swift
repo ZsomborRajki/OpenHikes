@@ -400,8 +400,8 @@ nonisolated public enum TrailPlaceOrder {
     }
 
     /// `places` in the order they are met walking the line. A place that cannot
-    /// be measured, because there is no line yet, keeps the order it was marked
-    /// in and has no anchor. It is never dropped.
+    /// be measured, because there is no line yet, keeps the order given and has
+    /// no anchor. It is never dropped.
     public static func ordered(
         _ places: [TrailPlace],
         along route: [RouteCoordinate]
@@ -412,7 +412,7 @@ nonisolated public enum TrailPlaceOrder {
     /// The same, for a caller that has kept the anchors, which are the
     /// expensive half. A place missing from `anchors` comes after every
     /// measured one. It rests on `sorted(by:)` being stable: places that tie
-    /// keep the order they were marked in.
+    /// keep the order given.
     public static func ordered(
         _ places: [TrailPlace],
         anchors: [UUID: TrailPlaceAnchor]
