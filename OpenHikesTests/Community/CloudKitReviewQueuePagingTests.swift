@@ -171,4 +171,42 @@ struct CloudKitReviewQueuePagingTests {
         })
         #expect(queried == [CommunitySchema.noticeType, CommunitySchema.listingType, CommunitySchema.contributionType])
     }
+
+    /// Fifty entries would otherwise cost a request each, and the files of
+    /// every one of them.
+    @Test("a page costs each kind one fetch without its files, and one question of what is published")
+    func onePageCostsOneFetchAKind() async throws {
+        let hikes = Self.hikeIDs(1...3)
+        let photographs = ["photos-1", "photos-2"]
+        let database = ScriptedCommunityDatabase(
+            records: Self.queued(hikes) + photographs.flatMap { ReviewQueueFixture.photos($0) }
+        )
+
+        _ = try await database.transport.reviewQueue()
+
+        // The two kinds are read at the same time, so in either order.
+        let requests = database.requests
+        #expect(requests.count == 5)
+        for expected: ScriptedCommunityDatabase.Request in [
+            .query(recordType: CommunitySchema.noticeType, resultsLimit: 50),
+            .fetch(recordNames: hikes, desiredKeys: [
+                CommunitySchema.Submission.title,
+                CommunitySchema.Submission.authorName,
+                CommunitySchema.Submission.trackDescription,
+                CommunitySchema.Submission.hikeDate,
+                CommunitySchema.Submission.distanceMeters,
+                CommunitySchema.Submission.startLocation,
+            ]),
+            .query(recordType: CommunitySchema.listingType, resultsLimit: 50),
+            .fetch(recordNames: photographs, desiredKeys: [
+                CommunitySchema.PhotoSubmission.listing,
+                CommunitySchema.PhotoSubmission.authorName,
+                CommunitySchema.PhotoSubmission.takenOn,
+                CommunitySchema.PhotoSubmission.location,
+            ]),
+            .query(recordType: CommunitySchema.contributionType, resultsLimit: 50),
+        ] {
+            #expect(requests.contains(expected))
+        }
+    }
 }

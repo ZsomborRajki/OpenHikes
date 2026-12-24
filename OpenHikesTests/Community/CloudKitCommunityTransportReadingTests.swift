@@ -2,8 +2,8 @@
 //  CloudKitCommunityTransportReadingTests.swift
 //  OpenHikesTests
 //
-//  What opening something shared, and looking up what became of an upload, ask
-//  the public database for.
+//  What looking for something shared, opening it, and asking what became of an
+//  upload each ask the public database for.
 //
 
 import CloudKit
@@ -55,6 +55,63 @@ struct CloudKitCommunityTransportReadingTests {
         let record = ReviewQueueFixture.contribution(publishing: submissionID)
         record[CommunitySchema.Contribution.listing] = "listing-1"
         return record
+    }
+
+    /// A published hike that starts at a latitude.
+    private func listing(_ title: String, latitude: Double) -> CKRecord {
+        let record = ReviewQueueFixture.listing(publishing: title)
+        record[CommunitySchema.Listing.title] = title
+        record[CommunitySchema.Listing.location] = CLLocation(latitude: latitude, longitude: 12)
+        return record
+    }
+
+    // MARK: - Looking
+
+    @Test("a nearby search asks for the hikes within its circle, the nearest first")
+    func nearby() async throws {
+        let database = ScriptedCommunityDatabase(records: [
+            listing("Ridge Loop", latitude: 47.01),
+            listing("Far Ridge", latitude: 48),
+        ])
+
+        let answer = try await database.transport.listings(
+            near: CommunitySearchArea(
+                coordinate: CLLocationCoordinate2D(latitude: 47, longitude: 12),
+                radiusMeters: 10_000
+            ),
+            limit: 20,
+            excluding: [],
+            scope: .publishedOnly,
+            firstHalf: { _ in /* one source, so never called */ }
+        )
+
+        #expect(answer.listings.map(\.title) == ["Ridge Loop"])
+        #expect(database.requests == [.query(recordType: CommunitySchema.listingType, resultsLimit: 20)])
+        let order = try #require(database.queries.first?.sortDescriptors?.first as? CKLocationSortDescriptor)
+        #expect(order.key == CommunitySchema.Listing.location)
+        #expect(order.relativeLocation.coordinate.latitude == 47)
+    }
+
+    @Test("a title search asks for the hikes with the words typed, the newest first")
+    func title() async throws {
+        let database = ScriptedCommunityDatabase(records: [
+            listing("Pilis Ridge", latitude: 47),
+            listing("Valley Walk", latitude: 47),
+        ])
+
+        let answer = try await database.transport.listings(
+            matching: " ridge ",
+            near: nil,
+            limit: 20,
+            excluding: [],
+            firstHalf: { _ in /* one source, so never called */ }
+        )
+
+        #expect(answer.listings.map(\.title) == ["Pilis Ridge"])
+        #expect(database.requests == [.query(recordType: CommunitySchema.listingType, resultsLimit: 20)])
+        let order = try #require(database.queries.first?.sortDescriptors?.first)
+        #expect(order.key == CommunitySchema.Listing.publishedAt)
+        #expect(!order.ascending)
     }
 
     // MARK: - Opening
@@ -112,13 +169,11 @@ struct CloudKitCommunityTransportReadingTests {
 
     @Test("an upload's publication is found through the submission it names, asking for one record")
     func findsAPublication() async throws {
-        let listing = ReviewQueueFixture.listing(publishing: "hike-1")
-        listing[CommunitySchema.Listing.title] = "Ridge Loop"
-        listing[CommunitySchema.Listing.location] = CLLocation(latitude: 47, longitude: 12)
+        let published = listing("hike-1", latitude: 47)
         let set = contribution(publishing: "photos-1")
-        let database = ScriptedCommunityDatabase(records: [listing, set])
+        let database = ScriptedCommunityDatabase(records: [published, set])
 
-        #expect(try await database.transport.publication(of: "hike-1")?.id == listing.recordID.recordName)
+        #expect(try await database.transport.publication(of: "hike-1")?.id == published.recordID.recordName)
         #expect(try await database.transport.contribution(of: "photos-1") == set.recordID.recordName)
         #expect(try await database.transport.publication(of: "hike-2") == nil)
         #expect(try await database.transport.contribution(of: "photos-2") == nil)
