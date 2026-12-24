@@ -39,14 +39,12 @@ final class HikeCommonsPhotos {
     struct Request: Equatable {
         /// The ``ShownLine/revision`` of the line on screen.
         let lineRevision: Int
-        let isEnabled: Bool
         /// Whether that line's hike is owed the question, with the switch on.
         /// False until the line has landed.
         let isOwed: Bool
 
         init(hike: Hike, line: ShownLine, isEnabled: Bool) {
             lineRevision = line.revision
-            self.isEnabled = isEnabled
             isOwed = isEnabled && (line.current.map { HikeCommonsPhotos.isOwed(hike, along: $0.route) } ?? false)
         }
     }
@@ -153,7 +151,7 @@ final class HikeCommonsPhotos {
         along line: Line,
         while isOn: @escaping @MainActor @Sendable () -> Bool = { true }
     ) -> Task<Void, Never>? {
-        withdraw(unlessAbout: line.revision)
+        if isSearching, askedRevision != line.revision { stop() }
         guard !hasEnded, isOn(), askedRevision != line.revision, Self.isOwed(hike, along: line.route),
               let source = makeSource()
         else { return nil }
@@ -188,21 +186,6 @@ final class HikeCommonsPhotos {
         return question
     }
 
-    /// Withdraws the question out, if it was asked about a line other than the
-    /// one at `revision`.
-    func withdraw(unlessAbout revision: Int) {
-        guard isSearching, askedRevision != revision else { return }
-        stop()
-    }
-
-    /// Withdraws the question out, because the hiker turned the switch off. The
-    /// hike is not written down as answered. This opening does not ask the
-    /// withdrawn question again; one it never asked, it asks if the switch
-    /// comes back on.
-    func withdraw() {
-        stop()
-    }
-
     /// The hike's screens have left the sheet's stack: withdraws the question
     /// and asks nothing more. Called when ``SheetPresentation`` lets go of the
     /// hike's ``HikeDetailInteraction``, because a pop keeps that aside until
@@ -228,7 +211,8 @@ final class HikeCommonsPhotos {
     }
 
     /// The switch read off while `question` was out: withdraws it, unless
-    /// another has been asked since.
+    /// another has been asked since. The hike is not written down as answered,
+    /// and this opening does not ask about the same line again.
     private func switchedOff(_ question: Int) {
         guard question == questions, isSearching else { return }
         stop()

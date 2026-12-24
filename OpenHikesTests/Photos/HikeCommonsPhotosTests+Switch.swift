@@ -62,9 +62,8 @@ extension HikeCommonsPhotosTests {
         #expect(!hike.commonsPhotosAsked, "turned on again, the next opening asks")
     }
 
-    /// Nobody calls `withdraw()` here: the photo section is covered, by
-    /// *Places Around Trail* say, and the switch is turned off on another
-    /// device. The question hears of it itself.
+    /// The photo section can be covered, by *Places Around Trail* say, as the
+    /// switch is turned off on another device. The question hears of it itself.
     @Test("the switch turned off with nothing on screen to hear it withdraws the question")
     func switchedOffUnseenWithdraws() async throws {
         let context = try Fixture.modelContext()
@@ -90,23 +89,28 @@ extension HikeCommonsPhotosTests {
         #expect(!hike.commonsPhotosAsked)
     }
 
-    @Test("the switch turned off withdraws the question out, and this opening asks no more")
-    func withdrawingStopsTheQuestion() async throws {
+    @Test("the switch turned off and on again under a question asks no more in this opening")
+    func withdrawnQuestionIsNotAskedAgain() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let commons = HikeCommonsStub(.photos(2), hold: .beforeAnswering)
         let opening = HikeCommonsOpening()
         let photos = opening.photos(asking: commons)
+        let toggle = Switch(isOn: true)
 
-        let question = try #require(photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)))
+        let question = try #require(
+            photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)) { toggle.isOn }
+        )
         await settleDelegateHop(until: "the question was asked") { commons.calls == 1 }
-        photos.withdraw()
-        #expect(!photos.isSearching)
+        toggle.isOn = false
+        await settleDelegateHop(until: "the question withdrew itself") { !photos.isSearching }
+        commons.release()
         await question.value
+        toggle.isOn = true
 
         #expect(hike.photos.isEmpty)
         #expect(!hike.commonsPhotosAsked)
-        #expect(photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)) == nil)
+        #expect(photos.searchIfOwed(hike, along: HikeCommonsOpening.line(of: hike)) { toggle.isOn } == nil)
         #expect(commons.calls == 1)
     }
 }
