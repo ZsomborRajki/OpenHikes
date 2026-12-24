@@ -77,12 +77,19 @@ extension MapCoordinatorTests {
     }
 
     /// A screen that asks for the fit once, as it opens, can ask before its
-    /// hike's line has been read. The location source is a stub, because a
-    /// first fix would move a map with no route on it.
-    @Test("a route asked for before it is drawn is framed as it is drawn")
-    func aFitAskedForTooEarlyIsNotLost() async throws {
+    /// hike's line has been read, or while a read that failed has left it with
+    /// an empty one. The location source is a stub, because a first fix would
+    /// move a map with no route on it.
+    @Test("a route asked for before it is drawn is framed as it is drawn, once", arguments: [false, true])
+    func aFitAskedForTooEarlyIsNotLost(afterAFailedRead: Bool) async throws {
+        let id = UUID()
+        let unread = afterAFailedRead ? DisplayedRoute(id: id, coordinates: [], revision: 1) : nil
         let coordinator = MapView.Coordinator()
-        let view = mapView(locationManager: LocationManager(manager: DormantLocationSource()))
+        let view = mapView(
+            route: unread,
+            base: .system(.standard),
+            locationManager: LocationManager(manager: DormantLocationSource())
+        )
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         view.update(map, coordinator)
@@ -97,11 +104,26 @@ extension MapCoordinatorTests {
         await settle()
         #expect(coordinator.routeOverlay == nil, "precondition: there was no line to frame")
 
-        mapView(route: Self.route()).update(map, coordinator)
+        let coordinates = Fixture.coordinates(Fixture.ridgeRoute)
+        let read = DisplayedRoute(id: id, coordinates: coordinates, revision: 2)
+        mapView(route: read, base: .system(.standard)).update(map, coordinator)
         let line = try #require(coordinator.routeOverlay)
         await settle(until: "the line is framed") {
             map.visibleMapRect.contains(line.boundingMapRect)
         }
+
+        // Replaced by a line whose first read fails.
+        map.setRegion(elsewhere, animated: false)
+        let center = map.region.center
+        for next in [
+            DisplayedRoute(id: id, coordinates: [], revision: 3),
+            DisplayedRoute(id: id, coordinates: coordinates, revision: 4),
+        ] {
+            mapView(route: next, base: .system(.standard)).update(map, coordinator)
+        }
+        #expect(coordinator.routeOverlay != nil, "precondition: the line is drawn again")
+        #expect(map.region.center.latitude == center.latitude, "and leaves the map where the hiker has it")
+        #expect(map.region.center.longitude == center.longitude)
     }
 
     /// The route is in the Alps and not on the fixture's usual ridge near

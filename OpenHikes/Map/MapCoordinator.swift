@@ -32,6 +32,9 @@ extension MapView {
         /// Beside the id, because a new hike is fitted to and a new line for the
         /// same hike is not.
         var routeRevision: Int?
+        /// Whether `routeID`'s hike has been fitted to. Not as its first line
+        /// arrives, which is empty when the read of it failed.
+        var hasFittedRoute = false
         var routeOverlay: MKPolyline?
         /// The stretches of the drawn route that were inferred. Overlays of their
         /// own because MapKit styles a polyline as a whole; so are the paused ones.
