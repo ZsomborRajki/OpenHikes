@@ -88,7 +88,10 @@ struct WatchLinkTests {
     /// the link, with a `trailHikeID` this build no longer has.
     @Test("A walk an earlier watch build sent as a user info still reads")
     func walkInAUserInfoReads() throws {
-        let walk = try #require(Fixture.walk)
+        var walk = try #require(Fixture.walk)
+        // As in the bytes, because this machine's own sum can differ in the
+        // last digit.
+        walk.distanceMeters = 44.478032094099596
         let body = Data("""
         {"activeSeconds":30,"distanceMeters":44.478032094099596,"elevationGainMeters":8,"elevationLossMeters":0,
         "endedAt":721692830,"fixes":[{"elevationMeters":610,"horizontalAccuracy":8,"latitude":47.55,"longitude":12.98,
@@ -99,9 +102,7 @@ struct WatchLinkTests {
         """.utf8)
         let userInfo: [String: Any] = ["kind": "recordedWalk", "session": walk.sessionID.uuidString, "body": body]
         #expect(WatchLink.kind(of: userInfo) == .recordedWalk)
-        let read = try WatchLink.recordedWalk(from: userInfo)
-        #expect(read.sessionID == walk.sessionID && read.title == walk.title)
-        #expect(read.fixes == walk.fixes && read.endedAt == walk.endedAt)
+        #expect(try WatchLink.recordedWalk(from: userInfo) == walk)
     }
 
     @Test("A kind this build does not know reads as no kind rather than throwing")
