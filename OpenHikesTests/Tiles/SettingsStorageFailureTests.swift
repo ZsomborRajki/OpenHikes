@@ -90,6 +90,29 @@ struct SettingsStorageFailureTests {
         #expect(sandbox.isSaved(Self.claimedKey), Self.emptyClaimSetComment)
     }
 
+    @Test("every hike's tiles are measured as saved, and stay when the cache is cleared")
+    func everyHikesTilesAreKept() async throws {
+        let sandbox = TileSandbox()
+        let context = try Fixture.modelContext()
+        let claimedKeys = [Self.claimedKey, "osm/14/8725/5685@2.0"]
+        let hikes = claimedKeys.map { key in
+            Fixture.hike(in: context) { $0.autoSavedTileKeys = [key] }
+        }
+        for key in claimedKeys + [Self.strayKey] { try sandbox.save(key: key) }
+
+        let measurement = try #require(
+            OfflineStorageActions.measureDiskUsage(in: sandbox.cache) { hikes }
+        )
+        let usage = try #require(await measurement.value)
+        #expect(usage.claimed == 2 * TileStore.tileByteCount)
+        #expect(usage.unclaimed == TileStore.tileByteCount)
+
+        let sweep = try #require(OfflineStorageActions.clearMapCache(in: sandbox.cache) { hikes })
+        await sweep.value
+        #expect(claimedKeys.allSatisfy(sandbox.isSaved))
+        #expect(!sandbox.isSaved(Self.strayKey))
+    }
+
     /// The other read that can fail: a claim is in the hike's
     /// ``HikeLocalState``, and a hike whose record will not open must not pass
     /// for one that saved nothing.

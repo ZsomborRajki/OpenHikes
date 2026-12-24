@@ -53,6 +53,8 @@ struct LaunchTileTrimFailureTests {
     /// there was saved on purpose for a walk with no signal.
     private static let claimedKey = "osm/14/8723/5685@2.0"
     private static let strayKey = "osm/14/8724/5685@2.0"
+    /// What a second hike claims.
+    private static let otherClaimedKey = "osm/14/8725/5685@2.0"
     /// Small enough that two tile files exceed it, so the trim's
     /// `total > limit` guard is genuinely crossed rather than skipped.
     private static let trimLimit: Int64 = 1
@@ -110,21 +112,24 @@ struct LaunchTileTrimFailureTests {
 
     /// The control. Without it the test above would pass just as happily if
     /// `trimTileCache` had stopped deleting anything at all.
-    @Test("a claim fetch that succeeds still evicts what no hike claims")
+    @Test("a claim fetch that succeeds still evicts what no hike claims, and only that")
     func healthyClaimFetchTrimsTheStrayTile() async throws {
         let sandbox = TileSandbox()
         try writeTile(Self.claimedKey, in: sandbox)
+        try writeTile(Self.otherClaimedKey, in: sandbox)
         try writeTile(Self.strayKey, in: sandbox)
         let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, title: "Claims one of the two")
-        hike.autoSavedTileKeys = [Self.claimedKey]
+        let hikes = [Self.claimedKey, Self.otherClaimedKey].map { key in
+            Fixture.hike(in: context) { $0.autoSavedTileKeys = [key] }
+        }
 
-        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [hike] }
+        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { hikes }
 
         await settleDelegateHop(until: "the trim to have evicted the unclaimed tile") {
             !exists(Self.strayKey, in: sandbox)
         }
         #expect(exists(Self.claimedKey, in: sandbox))
+        #expect(exists(Self.otherClaimedKey, in: sandbox))
     }
 
     /// And the boundary the guard is *not* allowed to blur: a library with no
