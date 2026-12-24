@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import Testing
 
 /// Runs `body` with `xml` in a file called `name`, in a folder of its own that
@@ -65,4 +66,8 @@ nonisolated extension GPXImport {
     static func track(reimporting track: GPXExport.Track) throws -> Track {
         try self.track(in: #require(String(bytes: GPXExport.data(for: track), encoding: .utf8)))
     }
+}
+
+nonisolated extension GPXImport.Track {
+    var places: [TrailPlace] { numberedPlaces.map(\.element) }
 }

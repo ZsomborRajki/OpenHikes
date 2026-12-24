@@ -49,7 +49,6 @@ nonisolated enum GPXImport {
         /// among the file's places, rising. ``GPXImport/placesKept(of:)`` keeps
         /// the file's first ones once several tracks have shared them out.
         let numberedPlaces: [(offset: Int, element: TrailPlace)]
-        var places: [TrailPlace] { numberedPlaces.map(\.element) }
 
         init(
             name: String?,
@@ -126,8 +125,9 @@ nonisolated enum GPXImport {
         return documentParser.document
     }
 
-    /// Parses the file at `url` into one track per `<trk>` (or `<rte>`) that
-    /// carries usable points, in the order the file lists them.
+    /// Parses the file at `url` into one track per `<trk>` (or `<rte>`) of more
+    /// than one usable point, in the order the file lists them. A file of single
+    /// points alone is refused as ``ImportFailure/tooShort``.
     ///
     /// Each becomes its own hike, never one line joined across the gaps, and
     /// the file's loose `<wpt>`s go to the track they lie on
