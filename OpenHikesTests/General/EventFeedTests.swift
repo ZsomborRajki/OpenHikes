@@ -47,8 +47,6 @@ struct EventFeedTests {
         #expect(reader.received == [2])
     }
 
-    /// More than one scene can be connected, and each root view reads its own
-    /// stream. The tokens this replaced were observed by all of them.
     @Test("every reader hears every message")
     func everyReaderHearsIt() async {
         let feed = EventFeed<Int>()
@@ -64,10 +62,7 @@ struct EventFeedTests {
         #expect(other.received == [7])
     }
 
-    /// The hazard a single shared stream would have: an `AsyncStream` whose
-    /// reader is cancelled is finished for good. A view's `.task` is torn down
-    /// and started again — a scene reconnecting does it — and a message after
-    /// that has to reach the new reader rather than a dead stream.
+    /// Why each reader has a stream of its own: see ``EventFeed``.
     @Test("a reader that stops does not take later messages with it")
     func aNewReaderHearsAfterAnOldOneStops() async {
         let feed = EventFeed<Int>()

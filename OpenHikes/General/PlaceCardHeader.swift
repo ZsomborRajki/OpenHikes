@@ -4,7 +4,7 @@
 //
 //  The title row of an Apple Maps place card: a bold title over a secondary
 //  line, and the screen's own controls on the trailing edge, where Maps puts
-//  Share and Close. The hike detail and a walk's summary both open with one.
+//  Share and Close.
 //
 //  A place's card leads with its symbol. A hike's has nothing before its
 //  name, as Maps has nothing before a place's.
@@ -49,8 +49,7 @@ struct PlaceCardHeader<Leading: View, Title: View, Subtitle: View, Trailing: Vie
 }
 
 extension PlaceCardHeader where Trailing == EmptyView {
-    /// A header with nothing to control: a finished walk's, whose actions sit
-    /// further down the page.
+    /// A header that leads with a symbol and has no controls.
     init(
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder title: () -> Title,
@@ -61,8 +60,7 @@ extension PlaceCardHeader where Trailing == EmptyView {
 }
 
 extension PlaceCardHeader where Leading == EmptyView, Trailing == EmptyView {
-    /// A header that is its title and the line under it: a hike's, and a
-    /// finished walk's.
+    /// A header that is its title and the line under it.
     init(
         @ViewBuilder title: () -> Title,
         @ViewBuilder subtitle: () -> Subtitle
