@@ -29,24 +29,28 @@ struct SheetImportedListingTests {
         }
     }
 
-    /// What the map and the sheet held at each write of the sheet's path, read
-    /// as the write begins.
+    /// What the map and the sheet held as each write of the sheet's path began.
+    /// Armed again inside the write, unlike ``ObservationCounter``, so that a
+    /// second write in the same call is counted too.
     private final class PathWrites {
         private(set) var selected: [Hike?] = []
         private(set) var detents: [PresentationDetent] = []
+        private let map: MapSelection
 
         init(of presentation: SheetPresentation, with map: MapSelection) {
-            watch(presentation, map)
+            self.map = map
+            watch(presentation)
         }
 
-        private func watch(_ presentation: SheetPresentation, _ map: MapSelection) {
+        private func watch(_ presentation: SheetPresentation) {
             withObservationTracking {
                 _ = presentation.path
-            } onChange: {
+            } onChange: { [weak self, weak presentation] in
                 MainActor.assumeIsolated {
-                    self.selected.append(map.hike)
+                    guard let self, let presentation else { return }
+                    self.selected.append(self.map.hike)
                     self.detents.append(presentation.detent)
-                    self.watch(presentation, map)
+                    self.watch(presentation)
                 }
             }
         }
