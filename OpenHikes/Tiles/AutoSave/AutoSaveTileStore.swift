@@ -33,7 +33,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
     private struct ActiveHike {
         let id: UUID
         var corridor: TileCorridor
-        var acceptsNewClaims: Bool
+        var acceptsNewClaims = true
         /// Every key known to belong to this hike, from its manifest and this
         /// session: what dedupes and what the cap counts.
         var knownKeys: Set<String>
@@ -99,16 +99,11 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// Installs the hike while its corridor is prepared off the main actor. The
     /// empty corridor rejects every tile, so nothing is claimed before its real
     /// bounds arrive.
-    func beginActiveHike(
-        id: UUID,
-        knownKeys: Set<String>,
-        acceptsNewClaims: Bool = true
-    ) {
+    func beginActiveHike(id: UUID, knownKeys: Set<String>) {
         state.withLock { activeLock in
             activeLock = ActiveHike(
                 id: id,
                 corridor: TileCorridor(route: [], bufferMeters: 0),
-                acceptsNewClaims: acceptsNewClaims,
                 knownKeys: knownKeys,
                 pendingKeys: []
             )

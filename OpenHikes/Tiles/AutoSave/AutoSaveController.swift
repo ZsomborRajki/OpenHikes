@@ -21,8 +21,8 @@ final class AutoSaveController {
     /// Weak, so this never keeps a deleted hike around.
     private weak var activeHike: Hike?
     /// The hike the map has selected, whether or not it is being saved for:
-    /// what the switch arms when it goes on, and what a storage action puts
-    /// back.
+    /// what the switch arms when it goes on, and what a storage action and the
+    /// scene's return put back.
     @ObservationIgnored private(set) weak var selectedHike: Hike?
     /// The selected hike whose saved map the hiker deleted, not saved for until
     /// the map selects a hike anew. See ``holdDown(_:)``.
@@ -46,8 +46,6 @@ final class AutoSaveController {
     @ObservationIgnored private var drainTask: Task<Void, Never>?
     @ObservationIgnored private var activationTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false
-    @ObservationIgnored private var hasDeferredSelectionChange = false
-    private weak var deferredHike: Hike?
     /// Injectable, so a test drives a store with its own active hike and
     /// directories.
     @ObservationIgnored private let store: AutoSaveTileStore
@@ -131,29 +129,30 @@ final class AutoSaveController {
     func endStorageAction() {
         storageActions = max(storageActions - 1, 0)
         guard storageActions == 0 else { return }
-        announce(selectedHike.flatMap { $0.isAttached ? $0 : nil })
+        announce(selectedHike)
     }
 
+    /// With the scene away the selection is only recorded, and
+    /// ``sceneDidBecomeActive()`` announces what it is by then.
+    ///
+    /// A hike deleted since it was selected is not saved for: reading its line
+    /// would read a row that is gone.
     private func announce(_ hike: Hike?) {
         selectedHike = hike
-        let eligibleHike = hike.flatMap { isEligible && storageActions == 0 && $0.id != heldHikeID ? $0 : nil }
-        guard !isSuspended else {
-            deferredHike = eligibleHike
-            hasDeferredSelectionChange = true
+        guard !isSuspended else { return }
+        guard let hike, hike.isAttached, isEligible, storageActions == 0, hike.id != heldHikeID else {
+            deactivate()
             return
         }
-        applySelection(eligibleHike)
+        activate(hike)
     }
 
     /// Called when *Auto-Save Tiles* is switched in Settings, so the selected
     /// hike starts or stops being saved for at once. The hiker is asking about
     /// auto-save, so it ends a hold too.
-    ///
-    /// A hike deleted since it was announced is not announced again: reading
-    /// its line would read a row that is gone.
     func switchDidChange() {
         heldHikeID = nil
-        announce(selectedHike.flatMap { $0.isAttached ? $0 : nil })
+        announce(selectedHike)
     }
 
     /// Whether the selected hike should be auto-saving now. That it also needs
@@ -200,14 +199,7 @@ final class AutoSaveController {
 
     func sceneDidBecomeActive() {
         isSuspended = false
-        if hasDeferredSelectionChange {
-            let hike = deferredHike
-            deferredHike = nil
-            hasDeferredSelectionChange = false
-            applySelection(hike)
-        } else if let hike = activeHike {
-            store.resumePersisting(for: hike.id)
-        }
+        announce(selectedHike)
         // Nothing signals while the scene is inactive, so what
         // `sceneWillResignActive` could not acknowledge is folded in here.
         flushPendingKeys()
@@ -232,7 +224,7 @@ final class AutoSaveController {
         guard activeHike?.id == hike.id else { return nil }
         return StandDown(
             hikeID: hike.id,
-            foldedKeys: deactivate(flushWhileSuspended: true)
+            foldedKeys: deactivate()
         )
     }
 
@@ -263,35 +255,25 @@ final class AutoSaveController {
     ///
     /// The folded keys go back where the manifest lacks them:
     /// ``StoredTileDeletion`` restores the one it read before the fold, while
-    /// ``HikeDeletion`` leaves the fold in it. And the selection never changed,
-    /// so nothing else would arm the controller again.
+    /// ``HikeDeletion`` leaves the fold in it. And nothing else would arm the
+    /// controller again. It announces the selection and not `hike`, because
+    /// another may have been selected with the scene away.
     func restoreAfterRefusal(_ standDown: StandDown, for hike: Hike) {
         guard standDown.hikeID == hike.id else { return }
         let held = Set(hike.autoSavedTileKeys)
         hike.autoSavedTileKeys.append(contentsOf: standDown.foldedKeys.filter { !held.contains($0) })
         // The path a re-selection takes, so eligibility and a suspended scene
         // are answered as they are there.
-        announce(hike)
-    }
-
-    private func applySelection(_ hike: Hike?) {
-        guard let hike else {
-            deactivate()
-            return
-        }
-        activate(hike)
+        announce(selectedHike)
     }
 
     private func activate(_ hike: Hike) {
         let line = lines.read(of: hike)
         if activeHike?.id == hike.id {
             // Re-selecting the active hike must not rebuild its corridor, which
-            // is route-sized work. It must still have the store accept claims:
-            // a selection deferred while the scene was inactive resolves
-            // through here.
-            if !isSuspended {
-                store.resumePersisting(for: hike.id)
-            }
+            // is route-sized work. It must still have the store accept claims,
+            // because the scene's return comes through here.
+            store.resumePersisting(for: hike.id)
             guard line !== activeLine else { return }
             // The line may have been edited, and the corridor must follow it.
             // It may also have been written back as it was, so the corridor
@@ -305,25 +287,19 @@ final class AutoSaveController {
             cancelPendingActivation()
             activeHike = hike
             corridorLine = nil
-            store.beginActiveHike(
-                id: hike.id,
-                knownKeys: Set(hike.autoSavedTileKeys),
-                acceptsNewClaims: !isSuspended
-            )
+            store.beginActiveHike(id: hike.id, knownKeys: Set(hike.autoSavedTileKeys))
         }
         lineWrite = lines.watch(hike) { [weak self] write in self?.lineDidChange(write) }
         activeLine = line
         prepareCorridor(for: hike.id, line: line)
     }
 
-    /// A line written under the active hike is announced as the hike again,
-    /// which rebuilds the corridor only for a line that differs.
-    ///
-    /// Unless a selection is waiting for the scene: that one replaces this
-    /// hike, which must not be put back in its place.
+    /// Announces the selection again, which rebuilds the corridor only for a
+    /// line that differs. Not ``activeHike``: with the scene away another
+    /// selection may be waiting to replace it.
     private func lineDidChange(_ write: SelectedLine.Write) {
-        guard write === lineWrite, let hike = activeHike, !hasDeferredSelectionChange else { return }
-        announce(hike)
+        guard write === lineWrite else { return }
+        announce(selectedHike)
     }
 
     /// What a corridor build came back with.
@@ -360,7 +336,7 @@ final class AutoSaveController {
                   activeHike?.id == hikeID else { return }
             switch prepared {
             case .tooShort:
-                standDownShortLine()
+                deactivate()
                 return
             case .unread:
                 return
@@ -372,18 +348,6 @@ final class AutoSaveController {
             corridorLine = line
             activationTask = nil
         }
-    }
-
-    /// Lets go of a hike whose line is too short for a corridor, once the scene
-    /// is active, unless a waiting selection will replace it anyway.
-    private func standDownShortLine() {
-        guard isSuspended else {
-            deactivate()
-            return
-        }
-        guard !hasDeferredSelectionChange else { return }
-        deferredHike = nil
-        hasDeferredSelectionChange = true
     }
 
     /// Compares the line with the one the installed corridor was built from,
@@ -411,12 +375,10 @@ final class AutoSaveController {
     }
 
     /// - Returns: the keys folded into the outgoing hike's manifest.
-    @discardableResult private func deactivate(flushWhileSuspended: Bool = false) -> [String] {
-        // First, because `clearActiveHike` drops the pending set, the only
-        // record of the newest saves.
-        let folded = flushWhileSuspended
-            ? flushPendingKeysIgnoringSuspension()
-            : flushPendingKeys()
+    @discardableResult private func deactivate() -> [String] {
+        // First, and with the scene away too, because `clearActiveHike` drops
+        // the pending set, the only record of the newest saves.
+        let folded = flushPendingKeysIgnoringSuspension()
         cancelPendingActivation()
         activeHike = nil
         activeLine = nil
