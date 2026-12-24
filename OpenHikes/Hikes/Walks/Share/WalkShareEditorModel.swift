@@ -193,21 +193,16 @@ final class WalkShareEditorModel {
         settleResize(of: widget)
     }
 
-    /// Stores where `widget` is drawn at its new size. An axis held against a
-    /// margin keeps that, which holds at any size.
+    /// Stores where `widget` is at its new size, by the layout's rules.
     ///
     /// - Parameter ratio: how much the box has grown since it was last measured.
     func settleResize(of widget: WalkShareWidget, grownBy ratio: CGFloat = 1) {
-        guard let measured = boxSizes[widget], canvasSize.width > 0, canvasSize.height > 0 else { return }
+        guard let measured = boxSizes[widget] else { return }
         let boxSize = CGSize(width: measured.width * ratio, height: measured.height * ratio)
-        let stored = layout[widget].center
-        let drawn = WalkShareLayout.drawnCenter(of: stored, boxSize: boxSize, canvas: canvasSize)
-        update { layout in
-            layout[widget].center = CGPoint(
-                x: stored.x <= 0 || stored.x >= 1 ? stored.x : drawn.x / canvasSize.width,
-                y: stored.y <= 0 || stored.y >= 1 ? stored.y : drawn.y / canvasSize.height
-            )
-        }
+        place(
+            widget,
+            at: WalkShareLayout.resized(center: layout[widget].center, boxSize: boxSize, canvas: canvasSize)
+        )
     }
 
     // MARK: - The picture

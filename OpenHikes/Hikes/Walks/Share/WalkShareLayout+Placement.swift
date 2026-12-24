@@ -28,7 +28,8 @@ nonisolated struct WalkShareTarget: Equatable, Sendable {
     var center: CGPoint
     var guides: WalkShareGuides
     /// The center to store, as a fraction of the card, or 0 or 1 on an axis the
-    /// box is held against a margin on.
+    /// box is held against a margin on. An axis with no room to move on keeps
+    /// what it had stored, so a box made smaller again is back there.
     var stored: CGPoint
 }
 
@@ -86,38 +87,66 @@ nonisolated extension WalkShareLayout {
         canvas: CGSize,
         others: [CGRect] = []
     ) -> WalkShareTarget {
-        let drawn = drawnCenter(of: center, boxSize: boxSize, canvas: canvas)
-        guard translation != .zero, canvas.width > 0, canvas.height > 0 else {
-            return WalkShareTarget(center: drawn, guides: .empty, stored: center)
-        }
+        var moved = WalkShareTarget(
+            center: drawnCenter(of: center, boxSize: boxSize, canvas: canvas),
+            guides: .empty,
+            stored: center
+        )
+        guard translation != .zero, canvas.width > 0, canvas.height > 0 else { return moved }
         let safe = safeFrame(on: canvas)
-        let across = snapped(
-            drawn.x + translation.width,
-            half: boxSize.width / 2,
-            from: safe.minX,
-            to: safe.maxX,
-            middle: canvas.width / 2,
-            others: others.map { ($0.minX, $0.midX, $0.maxX) }
-        )
-        let down = snapped(
-            drawn.y + translation.height,
-            half: boxSize.height / 2,
-            from: safe.minY,
-            to: safe.maxY,
-            middle: canvas.height / 2,
-            others: others.map { ($0.minY, $0.midY, $0.maxY) }
-        )
-        return WalkShareTarget(
-            center: CGPoint(x: across.center, y: down.center),
-            guides: WalkShareGuides(vertical: across.guide, horizontal: down.guide),
-            stored: CGPoint(
-                x: across.held ?? across.center / canvas.width,
-                y: down.held ?? down.center / canvas.height
+        if hasRoom(for: boxSize.width, in: safe.width) {
+            let across = snapped(
+                moved.center.x + translation.width,
+                half: boxSize.width / 2,
+                from: safe.minX,
+                to: safe.maxX,
+                middle: canvas.width / 2,
+                others: others.map { ($0.minX, $0.midX, $0.maxX) }
             )
-        )
+            moved.center.x = across.center
+            moved.guides.vertical = across.guide
+            moved.stored.x = across.held ?? across.center / canvas.width
+        }
+        if hasRoom(for: boxSize.height, in: safe.height) {
+            let down = snapped(
+                moved.center.y + translation.height,
+                half: boxSize.height / 2,
+                from: safe.minY,
+                to: safe.maxY,
+                middle: canvas.height / 2,
+                others: others.map { ($0.minY, $0.midY, $0.maxY) }
+            )
+            moved.center.y = down.center
+            moved.guides.horizontal = down.guide
+            moved.stored.y = down.held ?? down.center / canvas.height
+        }
+        return moved
     }
 
-    /// One axis of ``target(center:translation:boxSize:canvas:others:)``.
+    /// A box that has been resized to `boxSize`. It is stored where it is drawn,
+    /// pulled back onto the card where it grew past a margin. An axis held
+    /// against a margin keeps that, which holds at any size.
+    static func resized(center: CGPoint, boxSize: CGSize, canvas: CGSize) -> WalkShareTarget {
+        var resized = target(center: center, translation: .zero, boxSize: boxSize, canvas: canvas)
+        let safe = safeFrame(on: canvas)
+        if center.x > 0, center.x < 1, hasRoom(for: boxSize.width, in: safe.width) {
+            resized.stored.x = resized.center.x / canvas.width
+        }
+        if center.y > 0, center.y < 1, hasRoom(for: boxSize.height, in: safe.height) {
+            resized.stored.y = resized.center.y / canvas.height
+        }
+        return resized
+    }
+
+    /// Whether a box `length` long can be moved in `room`. Less than a point is
+    /// no room: a box as wide as the card can measure a hair under it, and the
+    /// sideways drift of a drag straight up would take it to the other margin.
+    private static func hasRoom(for length: CGFloat, in room: CGFloat) -> Bool {
+        room - length >= 1
+    }
+
+    /// One axis of ``target(center:translation:boxSize:canvas:others:)``, for a
+    /// box with room to move on it.
     ///
     /// - Returns: the center, the line it sits on if any, and 0 or 1 to store
     ///   when that line is a margin.
@@ -129,8 +158,6 @@ nonisolated extension WalkShareLayout {
         middle: CGFloat,
         others: [(lower: CGFloat, middle: CGFloat, upper: CGFloat)]
     ) -> (center: CGFloat, guide: CGFloat?, held: CGFloat?) {
-        // A box with no room to move has nothing to line up.
-        guard half * 2 < upper - lower else { return ((lower + upper) / 2, nil, nil) }
         let first = lower + half
         let last = upper - half
         // Dragged to a margin or past it: held against it.
