@@ -48,6 +48,9 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
 
     private let manager = CLLocationManager()
     private var deliver: (@MainActor (JunctionFix) -> Void)?
+    /// What `manager` was last given, so that an unchanged answer makes no
+    /// call into Core Location.
+    private var appliedProfile: RecordingEnergyProfile?
     /// Keeps a When In Use authorization applying once the screen locks, as the
     /// recorder's does: see `HikeRecorder+State.swift`.
     private var backgroundSession: CLBackgroundActivitySession?
@@ -59,13 +62,8 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
 
     func start(deliver: @escaping @MainActor (JunctionFix) -> Void) {
         self.deliver = deliver
-        let profile = RecordingEnergyPolicy.profile(for: RecordingEnergyPolicy.Conditions(
-            isLowPowerModeEnabled: ProcessInfo.processInfo.isLowPowerModeEnabled,
-            thermalState: ProcessInfo.processInfo.thermalState
-        ))
         manager.activityType = .fitness
-        manager.desiredAccuracy = profile.desiredAccuracy
-        manager.distanceFilter = profile.distanceFilter
+        updateEnergyProfile()
         // An automatic pause does not resume by itself, and a hiker who stopped
         // for a view would walk on unwarned.
         manager.pausesLocationUpdatesAutomatically = false
@@ -78,6 +76,7 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
     func stop() {
         deliver = nil
         manager.stopUpdatingLocation()
+        appliedProfile = nil
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         backgroundSession?.invalidate()
@@ -86,7 +85,30 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
 
     private func receive(_ fixes: [JunctionFix]) {
         guard let deliver else { return }
+        // Before the fixes, because one of them can stop the feed.
+        updateEnergyProfile()
         for fix in fixes { deliver(fix) }
+    }
+
+    /// Asked at every fix and not observed, so a change that comes while the
+    /// hiker stands still takes effect once they walk on.
+    private func updateEnergyProfile() {
+        guard let profile = Self.profileToApply(over: appliedProfile, power: .reported()) else { return }
+        appliedProfile = profile
+        manager.desiredAccuracy = profile.desiredAccuracy
+        manager.distanceFilter = profile.distanceFilter
+    }
+
+    /// `nil` where `applied` is already what `power` calls for.
+    nonisolated static func profileToApply(
+        over applied: RecordingEnergyProfile?,
+        power: PowerState
+    ) -> RecordingEnergyProfile? {
+        let profile = RecordingEnergyPolicy.profile(for: RecordingEnergyPolicy.Conditions(
+            isLowPowerModeEnabled: power.isLowPowerModeEnabled,
+            thermalState: power.thermalState
+        ))
+        return profile == applied ? nil : profile
     }
 }
 
