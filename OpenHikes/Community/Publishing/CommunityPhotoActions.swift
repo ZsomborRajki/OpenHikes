@@ -34,6 +34,9 @@ struct CommunityPhotoActions: View {
     /// Whether this account may take a contribution down, and where a takedown
     /// is recorded. The server decides, so forging it buys nothing.
     var review: CommunityReviewQueue?
+    /// Whether a takedown is out. The gallery's, which stays on the photograph
+    /// until it is answered.
+    @Binding var isTakingDown: Bool
     /// Leaves the gallery, because what it shows has just been hidden or
     /// removed.
     let onLeave: () -> Void
@@ -41,7 +44,6 @@ struct CommunityPhotoActions: View {
     @State private var isReporting = false
     @State private var isConfirmingBlock = false
     @State private var isConfirmingTakeDown = false
-    @State private var isTakingDown = false
     @State private var takeDownFailure: CommunityFailure?
     /// What was left over when a take-down unlisted the photographs and could
     /// not delete the submission behind them. Apart from ``takeDownFailure``,

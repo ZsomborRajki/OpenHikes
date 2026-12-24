@@ -81,6 +81,10 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     }
 
     let scenario: Scenario
+    /// The one yes of ``Scenario/takenDown``.
+    private let onlyYes = SeededOnce()
+    /// The one takedown ``Scenario/reviewingCutShort`` cuts short.
+    private let cutTakedown = SeededOnce()
 
     // MARK: - Reading
 
@@ -354,8 +358,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     @concurrent
     func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
-        // Once, so that trying again finishes it.
-        if scenario == .reviewingCutShort, !Self.alreadyDone(Self.takedownCutShort) {
+        if scenario == .reviewingCutShort, cutTakedown.take() {
             return .unlisted(cleanupFailure: .unreachable)
         }
         return .complete
@@ -365,7 +368,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
     func publication(of submissionID: String) async throws -> CommunityListing? {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
         if scenario == .takenDown {
-            return Self.alreadyDone(Self.takedownAnswered) ? nil : Self.publishedListing(of: submissionID)
+            return onlyYes.take() ? Self.publishedListing(of: submissionID) : nil
         }
         // Not published: a hike waiting for a reviewer looks the same as one
         // that was declined.

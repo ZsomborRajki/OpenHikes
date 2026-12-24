@@ -157,6 +157,10 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
             app.navigationBars["1 of \(SeededContribution.photoCount)"].exists,
             "and leave the photograph it is about on screen"
         )
+        XCTAssertFalse(
+            element("community-photo-show-on-map-button", in: app).isEnabled,
+            "whose pin has left the map"
+        )
 
         takeThePhotographsDown(in: app)
         awaitClosedPhotoGallery(in: app)

@@ -170,8 +170,6 @@ struct SeededCommunityReviewingTests {
         }
     }
 
-    /// In one test, because the once is a launch's and this bundle is one
-    /// process.
     @Test("a photo takedown cut short leaves its submission once, and the second try finishes")
     func aTakedownIsCutShortOnce() async throws {
         let photos = try #require(SeededCommunityTransport.contribution(files: []).galleryAttribution)
