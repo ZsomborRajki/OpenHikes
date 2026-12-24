@@ -15,7 +15,6 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import OpenHikesShared
-import SwiftData
 import Testing
 
 /// The system's side of the region gate. An actor, so the tracker reaches it
@@ -61,21 +60,13 @@ actor FakeTrailRegionMonitor: TrailRegionMonitor {
 extension WidgetFeedSuites {
 @Suite("Background tracking proximity", .serialized)
 final class BackgroundTrackingProximityTests {
-    private let container: ModelContainer
-    private let context: ModelContext
-    private let defaults: UserDefaults
-    private let monitor = StubLocationMonitor()
-    // periphery:ignore - assigned and never read on purpose; it is the strong
-    // reference that keeps the tracker alive.
-    /// Held for the length of the test: the monitor holds its delegate weakly,
-    /// as CoreLocation does.
-    private var retainedTracker: BackgroundTrailTracker?
+    private let fixture: TrackerFixture
+
+    private var monitor: StubLocationMonitor { fixture.monitor }
 
     init() throws {
-        container = try Fixture.modelContainer()
-        context = ModelContext(container)
-        defaults = Scratch.defaults()
-        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
+        fixture = try TrackerFixture()
+        fixture.defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         monitor.authorization = .always
         SharedStore.clear()
     }
@@ -84,37 +75,20 @@ final class BackgroundTrackingProximityTests {
         SharedStore.clear()
     }
 
-    /// What a relaunched process has to go on: the selection, and a condition
-    /// registered by a process that is no longer running.
-    @discardableResult private func seedPreviousLaunch(
-        route: [RouteCoordinate] = Fixture.ridgeRoute
-    ) throws -> Hike {
-        let hike = Fixture.hike(in: context, route: route)
-        try context.save()
-        defaults.set(hike.id.uuidString, forKey: SettingsKey.lastSelectedHikeID)
-        return hike
-    }
-
     private func relaunch(
         saying state: TrailRegionState
     ) async -> (tracker: BackgroundTrailTracker, region: FakeTrailRegionMonitor) {
         let region = FakeTrailRegionMonitor(state: state)
-        let newTracker = BackgroundTrailTracker(
-            container: container,
-            monitor: monitor,
-            regionMonitor: region,
-            defaults: defaults
-        )
-        retainedTracker = newTracker
-        await newTracker.waitForTrailRegionWatch()
-        return (newTracker, region)
+        let tracker = fixture.launch(regionMonitor: region)
+        await tracker.waitForTrailRegionWatch()
+        return (tracker, region)
     }
 
     /// An armed registration outlives the process, and leaves the system's
     /// background-location indicator up after a force-quit.
     @Test("a launch outside the trail's region stands monitoring down")
     func launchOutsideTheRegionStandsDown() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
 
         _ = await relaunch(saying: .outside)
 
@@ -126,7 +100,7 @@ final class BackgroundTrackingProximityTests {
 
     @Test("a launch inside the trail's region arms monitoring")
     func launchInsideTheRegionArms() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
 
         _ = await relaunch(saying: .inside)
 
@@ -139,7 +113,7 @@ final class BackgroundTrackingProximityTests {
     /// says the phone is far away.
     @Test("a launch the system has no answer for arms monitoring")
     func launchWithNoAnswerArms() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
 
         _ = await relaunch(saying: .unknown)
 
@@ -150,15 +124,9 @@ final class BackgroundTrackingProximityTests {
     /// one fix cannot wait for it.
     @Test("a launch is armed before the system has answered")
     func launchIsArmedBeforeTheAnswerLands() throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
 
-        let tracker = BackgroundTrailTracker(
-            container: container,
-            monitor: monitor,
-            regionMonitor: FakeTrailRegionMonitor(state: .outside),
-            defaults: defaults
-        )
-        retainedTracker = tracker
+        fixture.launch(regionMonitor: FakeTrailRegionMonitor(state: .outside))
 
         #expect(monitor.isMonitoring, "fail open until the system says otherwise")
     }
@@ -167,7 +135,7 @@ final class BackgroundTrackingProximityTests {
     /// the registered condition can be another trail's.
     @Test("a walk under way arms monitoring wherever the phone is")
     func aWalkArmsRegardlessOfRegion() async throws {
-        let hike = try seedPreviousLaunch()
+        let hike = try fixture.selectHike()
         let (tracker, _) = await relaunch(saying: .outside)
         #expect(!monitor.isMonitoring, "precondition: the region gate is holding it down")
         let armsBefore = monitor.startCount
@@ -183,7 +151,7 @@ final class BackgroundTrackingProximityTests {
     /// is running.
     @Test("crossing into the region re-arms a launch that stood down")
     func arrivingAtTheTrailReArms() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
         let (_, region) = await relaunch(saying: .outside)
         #expect(!monitor.isMonitoring, "precondition")
         let armsBefore = monitor.startCount
@@ -196,7 +164,7 @@ final class BackgroundTrackingProximityTests {
 
     @Test("crossing out of the region stands monitoring down")
     func leavingTheRegionStandsDown() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
         let (_, region) = await relaunch(saying: .inside)
         #expect(monitor.isMonitoring, "precondition: armed at the trailhead")
 
@@ -211,7 +179,7 @@ final class BackgroundTrackingProximityTests {
     /// nothing receives.
     @Test("a launch starts observing the system's events")
     func launchObservesEvents() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
 
         let (_, region) = await relaunch(saying: .outside)
 
@@ -222,8 +190,7 @@ final class BackgroundTrackingProximityTests {
     /// waits for that publication.
     @Test("selecting a trail registers the region a later launch asks about")
     func selectingRegistersTheRegion() async throws {
-        let hike = Fixture.hike(in: context, route: Fixture.ridgeRoute)
-        try context.save()
+        let hike = try fixture.saveHike()
         let (tracker, region) = await relaunch(saying: .unknown)
 
         tracker.hikeSelectionChanged(to: hike)
@@ -238,7 +205,7 @@ final class BackgroundTrackingProximityTests {
 
     @Test("deselecting removes the registered region")
     func deselectingRemovesTheRegion() async throws {
-        try seedPreviousLaunch()
+        try fixture.selectHike()
         let (tracker, region) = await relaunch(saying: .inside)
 
         tracker.hikeSelectionChanged(to: nil)
