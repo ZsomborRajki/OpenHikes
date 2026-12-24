@@ -22,6 +22,7 @@
 //
 
 import Foundation
+@testable import OpenHikes
 import Testing
 
 extension StringCatalogTests {
@@ -236,6 +237,21 @@ extension StringCatalogTests {
         let widget = try #require(Self.catalog(in: "OpenWidget")["Track points"] as? [String: Any])
         let names = [app, widget].map { Self.forms(of: Self.localization(language, of: $0)).first?.text.lowercased() }
         #expect(names[0] != nil && names[0] == names[1], "\(language) names a track point \(names)")
+    }
+
+    /// A shared hike that has gone sends the hiker to a button on the map, which
+    /// they have to find by the words on it.
+    @Test("the way back from a gone shared hike names the area search as its button does", arguments: Self.translations)
+    func goneSharedHikeNamesTheAreaSearch(language: String) throws {
+        let button = "Search this area"
+        let suggestion = try #require(CommunityFailure.noLongerAvailable.recoverySuggestion)
+        #expect(suggestion.contains(button))
+        let strings = try Self.catalog(in: "OpenHikes")
+        let texts = try [button, suggestion].map { key in
+            let entry = try #require(strings[key] as? [String: Any], "\(key) is not in the catalog")
+            return try #require(Self.forms(of: Self.localization(language, of: entry)).first?.text)
+        }
+        #expect(texts[1].contains(texts[0]), "\(language) calls the button something else: \(texts[1])")
     }
 
     /// The `language` localization of a catalog entry, empty when it has none.

@@ -133,7 +133,7 @@ private extension CommunityPhotoReviewView {
     }
 
     func failureSection(_ failure: CommunityFailure) -> some View {
-        CommunityRetryableFailureSection(failure: failure, identifier: "photo-review-failure") {
+        CommunityRetryableFailureSection(failure: failure.inReview, identifier: "photo-review-failure") {
             decisions.retry(loading: download, thenShowing: showOnMap)
         }
     }

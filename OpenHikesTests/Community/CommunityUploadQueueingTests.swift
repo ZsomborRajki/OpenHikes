@@ -248,13 +248,13 @@ struct CommunityUploadQueueingTests {
         let hike = Fixture.hike(in: context)
         let transport = stubFailingTheNotice(
             submissionID: "submission-7",
-            script: [.unreachable, .noLongerAvailable]
+            script: [.unreachable, .uploadGone]
         )
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
 
         let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
-        #expect(outcome == .refused(.noLongerAvailable))
+        #expect(outcome == .refused(.uploadGone))
         #expect(hike.communitySubmissionID == nil)
         #expect(hike.unqueuedSubmissionID == nil)
         #expect(hike.pendingCommunityQueueing == nil)
@@ -320,7 +320,7 @@ struct CommunityUploadQueueingTests {
         await sandbox.add(capturedAt: PhotoDiscoveryFixture.captureTimes(2), to: hike)
         let transport = stubFailingTheNotice(
             submissionID: "photo-submission-7",
-            script: [.unreachable, .noLongerAvailable]
+            script: [.unreachable, .uploadGone]
         )
         _ = await CommunityPhotoPublisher.contribute(
             hike,
@@ -332,7 +332,7 @@ struct CommunityUploadQueueingTests {
 
         let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
 
-        #expect(outcome == .refused(.noLongerAvailable))
+        #expect(outcome == .refused(.uploadGone))
         #expect(hike.communityPhotoSubmissionID == nil)
         #expect(hike.unqueuedPhotoSubmissionID == nil)
         #expect(hike.pendingCommunityPhotoQueueing == nil)

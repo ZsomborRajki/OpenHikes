@@ -61450,114 +61450,338 @@
         }
       }
     },
-    "It may have been taken down. Pull the list again to refresh it." : {
+    "It may have been declined already." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Možná bylo zveřejnění zrušeno. Seznam obnovíte dalším stažením dolů."
+            "value" : "Možná už byl zamítnut."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Wanderung wurde möglicherweise entfernt. Aktualisiere die Liste, indem du sie nach unten ziehst."
+            "value" : "Möglicherweise wurde sie bereits abgelehnt."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Μπορεί να έχει αφαιρεθεί. Τραβήξτε ξανά τη λίστα προς τα κάτω για να ανανεωθεί."
+            "value" : "Μπορεί να έχει ήδη απορριφθεί."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puede que se haya retirado. Desliza la lista hacia abajo para actualizarla."
+            "value" : "Puede que ya se haya rechazado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette randonnée a peut-être été retirée. Tirez la liste vers le bas pour l’actualiser."
+            "value" : "Elle a peut-être déjà été refusée."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Možda je uklonjena. Ponovno povucite popis kako biste ga osvježili."
+            "value" : "Možda je već odbijena."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lehet, hogy eltávolították. A frissítéshez húzza le újra a listát."
+            "value" : "Lehet, hogy már elutasították."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Potrebbe essere stata rimossa. Trascina di nuovo l’elenco per aggiornarlo."
+            "value" : "Potrebbe essere già stato rifiutato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取り下げられた可能性があります。リストを引き下げて更新してください。"
+            "value" : "すでに却下された可能性があります。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ze is mogelijk offline gehaald. Trek de lijst omlaag om te vernieuwen."
+            "value" : "Ze is mogelijk al afgewezen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Możliwe, że publikacja została wycofana. Pociągnij listę ponownie, aby ją odświeżyć."
+            "value" : "Możliwe, że już go odrzucono."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Talvez tenha sido retirada. Puxe a lista novamente para atualizá-la."
+            "value" : "Talvez já tenha sido recusado."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pode ter sido retirada. Puxe a lista novamente para a atualizar."
+            "value" : "Pode já ter sido recusado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este posibil să fi fost retrasă. Trageți din nou lista pentru a o reîmprospăta."
+            "value" : "Este posibil să fi fost deja refuzată."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Возможно, публикация снята. Потяните список еще раз, чтобы обновить его."
+            "value" : "Возможно, ее уже отклонили."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den kan ha tagits ned. Dra listan nedåt för att uppdatera den."
+            "value" : "Det kan redan ha avvisats."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yayından kaldırılmış olabilir. Yenilemek için listeyi yeniden aşağı çekin."
+            "value" : "Zaten reddedilmiş olabilir."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Можливо, похід знято з публікації. Потягніть список донизу, щоб оновити його."
+            "value" : "Можливо, її вже відхилили."
+          }
+        }
+      }
+    },
+    "It may have been declined. You can send it again." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možná to bylo zamítnuto. Můžete to odeslat znovu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möglicherweise wurde es abgelehnt. Du kannst es erneut senden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μπορεί να έχει απορριφθεί. Μπορείτε να κάνετε την αποστολή ξανά."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que se haya rechazado. Puedes repetir el envío."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi a peut-être été refusé. Vous pouvez le recommencer."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možda je odbijeno. Možete ponoviti slanje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lehet, hogy elutasították. Újra elküldheti."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrebbe essere stato rifiutato. Puoi ripetere l’invio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "却下された可能性があります。もう一度送信できます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het is mogelijk afgewezen. Je kunt het opnieuw versturen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Możliwe, że zostało odrzucone. Możesz wysłać to ponownie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez tenha sido recusado. Você pode enviar novamente."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode ter sido recusado. Pode voltar a enviar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este posibil să fi fost refuzat. Puteți trimite din nou."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, заявку отклонили. Ее можно отправить снова."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det kan ha avvisats. Du kan skicka det igen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reddedilmiş olabilir. Yeniden gönderebilirsiniz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можливо, заявку відхилили. Її можна надіслати знову."
+          }
+        }
+      }
+    },
+    "It may have been taken down. Tap Search this area on the map to refresh the community list." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možná bylo zveřejnění zrušeno. Seznam komunity obnovíte klepnutím na Hledat v této oblasti na mapě."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wanderung wurde möglicherweise entfernt. Tippe auf der Karte auf „In diesem Bereich suchen“, um die Community-Liste zu aktualisieren."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μπορεί να έχει αφαιρεθεί. Πατήστε «Αναζήτηση σε αυτήν την περιοχή» στον χάρτη για να ανανεωθεί η λίστα της κοινότητας."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que se haya retirado. Toca «Buscar en esta zona» en el mapa para actualizar la lista de la comunidad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette randonnée a peut-être été retirée. Touchez « Rechercher dans cette zone » sur la carte pour actualiser la liste de la communauté."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Možda je uklonjena. Dodirnite “Pretraži ovo područje” na karti kako biste osvježili popis zajednice."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lehet, hogy eltávolították. A közösségi lista frissítéséhez koppintson a térképen a Keresés ezen a területen gombra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrebbe essere stata rimossa. Tocca «Cerca in questa zona» sulla mappa per aggiornare l’elenco della community."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り下げられた可能性があります。マップの“このエリアを検索”をタップすると、コミュニティのリストが更新されます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze is mogelijk offline gehaald. Tik op de kaart op ‘Zoek in dit gebied’ om de communitylijst te vernieuwen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Możliwe, że publikacja została wycofana. Stuknij „Szukaj tutaj” na mapie, aby odświeżyć listę społeczności."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez tenha sido retirada. Toque em Buscar nesta área no mapa para atualizar a lista da comunidade."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pode ter sido retirada. Toque em Pesquisar nesta zona no mapa para atualizar a lista da comunidade."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este posibil să fi fost retrasă. Apăsați „Căutați în această zonă” pe hartă pentru a reîmprospăta lista comunității."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, публикация снята. Коснитесь «Искать здесь» на карте, чтобы обновить список сообщества."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den kan ha tagits ned. Tryck på Sök i det här området på kartan för att uppdatera communitylistan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yayından kaldırılmış olabilir. Topluluk listesini yenilemek için haritadaki “Bu bölgede ara” düğmesine dokunun."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Можливо, похід знято з публікації. Торкніть «Шукати тут» на карті, щоб оновити список спільноти."
           }
         }
       }
@@ -144748,6 +144972,118 @@
         }
       }
     },
+    "This submission can’t be opened." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento příspěvek nelze otevřít."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einreichung kann nicht geöffnet werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατό το άνοιγμα αυτής της υποβολής."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este envío no se puede abrir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir cette soumission."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova se prijava ne može otvoriti."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez a beküldés nem nyitható meg."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo invio non può essere aperto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この投稿は開けません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze inzending kan niet worden geopend."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można otworzyć przesłanego materiału."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir este envio."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir este envio."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Această trimitere nu poate fi deschisă."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эту заявку нельзя открыть."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det går inte att öppna det här bidraget."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu gönderi açılamıyor."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цю заявку не можна відкрити."
+          }
+        }
+      }
+    },
     "This submission has no creator recorded, so a published listing would be invisible and nobody could block its author. It cannot be published." : {
       "localizations" : {
         "cs" : {
@@ -156975,6 +157311,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Те, що ви ввели, не втрачено. Переконайтеся, що на пристрої є вільне місце, а потім спробуйте ще раз."
+          }
+        }
+      }
+    },
+    "What you sent is no longer there." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To, co jste odeslali, už neexistuje."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du gesendet hast, ist nicht mehr vorhanden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αυτό που στείλατε δεν υπάρχει πλέον."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que enviaste ya no está."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous avez envoyé n’existe plus."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ono što ste poslali više ne postoji."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amit elküldött, már nincs meg."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ciò che hai inviato non c’è più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信したものはもうありません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat je hebt verstuurd, is er niet meer."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tego, co wysłano, już nie ma."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você enviou não existe mais."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que enviou já não existe."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce ați trimis nu mai există."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправленных данных больше нет."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det du skickade finns inte kvar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönderdikleriniz artık yok."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Надісланих даних більше немає."
           }
         }
       }
