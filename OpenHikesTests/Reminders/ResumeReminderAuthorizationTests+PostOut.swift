@@ -24,10 +24,10 @@ extension ResumeReminderAuthorizationTests {
         await harness.controller.settle()
         #expect(harness.notifier.postedKinds == [subject.kind])
 
-        await step(subject, meters: refusalLeg + 50, after: refusalGap * 2, in: harness)
+        await move(subject, meters: refusalLeg + 50, after: refusalGap * 2, in: harness)
         #expect(harness.notifier.postedKinds == [subject.kind], "no new ground since the banner")
 
-        await step(subject, meters: refusalLeg * 2, after: refusalGap * 2 + 600, in: harness)
+        await move(subject, meters: refusalLeg * 2, after: refusalGap * 2 + 600, in: harness)
         #expect(harness.notifier.postedKinds == [subject.kind, subject.kind])
     }
 
@@ -49,7 +49,7 @@ extension ResumeReminderAuthorizationTests {
         #expect(body.contains(HikeFormat.length(refusalLeg * 2)), "\(body)")
 
         for step in 3...6 {
-            await self.step(subject, meters: refusalLeg * Double(step), after: refusalGap * Double(step), in: harness)
+            await move(subject, meters: refusalLeg * Double(step), after: refusalGap * Double(step), in: harness)
         }
         #expect(harness.notifier.postedKinds == allReminders(subject))
     }
@@ -108,7 +108,7 @@ extension ResumeReminderAuthorizationTests {
 
         for step in 1...4 {
             let seconds = repausedAfter + refusalGap * Double(step)
-            await self.step(subject, meters: refusalLeg * Double(step), after: seconds, in: harness)
+            await move(subject, meters: refusalLeg * Double(step), after: seconds, in: harness)
         }
         #expect(harness.notifier.postedKinds == [subject.kind] + allReminders(subject))
     }

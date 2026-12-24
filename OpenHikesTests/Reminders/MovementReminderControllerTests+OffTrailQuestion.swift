@@ -28,29 +28,10 @@ extension MovementReminderControllerTests {
         case pause, remindersOff
     }
 
-    private static let trail = "Ridge Loop"
-    /// Comfortably past ``MovementReminderPolicy/offTrailMeters``.
-    private static let wellOff = 400.0
-    /// Inside ``MovementReminderPolicy/onTrailAgainMeters``.
-    private static let onTheLine = 20.0
-    private static let dwell = MovementReminderPolicy.offTrailDwell
-
     private func listening(to harness: MovementReminderHarness.Harness) -> Told {
         let told = Told()
         harness.controller.offTrailQuestionDidChange = { isAsked in told.events.append(isAsked) }
         return told
-    }
-
-    private func observe(
-        _ harness: MovementReminderHarness.Harness,
-        offRouteMeters: Double?,
-        after seconds: TimeInterval
-    ) {
-        harness.controller.walkObserved(
-            offRouteMeters: offRouteMeters,
-            trailTitle: Self.trail,
-            at: start.addingTimeInterval(seconds)
-        )
     }
 
     /// Off the trail from the first second, and still off it a dwell later.
