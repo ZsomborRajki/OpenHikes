@@ -37,7 +37,6 @@
 #   Scripts/trail-cells.sh build-elevation [--out <dir>] [--area <s>,<w>,<n>,<e>] [--name <archive>]
 #                                 [--source <url|dir>] [--coarser <url|dir>] [--jobs <n>]
 #   Scripts/trail-cells.sh upload-archive <dir>
-#   Scripts/trail-cells.sh routing-tile <archive.pmtiles> <x> <y> [--json]
 #   Scripts/trail-cells.sh archive-tile <archive.pmtiles> <square-name> [--json]
 #   Scripts/trail-cells.sh copernicus-tile <file.tif> [--post <row>,<column>]...
 #   Scripts/trail-cells.sh elevation-height <archive.pmtiles> <latitude> <longitude>
@@ -95,7 +94,7 @@
 #             region of the graph: see
 #             OpenHikes/Recording/Squares/RoutingGraphArchive.swift. It is named
 #             for the hour the extract is current to,
-#             routing-YYYYMMDD-HH.pmtiles, and routing-build.json beside it says
+#             routing-YYYYMMDD-HH.pmtiles, and archive-build.json beside it says
 #             what it is. --world, --out and --keep-work as for build. No index
 #             of every such node's position in a planet fits in memory, so
 #             osmium cuts the ways into bands of longitude and puts the
@@ -148,12 +147,10 @@
 #             every square the manifest lists, then the manifest, which is the
 #             only list of them. Stopped part of the way, it carries on from
 #             there when run again. --dry-run and --yes as for upload.
-#   routing-tile
-#             Print what a z12 tile of the trail maker's archive holds, read by
-#             the archive's own directories as the tile server reads them.
 #   archive-tile
 #             Print what the square of that name holds, read out of an archive
-#             of its set the same way.
+#             of its set by the archive's own directories, as the tile server
+#             reads them. The trail graph's are named routing1_z12_<x>_<y>.
 #   copernicus-tile
 #             Print a Copernicus DEM tile's size, place and range, and the
 #             heights at the posts asked for, as build-elevation reads them.
@@ -204,6 +201,14 @@ source "$repository_root/Scripts/lib/swift-tool.sh"
 # osmium's array doubles to 17 GB: on the planet of 2026-11-22 the largest, 25°
 # to 60°, held 395 million.
 routing_band_edges=(-180 -100 -85 -30 5 12 25 60 105 180)
+
+# What pack, build-elevation and build-routing write beside an archive:
+# SquarePack.recordFileName.
+archive_record=archive-build.json
+
+# Said where that record is missing. The trail graph's had this name before the
+# sets shared one, and holds the two fields upload-archive reads.
+former_record_hint="If it holds a routing-build.json, an earlier build-routing wrote that: rename it to $archive_record."
 
 usage() {
     sed -n '/^# Usage:/,/^# Exit status:/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
@@ -389,8 +394,8 @@ build_routing() {
     read_build_arguments build-routing "$@"
 
     # Before an hour of osmium rather than after it, as the tool would.
-    output_is_replaceable "$out" routing-build.json || die "$out holds files and no routing-build.json, so it is not an \
-earlier routing build to replace. Name an empty directory, or a previous build's."
+    output_is_replaceable "$out" "$archive_record" || die "$out holds files and no $archive_record, so it is not an \
+earlier archive to replace. Name an empty directory, or a previous build's. $former_record_hint"
 
     prepare_tool "$tool" "${tool_flags[@]}"
     local work="$out.work"
@@ -425,37 +430,35 @@ earlier routing build to replace. Name an empty directory, or a previous build's
     osmium extract "$work/routing.osm.pbf" --config "$work/bands.json" --directory "$work/bands" --overwrite
     rm -f "$work/routing.osm.pbf"
 
-    # Named for the hour the extract is current to, as the extras are, so a
-    # second build on one day goes up under a name of its own.
-    local timestamp name=routing
+    local timestamp
     timestamp="$(extract_timestamp "$extract")"
-    if [[ "$timestamp" =~ ^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}) ]]; then
-        name="routing-${BASH_REMATCH[1]}${BASH_REMATCH[2]}${BASH_REMATCH[3]}-${BASH_REMATCH[4]}"
-    fi
 
     # Staged in the work directory, and in --out only once both sides of the
     # pipe succeeded: a band osmium gave up on ends the tool's input as the last
-    # band would, so the tool writes a build missing it.
-    local staged="$work/build"
-    rm -rf "$staged"
-    local arguments=(build-routing --relations "$work/relations.opl" --ways - --out "$staged" --name "$name")
+    # band would, so the tool writes a build missing it. The directory around
+    # the build is what is deleted, because a tool that was killed leaves its
+    # own staging and its spool beside its output.
+    local staging="$work/staging"
+    local staged="$staging/build"
+    rm -rf "$staging"
+    local arguments=(build-routing --relations "$work/relations.opl" --ways - --out "$staged")
     [[ "$world" == false ]] || arguments+=(--world)
     [[ -z "$timestamp" ]] || arguments+=(--osm-timestamp "$timestamp")
     echo "Putting positions on their ways a band at a time, and filing them …"
     if ! located_bands "$work/bands" "$bands" "$keep_work" | "$tool" "${arguments[@]}"; then
-        rm -rf "$staged"
+        rm -rf "$staging"
         die "the trail maker's graph was not built."
     fi
 
     # Checked again, since the build took the best part of an hour. The record
     # goes first and comes back last, so --out never holds a record without
     # the archive it names.
-    output_is_replaceable "$out" routing-build.json || die "$out holds files and no routing-build.json any more, so \
+    output_is_replaceable "$out" "$archive_record" || die "$out holds files and no $archive_record any more, so \
 it was not replaced. The build is in $staged."
     mkdir -p "$out"
-    rm -f "$out/routing-build.json" "$out"/*.pmtiles
-    mv "$staged/$name.pmtiles" "$out/"
-    mv "$staged/routing-build.json" "$out/"
+    rm -f "$out/$archive_record" "$out"/*.pmtiles
+    mv "$staged"/*.pmtiles "$out/"
+    mv "$staged/$archive_record" "$out/"
 
     if [[ "$keep_work" == false ]]; then
         rm -rf "$work"
@@ -551,16 +554,10 @@ build_elevation() {
 
 # `upload-archive <dir>`: see the header.
 upload_archive() {
-    [[ $# -eq 1 ]] || usage_error "upload-archive takes the directory build-routing or pack wrote."
-    local directory="$1" record="" file name complete archive
-    for file in routing-build.json archive-build.json; do
-        [[ -f "$directory/$file" ]] || continue
-        [[ -z "$record" ]] || die "$directory holds both routing-build.json and archive-build.json, so which \
-archive it is for cannot be told. Build or pack into a directory of its own."
-        record="$directory/$file"
-    done
-    [[ -n "$record" ]] || die "$directory holds no routing-build.json or archive-build.json. Build it with \
-build-routing, or pack a build of squares, first."
+    [[ $# -eq 1 ]] || usage_error "upload-archive takes the directory build-routing, pack or build-elevation wrote."
+    local directory="$1" record="$1/$archive_record" name complete archive
+    [[ -f "$record" ]] || die "$directory holds no $archive_record. Build it with build-routing or \
+build-elevation, or pack a build of squares, first. $former_record_hint"
     name="$(plutil -extract name raw -o - "$record" 2>/dev/null)" || die "$record names no archive."
     complete="$(plutil -extract complete raw -o - "$record" 2>/dev/null)" || die "$record does not say what it covers."
     [[ "$complete" == true ]] || die "$name is not the whole world. The app reads a tile the archive does \
@@ -713,7 +710,7 @@ case "$command" in
     build-elevation)
         build_elevation "$@"
         ;;
-    inspect|cell|sign|routing-tile|archive-tile|copernicus-tile|elevation-height|copernicus-fixture)
+    inspect|cell|sign|archive-tile|copernicus-tile|elevation-height|copernicus-fixture)
         prepare_tool "$tool" "${tool_flags[@]}"
         "$tool" "$command" "$@"
         ;;

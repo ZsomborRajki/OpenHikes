@@ -2,16 +2,16 @@
 //  ArchiveOutput.swift
 //  trail-cells
 //
-//  What `pack` and `build-elevation` both do with an archive once they know
-//  what goes in it: name it, stage it beside its output, and put it there in
-//  place of an earlier one.
+//  What `pack`, `build-elevation` and `build-routing` all do with an archive
+//  once they know what goes in it: name it, stage it beside its output, and
+//  put it there in place of an earlier one.
 //
 
 import Foundation
 
-/// An archive on its way into its output directory. It is written, and read
-/// back, in a directory of its own beside the output, so one that fails
-/// leaves an earlier archive as it was.
+/// An archive on its way into its output directory. It is written in a
+/// directory of its own beside the output, where `pack` and `build-elevation`
+/// read it back too, so one that fails leaves an earlier archive as it was.
 struct ArchiveOutput {
     /// Where the archive is written before ``replace(with:)``.
     let staged: URL
@@ -78,8 +78,8 @@ struct ArchiveOutput {
 
 extension SquareArchive {
     /// `trails-20261122-00`: the set's list name, then the day and the hour
-    /// of `date`, in UTC, as Scripts/trail-cells.sh names the archive of
-    /// `build-routing`.
+    /// of `date`, in UTC. The hour, so a second build on one day goes up under
+    /// a name of its own.
     func archiveName(forHourOf date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
