@@ -47,16 +47,11 @@ extension MapSheet {
                 live: live,
                 // Absent on a launch with no transport, so a menu is never drawn
                 // over an action the launch could not perform.
-                actions: appModel.communityTransport.map { transport in
-                    CommunityPhotoViewer.Context(
-                        listing: listing,
-                        blockList: appModel.communityBlocks,
-                        transport: transport,
-                        // Whether this account may take a contribution down, and where
-                        // a takedown is recorded so the trail behind stops drawing it.
-                        review: appModel.communityReview
-                    )
-                }
+                actions: appModel.communityTransport == nil ? nil : CommunityPhotoViewer.Context(
+                    listing: listing,
+                    blockList: appModel.communityBlocks,
+                    review: appModel.communityReview
+                )
             )
         }
     }

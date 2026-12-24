@@ -235,9 +235,9 @@ extension MapSheetHikes {
     /// everybody whose queue is empty, which is everybody who is not a
     /// reviewer: the server decides that. See ``CommunityReviewQueue``.
     @ViewBuilder var reviewSection: some View {
-        if review.hasWork {
+        if !review.waiting.isEmpty {
             Section {
-                ForEach(review.pending) { pending in
+                ForEach(review.waiting.hikes) { pending in
                     CommunityReviewRow(submissionID: pending.submissionID, queue: review) {
                         onSelectPending(pending)
                     } label: {
@@ -250,7 +250,7 @@ extension MapSheetHikes {
                         )
                     }
                 }
-                ForEach(review.pendingPhotos) { pending in
+                ForEach(review.waiting.photographs) { pending in
                     CommunityReviewRow(submissionID: pending.photoSubmissionID, queue: review) {
                         onSelectPendingPhotos(pending)
                     } label: {
@@ -261,7 +261,7 @@ extension MapSheetHikes {
                 // On the header and not on the `Section`: every element inside
                 // a section inherits its identifier, which would replace the
                 // rows' own.
-                Text("Pending Review (\(review.workCount))")
+                Text("Pending Review (\(review.waiting.count))")
                     .accessibilityIdentifier("community-review-section")
             }
         }

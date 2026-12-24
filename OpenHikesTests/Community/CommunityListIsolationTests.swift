@@ -211,7 +211,7 @@ struct CommunityListIsolationTests {
         transport.pendingResult = .success(CommunityReviewBatch(hikes: [pending], photographs: [.stub()]))
         let queue = CommunityReviewQueue(transport: transport)
         queue.startBrowsing()
-        await settleDelegateHop(until: "the queue to arrive") { queue.workCount == 2 }
+        await settleDelegateHop(until: "the queue to arrive") { queue.waiting.count == 2 }
 
         let sheet = try hikes(over: CommunityBrowser(transport: nil, blockList: .scratch()), reviewing: queue)
         let list = ObservationCounter { _ = sheet.communityList }

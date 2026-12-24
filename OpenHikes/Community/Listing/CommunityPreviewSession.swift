@@ -75,8 +75,6 @@ final class CommunityPreviewSession: SheetSession {
 
     // MARK: The take-down
 
-    /// Whether a reviewer's take-down is out, for the menu to hold its button.
-    var isTakingDown = false
     /// Why a take-down removed nothing.
     var takeDownFailure: CommunityFailure?
     /// What was left when a take-down unlisted the hike and then could not
@@ -137,17 +135,14 @@ final class CommunityPreviewSession: SheetSession {
         loadTask = Task { await load() }
     }
 
-    /// Asks `transport` to take the hike down, keeping what it answers here.
-    /// Answers `nil` when the transport threw or a take-down is already out.
+    /// Asks `review` to take the hike down, keeping what it answers here.
+    /// Answers `nil` when nothing was removed.
     ///
     /// Not cancelled by ``end()``: a take-down that was confirmed is finished
     /// whether or not anybody is looking.
-    func takeDown(through transport: any CommunityTransporting) async -> CommunityTakedownOutcome? {
-        guard !isTakingDown else { return nil }
-        isTakingDown = true
-        defer { isTakingDown = false }
+    func takeDown(in review: CommunityReviewQueue) async -> CommunityTakedownOutcome? {
         do {
-            let outcome = try await transport.takeDown(listing)
+            let outcome = try await review.takeDown(listing)
             if case .unlisted(let cleanupFailure) = outcome {
                 unlistedCleanupFailure = cleanupFailure
             }

@@ -135,7 +135,6 @@ struct CommunityPhotoViewer: View {
                     contribution: contribution,
                     listing: actions.listing,
                     blockList: actions.blockList,
-                    transport: actions.transport,
                     review: actions.review,
                     isTakingDown: $isTakingDown,
                     // A block or a takedown has made what is on screen untrue.
@@ -146,8 +145,8 @@ struct CommunityPhotoViewer: View {
     }
 
     private func isOffTheHike(_ photo: CommunityGalleryPhoto) -> Bool {
-        guard let contribution = photo.contribution, let review = actions?.review else { return false }
-        return review.takenDownContributions.contains(contribution.contributionID)
+        guard let contribution = photo.contribution, let actions else { return false }
+        return actions.review.takenDownContributions.contains(contribution.contributionID)
     }
 
     /// What the per-photograph menu needs. Together, because they mean nothing
@@ -155,12 +154,10 @@ struct CommunityPhotoViewer: View {
     struct Context {
         var listing: CommunityListing
         var blockList: CommunityBlockList
-        var transport: any CommunityTransporting
         /// Whether a takedown may be offered, and what the trail behind must
         /// stop drawing after one
-        /// (``CommunityReviewQueue/takenDownContributions``). `nil` in a launch
-        /// without a transport.
-        var review: CommunityReviewQueue?
+        /// (``CommunityReviewQueue/takenDownContributions``).
+        var review: CommunityReviewQueue
     }
 
     /// A preview's photographs as they stand now: what the strip shows, and any

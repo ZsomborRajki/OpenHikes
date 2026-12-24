@@ -63,7 +63,7 @@ struct CommunityReviewDecisionTests {
 
         await gate.open()
         await settleDelegateHop(until: "the first publish to fail") { !desk.isDeciding(kind) }
-        #expect(desk.queue.workCount == 2, "a failure keeps the row")
+        #expect(desk.queue.waiting.count == 2, "a failure keeps the row")
         #expect(desk.published(kind) == 1)
         #expect(!hasDeclined, "nor does a decision that gets past the buttons")
 
@@ -90,7 +90,7 @@ struct CommunityReviewDecisionTests {
         await gate.open()
         await settleDelegateHop(until: "the decision to end") { !desk.isDeciding(.hike) }
 
-        #expect(desk.queue.pending.isEmpty == (ending == .landed))
+        #expect(desk.queue.waiting.hikes.isEmpty == (ending == .landed))
         #expect(desk.presentation.path.isEmpty == (afterBack || ending == .landed))
     }
 
@@ -110,7 +110,7 @@ struct CommunityReviewDecisionTests {
         }
         desk.queue.refresh()
         await settleDelegateHop(until: "the queue to be read again") { !desk.queue.isLoading }
-        #expect(desk.queue.pending.isEmpty == (reload == .dropped))
+        #expect(desk.queue.waiting.hikes.isEmpty == (reload == .dropped))
         #expect(desk.queue.isReviewer == (reload != .refused))
         #expect(desk.isDeciding(.hike), "the row waits for as long as the decision does")
 
@@ -142,8 +142,8 @@ private final class Desk {
         transport.pendingResult = .success(CommunityReviewBatch(hikes: [hike], photographs: [photographs]))
         queue = CommunityReviewQueue(transport: transport)
         queue.startBrowsing()
-        await settleDelegateHop(until: "the queue to arrive") { [queue] in queue.workCount == 2 }
-        try #require(queue.hasWork)
+        await settleDelegateHop(until: "the queue to arrive") { [queue] in queue.waiting.count == 2 }
+        try #require(!queue.waiting.isEmpty)
     }
 
     func isDeciding(_ kind: CommunityReviewDecisionTests.Kind) -> Bool {

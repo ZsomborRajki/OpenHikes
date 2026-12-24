@@ -216,14 +216,14 @@ private extension CommunityHikeView {
             // Only for an account the server has let read the queue. Not the
             // permission check, which is on the record type: an ordinary hiker
             // should not be offered a control that can only fail.
-            if review?.isReviewer == true {
+            if let review, let submissionID = listing.submissionID, review.isReviewer {
                 Divider()
                 Button(role: .destructive) {
                     isConfirmingTakeDown = true
                 } label: {
                     Label("Take Down", systemImage: "trash")
                 }
-                .disabled(session.isTakingDown)
+                .disabled(review.isDeciding(submissionID))
                 .accessibilityHint("Unlists it for everybody and deletes the submission")
                 .accessibilityIdentifier("community-take-down-button")
             }
@@ -303,12 +303,13 @@ private extension CommunityHikeView {
     /// submission is still there, and this menu is the only way to ask again,
     /// because the listing can no longer be opened.
     func takeDown() {
-        guard !session.isTakingDown else { return }
+        // The item is drawn only for a reviewer, who always has a queue.
+        guard let review else { return }
         Task {
-            guard let outcome = await session.takeDown(through: transport) else {
+            guard let outcome = await session.takeDown(in: review) else {
                 // The transport threw, and
                 // ``CommunityPreviewSession/takeDownFailure`` says so, or a
-                // take-down was already out.
+                // decision about the submission was already out.
                 if session.takeDownFailure != nil { HapticMoment.outcomeFailed.play() }
                 return
             }

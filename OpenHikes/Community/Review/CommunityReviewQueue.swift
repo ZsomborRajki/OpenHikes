@@ -25,11 +25,8 @@ import os
 @MainActor
 @Observable
 final class CommunityReviewQueue {
-    /// Hikes waiting for a person, oldest first.
-    private(set) var pending: [CommunityPendingSubmission] = []
-
-    /// Photographs waiting for a person, oldest first, from the same request.
-    private(set) var pendingPhotos: [CommunityPendingPhotos] = []
+    /// What is waiting for a person.
+    private(set) var waiting = CommunityReviewBatch()
 
     /// Contributions this reviewer has taken down since the app launched.
     ///
@@ -39,25 +36,19 @@ final class CommunityReviewQueue {
     private(set) var takenDownContributions: Set<String> = []
 
     /// The submissions a decision is on its way about, by record name, which
-    /// no two submissions of either kind share.
+    /// no two submissions of either kind share. A takedown is one too.
     ///
     /// Here because the reviewer can leave the review while a publish is out.
-    /// A decline sent from a second review meanwhile could leave a listing
-    /// whose submission is deleted.
+    /// A decline or a takedown sent meanwhile could leave a listing whose
+    /// submission is deleted.
     private var deciding: Set<String> = []
-
-    /// Whether there is anything at all to review, of either kind.
-    var hasWork: Bool { !pending.isEmpty || !pendingPhotos.isEmpty }
-
-    /// How many things are waiting, which is what the header counts.
-    var workCount: Int { pending.count + pendingPhotos.count }
 
     /// Whether a request is in flight, to keep a second one from starting.
     /// Nothing draws it.
     private(set) var isLoading = false
 
     /// Whether the server let this account read the queue. Apart from
-    /// ``pending``, because a reviewer with an empty queue is still a reviewer,
+    /// ``waiting``, because a reviewer with an empty queue is still a reviewer,
     /// and a published hike's takedown has no queue row to go by.
     private(set) var isReviewer = false
 
@@ -67,6 +58,12 @@ final class CommunityReviewQueue {
     /// end, and without this one that ``stopBrowsing()`` abandoned would clear
     /// ``isLoading`` under the request after it.
     @ObservationIgnored private var loadGeneration = 0
+    /// The submissions dropped since the last read went out, whose answer can
+    /// still hold them.
+    @ObservationIgnored private var droppedSinceRead: Set<String> = []
+    /// Published records that are gone while the submission behind them is not,
+    /// by record name.
+    @ObservationIgnored private var unlisted: Set<String> = []
     /// Whether this launch has asked, and not been left without an answer.
     @ObservationIgnored private var hasAsked = false
     /// When a selection of the tab may ask again after a read that answered
@@ -102,6 +99,7 @@ final class CommunityReviewQueue {
         hasAsked = true
         isLoading = true
         issuedRequests += 1
+        droppedSinceRead = []
         loadGeneration += 1
         let generation = loadGeneration
         // Nothing to cancel: a request in flight has returned above, and
@@ -128,8 +126,7 @@ final class CommunityReviewQueue {
         case .success(let batch):
             // In the role, however few rows came back.
             isReviewer = true
-            pending = batch.hikes
-            pendingPhotos = batch.photographs
+            waiting = batch.excluding(submissions: droppedSinceRead)
         case .failure(CommunityFailure.notPermitted):
             // The ordinary answer, so not logged.
             isReviewer = false
@@ -184,39 +181,67 @@ final class CommunityReviewQueue {
     /// and not by asking again, or a reviewer would see a hike they have just
     /// dealt with.
     func forget(_ submission: CommunityPendingSubmission) {
-        pending.removeAll { $0.id == submission.id }
+        drop(submission.submissionID)
         spendTheLaunchsQuestion()
     }
 
-    /// Takes one contributed set out. Not one method by id for both lists,
-    /// which could take the wrong row.
+    /// Takes one contributed set out. Not one method by id for both, because a
+    /// row's own id is its notice's.
     func forget(_ photos: CommunityPendingPhotos) {
-        pendingPhotos.removeAll { $0.id == photos.id }
+        drop(photos.photoSubmissionID)
         spendTheLaunchsQuestion()
     }
 
-    /// Records a contribution this reviewer has just removed. It was published,
-    /// so it has no queue row, and the launch's answer still stands.
-    func tookDown(contribution id: String) {
-        takenDownContributions.insert(id)
+    private func drop(_ submissionID: String) {
+        droppedSinceRead.insert(submissionID)
+        waiting = waiting.excluding(submissions: [submissionID])
     }
 
-    /// Takes a published contribution's photographs down through `transport`,
+    /// Takes a published hike down. Answers `nil`, having sent nothing, while a
+    /// decision about its submission is on its way.
+    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome? {
+        // A curated route has none, and no record to delete.
+        guard let submissionID = listing.submissionID else { return nil }
+        return try await takeDown(listing.id, publishedFrom: submissionID) { transport in
+            try await transport.takeDown(listing)
+        }
+    }
+
+    /// Takes a published contribution's photographs down, on the same terms,
     /// and records them as gone.
     ///
     /// Recorded on both outcomes, because the photographs are off the hike once
     /// the first delete lands, and never on a throw, which says that nothing
-    /// was removed. A second try after an unlisting never throws: whichever
-    /// delete it failed at, only the cleanup is left.
-    func takeDown(
-        _ contribution: CommunityPhotoAttribution,
-        through transport: any CommunityTransporting
-    ) async throws -> CommunityTakedownOutcome {
+    /// was removed.
+    func takeDown(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome? {
+        let id = contribution.contributionID
+        let outcome = try await takeDown(id, publishedFrom: contribution.photoSubmissionID) { transport in
+            try await transport.takeDownPhotos(contribution)
+        }
+        if outcome != nil { takenDownContributions.insert(id) }
+        return outcome
+    }
+
+    /// A second try after an unlisting never throws: whichever delete it failed
+    /// at, only the cleanup is left.
+    private func takeDown(
+        _ publishedID: String,
+        publishedFrom submissionID: String,
+        sending request: (any CommunityTransporting) async throws -> CommunityTakedownOutcome
+    ) async throws -> CommunityTakedownOutcome? {
+        guard let transport, beginDecision(about: submissionID) else { return nil }
+        defer { endDecision(about: submissionID) }
         do {
-            let outcome = try await transport.takeDownPhotos(contribution)
-            tookDown(contribution: contribution.contributionID)
+            let outcome = try await request(transport)
+            switch outcome {
+            case .complete:
+                // A publish whose answer was lost has left its row here.
+                drop(submissionID)
+            case .unlisted:
+                unlisted.insert(publishedID)
+            }
             return outcome
-        } catch let error where takenDownContributions.contains(contribution.contributionID) {
+        } catch where unlisted.contains(publishedID) {
             return .unlisted(cleanupFailure: CommunityFailure(error))
         }
     }

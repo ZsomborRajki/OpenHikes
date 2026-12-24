@@ -26,4 +26,12 @@ nonisolated struct CommunityReviewBatch: Equatable, Sendable {
 
     /// How many things are waiting.
     var count: Int { hikes.count + photographs.count }
+
+    /// What is left without the submissions named, of either kind.
+    func excluding(submissions names: Set<String>) -> Self {
+        Self(
+            hikes: hikes.filter { !names.contains($0.submissionID) },
+            photographs: photographs.filter { !names.contains($0.photoSubmissionID) }
+        )
+    }
 }

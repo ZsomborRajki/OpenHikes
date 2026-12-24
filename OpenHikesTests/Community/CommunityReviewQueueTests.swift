@@ -17,7 +17,7 @@ struct CommunityReviewQueueTests {
     /// A published set of photographs a reviewer may take down.
     private static let photos = CommunityPhotoAttribution(
         contributionID: "contribution-1",
-        photoSubmissionID: "submission-1",
+        photoSubmissionID: "photo-submission-1",
         credit: "Aino",
         authorID: "author-1"
     )
@@ -41,7 +41,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.count == 2)
+        #expect(queue.waiting.hikes.count == 2)
         #expect(transport.recording.queueRequests == 1)
     }
 
@@ -70,13 +70,13 @@ struct CommunityReviewQueueTests {
 
         queue.startBrowsing()
         await settle(queue)
-        #expect(queue.pending.count == 2)
+        #expect(queue.waiting.hikes.count == 2)
 
         queue.stopBrowsing()
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.count == 2, "the rows are still there")
+        #expect(queue.waiting.hikes.count == 2, "the rows are still there")
         #expect(queue.isReviewer)
         #expect(transport.recording.queueRequests == 1, "and cost nothing to get back")
     }
@@ -105,7 +105,7 @@ struct CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)
-        #expect(queue.pending.count == 1)
+        #expect(queue.waiting.hikes.count == 1)
     }
 
     /// What every hiker who is not a reviewer gets.
@@ -118,7 +118,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.isEmpty)
+        #expect(queue.waiting.isEmpty)
         #expect(!queue.isReviewer)
         #expect(transport.recording.queueRequests == 1)
     }
@@ -134,7 +134,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.isEmpty)
+        #expect(queue.waiting.isEmpty)
         #expect(queue.isReviewer, "the read succeeded, which is the whole signal")
     }
 
@@ -167,7 +167,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.isEmpty)
+        #expect(queue.waiting.isEmpty)
         #expect(!queue.isLoading)
     }
 
@@ -192,7 +192,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        #expect(queue.pending.isEmpty)
+        #expect(queue.waiting.isEmpty)
         #expect(queue.issuedRequests == 0)
     }
 
@@ -200,7 +200,7 @@ struct CommunityReviewQueueTests {
     func decidedSubmissionsAreForgotten() async {
         let transport = StubCommunityTransport()
         let decided = CommunityPendingSubmission.stub(id: "notice-1")
-        let other = CommunityPendingSubmission.stub(id: "notice-2")
+        let other = CommunityPendingSubmission.stub(id: "notice-2", submissionID: "submission-2")
         transport.pendingResult = .success(.hikes([decided, other]))
         let queue = CommunityReviewQueue(transport: transport)
 
@@ -208,8 +208,34 @@ struct CommunityReviewQueueTests {
         await settle(queue)
         queue.forget(decided)
 
-        #expect(queue.pending.map(\.id) == ["notice-2"])
+        #expect(queue.waiting.hikes.map(\.id) == ["notice-2"])
         #expect(transport.recording.queueRequests == 1, "no round trip to drop a row")
+    }
+
+    /// The read went out before the decision landed, so its answer can still
+    /// hold the row that was decided.
+    @Test("a read that was out while a decision landed does not bring its row back")
+    func aReadAcrossADecisionLeavesItsRowOut() async {
+        let transport = StubCommunityTransport()
+        let hike = CommunityPendingSubmission.stub()
+        let photographs = CommunityPendingPhotos.stub()
+        let other = CommunityPendingSubmission.stub(id: "notice-2", submissionID: "submission-2")
+        transport.pendingResult = .success(CommunityReviewBatch(hikes: [hike], photographs: [photographs]))
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settle(queue)
+
+        let gate = AsyncGate()
+        transport.beforeQueueReturns = { await gate.wait() }
+        transport.pendingResult = .success(CommunityReviewBatch(hikes: [hike, other], photographs: [photographs]))
+        queue.refresh()
+        queue.forget(hike)
+        queue.forget(photographs)
+        #expect(queue.waiting.isEmpty)
+        await gate.open()
+        await settle(queue)
+
+        #expect(queue.waiting == .hikes([other]), "and what arrived meanwhile is shown")
     }
 
     /// A decision changes the answer, and without this a reviewer would not see
@@ -231,14 +257,14 @@ struct CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)
-        #expect(queue.pending.map(\.id) == ["notice-1", "notice-2"], "the server's answer, not ours")
+        #expect(queue.waiting.hikes.map(\.id) == ["notice-1", "notice-2"], "the server's answer, not ours")
     }
 
     /// The contribution was published, so it has no notice to drop and the
     /// launch's answer stands. The trail behind the gallery stops drawing it by
     /// this id (`CommunityContributionVisibilityTests`).
     @Test("a takedown is remembered for the screen behind it and costs no request")
-    func aTakeDownIsRememberedWithoutRefetching() async {
+    func aTakeDownIsRememberedWithoutRefetching() async throws {
         let transport = StubCommunityTransport()
         transport.pendingResult = .success(.hikes([.stub()]))
         let queue = CommunityReviewQueue(transport: transport)
@@ -247,10 +273,10 @@ struct CommunityReviewQueueTests {
         await settle(queue)
         #expect(queue.takenDownContributions.isEmpty)
 
-        queue.tookDown(contribution: "contribution-1")
+        #expect(try await queue.takeDown(Self.photos) == .complete)
 
         #expect(queue.takenDownContributions == ["contribution-1"])
-        #expect(queue.pending.count == 1, "a published contribution was never in the queue")
+        #expect(queue.waiting.hikes.count == 1, "a published contribution was never in the queue")
 
         queue.stopBrowsing()
         queue.startBrowsing()
@@ -265,9 +291,9 @@ struct CommunityReviewQueueTests {
     func aPartialTakeDownHidesThePhotographs() async throws {
         let transport = StubCommunityTransport()
         transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
-        let queue = CommunityReviewQueue(transport: nil)
+        let queue = CommunityReviewQueue(transport: transport)
 
-        let outcome = try await queue.takeDown(Self.photos, through: transport)
+        let outcome = try await queue.takeDown(Self.photos)
 
         #expect(outcome == .unlisted(cleanupFailure: .unreachable))
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
@@ -279,10 +305,10 @@ struct CommunityReviewQueueTests {
     func aFailedTakeDownHidesNothing() async {
         let transport = StubCommunityTransport()
         transport.takeDownPhotosResult = .failure(.unreachable)
-        let queue = CommunityReviewQueue(transport: nil)
+        let queue = CommunityReviewQueue(transport: transport)
 
         await #expect(throws: CommunityFailure.unreachable) {
-            try await queue.takeDown(Self.photos, through: transport)
+            try await queue.takeDown(Self.photos)
         }
 
         #expect(queue.takenDownContributions.isEmpty)
@@ -291,12 +317,12 @@ struct CommunityReviewQueueTests {
     @Test("taking the same photographs down again after a partial outcome finishes the job")
     func retryingAfterAPartialTakeDown() async throws {
         let transport = StubCommunityTransport()
-        let queue = CommunityReviewQueue(transport: nil)
+        let queue = CommunityReviewQueue(transport: transport)
 
         transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
-        _ = try await queue.takeDown(Self.photos, through: transport)
+        _ = try await queue.takeDown(Self.photos)
         transport.takeDownPhotosResult = .success(.complete)
-        let retried = try await queue.takeDown(Self.photos, through: transport)
+        let retried = try await queue.takeDown(Self.photos)
 
         #expect(retried == .complete)
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
@@ -309,15 +335,64 @@ struct CommunityReviewQueueTests {
     @Test("a second try that gets no further still says the photographs are off the hike")
     func aRetryThatFailsIsStillAPartialTakeDown() async throws {
         let transport = StubCommunityTransport()
-        let queue = CommunityReviewQueue(transport: nil)
+        let queue = CommunityReviewQueue(transport: transport)
 
         transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .notPermitted))
-        _ = try await queue.takeDown(Self.photos, through: transport)
+        _ = try await queue.takeDown(Self.photos)
         transport.takeDownPhotosResult = .failure(.unreachable)
-        let retried = try await queue.takeDown(Self.photos, through: transport)
+        let retried = try await queue.takeDown(Self.photos)
 
         #expect(retried == .unlisted(cleanupFailure: .unreachable))
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
+    }
+
+    /// A publish whose answer was lost leaves its row here and its listing for
+    /// everybody to open. Sent again beside a takedown, it could save a listing
+    /// whose submission the takedown has deleted.
+    @Test("a takedown and a decision about the same submission wait for each other", arguments: [false, true])
+    func aTakeDownIsADecision(ofPhotographs: Bool) async throws {
+        let transport = StubCommunityTransport()
+        let queue = CommunityReviewQueue(transport: transport)
+        let submissionID = ofPhotographs ? Self.photos.photoSubmissionID : "submission-1"
+        let takeDown = {
+            try await ofPhotographs
+                ? queue.takeDown(Self.photos)
+                : queue.takeDown(CommunityListing.stub(submissionID: submissionID))
+        }
+
+        #expect(queue.beginDecision(about: submissionID))
+        #expect(try await takeDown() == nil, "nothing goes out beside a publish")
+        #expect(transport.recording.takenDown.isEmpty && transport.recording.takenDownPhotos.isEmpty)
+        #expect(queue.takenDownContributions.isEmpty)
+        queue.endDecision(about: submissionID)
+
+        let gate = AsyncGate()
+        transport.beforeTakeDownReturns = { await gate.wait() }
+        let sent = Task { try await takeDown() }
+        await settleDelegateHop(until: "the takedown to go out") { queue.isDeciding(submissionID) }
+        #expect(!queue.beginDecision(about: submissionID), "nor a publish beside a takedown")
+        await gate.open()
+
+        #expect(try await sent.value == .complete)
+        #expect(!queue.isDeciding(submissionID))
+    }
+
+    @Test("a whole takedown takes the row of a publish whose answer was lost, and a half one leaves it")
+    func aTakeDownTakesTheRowOfItsSubmission() async throws {
+        let transport = StubCommunityTransport()
+        let other = CommunityPendingSubmission.stub(id: "notice-2", submissionID: "submission-2")
+        transport.pendingResult = .success(.hikes([.stub(), other]))
+        let queue = CommunityReviewQueue(transport: transport)
+        queue.startBrowsing()
+        await settle(queue)
+
+        transport.takeDownResult = .success(.unlisted(cleanupFailure: .unreachable))
+        _ = try await queue.takeDown(CommunityListing.stub())
+        #expect(queue.waiting.count == 2, "its submission is still there to decline")
+
+        transport.takeDownResult = .success(.complete)
+        _ = try await queue.takeDown(CommunityListing.stub())
+        #expect(queue.waiting == .hikes([other]))
     }
 
     /// A cancelled task still runs to its end, and without the generation it
@@ -345,7 +420,7 @@ struct CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)
-        #expect(queue.pending.count == 1, "the second answer stands")
+        #expect(queue.waiting.hikes.count == 1, "the second answer stands")
         #expect(!queue.isLoading)
     }
 }

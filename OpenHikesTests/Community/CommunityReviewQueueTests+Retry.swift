@@ -24,7 +24,7 @@ extension CommunityReviewQueueTests {
         let queue = CommunityReviewQueue(transport: transport, now: clock.read)
         queue.startBrowsing()
         await settle(queue)
-        #expect(queue.pending.isEmpty, "and nothing was said about it")
+        #expect(queue.waiting.isEmpty, "and nothing was said about it")
 
         queue.stopBrowsing()
         transport.pendingResult = .success(.hikes([.stub(), .stub(id: "notice-2")]))
@@ -33,7 +33,7 @@ extension CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)
-        #expect(queue.pending.count == 2)
+        #expect(queue.waiting.hikes.count == 2)
         #expect(queue.isReviewer)
 
         queue.stopBrowsing()
@@ -102,7 +102,7 @@ extension CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 1)
-        #expect(queue.pending.isEmpty)
+        #expect(queue.waiting.isEmpty)
     }
 
     /// The server's latest word about the role stands, so an account taken
@@ -173,6 +173,6 @@ extension CommunityReviewQueueTests {
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)
-        #expect(queue.pending.count == 1)
+        #expect(queue.waiting.hikes.count == 1)
     }
 }
