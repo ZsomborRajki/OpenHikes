@@ -16,6 +16,7 @@
 import Contacts
 import CoreLocation
 import MapKit
+import os
 
 /// One reverse geocode, which its holder can cancel and tell apart from a
 /// later one by identity.
@@ -60,6 +61,37 @@ final class ReverseGeocode {
             mapKitRequest.cancel()
         } else {
             (request as? CLGeocoder)?.cancelGeocode()
+        }
+    }
+}
+
+/// One reverse geocode at a time: another cancels the one before, so that an
+/// earlier answer cannot land after a later one.
+@MainActor
+final class LatestReverseGeocode {
+    private let logger: Logger
+    private var request: ReverseGeocode?
+
+    init(logger: Logger) {
+        self.logger = logger
+    }
+
+    /// The best answer for `coordinate`, or `nil` where there is none, the
+    /// request failed, or another was made meanwhile.
+    func mapItem(at coordinate: CLLocationCoordinate2D) async -> MKMapItem? {
+        request?.cancel()
+        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        guard let pending = ReverseGeocode(location: location) else { return nil }
+        request = pending
+        do {
+            let items = try await pending.mapItems
+            guard request === pending else { return nil }
+            request = nil
+            return items.first
+        } catch {
+            // Logged and no more: a hiker can do nothing about it.
+            logger.debug("Naming a place failed: \(error.localizedDescription, privacy: .public)")
+            return nil
         }
     }
 }

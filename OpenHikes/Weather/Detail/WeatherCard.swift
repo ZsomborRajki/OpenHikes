@@ -20,6 +20,7 @@ enum WeatherCardMetrics {
     static let readableWidth: CGFloat = 560
     static let ruleOpacity = 0.16
     static let ruleThickness: CGFloat = 0.5
+    static let barThickness: CGFloat = 5
 
     static var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -193,6 +194,20 @@ struct WeatherBeside<Leading: View, Trailing: View>: View {
                 trailing
             }
         }
+    }
+}
+
+/// Marks a value on a colored bar.
+struct WeatherBarMarker: View {
+    private static let ring: CGFloat = 2
+    private static let ringOpacity = 0.45
+    static let diameter = WeatherCardMetrics.barThickness + ring
+
+    var body: some View {
+        Circle()
+            .fill(.white)
+            .stroke(.black.opacity(Self.ringOpacity), lineWidth: Self.ring)
+            .frame(width: Self.diameter, height: Self.diameter)
     }
 }
 

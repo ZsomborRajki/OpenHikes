@@ -180,9 +180,6 @@ struct WeatherContextTiles: View {
 /// The ultraviolet scale with the index marked on it, in the World Health
 /// Organization's colors for its five bands.
 private struct WeatherUVScale: View {
-    private static let thickness: CGFloat = 5
-    private static let markerRing: CGFloat = 2
-    private static let ringOpacity = 0.45
     private static let colors: [Color] = [.green, .yellow, .orange, .red, .purple]
 
     /// How far along the scale the index is, 0…1.
@@ -190,19 +187,15 @@ private struct WeatherUVScale: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let diameter = Self.thickness + Self.markerRing
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(LinearGradient(colors: Self.colors, startPoint: .leading, endPoint: .trailing))
-                Circle()
-                    .fill(.white)
-                    .stroke(.black.opacity(Self.ringOpacity), lineWidth: Self.markerRing)
-                    .frame(width: diameter, height: diameter)
-                    .offset(x: fraction * (proxy.size.width - diameter))
+                WeatherBarMarker()
+                    .offset(x: fraction * (proxy.size.width - WeatherBarMarker.diameter))
             }
         }
-        .frame(height: Self.thickness)
-        .padding(.top, Self.thickness)
+        .frame(height: WeatherCardMetrics.barThickness)
+        .padding(.top, WeatherCardMetrics.barThickness)
         .accessibilityHidden(true)
     }
 }

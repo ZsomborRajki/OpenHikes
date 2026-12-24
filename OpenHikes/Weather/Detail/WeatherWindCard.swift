@@ -119,7 +119,7 @@ private struct WeatherCompass: View {
 
     private static func drawTicks(in context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
         for index in 0..<Rose.tickCount {
-            let degrees = Double(index) * (Double(Rose.cardinalStep) * 4 / Double(Rose.tickCount))
+            let degrees = Double(index) * (Rose.cardinalStep * 4 / Double(Rose.tickCount))
             let isMajor = index.isMultiple(of: Rose.majorEvery)
             var tick = Path()
             tick.move(to: point(center, degrees: degrees, distance: radius - Rose.tickLength))

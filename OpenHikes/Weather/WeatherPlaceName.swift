@@ -39,36 +39,14 @@ protocol WeatherPlaceNaming: AnyObject {
 /// MapKit's own answer.
 @MainActor
 final class GeocodedWeatherPlaceNames: WeatherPlaceNaming {
-    private static let logger = Logger(subsystem: "OpenHikes", category: "Weather")
-
-    /// The last request, cancelled when another is made, so that an earlier
-    /// answer cannot land after a later one.
-    private var request: ReverseGeocode?
+    private let geocode = LatestReverseGeocode(logger: Logger(subsystem: "OpenHikes", category: "Weather"))
 
     func place(at coordinate: CLLocationCoordinate2D) async -> WeatherPlaceDescription? {
-        request?.cancel()
-        let location = CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-        guard let pending = ReverseGeocode(location: location) else { return nil }
-        request = pending
-        do {
-            let items = try await pending.mapItems
-            guard request === pending else { return nil }
-            request = nil
-            // The city and nothing else, unlike ``GeocodedAreaNames``, which
-            // falls back to the map item's name: the sheet has the hike's
-            // title, which is better than a street's. With no city, the zone
-            // is still worth having.
-            guard let item = items.first else { return nil }
-            return WeatherPlaceDescription(
-                cityName: item.cityName,
-                timeZone: item.timeZone
-            )
-        } catch {
-            // Logged and no more: a hiker can do nothing about it.
-            Self.logger.debug(
-                "Naming a forecast's place failed: \(error.localizedDescription, privacy: .public)"
-            )
-            return nil
-        }
+        guard let item = await geocode.mapItem(at: coordinate) else { return nil }
+        // The city and nothing else, unlike ``GeocodedAreaNames``, which falls
+        // back to the map item's name: the sheet has the hike's title, which
+        // is better than a street's. With no city, the zone is still worth
+        // having.
+        return WeatherPlaceDescription(cityName: item.cityName, timeZone: item.timeZone)
     }
 }

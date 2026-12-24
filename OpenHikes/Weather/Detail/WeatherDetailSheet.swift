@@ -148,7 +148,7 @@ struct WeatherDetailPage: View {
         let now = Date.now
         let calendar = WeatherForecastDay.calendar(in: clock.zone)
         let snapshot = weather.current
-        let days = snapshot.map { upcomingDays(of: $0, asOf: now, calendar: calendar) } ?? []
+        let days = snapshot.map { WeatherDaySummary.upcoming(in: $0.days, asOf: now, calendar: calendar) } ?? []
         let today = snapshot.flatMap { reading in
             WeatherToday(week: days, asOf: now, readingTakenAt: reading.capturedAt, calendar: calendar)
         }
@@ -185,17 +185,6 @@ struct WeatherDetailPage: View {
         }
         .background { WeatherSkyBackdrop(sky: sky) }
         .environment(\.weatherSky, sky)
-    }
-
-    /// The days still to come, today among them. Trimmed again here, because a
-    /// reading that was kept can begin on a day that is over
-    /// (``WeatherToday``).
-    private func upcomingDays(
-        of snapshot: WeatherSnapshot,
-        asOf now: Date,
-        calendar: Calendar
-    ) -> [WeatherDaySummary] {
-        WeatherDaySummary.upcoming(in: snapshot.days, asOf: now, calendar: calendar)
     }
 }
 

@@ -15,6 +15,7 @@
 
 import CoreLocation
 import Foundation
+import OpenHikesData
 
 nonisolated struct WeatherDaylight: Codable, Equatable, Sendable {
     var sunrise: Date?
@@ -71,7 +72,7 @@ extension WeatherSubject {
         case .trail(_, hikeID, _):
             true
         case .me(let readAt), .trail(let readAt, _, _):
-            coordinate.map { WeatherFocus.distance(from: readAt, to: $0) <= WeatherFocus.trailFollowRadius }
+            coordinate.map { RouteGeometry.distanceMeters(from: readAt, to: $0) <= WeatherFocus.trailFollowRadius }
                 ?? false
         case .place:
             false
