@@ -38,7 +38,8 @@ extension MapView.Coordinator {
     /// Draws again what holds a color resolved with ``mapTraits(of:)`` when the
     /// map turns light or dark: another map was chosen, or the phone turned over
     /// under Apple's. A renderer and a layer keep the color they were given, so
-    /// whatever else is given such a color is reached from here too.
+    /// whatever else is given such a color is reached from here too. The stroke
+    /// under a finger is not: its next point draws it again.
     func observeMapAppearance(on mapView: MKMapView) {
         #if os(iOS)
         mapView.registerForTraitChanges(

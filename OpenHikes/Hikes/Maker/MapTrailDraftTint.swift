@@ -39,8 +39,8 @@ extension MapView.Coordinator {
 
     /// The appearance the map is showing, or about to: its override where it
     /// has one, because the traits take that in only on the next layout pass.
-    /// Whatever else draws a resolved color over the map resolves it here too,
-    /// and draws it again from ``observeMapAppearance(on:)``.
+    /// Whatever else draws a resolved color over the map resolves it here too.
+    /// ``observeMapAppearance(on:)`` is what draws it again.
     static func mapTraits(of mapView: MKMapView) -> UITraitCollection {
         let override = mapView.overrideUserInterfaceStyle
         return override == .unspecified
