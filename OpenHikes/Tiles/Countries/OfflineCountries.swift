@@ -282,6 +282,8 @@ final class OfflineCountries {
         // and the next try asks only for the rest.
         let previous = downloads[country.id]
         if let previous { download.resume(from: previous) }
+        // And what landed of one ``resumePending(_:)`` gave no row.
+        for file in files where store.isStaged(file) { download.landed(file) }
         let refusal = enlist(download, under: decision)
         guard isAsked || refusal == nil else { return }
         downloads[country.id] = download
@@ -467,7 +469,7 @@ final class OfflineCountries {
     /// the index once they were. What went back to staging is installed from
     /// there by the next try, and what did not is asked for again.
     private func stopInstalling(_ download: OfflineCountryDownload) {
-        for file in download.files where !FileManager.default.fileExists(atPath: store.stagedURL(for: file).path) {
+        for file in download.files where !store.isStaged(file) {
             download.forget(file.role)
         }
         download.set(.failed(.space))
@@ -711,7 +713,7 @@ extension OfflineCountries {
         return entry.files.allSatisfy { file in
             held.contains(file.fileName) && !failed.contains(file.role)
                 && running[Self.key(country, file)] == nil
-                && !FileManager.default.fileExists(atPath: store.stagedURL(for: file).path)
+                && !store.isStaged(file)
         }
     }
 
@@ -737,10 +739,22 @@ extension OfflineCountries {
                 continue
             }
             let country = entry.country
+            let isLost = entry.files.contains { !store.isStaged($0) && running[Self.key(country, $0)] == nil }
+            if isLost, isUnasked(entry) {
+                // Left to ``bringGainedFiles()``, with no row to say that it
+                // failed. The entry stays, and keeps what landed from the
+                // sweep, unless the server has moved past the build.
+                if update(for: country.id) != nil { cancel(country.id) }
+                // Asked for again, one still coming would come twice.
+                for file in entry.files where running[Self.key(country, file)] != nil {
+                    downloader?.cancel(Self.key(country, file))
+                }
+                continue
+            }
             let download = OfflineCountryDownload(country: country, files: entry.files, phase: .downloading)
             downloads[country.id] = download
             for file in entry.files {
-                if FileManager.default.fileExists(atPath: store.stagedURL(for: file).path) {
+                if store.isStaged(file) {
                     download.landed(file)
                 } else if let written = running[Self.key(country, file)] {
                     download.began(file.role)
@@ -749,13 +763,7 @@ extension OfflineCountries {
                     download.set(.failed(.connection))
                 }
             }
-            if download.isStaged {
-                await finish(download)
-            } else if download.hasFailed, isUnasked(entry) {
-                // Held for the launch, it would start nothing.
-                recovering.remove(country.id)
-                bringAgain(download)
-            }
+            if download.isStaged { await finish(download) }
         }
     }
 }

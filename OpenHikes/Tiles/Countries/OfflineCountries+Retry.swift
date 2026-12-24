@@ -70,28 +70,12 @@ extension OfflineCountries {
             entry.key == id ? owed : owed + entry.value.owedBytes
         }
     }
-}
 
-// MARK: - Files nobody asked for
-
-extension OfflineCountries {
     /// Whether `entry` names only files an area already down gained, which come
-    /// by themselves: no row is to say that the launch found them lost.
+    /// by themselves.
     func isUnasked(_ entry: OfflineCountryStore.Pending) -> Bool {
         let country = entry.country
         guard let record = installed[country.id], record.country.build == country.build else { return false }
-        let gained = Self.gained(by: country, since: record)
-        return entry.files.allSatisfy(gained.contains)
-    }
-
-    /// Asks again for what the session lost of `download`, which nobody asked
-    /// for, and keeps what landed. Where it cannot come now the download is
-    /// dropped, and a later read of the list brings all of it.
-    func bringAgain(_ download: OfflineCountryDownload) {
-        let id = download.country.id
-        if !needsRepair(id), let record = installed[id], offeredBuild(of: record) != nil {
-            begin(download.country, bringing: download.files, isAsked: false)
-        }
-        if downloads[id] === download { cancel(id) }
+        return entry.files.allSatisfy(Self.gained(by: country, since: record).contains)
     }
 }

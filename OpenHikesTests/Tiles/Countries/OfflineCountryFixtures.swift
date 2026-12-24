@@ -427,12 +427,14 @@ struct OfflineCountryHarness {
         defaults: UserDefaults? = nil,
         checksFile: (@Sendable (OfflineCountryManifest.File, URL) async -> Bool)? = nil,
         measuresFiles: (@Sendable ([URL]) async -> Int64?)? = nil,
+        stillRunning: [OfflineCountryDownloadKey: Int64] = [:],
         networkDecision: @escaping () -> TileNetworkDecision = { .allowed },
         freeSpace: @escaping () -> Int64? = { 1 << 40 }
     ) async -> Self {
         let madeStore = OfflineCountryStore(directory: directory)
         let madeServer = StubCountryServer(OfflineCountryFixture.manifest(offered))
         let madeDownloader = StubCountryDownloader(stagingIn: madeStore)
+        madeDownloader.stillRunning = stillRunning
         let madeArchives = OfflineCountryArchives()
         let model = OfflineCountries(
             store: madeStore,

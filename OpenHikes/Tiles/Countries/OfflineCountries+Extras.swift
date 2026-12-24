@@ -53,7 +53,7 @@ extension OfflineCountries {
         let asked = listed.files(with: wantedExtras).filter { $0.role.isOptional && !held.contains($0.fileName) }
         guard !asked.isEmpty else { return nil }
         // With what the build gained that every download takes: see
-        // ``begin(_:bringing:)``.
+        // ``begin(_:bringing:isAsked:)``.
         let files = Self.gained(by: listed, since: record) + asked
         return OfflineCountryOffer(extras: Self.extras(of: asked), files: files)
     }
