@@ -26,6 +26,7 @@ struct VectorTilePaletteTests {
         isDark: true,
         shared: [("#FFFFFF", "#101010"), ("#112233", "#445566"), ("not a color", "#000000")],
         roles: [.surface: [("#FFFFFF", "#404040")], .pattern: [("#00FF00", "#008800")]],
+        patterns: KeptPatterns(),
         otherwise: { rgb, _ in rgb ^ 0xFFFFFF }
     )
 
@@ -125,8 +126,8 @@ struct VectorTilePaletteTests {
         #expect(PatternStub.distance(pixels[2].rgb, 0x445566) <= 2)
         #expect(pixels[3].alpha == 0)
 
-        _ = palette.pattern("carto-pattern-test", unit: 2, from: icons)
-        #expect(icons.asked == 1, "the translated picture is kept")
+        #expect(palette.pattern("carto-pattern-test", unit: 2, from: icons) === drawn, "the translated picture is kept")
+        #expect(icons.asked == 1)
         _ = palette.pattern("carto-pattern-test", unit: 1, from: icons)
         #expect(icons.asked == 2, "each size is its own picture")
     }
@@ -143,9 +144,15 @@ struct VectorTilePaletteTests {
     @Test("a palette that changes none of a pattern's colors draws the catalog's own picture, read once")
     func unchangedPatternsAreTheCatalogs() throws {
         let icons = PatternStub(picture: try PatternStub.picture(rows: [(0x00FF00, 255), (0x112233, 128)]))
+        let unchanged = VectorTilePalette(
+            name: "unchanged",
+            isDark: false,
+            shared: [],
+            patterns: KeptPatterns(),
+            otherwise: { rgb, _ in rgb }
+        )
         for _ in 0..<2 {
-            let drawn = VectorTilePalette.terrain.pattern("carto-pattern-unchanged", unit: 2, from: icons)
-            #expect(drawn === icons.picture)
+            #expect(unchanged.pattern("carto-pattern-unchanged", unit: 2, from: icons) === icons.picture)
         }
         #expect(icons.asked == 1, "the picture is kept, and its pixels are not read again")
     }
@@ -182,6 +189,19 @@ struct VectorTilePaletteTests {
         #expect(try PatternStub.pixels(of: drawn).map(\.rgb) == expected)
     }
 }
+
+// swiftlint:disable legacy_objc_type
+/// Keeps every pattern it is given, however short of memory the machine is.
+nonisolated private final class KeptPatterns: VectorTilePalette.PatternCache {
+    private var pictures: [NSString: CGImage] = [:]
+
+    override func object(forKey key: NSString) -> CGImage? { pictures[key] }
+
+    override func setObject(_ picture: CGImage, forKey key: NSString, cost: Int) {
+        pictures[key] = picture
+    }
+}
+// swiftlint:enable legacy_objc_type
 
 /// A catalog of one pattern, which counts how often it is asked for.
 nonisolated private final class PatternStub: VectorTileIconDrawing, Sendable {
