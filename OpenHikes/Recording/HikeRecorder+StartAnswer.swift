@@ -20,7 +20,7 @@ extension HikeRecorder {
     /// Whether a Start has yet to become a session: the location prompt, the
     /// precision sheet or the journal is still being waited on.
     var isAwaitingStartAnswer: Bool {
-        startRequested && sessionID == nil
+        startRequested
     }
 
     /// Returns once a Start waiting on the hiker's answer has one: a session

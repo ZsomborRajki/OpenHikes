@@ -29,7 +29,7 @@ import Testing
 /// opener is synchronous by contract. The wait is bounded so that a test which
 /// fails before ``letThrough()`` leaves no thread parked for the rest of the
 /// run.
-nonisolated private final class HeldJournalOpen: Sendable {
+nonisolated final class HeldJournalOpen: Sendable {
     private let entered = Mutex(false)
     private let release = DispatchSemaphore(value: 0)
 

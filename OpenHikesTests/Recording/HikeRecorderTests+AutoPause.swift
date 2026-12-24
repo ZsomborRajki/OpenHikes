@@ -377,6 +377,34 @@ extension HikeRecorderTests {
         #expect(!hikeRecorder.isAutoPaused)
     }
 
+    /// Only the walk away ends an auto-pause, and without location none is
+    /// ever seen. After an earlier failure as before one.
+    @Test("losing location during an auto-pause says so, and leaves the pause to the hiker")
+    func losingLocationDuringAnAutoPause() async {
+        let hikeRecorder = await autoPausedRecorder()
+        source.authorization = .denied
+        await hikeRecorder.resume()
+        hikeRecorder.dismissFailure()
+        source.authorization = .authorized
+        await hikeRecorder.resume()
+        walk(from: Self.stopMeters + 20, fixes: Self.stopFixCount)
+        stay(at: Self.stopMeters * 2 + 20, for: Self.stopLength)
+        await settleAutoPause(hikeRecorder)
+        #expect(hikeRecorder.isAutoPaused)
+        let stopCount = source.stopCount
+
+        source.authorization = .denied
+        hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
+        await settleDelegateHop(until: "the lost permission to fail the recording") {
+            hikeRecorder.phase == .failed(.locationDenied)
+        }
+
+        #expect(source.stopCount == stopCount + 1, "the feed the pause kept is stopped")
+        hikeRecorder.dismissFailure()
+        #expect(hikeRecorder.phase == .paused)
+        #expect(!hikeRecorder.isAutoPaused)
+    }
+
     @Test("a relaunch finds an auto-pause as a pause, with the stop left out")
     func aRelaunchFindsAPause() async throws {
         let paused = await autoPausedRecorder()

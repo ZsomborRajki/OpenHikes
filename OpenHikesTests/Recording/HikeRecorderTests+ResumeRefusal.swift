@@ -22,6 +22,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import OpenHikesShared
 import SwiftData
 import Testing
@@ -215,5 +216,81 @@ extension HikeRecorderTests {
 
         #expect(harness.presenter.startedSubjects.count == 2)
         #expect(harness.presenter.startedStates.last?.controlRefusal == nil)
+    }
+
+    /// Once it goes on, a walk whose resume was refused is like any other:
+    /// with location gone it stops and says so on every surface, and what was
+    /// walked is kept.
+    @Test(
+        "a walk resumed after a refusal stops and says why when location is taken away again",
+        arguments: [RecordingFailure.locationDenied, .preciseLocationRequired]
+    )
+    func locationTakenAwayAfterARefusedResume(_ loss: RecordingFailure) async throws {
+        let harness = refusalHarness()
+        let sharedStore = StubRecordingSharedStateStore()
+        let recorder = makeRecorder(sharedStateStore: sharedStore, liveActivityController: harness.controller)
+        _ = await refusedLockScreenResume(on: recorder, harness)
+        recorder.dismissFailure()
+        source.hasFullAccuracy = true
+        await recorder.resume()
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.632))
+        await harness.controller.settle()
+        #expect(recorder.phase == .recording)
+        let stopCount = source.stopCount
+
+        if loss == .locationDenied { source.authorization = .denied } else { source.hasFullAccuracy = false }
+        recorder.locationManagerDidChangeAuthorization(CLLocationManager())
+        await settleDelegateHop(until: "the lost permission to stop the recording") {
+            recorder.phase == .failed(loss)
+        }
+        await harness.controller.settle()
+        await recorder.sharedStateQueue.drain()
+
+        #expect(source.stopCount == stopCount + 1)
+        #expect(harness.presenter.endCount == 1, "the Lock Screen stops saying Recording")
+        let widgetSnapshot = await sharedStore.savedSnapshots().last
+        #expect(widgetSnapshot?.isCapturingFixes == false, "and so does the widget")
+        // What the watch's mirror reads, and shows no recording for.
+        await #expect(throws: HikeIntentFailure.recording(loss)) {
+            _ = try await coordinator(for: recorder).currentRecording()
+        }
+
+        recorder.dismissFailure()
+        source.authorization = .authorized
+        source.hasFullAccuracy = true
+        await recorder.resume()
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.633))
+        let hike = try await recorder.stop()
+        #expect(hike.route.count == 4, "every fix before and after the loss is in the saved hike")
+    }
+
+    /// The panel's Resume can be what wakes the app, and the change made in
+    /// Settings before it is then heard while that Resume waits.
+    @Test("a change of permission heard while the panel's Resume waits leaves the panel up, saying why")
+    func locationTakenAwayWhileTheResumeWaits() async {
+        let harness = refusalHarness()
+        let recorder = makeRecorder(liveActivityController: harness.controller)
+        _ = await refusedLockScreenResume(on: recorder, harness)
+        source.holdsFullAccuracyRequests = true
+        clock.advance(by: HikeLiveActivityController.minimumFlipInterval)
+        let asked = source.fullAccuracyRequests
+        let again = Task { await coordinator(for: recorder).performHikeActivityControl(.resume) }
+        await settleDelegateHop(until: "the Resume to ask for precise location") {
+            self.source.fullAccuracyRequests == asked + 1
+        }
+
+        recorder.locationManagerDidChangeAuthorization(CLLocationManager())
+        await settleDelegateHop(until: "the change to refuse the Resume") {
+            recorder.phase == .failed(.preciseLocationRequired)
+        }
+        source.answerFullAccuracyRequests(granted: false)
+        let outcome = await again.value
+        await harness.controller.settle()
+
+        #expect(outcome == .refused(.needsPreciseLocation))
+        #expect(harness.presenter.endCount == 0)
+        #expect(harness.presenter.updatedStates.last?.controlRefusal == .needsPreciseLocation)
     }
 }
