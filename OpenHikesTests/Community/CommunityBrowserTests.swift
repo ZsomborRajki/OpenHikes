@@ -24,6 +24,7 @@ struct CommunityBrowserTests {
         }
         #expect(transport.recording.nearbyRequests.isEmpty)
         #expect(browser.issuedRequests == 0)
+        #expect(browser.titleSearch.requestsInFlight == 0)
     }
 
     /// Only the hiker's tap spends anything, however far the map has gone.

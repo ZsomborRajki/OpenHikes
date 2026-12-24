@@ -166,6 +166,7 @@ struct CommunityTitleSearchAreaTests {
         #expect(
             transport.recording.titleAreas == [first, panned].map(CommunityQueryPolicy.titleSearchArea(for:))
         )
+        #expect(transport.recording.titleOverlap.most == 1)
         #expect(browser.titleSearch.matchingListings.map(\.id) == ["whole"])
     }
 
