@@ -63,102 +63,26 @@ nonisolated struct HikeLinkLine: Encodable, Equatable, Sendable {
 nonisolated extension HikeLinkLine {
     /// `route` in at most `budget` points, and never fewer than two.
     ///
-    /// The reader draws the line cut at its breaks, a piece of two points as a
-    /// line and one of a single point as nothing. So every walked run and lone
-    /// fix keeps its ``anchors(of:in:)``, and a stride spends the rest of the
-    /// budget on the points between. A stride over the whole line would keep
-    /// one point of a short run, or none, and a walk of short runs could arrive
-    /// with no leg left.
-    ///
-    /// Where the anchors alone are over the budget, the pieces walked furthest
-    /// keep theirs.
+    /// The reader draws the line cut at its breaks, and a piece of a single
+    /// point as nothing. So every walked run keeps its first and last point,
+    /// and a stride spends the rest of the budget on the points between. A
+    /// stride over the whole line would keep one point of a short run, or none,
+    /// and is left to a line whose runs' ends alone are over the budget, which
+    /// takes some twenty thousand pauses.
     static func thinned(_ route: [RouteCoordinate], toAtMost budget: Int) -> [RouteCoordinate] {
         let maxPoints = max(2, budget)
         guard route.count > maxPoints else { return route }
-        let pieces = route.trailRuns.pieces
-        let anchors = pieces.map { Self.anchors(of: $0, in: route) }
-        let required = Set(anchors.joined())
+        let ends = Set(route.trailRuns.pieces.flatMap { [$0.lowerBound, $0.upperBound - 1] })
         // Two points left for the stride at least: asked for fewer, it would
         // keep every point.
-        let kept = required.count + 2 <= maxPoints
-            ? decimatedIndices(count: route.count, maxPoints: maxPoints, keeping: required)
-            : anchorsOfLongest(pieces, anchors: anchors, of: route, toAtMost: maxPoints)
+        let kept = ends.count + 2 <= maxPoints
+            ? decimatedIndices(count: route.count, maxPoints: maxPoints, keeping: ends)
+            : decimatedIndices(count: route.count, maxPoints: maxPoints)
         return points(of: route, at: kept)
     }
 
-    /// The fewest points that keep every walked run.
-    static func anchorCount(of route: [RouteCoordinate]) -> Int {
-        route.trailRuns.pieces.reduce(0) { $0 + anchors(of: $1, in: route).count }
-    }
-
-    /// A run has turned back when its two ends are closer together than this
-    /// share of the way from its start to its farthest point.
-    static let turnBackFraction = 0.5
-
-    /// The points that draw `piece` as what it is, in ascending order: its
-    /// first and last, and, for a run that turned back, its turn. Drawn by its
-    /// ends alone, a walk out to a viewpoint and back is a stub of a few
-    /// metres, or nothing where the two are one spot as the document writes a
-    /// point. A run that bends on its way somewhere is drawn by its ends.
-    static func anchors(of piece: Range<Int>, in route: [RouteCoordinate]) -> [Int] {
-        let first = piece.lowerBound, last = piece.upperBound - 1
-        guard first < last else { return [first] }
-        guard last > first + 1 else { return [first, last] }
-        let spot = HikeLinkPolyline.position(of: route[first], factor: coordinateFactor)
-        let start = route[first].clCoordinate
-        var turn: Int?
-        var reach = 0.0
-        for index in (first + 1)..<last {
-            let meters = RouteGeometry.distanceMeters(from: start, to: route[index].clCoordinate)
-            if meters > reach, HikeLinkPolyline.position(of: route[index], factor: coordinateFactor) != spot {
-                turn = index
-                reach = meters
-            }
-        }
-        guard let turn else { return [first, last] }
-        let chord = RouteGeometry.distanceMeters(from: start, to: route[last].clCoordinate)
-        let endsAsOne = HikeLinkPolyline.position(of: route[last], factor: coordinateFactor) == spot
-        return endsAsOne || chord < reach * turnBackFraction ? [first, turn, last] : [first, last]
-    }
-
-    /// The anchors of the pieces walked furthest, equal lengths in route order.
-    /// A piece is kept whole or left out, so one too big for what is left
-    /// leaves it to the shorter ones after it. The line's two ends stay
-    /// whatever goes, because the reader puts its start and finish there.
-    private static func anchorsOfLongest(
-        _ pieces: [Range<Int>],
-        anchors: [[Int]],
-        of route: [RouteCoordinate],
-        toAtMost maxPoints: Int
-    ) -> [Int] {
-        let lengths = pieces.map { piece in
-            let meters = zip(route[piece], route[piece].dropFirst()).reduce(0.0) { sum, leg in
-                sum + leg.1.legMeters(from: leg.0)
-            }
-            // A non-finite length would make the order below inconsistent.
-            return meters.isFinite ? meters : 0
-        }
-        let ranked = pieces.indices.sorted { lengths[$0] != lengths[$1] ? lengths[$0] > lengths[$1] : $0 < $1 }
-        // Flags rather than a set, whose difference walks the whole set once a
-        // piece: a line of forty thousand runs took seconds.
-        var isKept = [Bool](repeating: false, count: route.count)
-        isKept[0] = true
-        isKept[route.count - 1] = true
-        var keptCount = 2
-        for piece in ranked {
-            // A piece's anchors are distinct, so each one not yet kept adds
-            // one.
-            let added = anchors[piece].count { !isKept[$0] }
-            guard keptCount + added <= maxPoints else { continue }
-            for index in anchors[piece] { isKept[index] = true }
-            keptCount += added
-        }
-        return isKept.indices.filter { isKept[$0] }
-    }
-
     /// The points at `indices`, which ascend, each opening a new stretch where
-    /// a pause lies between it and the one before: a piece left out never joins
-    /// the two either side of it.
+    /// a pause lies between it and the one before, so no two runs are joined.
     private static func points(of route: [RouteCoordinate], at indices: [Int]) -> [RouteCoordinate] {
         var previous: Int?
         return indices.map { index in
@@ -234,18 +158,14 @@ nonisolated enum HikeLinkPolyline {
         var previousLatitude = 0
         var previousLongitude = 0
         for point in route {
-            let (latitude, longitude) = position(of: point, factor: factor)
+            let latitude = Int((point.latitude * factor).rounded())
+            let longitude = Int((point.longitude * factor).rounded())
             append(latitude - previousLatitude, to: &text)
             append(longitude - previousLongitude, to: &text)
             previousLatitude = latitude
             previousLongitude = longitude
         }
         return text
-    }
-
-    /// Two points at one position are one spot to the reader.
-    static func position(of point: RouteCoordinate, factor: Double) -> (latitude: Int, longitude: Int) {
-        (Int((point.latitude * factor).rounded()), Int((point.longitude * factor).rounded()))
     }
 
     static func integers(_ values: [Int]) -> String {
