@@ -61,12 +61,14 @@ extension MapCoordinatorTests {
     private func overlayStage() throws -> OverlayStage {
         let library = try LibraryLinesStage()
         let outlines = OfflineCountryOutlines()
-        var view = mapView(base: .system(.standard))
-        view.countryOutlines = outlines
         let coordinator = MapView.Coordinator()
+        let map = OverlayLogMap(frame: CGRect(x: 0, y: 0, width: 360, height: 900))
+        map.delegate = coordinator
+        coordinator.observeRecordingTrace(recordingTrace, on: map)
+        coordinator.observeCountryOutlines(outlines, on: map)
         return OverlayStage(
-            view: view,
-            map: makeMap(view, coordinator),
+            view: mapView(base: .system(.standard)),
+            map: map,
             coordinator: coordinator,
             outlines: outlines,
             library: library
@@ -99,7 +101,9 @@ extension MapCoordinatorTests {
         let stage = try overlayStage()
         defer { detach(stage.map) }
         for arrival in Self.groundUp { try await stage.bring(arrival) }
-        let lines = stage.lines
+        let lines = stage.map.overlays.filter { $0 is MKPolyline || $0 is LibraryLinesOverlay }
+        #expect(lines.count == 5, "precondition: two shared hikes, the library, a preview and the hike")
+        stage.map.touched = []
 
         for replaced in [Arrival.tiles, .hikingRoutes, .countries] {
             await stage.take(replaced)
@@ -107,7 +111,9 @@ extension MapCoordinatorTests {
             try await stage.bring(replaced)
             #expect(stage.names == Self.names(of: Self.groundUp))
         }
-        #expect(stage.lines == lines, "the same overlays, none of them put on again")
+        let touched = stage.map.touched
+        #expect(!touched.isEmpty, "precondition: the map says what is put on it and taken off")
+        #expect(!lines.contains { line in touched.contains { $0 === line } }, "MapKit would draw it again")
     }
 
     /// Where there are no tiles for the line to go above.
@@ -141,10 +147,30 @@ extension MapCoordinatorTests {
     }
 }
 
+/// Remembers what was put into its order or taken off it.
+private final class OverlayLogMap: MKMapView {
+    var touched: [any MKOverlay] = []
+
+    override func insertOverlay(_ overlay: any MKOverlay, at index: Int, level: MKOverlayLevel) {
+        touched.append(overlay)
+        super.insertOverlay(overlay, at: index, level: level)
+    }
+
+    override func removeOverlay(_ overlay: any MKOverlay) {
+        touched.append(overlay)
+        super.removeOverlay(overlay)
+    }
+
+    override func removeOverlays(_ overlays: [any MKOverlay]) {
+        touched += overlays
+        super.removeOverlays(overlays)
+    }
+}
+
 /// A map, and each thing that goes on it, put on by itself.
 @MainActor
 private final class OverlayStage {
-    let map: MKMapView
+    let map: OverlayLogMap
     private let coordinator: MapView.Coordinator
     private var view: MapView
     private let outlines: OfflineCountryOutlines
@@ -157,16 +183,9 @@ private final class OverlayStage {
         map.overlays(in: .aboveLabels).map { name(of: $0) }
     }
 
-    /// Every line's overlay, bottom first.
-    var lines: [ObjectIdentifier] {
-        map.overlays(in: .aboveLabels)
-            .filter { $0 is MKPolyline || $0 is LibraryLinesOverlay }
-            .map(ObjectIdentifier.init)
-    }
-
     init(
         view: MapView,
-        map: MKMapView,
+        map: OverlayLogMap,
         coordinator: MapView.Coordinator,
         outlines: OfflineCountryOutlines,
         library: LibraryLinesStage
