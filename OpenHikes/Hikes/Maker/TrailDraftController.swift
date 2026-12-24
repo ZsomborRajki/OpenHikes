@@ -23,6 +23,9 @@
 //  Asking again on the next edit would be one more request per point against
 //  a server that has just said it is busy.
 //
+//  **A leg with no mapped path is asked about again once an area has come down
+//  over its ground** (``downloadsDidChange()``), and not on the next edit.
+//
 
 import CoreLocation
 import Foundation
@@ -156,6 +159,9 @@ final class TrailDraftController {
     /// leg can stop being drawn as routing while its request is still out.
     @ObservationIgnored private var legsInFlight: Set<TrailLegEnds> = []
 
+    /// How often areas have opened, to tell an answer asked for before one did.
+    @ObservationIgnored private var downloadOpenings = 0
+
     /// Whether the sheet has any screen pushed. Starts `true`, so the pill does
     /// not flash in over a launch that restored a pushed screen.
     @ObservationIgnored private var hasPushedScreen = true
@@ -242,6 +248,8 @@ final class TrailDraftController {
         if editing {
             restoreIfNeeded()
             resolveLegs()
+            // An area can have come down since the maker closed.
+            askAgainWhereOutdated()
             // A restored draft can hold points this launch has never asked
             // about.
             namer.nameUnnamed(in: draft.waypoints)
@@ -639,6 +647,30 @@ extension TrailDraftController {
         for ends in asking { requests.yield(ends) }
     }
 
+    /// Areas have opened. A closed maker looks at its legs as it opens.
+    func downloadsDidChange() {
+        downloadOpenings += 1
+        askAgainWhereOutdated()
+    }
+
+    /// Asks again about the legs with no mapped path that an area has come
+    /// down over since they were answered.
+    ///
+    /// The router says which, and the others are left alone: an answer it no
+    /// longer keeps would go to Overpass and Apple Maps again for nothing.
+    private func askAgainWhereOutdated() {
+        let unmapped = draft.legsWithNoPath
+        guard isEditing, !unmapped.isEmpty, let router = routers[draft.travelMode] else { return }
+        // Never cancelled: whatever has changed by the time it answers, only a
+        // leg that still has no path is put back.
+        Task { [weak self] in
+            let outdated = await router.outdated(among: unmapped)
+            guard let self, !outdated.isEmpty else { return }
+            draft.reopen(outdated)
+            resolveLegs()
+        }
+    }
+
     /// A fresh stream and the one task that reads it with `router`.
     private func startRouting(with router: any TrailLegRouting) -> AsyncStream<TrailLegEnds>.Continuation {
         let (stream, continuation) = AsyncStream.makeStream(of: TrailLegEnds.self)
@@ -652,9 +684,11 @@ extension TrailDraftController {
                     legsInFlight.remove(ends)
                     continue
                 }
+                let openings = downloadOpenings
                 let route = await router.route(ends)
                 guard !Task.isCancelled else { return }
                 receive(route, for: ends)
+                if downloadOpenings != openings { askAgainWhereOutdated() }
             }
         }
         return continuation

@@ -317,6 +317,21 @@ final class TrailDraft {
         }
     }
 
+    /// The legs the trail graph joins no path for, which a download can change.
+    /// Not those too far apart, whose ground is never looked up.
+    var legsWithNoPath: [TrailLegEnds] {
+        legs.filter { $0.snap == .unmapped(.noPathBetween) }.map(\.ends)
+    }
+
+    /// Puts those of `outdated` that still have no path back to be asked about,
+    /// each drawn as it was: one along a way the hiker chose stays on it.
+    func reopen(_ outdated: [TrailLegEnds]) {
+        mutateLegs { leg in
+            guard leg.snap == .unmapped(.noPathBetween), outdated.contains(leg.ends) else { return }
+            leg.snap = .freehand
+        }
+    }
+
     /// Marks these legs as waiting, in the same turn the question is asked, so
     /// none is on screen as settled while its answer is in flight.
     func beginRouting(_ pending: [TrailLegEnds]) {

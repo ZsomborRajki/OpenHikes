@@ -14,6 +14,8 @@
 //    be the one from before.
 //  - **A leg asked about once an area has opened is worked out over it**,
 //    and does not wait on a request for its region sent before.
+//  - **The router says which answers a download has put out of date**, and
+//    reads no graph to say it: the maker asks again about those alone.
 //  - **An area going leaves a leg as a router made afresh draws it**: the
 //    provider keeps what it read out of the newer build that went.
 //
@@ -108,6 +110,11 @@ nonisolated private final class DownloadedGroundProvider: TrailGraphProviding {
     /// The same, as the next graph is read, once it has been.
     func installDuringNextRead(_ graph: TrailGraph, in region: TrailGraphRegion, at arrival: Date) {
         state.withLock { $0.landing = Landing(graph: graph, region: region, arrival: arrival) }
+    }
+
+    /// The area holding `region` went.
+    func uninstall(_ region: TrailGraphRegion) {
+        state.withLock { $0.arrivals[region] = nil }
     }
 
     private static func land(_ landing: Landing, in state: inout State) {
@@ -254,6 +261,51 @@ struct TrailLegRouterDownloadTests {
         #expect(second == first)
         #expect(third == first)
         #expect(provider.reads == 1, "every answer after the first is the one kept")
+    }
+
+    // MARK: Which answers are out of date
+
+    /// A leg in the western region, as areas come down and go.
+    @Test("an answer is out of date once an area comes down or is replaced over its ground, until asked again")
+    func aDownloadOutdatesAnAnswer() async throws {
+        let provider = DownloadedGroundProvider(graphs: [:])
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.ends(Ground.start, Ground.north)
+        _ = try #require(await router.route(ends))
+        #expect(await router.outdated(among: [ends]).isEmpty, "nothing has come down")
+
+        provider.install(Self.eastern, in: DownloadedGroundProvider.east, at: Self.arrival)
+        #expect(await router.outdated(among: [ends]).isEmpty, "an area came down elsewhere")
+
+        for cameDown in [Self.arrival, Self.arrival.addingTimeInterval(60)] {
+            provider.install(Self.longWay, in: DownloadedGroundProvider.west, at: cameDown)
+            let reads = provider.reads
+            #expect(await router.outdated(among: [ends]) == [ends])
+            #expect(provider.reads == reads, "saying so reads no graph")
+            _ = try #require(await router.route(ends))
+            #expect(await router.outdated(among: [ends]).isEmpty, "answered over the area")
+        }
+
+        provider.uninstall(DownloadedGroundProvider.west)
+        #expect(await router.outdated(among: [ends]).isEmpty, "an area that goes brings no path")
+    }
+
+    /// Pushed out of the cache by legs too long to read a graph for.
+    @Test("an answer the router no longer keeps is out of date only where an area is down")
+    func anAnswerLetGoOf() async throws {
+        let provider = DownloadedGroundProvider(graphs: [:])
+        let router = OverpassTrailLegRouter(provider: provider)
+        let ends = Self.ends(Ground.start, Ground.north)
+        _ = try #require(await router.route(ends))
+        for step in 0..<TrailLegMemo.capacity {
+            let far = CLLocationCoordinate2D(latitude: 48 + Double(step) / 1000, longitude: Ground.start.longitude)
+            _ = try #require(await router.route(Self.ends(Ground.start, far)))
+        }
+        try #require(provider.reads == 1, "a leg too long to look up reads nothing")
+
+        #expect(await router.outdated(among: [ends]).isEmpty)
+        provider.install(Self.longWay, in: DownloadedGroundProvider.west, at: Self.arrival)
+        #expect(await router.outdated(among: [ends]) == [ends])
     }
 
     // MARK: A download while the leg is asked about

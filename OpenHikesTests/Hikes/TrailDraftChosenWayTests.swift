@@ -277,6 +277,31 @@ struct TrailDraftChosenWayTests {
         #expect(draft.chosenLegs.map(\.coordinates) == [Self.east.coordinates])
     }
 
+    @Test("a chosen way with no mapped path beside it stays drawn while it is asked about again")
+    func aReopenedLegStaysOnTheChosenWay() {
+        let draft = Self.restored(choosing: Self.east)
+        draft.beginRouting([Self.ends])
+        draft.apply(.straight(along: Self.ends, .unmapped(.noPathBetween)), to: Self.ends)
+        #expect(draft.legsWithNoPath == [Self.ends])
+
+        draft.reopen([Self.ends])
+        #expect(draft.legs.map(\.coordinates) == [Self.east.coordinates])
+        #expect(draft.legsAwaitingRoutes(retryingRefusals: false) == [Self.ends])
+
+        draft.beginRouting([Self.ends])
+        draft.apply(
+            TrailLegRoute(
+                coordinates: Self.west.coordinates,
+                distanceMeters: Self.west.distanceMeters,
+                snap: .snapped
+            ),
+            to: Self.ends
+        )
+        #expect(draft.legs.map(\.snap) == [.snapped])
+        #expect(draft.legs.map(\.coordinates) == [Self.east.coordinates])
+        #expect(draft.legs.first?.alternatives.map(\.coordinates) == [Self.west.coordinates])
+    }
+
     @Test("a new travel mode forgets the ways chosen for the old one")
     func aNewModeForgetsTheChoice() {
         let draft = Self.restored(choosing: Self.east)
