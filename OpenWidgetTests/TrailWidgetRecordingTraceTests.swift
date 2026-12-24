@@ -61,13 +61,19 @@ struct TrailWidgetRecordingTraceTests {
         return try #require(ImageRenderer(content: line).uiImage).size.height
     }
 
-    /// The alpha of every pixel `view` draws, row by row from the top. `view`
-    /// has to draw something: the system waits two seconds for a `Canvas`, and
-    /// on a busy machine hands back an empty picture, so one is drawn again.
+    /// The alpha of every pixel `view` draws, row by row from the top, for a
+    /// view that has to draw something.
     private static func alphas(of view: some View) throws -> [[UInt8]] {
-        var rows = try renderedAlphas(of: view)
+        try drawn { try renderedAlphas(of: view) }
+    }
+
+    /// What `render` gives, asked for again while it is empty: the system
+    /// waits two seconds for a `Canvas`, and on a busy machine hands back an
+    /// empty picture.
+    private static func drawn(_ render: () throws -> [[UInt8]]) throws -> [[UInt8]] {
+        var rows = try render()
         for _ in 1...3 where isEmpty(rows) {
-            rows = try renderedAlphas(of: view)
+            rows = try render()
         }
         let timedOut = isEmpty(rows)
         try #require(!timedOut, "the render timed out")
@@ -84,7 +90,7 @@ struct TrailWidgetRecordingTraceTests {
         let image = try #require(renderer.cgImage)
         let width = image.width, height = image.height
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        // The context draws through the pointer, which is good only in here.
+        // Drawn in here for the reason `Picture` in OpenHikesTests gives.
         try pixels.withUnsafeMutableBytes { buffer in
             let context = try #require(CGContext(
                 data: buffer.baseAddress,
@@ -154,6 +160,25 @@ struct TrailWidgetRecordingTraceTests {
         #expect(broken.isDisjoint(with: middle))
         #expect(broken.min() == whole.min())
         #expect(broken.max() == whole.max())
+    }
+
+    @Test("an empty render is asked for again three times, and then fails as one that timed out")
+    func emptyRenderIsAskedForAgain() throws {
+        var renders = 0
+        let rows = try Self.drawn {
+            renders += 1
+            return [[renders > 3 ? 255 : 0]]
+        }
+        #expect(rows == [[255]])
+        #expect(renders == 4)
+
+        withKnownIssue {
+            _ = try Self.drawn {
+                renders += 1
+                return [[0]]
+            }
+        }
+        #expect(renders == 8)
     }
 
     /// The hosted render's margin, and a widget with none: the trace keeps
