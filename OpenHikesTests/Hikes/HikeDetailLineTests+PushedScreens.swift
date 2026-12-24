@@ -83,6 +83,7 @@ extension HikeDetailLineTests {
             hike: opened.hike,
             placeID: opened.placeID,
             line: opened.line,
+            session: HikePlaceEditSession(),
             mapController: MapController(),
             placePins: model.placePins
         ))
@@ -278,6 +279,7 @@ extension HikeDetailLineTests {
             hike: hike,
             placeID: place.id,
             line: line,
+            session: HikePlaceEditSession(),
             mapController: MapController(),
             placePins: model.placePins
         ))

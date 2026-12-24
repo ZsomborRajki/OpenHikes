@@ -24,6 +24,8 @@ struct HikePlaceView: View {
     /// The hike's line, usually read already by the screen under this one: see
     /// ``ShownLine``.
     let line: ShownLine
+    /// Kept by the sheet: see ``HikePlaceEditSession``.
+    @Bindable var session: HikePlaceEditSession
     let mapController: MapController
     var photoCapture: PhotoCaptureController?
     var photoPins: PhotoMapPinController?
@@ -35,7 +37,6 @@ struct HikePlaceView: View {
     var onOpenPlace: (UUID) -> Void = { _ in /* no-op default */ }
 
     @Environment(\.modelContext) private var modelContext
-    @State private var isEditing = false
     @State private var isConfirmingRemoval = false
     /// Set when *Remove*'s save was refused. The place is back on the screen,
     /// so removing again is the retry.
@@ -93,13 +94,13 @@ struct HikePlaceView: View {
         .toolbar {
             if card.isEditable {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Edit", systemImage: "pencil") { isEditing = true }
+                    Button("Edit", systemImage: "pencil") { session.edit = HikePlaceDraft(editing: card.place) }
                         .accessibilityIdentifier("hike-place-edit")
                 }
             }
         }
-        .sheet(isPresented: $isEditing) {
-            HikePlaceEditor(place: card.place, onSave: edit)
+        .sheet(item: $session.edit) { draft in
+            HikePlaceEditor(draft: draft, session: session, onSave: save)
         }
         .confirmationDialog(
             "Remove \(card.title)?",
@@ -165,8 +166,15 @@ struct HikePlaceView: View {
     }
 
     /// Saves the editor's answers. A refusal is the editor's to show.
-    private func edit(name: String, symbol: TrailPlaceSymbol?, note: String) throws(HikePlaceRefusal) {
-        try HikePlaceChange.edit(id: placeID, on: hike, name: name, symbol: symbol, note: note, in: modelContext)
+    private func save(_ edit: HikePlaceDraft) throws(HikePlaceRefusal) {
+        try HikePlaceChange.edit(
+            id: placeID,
+            on: hike,
+            name: edit.name,
+            symbol: edit.symbol,
+            note: edit.note,
+            in: modelContext
+        )
     }
 
     /// Takes the place off the hike. The screen closes itself once the card has

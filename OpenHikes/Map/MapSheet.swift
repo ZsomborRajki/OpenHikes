@@ -290,7 +290,8 @@ struct MapSheet: View {
         case .offlineCountries: offlineCountriesDestination(for: route)
         case let .pendingPhotos(pending): pendingPhotosDestination(pending)
         case let .pendingSubmission(pending): pendingSubmissionDestination(pending)
-        case let .place(hike, placeID): placeDestination(placeID, of: hike)
+        case let .place(hike, placeID):
+            placeDestination(placeID, of: hike, session: presentation.session(for: route) { HikePlaceEditSession() })
         case let .placesAround(hike):
             placesAroundDestination(of: hike, search: presentation.session(for: route) { HikePlacesAroundSearch() })
         case let .placesNearby(hike):

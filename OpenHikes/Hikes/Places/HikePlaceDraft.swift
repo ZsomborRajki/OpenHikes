@@ -2,13 +2,14 @@
 //  HikePlaceDraft.swift
 //  OpenHikes
 //
-//  What *Add Place* has been told so far, before anything is on the hike.
+//  What *Add Place* or *Edit Place* has been told so far, before any of it is on
+//  the hike.
 //
 //  An `@Observable` class and not a value, because the name is written once a
 //  keystroke. Held as one value, a read of any part of it would be a read of
 //  all of it, and every keystroke would redraw the whole form. The name, the
-//  kind and the note are observed apart here, and each of ``HikePlaceAdder``'s
-//  views reads only what it shows.
+//  kind and the note are observed apart here, and each view of the two forms
+//  reads only what it shows.
 //
 
 import CoreLocation
@@ -36,18 +37,32 @@ nonisolated struct HikePlaceSpot: Hashable, Sendable {
 }
 
 @Observable
-final class HikePlaceDraft {
+final class HikePlaceDraft: Identifiable {
     /// What a place is until the hiker says otherwise: most often the view.
     nonisolated static let defaultKind: TrailPlaceSymbol = .viewpoint
 
-    /// Starts as the kind's own name and not as a prompt, by the owner's
-    /// decision.
-    var name = HikePlaceDraft.defaultKind.label
-    private(set) var symbol: TrailPlaceSymbol? = HikePlaceDraft.defaultKind
-    var note = ""
+    var name: String
+    var symbol: TrailPlaceSymbol?
+    var note: String
 
-    /// Changes the kind, and the name with it while the name is still the old
-    /// kind's own. A name the hiker typed stays.
+    /// A new place. Its name starts as the kind's own and not as a prompt, by
+    /// the owner's decision.
+    init() {
+        name = Self.defaultKind.label
+        symbol = Self.defaultKind
+        note = ""
+    }
+
+    /// A place already on the hike, as it stands.
+    init(editing place: TrailPlace) {
+        name = place.name
+        symbol = place.symbol
+        note = place.note
+    }
+
+    /// Changes a new place's kind, and the name with it while the name is still
+    /// the old kind's own. A name the hiker typed stays. *Edit Place* writes
+    /// ``symbol`` instead: a saved name is the hiker's, whatever it says.
     func setKind(_ kind: TrailPlaceSymbol?) {
         if name.trimmingCharacters(in: .whitespacesAndNewlines) == Self.label(of: symbol) {
             name = Self.label(of: kind)

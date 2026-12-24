@@ -63,12 +63,15 @@ extension MapSheet {
         .equatable()
     }
 
-    func placeDestination(_ placeID: UUID, of hike: Hike) -> some View {
+    /// A place's screen. What its *Edit* form holds is kept by the presentation,
+    /// so a rotation does not close it.
+    func placeDestination(_ placeID: UUID, of hike: Hike, session: HikePlaceEditSession) -> some View {
         let line = presentation.hikeInteraction(for: hike).line
         return HikePlaceView(
             hike: hike,
             placeID: placeID,
             line: line,
+            session: session,
             mapController: mapController,
             photoCapture: photoCapture,
             photoPins: photoPins,
