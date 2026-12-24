@@ -218,6 +218,21 @@ struct RouteEditSaveTests {
         #expect(!hike.hasOriginalRoute)
     }
 
+    @Test("a trim and a revert each owe Health the line they leave")
+    func theLineOwedToHealth() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context, route: Self.route)
+        let state = try HikeLocalState.forHike(hike.id, in: context)
+
+        RouteEditSave.write(
+            try Self.edited(keeping: 2...6), to: hike, replacing: Self.route, in: context, replacingWorkout: true
+        )
+        #expect(state.owedWorkoutRoute == Array(Self.route[2...6]))
+
+        RouteEditSave.revert(hike, from: hike.route, in: context, replacingWorkout: true)
+        #expect(state.owedWorkoutRoute == Self.route)
+    }
+
     @Test("a hike with no original has nothing to revert to")
     func nothingToRevertTo() throws {
         let context = try Fixture.modelContext()
