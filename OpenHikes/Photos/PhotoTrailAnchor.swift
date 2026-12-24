@@ -24,70 +24,42 @@ nonisolated enum PhotoTrailAnchor {
     /// A live match as ``TrackerState/liveMatch`` holds it.
     typealias LiveMatch = (distanceAlongRoute: Double, coordinate: CLLocationCoordinate2D)
 
-    /// How far along the route a photo taken now belongs, or `nil` when the
-    /// elevation graph has no position worth pinning to.
-    ///
-    /// - Parameters:
-    ///   - live: ``TrackerState/liveTrackerDistance``, a GPS match onto this
-    ///     route, if there is one.
-    ///   - scrubbed: ``TrackerState/trackerDistance``, which is 0 until moved.
-    static func distanceAlongRoute(live: Double?, scrubbed: Double) -> Double? {
-        if let live, isMatch(live) { return live }
-        guard scrubbed.isFinite, scrubbed > 0 else { return nil }
-        return scrubbed
-    }
-
     /// The coordinate to attach to a photo taken now, or `nil` to file it in
     /// the gallery without a place on the map: no profile yet, no position
     /// selected, or a route with too few points to give one.
     ///
-    /// - Parameter live: ``TrackerState/liveMatch``, whose point is the one
-    ///   pinned whenever its distance is the one chosen.
+    /// - Parameters:
+    ///   - live: ``TrackerState/liveMatch``, a GPS match onto this route, if
+    ///     there is one.
+    ///   - scrubbed: ``TrackerState/trackerDistance``, which is 0 until moved.
     static func coordinate(
         profile: RouteProfile?,
         live: LiveMatch?,
         scrubbed: Double
     ) -> CLLocationCoordinate2D? {
-        guard let profile,
-              let distance = distanceAlongRoute(live: live?.distanceAlongRoute, scrubbed: scrubbed)
-        else { return nil }
-        return point(atDistance: distance, on: profile, live: live)
+        guard let profile else { return nil }
+        if let live, live.distanceAlongRoute.isFinite, live.distanceAlongRoute >= 0,
+           CLLocationCoordinate2DIsValid(live.coordinate) {
+            return live.coordinate
+        }
+        guard scrubbed.isFinite, scrubbed > 0 else { return nil }
+        return point(atDistance: scrubbed, on: profile)
     }
 
-    /// Where a place added now would stand: the photograph's rule, and then the
-    /// tracker wherever it is sitting. A photo may go without a pin and a place
-    /// may not, so the untouched placeholder is answered with the trailhead the
-    /// graph is showing.
+    /// Where a place added now would stand: the photograph's rule, or else the
+    /// trailhead, where the graph shows an untouched tracker. A photo may go
+    /// without a pin and a place may not.
     static func placeCoordinate(
         profile: RouteProfile?,
         live: LiveMatch?,
         scrubbed: Double
     ) -> CLLocationCoordinate2D? {
-        guard let profile else { return nil }
-        let distance = distanceAlongRoute(live: live?.distanceAlongRoute, scrubbed: scrubbed)
-            ?? (scrubbed.isFinite ? max(scrubbed, 0) : 0)
-        return point(atDistance: distance, on: profile, live: live)
+        coordinate(profile: profile, live: live, scrubbed: scrubbed)
+            ?? profile.flatMap { point(atDistance: 0, on: $0) }
     }
 
-    private static func isMatch(_ distance: Double) -> Bool {
-        distance.isFinite && distance >= 0
-    }
-
-    /// The point a position ``distanceAlongRoute(live:scrubbed:)`` chose stands
-    /// for — see this file's header for why the two differ.
-    private static func point(
-        atDistance distance: Double,
-        on profile: RouteProfile,
-        live: LiveMatch?
-    ) -> CLLocationCoordinate2D? {
-        let point: CLLocationCoordinate2D?
-        if let live, isMatch(live.distanceAlongRoute) {
-            point = live.coordinate
-        } else {
-            point = profile.coordinate(atDistance: distance)
-        }
-        guard let point, CLLocationCoordinate2DIsValid(point) else { return nil }
-        return point
+    private static func point(atDistance distance: Double, on profile: RouteProfile) -> CLLocationCoordinate2D? {
+        profile.coordinate(atDistance: distance).flatMap { CLLocationCoordinate2DIsValid($0) ? $0 : nil }
     }
 
     /// The coordinate for a photo taken while recording: the recorder's last
