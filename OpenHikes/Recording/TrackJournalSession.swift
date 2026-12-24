@@ -24,8 +24,9 @@ nonisolated struct TrackJournalMetadata: Codable, Equatable, Sendable {
     var endedAt: Date?
     var lastUpdatedAt: Date
     var pausedIntervals: [RecordingPauseInterval]
-    /// What Stop was told to call the walk, beside `endedAt`. Optional, because
-    /// a journal from version 1.8.1 or earlier has neither, and still reads.
+    /// What Stop was told to call the walk, beside `endedAt`, or the title a
+    /// launch on temporary storage lists it under. Optional, because a journal
+    /// from version 1.8.1 or earlier has neither, and still reads.
     var customName: String?
     var offeredTitle: String?
 

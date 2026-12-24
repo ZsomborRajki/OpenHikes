@@ -251,6 +251,13 @@ actor TrackJournal {
         try closeHandle()
     }
 
+    /// Writes the title a finished walk is listed under, for a later launch to
+    /// save it by. One made up here can name a town that launch has yet to ask
+    /// for.
+    func keepTitle(_ title: String) throws {
+        try updateMetadata { $0.offeredTitle = title }
+    }
+
     func flush() throws {
         assertOffMainThread("Track journal writes must stay off the main thread")
         guard !pending.isEmpty else { return }

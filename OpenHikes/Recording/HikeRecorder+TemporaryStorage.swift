@@ -33,15 +33,18 @@ extension HikeRecorder {
 
     /// Lets go of the kept walk once the hiker deletes the hike this launch
     /// shows it as, or the next launch would bring it back.
+    ///
+    /// Start is free again even where the journal could not be removed: the
+    /// refusal would name a hike that is no longer in the list.
     func discardKeptWalk(ofDeletedHike hikeID: UUID) async {
         guard keptForNextLaunch == hikeID, let journal else { return }
         do {
             try await journal.discard()
-            keptForNextLaunch = nil
         } catch {
             Self.logger.error(
                 "A deleted hike's recording could not be removed: \(error.localizedDescription, privacy: .public)"
             )
         }
+        keptForNextLaunch = nil
     }
 }
