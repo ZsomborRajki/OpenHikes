@@ -141,8 +141,6 @@ struct GPXImportPhotographTests {
         #expect(track.route.count == 2)
     }
 
-    /// This app writes a time on every photograph, so one without is another
-    /// app's, and a place like the rest of that app's waypoints.
     @Test("a photo waypoint with no time is a place", arguments: [nil, ""])
     func untimedPhotographIsAPlace(time: String?) throws {
         let track = try GPXImport.track(in: Self.file(waypoint: nil, name: "Eagle Rock", time: time))
@@ -152,8 +150,6 @@ struct GPXImportPhotographTests {
         #expect(track.places.first?.symbol == nil)
     }
 
-    /// The import has no date to give it, and *Photo* with its credit for a
-    /// note is not a place anybody marked.
     @Test("our own photograph from before any plausible time is left out, not made a place")
     func aPhotographTooOldForATimeIsNotAPlace() throws {
         let track = try GPXImport.track(reimporting: GPXExport.Track(
