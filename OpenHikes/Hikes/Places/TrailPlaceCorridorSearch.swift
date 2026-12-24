@@ -268,13 +268,15 @@ nonisolated enum TrailPlaceCorridorSearch {
     }
 }
 
-/// Which found places a hike does not already have, by the rule
-/// ``Hike/addPlaces(_:in:now:)`` applies.
+/// Which found places a hike does not already have. Two OpenStreetMap elements
+/// are two places however near they stand, as a hut and its spring do. Only a
+/// held place with no element to compare, the hiker's own or a GPX file's,
+/// leaves out what is within ``TrailPlace/alreadyMarkedMeters`` of it.
 nonisolated enum TrailPlaceHolding {
     static func unheld(_ found: [TrailPlace], by held: [TrailPlace]) -> [TrailPlace] {
         guard !held.isEmpty else { return found }
         let heldElements = Set(held.compactMap(\.osm?.element))
-        return TrailPointRanking.excluding(held, from: found).filter { place in
+        return TrailPointRanking.excluding(held.filter { $0.osm == nil }, from: found).filter { place in
             guard let osm = place.osm else { return true }
             return !heldElements.contains(osm.element)
         }

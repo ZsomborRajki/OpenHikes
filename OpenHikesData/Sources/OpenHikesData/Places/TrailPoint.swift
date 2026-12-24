@@ -153,55 +153,21 @@ extension Hike {
         let added = places.filter { !keptIDs.contains($0.id) }.map { place in
             TrailPoint(hikeID: id, place: place, createdAt: now)
         }
-        // Inserted before they are related, as ``addPlaces(_:in:now:)``'s are.
+        // Inserted before they are related: a relationship assigned to a row
+        // that is in no context has nowhere to put it.
         for row in added { context.insert(row) }
         trailPoints = kept + added
     }
 
-    /// Adds `places` to the ones this hike already has, leaving out any it
-    /// already holds, and answers the ones that went in.
-    ///
-    /// *Already holds* is the same OpenStreetMap element, or anything within
-    /// ``TrailPlace/alreadyMarkedMeters`` of a place the hike held before.
-    /// Among themselves `places` are checked by element only: *Places Around
-    /// Trail* lists each as a row, and a ticked row left out for standing near
-    /// another would make the list wrong.
-    @discardableResult public func addPlaces(
-        _ places: [TrailPlace],
-        in context: ModelContext,
-        now: Date = .now
-    ) -> [TrailPlace] {
-        let held = self.places
-        var added: [TrailPlace] = []
-        for place in places where !Self.holds(place, among: held) && !Self.isSameElement(place, asAnyOf: added) {
-            added.append(place)
-        }
-        guard !added.isEmpty else { return [] }
-        let rows = added.map { TrailPoint(hikeID: id, place: $0, createdAt: now) }
-        // Inserted before they are related: a relationship assigned to a row
-        // that is in no context has nowhere to put it.
-        for row in rows { context.insert(row) }
-        trailPoints = (trailPoints ?? []) + rows
-        return added
-    }
-
-    /// Adds one place a hiker chose by hand, answering whether it went in.
-    /// Unlike ``addPlaces(_:in:now:)`` it does not leave out a place near one
-    /// already held, because the hiker meant both. Only the same OpenStreetMap
-    /// element twice is refused.
+    /// Adds one place a hiker chose, answering whether it went in. A place near
+    /// one already held goes in too, because the hiker meant both. Only the
+    /// same OpenStreetMap element twice is refused.
     @discardableResult public func addPlace(_ place: TrailPlace, in context: ModelContext, now: Date = .now) -> Bool {
         if Self.isSameElement(place, asAnyOf: places) { return false }
         let row = TrailPoint(hikeID: id, place: place, createdAt: now)
         context.insert(row)
         trailPoints = (trailPoints ?? []) + [row]
         return true
-    }
-
-    private static func holds(_ place: TrailPlace, among held: [TrailPlace]) -> Bool {
-        isSameElement(place, asAnyOf: held) || held.contains { existing in
-            RouteGeometry.distanceMeters(from: existing.clCoordinate, to: place.clCoordinate)
-                <= TrailPlace.alreadyMarkedMeters
-        }
     }
 
     /// Whether `place` is an OpenStreetMap element one of `others` already is.

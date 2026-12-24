@@ -91,45 +91,6 @@ struct HikePlaceEditingTests {
 
     // MARK: Adding
 
-    @Test("adding leaves out the same element and anything at a place already held")
-    func addingSkipsWhatIsHeld() throws {
-        let (hike, context) = try hike()
-        hike.replacePlaces(with: [Self.hut()], in: context)
-
-        let added = hike.addPlaces(
-            [
-                Self.hut(),
-                // Ten metres from the hut, and a different element: the same
-                // place by the rule the maker's search uses.
-                Self.hut(7, latitude: 47.61009),
-                Self.own(),
-                // One answer naming one element twice.
-                Self.hut(8, latitude: 47.615),
-                Self.hut(8, latitude: 47.615),
-            ],
-            in: context
-        )
-
-        #expect(added.count == 2)
-        #expect(hike.places.count == 3)
-    }
-
-    @Test("two found places a few metres apart both go in, as the list offered them")
-    func addingKeepsFoundNeighbors() throws {
-        let (hike, context) = try hike()
-        let spring = TrailPlace(
-            latitude: 47.61005,
-            longitude: Line.longitude,
-            symbol: .water,
-            osm: TrailPlaceOSM(elementType: "node", elementID: 9)
-        )
-
-        let added = hike.addPlaces([Self.hut(), spring], in: context)
-
-        #expect(added.count == 2)
-        #expect(hike.places.count == 2)
-    }
-
     @Test("a place added by hand goes in beside one a few metres away")
     func addingByHandKeepsNeighbors() throws {
         let (hike, context) = try hike()
