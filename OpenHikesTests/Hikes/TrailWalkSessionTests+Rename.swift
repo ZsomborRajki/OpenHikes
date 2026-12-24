@@ -14,6 +14,8 @@ import Testing
 
 extension TrailWalkSessionTests {
     private static let newName = "Sunday Loop"
+    /// Comfortably past ``MovementReminderPolicy/offTrailMeters``.
+    private static let wellOff = 400.0
 
     private func remindingSession(
         _ harness: MovementReminderHarness.Harness,
@@ -34,6 +36,21 @@ extension TrailWalkSessionTests {
         let profile = RouteProfile(route: walked.route)
         #expect(session.start(hike: walked, profile: profile))
         return (walked, profile)
+    }
+
+    /// Two fixes well off the route, the dwell apart.
+    private func leaveTheTrail(_ session: TrailWalkSession, hike: Hike) {
+        session.recordRouteDistance(hikeID: hike.id, offRouteMeters: Self.wellOff, at: clock.now)
+        clock.advance(by: MovementReminderPolicy.offTrailDwell)
+        session.recordRouteDistance(hikeID: hike.id, offRouteMeters: Self.wellOff, at: clock.now)
+    }
+
+    /// As the hiker's other device sends one: saved by a context of the
+    /// mirroring's own.
+    private func renameElsewhere(_ hike: Hike) throws {
+        let elsewhere = ModelContext(context.container)
+        try Fixture.hike(hike.id, in: elsewhere).customName = Self.newName
+        try elsewhere.save()
     }
 
     private func banner(
@@ -67,12 +84,29 @@ extension TrailWalkSessionTests {
         walk(session, hike: walked, profile: profile, from: 0, through: 6)
         walked.customName = Self.newName
 
-        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: 400, at: clock.now)
-        clock.advance(by: MovementReminderPolicy.offTrailDwell)
-        session.recordRouteDistance(hikeID: walked.id, offRouteMeters: 400, at: clock.now)
+        leaveTheTrail(session, hike: walked)
         await harness.controller.settle()
 
         #expect(session.offTrailQuestion?.trailTitle == Self.newName)
+        #expect(try banner(.leftTheTrail, from: harness).body.contains(Self.newName))
+    }
+
+    @Test("a warning iOS would not show before the rename goes by the new name when it is shown after it")
+    func aRenameReachesAWarningHeldBack() async throws {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        harness.notifier.isAuthorized = false
+        let session = remindingSession(harness)
+        let (walked, profile) = startedWalk(session)
+        walk(session, hike: walked, profile: profile, from: 0, through: 6)
+        leaveTheTrail(session, hike: walked)
+        await harness.controller.settle()
+        #expect(harness.notifier.posted.isEmpty, "precondition: refused")
+
+        walked.customName = Self.newName
+        harness.notifier.isAuthorized = true
+        harness.postDidBecomeActive()
+        await harness.controller.settle()
+
         #expect(try banner(.leftTheTrail, from: harness).body.contains(Self.newName))
     }
 
@@ -105,19 +139,42 @@ extension TrailWalkSessionTests {
         #expect(try banner(.resumeWalk, from: harness).body.contains(Self.newName))
     }
 
-    /// As a rename on the hiker's other device arrives: saved by the mirroring's
-    /// own context, and brought into the walked hike by the hikes list's query.
-    @Test("a rename another context saves reaches the walk")
+    @Test("a rename sent by another device reaches the walk with the hikes list's query")
     func aRenameSavedElsewhereReachesTheWalk() throws {
         let session = session()
         let walked = startedWalk(session).hike
-        let elsewhere = ModelContext(context.container)
-        try Fixture.hike(walked.id, in: elsewhere).customName = Self.newName
-        try elsewhere.save()
+        try renameElsewhere(walked)
 
-        #expect(try Fixture.hike(walked.id, in: context) === walked)
+        #expect(try Fixture.hike(walked.id, in: context) === walked, "what the query does with every save")
 
         #expect(session.walkUnderWayTitle == Self.newName)
+    }
+
+    @Test("a rename sent by another device reaches the question and the banner with no list to query for it")
+    func aRenameSavedElsewhereReachesAPocket() async throws {
+        let harness = MovementReminderHarness.harness(clock: clock)
+        let session = remindingSession(harness)
+        let (walked, profile) = startedWalk(session)
+        walk(session, hike: walked, profile: profile, from: 0, through: 6)
+        try renameElsewhere(walked)
+
+        leaveTheTrail(session, hike: walked)
+        await harness.controller.settle()
+
+        #expect(session.offTrailQuestion?.trailTitle == Self.newName)
+        #expect(try banner(.leftTheTrail, from: harness).body.contains(Self.newName))
+    }
+
+    @Test("a hike without a name is not asked about with a blank")
+    func aHikeWithoutANameIsCalledAHike() {
+        let session = session()
+        let walked = hike(title: "") { $0.customName = Self.newName }
+        #expect(session.start(hike: walked, profile: RouteProfile(route: walked.route)))
+        #expect(session.walkUnderWayTitle == Self.newName)
+
+        walked.customName = nil
+
+        #expect(session.walkUnderWayTitle == "Hike")
     }
 
     /// The walk outlives its hike until a fix or an End closes it, and nothing

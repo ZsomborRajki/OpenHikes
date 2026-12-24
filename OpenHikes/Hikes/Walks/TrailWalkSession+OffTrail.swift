@@ -69,7 +69,8 @@ extension TrailWalkSession {
     /// Asks only of a walk that is following: a paused walk's hiker is
     /// somewhere else on purpose.
     func askAboutLeavingTrail() {
-        guard let record, record.phase == .following else { return }
+        guard let record, record.phase == .following, let walkedHike else { return }
+        Self.refresh(walkedHike)
         offTrailQuestion = OffTrailQuestion(hikeID: record.hikeID, trailTitle: walkedHikeTitle)
     }
 

@@ -105,7 +105,8 @@ struct TrailWalkIsolationTests {
         await named.settle()
 
         hike.customName = "Sunday Loop"
-        await named.settle()
+        await settleDelegateHop(until: "the new name to be heard") { named.count > 0 }
+        await coarse.settle()
 
         #expect(named.count == 1)
         #expect(coarse.count == 0)
