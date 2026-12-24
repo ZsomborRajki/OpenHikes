@@ -9,6 +9,7 @@
 //
 
 import CoreGraphics
+import Foundation
 @testable import OpenHikes
 import RealModule
 import Testing
@@ -18,13 +19,36 @@ struct VectorTilePointStyleTests {
     private let style = VectorTilePointStyle.bundled
 
     @Test("the table is Carto's, and every icon it names is in the app and can be drawn")
-    func everyIconIsShipped() {
+    func everyIconIsShipped() throws {
         #expect(style.source.hasPrefix("openstreetmap-carto v"))
-        #expect(style.assets.count > 200)
+        #expect(try drawnKinds().count > 500)
         let missing = style.assets.filter { asset in
             CatalogIcons.shared.image(asset: asset, fill: VectorTileStyle.color("#000000"), size: iconSize) == nil
         }
         #expect(missing.isEmpty, "not in CartoIcons.xcassets: \(missing.sorted())")
+    }
+
+    /// The kinds in the app's file that the loaded table draws at some zoom,
+    /// those that are a plain dot included.
+    private func drawnKinds() throws -> Set<String> {
+        struct File: Decodable {
+            struct Entry: Decodable {
+                let kind: String
+                let detail: String?
+            }
+
+            let entries: [Entry]
+        }
+        let url = try #require(Bundle.main.url(forResource: "VectorTilePoints", withExtension: "json"))
+        let file = try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
+        let drawn = file.entries.filter { entry in
+            (0...19).contains { z in
+                [true, false].contains { named in
+                    style.look(kind: entry.kind, detail: entry.detail, named: named, z: z) != nil
+                }
+            }
+        }
+        return Set(drawn.map(\.kind))
     }
 
     @Test("an icon is drawn in the color asked for")
