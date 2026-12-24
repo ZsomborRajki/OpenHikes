@@ -267,7 +267,7 @@ enum CommunityUploadQueueing {
             commit(hike, save: save, failureMessage: "Restored an upload's name but could not record it locally")
         }
 
-        await askWhetherSeen(kind, hike: hike, transport: transport, save: save)
+        await CommunityUploadCheck.refresh(kind, of: hike, transport: transport, save: save)
         guard hike.isAttached else { return .refused(.noLongerAvailable) }
         // A result means that a reviewer was shown it, and another submission
         // means that this debt is superseded. Either way nothing is left to
@@ -336,10 +336,11 @@ enum CommunityUploadQueueing {
     ) async -> CommunitySendOutcome {
         CommunityPublisher.markSent(upload.photoIDs, on: hike)
         // Asked by name, because the check reads the columns.
-        let resultID: String? = switch kind {
-        case .route: try? await transport.publication(of: upload.submissionID)?.id
-        case .photos: try? await transport.contribution(of: upload.submissionID)
-        }
+        let resultID = try? await CommunityUploadCheck.publishedRecord(
+            of: kind,
+            from: upload.submissionID,
+            through: transport
+        )
         guard hike.isAttached else { return .refused(.noLongerAvailable) }
         guard resultID == nil else {
             clearDebt(of: kind, for: upload.submissionID, on: hike)
@@ -378,20 +379,6 @@ enum CommunityUploadQueueing {
         clearDebt(of: kind, for: submissionID, on: hike)
         commit(hike, save: save, failureMessage: "Queued an upload for review but could not record it locally")
         return .submitted
-    }
-
-    /// Asks whether a reviewer got as far as acting on it, and lets the check
-    /// write the answer down.
-    private static func askWhetherSeen(
-        _ kind: CommunityUploadKind,
-        hike: Hike,
-        transport: any CommunityTransporting,
-        save: (ModelContext) throws -> Void
-    ) async {
-        switch kind {
-        case .route: await CommunityPublicationCheck.refresh(hike, transport: transport, save: save)
-        case .photos: await CommunityContributionCheck.refresh(hike, transport: transport, save: save)
-        }
     }
 
     private static func queue(

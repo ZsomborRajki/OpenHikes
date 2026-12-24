@@ -62,15 +62,6 @@ struct CommunityPhotoShareSheet: View {
         )
     }
 
-    /// Where these photographs are on the way to being published, which decides
-    /// whether the form warns about a second set.
-    private var contribution: CommunityContributionState {
-        CommunityContributionState(
-            submissionID: hike.communityPhotoSubmissionID,
-            contributionID: hike.communityPhotoContributionID
-        )
-    }
-
     /// Whether the trail these are joining is this hike's own listing. Narrower
     /// than ``CommunityPhotoTarget/isYours``, which is also true of a retread
     /// aimed at an earlier hike, while this walk was never published.
@@ -138,7 +129,7 @@ struct CommunityPhotoShareSheet: View {
         default:
             targetSection
             contentsSection(choices: choices, photos: photos)
-            if contribution.wouldDuplicate {
+            if CommunityUploadKind.photos.state(of: hike) != .notShared {
                 duplicateSection
             }
             nameSection

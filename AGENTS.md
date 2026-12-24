@@ -1318,12 +1318,13 @@ world-readable: browsing needs no account.
 - **The server decides who reviews.** No role is stored. `reviewQueue()`
   reports a refusal as `.notPermitted`, not as an empty list, and
   `CommunityReviewQueue.isReviewer` only hints at what to draw.
-- **Publication has three derived states.** `CommunityPublicationState` derives
-  `notShared`, `awaitingReview` or `published` from two columns on `Hike`. A
-  decline leaves no record, so the UI never says *rejected*. Un-publishing
-  happens only through an explicit *Check Whether It's Still Live*, and
-  `forgetPublication` clears both columns only after the listing is confirmed
-  gone, because queries are eventually consistent.
+- **Publication has three derived states.** `CommunityUploadKind.state(of:)`
+  derives `notShared`, `awaitingReview` or `published` from the two columns
+  `Hike` has for each kind of upload, a hike or photographs. A decline leaves no
+  record, so the UI never says *rejected*. Un-publishing happens only through an
+  explicit *Check Whether It's Still Live*, and `forgetPublication` clears both
+  columns only after the listing is confirmed gone, because queries are
+  eventually consistent.
 - **A waiting upload can be found gone, never declined**
   (`CommunityWaitingCheck`), a hike's or photographs', and only when the hiker
   taps. The submission is fetched by record name, because publishing leaves it

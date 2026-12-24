@@ -13,10 +13,10 @@ import Foundation
 /// its uploads.
 enum CommunityShareState: Equatable {
     /// The trail is in the list already, so only the photographs can go.
-    case photographs(CommunityPhotoTarget, CommunityContributionState)
+    case photographs(CommunityPhotoTarget, CommunityUploadState)
     /// The hike is live. The photographs' own state comes with it, because a
     /// published hike can have some in the queue.
-    case published(CommunityContributionState)
+    case published(CommunityUploadState)
     case refused(CommunityPublishingEligibility.Reason)
     case shareable
     /// Uploaded, or it may have been, and the review queue was never told
@@ -34,9 +34,9 @@ enum CommunityShareState: Equatable {
     ///
     /// - Parameter unfinished: See ``CommunityUploadKind/unfinished(of:)``.
     init(
-        publication: CommunityPublicationState,
+        publication: CommunityUploadState,
         eligibility: CommunityPublishingEligibility,
-        contribution: CommunityContributionState,
+        contribution: CommunityUploadState,
         unfinished: CommunityUploadKind?
     ) {
         if let unfinished {
@@ -92,7 +92,7 @@ enum CommunityShareTap: Equatable {
     case photoForm(CommunityPhotoTarget)
     /// Add more photographs, or ask for the ones that are live back.
     case photographsMenu(CommunityPhotoTarget)
-    case publishedMenu(CommunityContributionState)
+    case publishedMenu(CommunityUploadState)
     case shareForm
     /// Check whether the hike is still waiting, or ask for it back.
     case waitingMenu

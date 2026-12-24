@@ -247,11 +247,10 @@ struct CommunityWaitingCheckTests {
 
         #expect(CommunityWaitingCheck.forget(.photos, submissionID: "sub-1", of: hike))
 
-        let contribution = CommunityContributionState(
-            submissionID: hike.communityPhotoSubmissionID,
-            contributionID: hike.communityPhotoContributionID
+        #expect(
+            CommunityUploadKind.photos.state(of: hike) == .notShared,
+            "the published menu hides Add Photos only while a set is waiting"
         )
-        #expect(contribution == .notShared, "the published menu hides Add Photos only while a set is waiting")
     }
 
     // MARK: What is said

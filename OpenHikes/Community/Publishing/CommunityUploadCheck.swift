@@ -2,10 +2,8 @@
 //  CommunityUploadCheck.swift
 //  OpenHikes
 //
-//  The one question this app can ask about something it has uploaded, and the
-//  three states the answer leaves a hike in. ``CommunityPublicationCheck`` asks
-//  it about a hike and ``CommunityContributionCheck`` about contributed
-//  photographs.
+//  The one question this app can ask about something it has uploaded, a hike
+//  or contributed photographs, and the three states the answer leaves it in.
 //
 //  **Three states, and never *rejected*.** This asks only whether a published
 //  record exists for the submission, and a reviewer who has not looked yet and
@@ -22,60 +20,44 @@ import SwiftData
 /// How far along an upload is towards being visible to other people. Derived
 /// from two columns and never stored as a third, which could disagree with
 /// them.
-nonisolated protocol CommunityUploadState: Equatable, Sendable {
+nonisolated enum CommunityUploadState {
     /// Sent and accepted, with no published record seen for it yet. Covers a
     /// reviewer who declined too, until the hiker asks
     /// (``CommunityWaitingCheck``).
-    static var awaitingReview: Self { get }
+    case awaitingReview
     /// Never sent, so the button is an offer.
-    static var notShared: Self { get }
+    case notShared
     /// A record exists. Other people can see this.
-    static var published: Self { get }
+    case published
 }
 
-// `nonisolated`, because an unannotated extension is main-actor isolated here
-// and both conformers are not.
-nonisolated extension CommunityUploadState {
-    /// - Parameters:
-    ///   - submissionID: The record name the upload was accepted under.
-    ///   - resultID: The published record's name, if one has been seen.
-    init(submissionID: String?, resultID: String?) {
+extension CommunityUploadKind {
+    /// Where `hike`'s upload of this kind is, by its two mirrored columns.
+    func state(of hike: Hike) -> CommunityUploadState {
         // The result first, or a published upload with a cleared submission id
         // would look unsent.
-        if resultID != nil {
-            self = .published
-        } else if submissionID != nil {
-            self = .awaitingReview
-        } else {
-            self = .notShared
-        }
+        if hike[keyPath: result] != nil { return .published }
+        return hike[keyPath: submission] == nil ? .notShared : .awaitingReview
     }
-
-    /// Whether sending now would make a *second* upload of the same thing. A
-    /// submission is write-once, so it would stand beside the first. The form
-    /// says so before it sends one.
-    var wouldDuplicate: Bool { self != .notShared }
 }
 
-/// The shared half of both checks: ask once, and write the answer down.
+/// Asks whether an upload has been published, and remembers a yes.
 @MainActor
 enum CommunityUploadCheck {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
     /// Brings `kind`'s result column up to date from its submission, asking at
-    /// most one question and only when there is one worth asking.
+    /// most one question: none without a submission, nor again once there is a
+    /// result (``Hike/communityListingID``).
     ///
     /// Silent about every failure, because a screen appeared and nobody asked:
     /// *waiting for review* is still the most accurate thing to show.
     ///
-    /// - Parameter ask: The question, about the submission's name. Not asked
-    ///   without one, nor again once there is a result
-    ///   (``Hike/communityListingID``).
     /// - Returns: Whether anything was written.
-    @discardableResult static func refreshUploadResult(
-        of kind: CommunityUploadKind,
-        on hike: Hike,
-        asking ask: (String) async throws -> String?,
+    @discardableResult static func refresh(
+        _ kind: CommunityUploadKind,
+        of hike: Hike,
+        transport: any CommunityTransporting,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Bool {
         guard let submissionID = hike[keyPath: kind.submission],
@@ -84,7 +66,7 @@ enum CommunityUploadCheck {
 
         let resultID: String?
         do {
-            resultID = try await ask(submissionID)
+            resultID = try await publishedRecord(of: kind, from: submissionID, through: transport)
         } catch {
             logger.debug(
                 """
@@ -97,6 +79,19 @@ enum CommunityUploadCheck {
         }
         guard let resultID else { return false }
         return record(resultID, of: submissionID, as: kind, on: hike, save: save)
+    }
+
+    /// The name of the record `submissionID` was published as, or `nil` if
+    /// there is none.
+    static func publishedRecord(
+        of kind: CommunityUploadKind,
+        from submissionID: String,
+        through transport: any CommunityTransporting
+    ) async throws -> String? {
+        switch kind {
+        case .route: try await transport.publication(of: submissionID)?.id
+        case .photos: try await transport.contribution(of: submissionID)
+        }
     }
 
     /// Writes down that `submissionID` was published as `resultID`.
