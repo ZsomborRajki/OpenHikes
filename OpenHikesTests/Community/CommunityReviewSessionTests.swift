@@ -144,6 +144,10 @@ struct CommunityReviewSessionTests {
         decisions.retry(loading: { _ in arriving }, thenShowing: { _ in shown += 1 })
         await settleDelegateHop(until: "the contribution to arrive") { decisions.hasLoaded }
         #expect(shown == 1)
+
+        decisions.end()
+        decisions.retry(loading: { _ in arriving }, thenShowing: { _ in shown += 1 })
+        #expect(decisions.hasLoaded, "nothing starts once the route has gone")
     }
 
     @Test("a hike's decision that lands after Back forgets its row and leaves the next review alone")

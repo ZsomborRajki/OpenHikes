@@ -214,6 +214,7 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
         loading download: @escaping @Sendable (URL) async throws -> Subject,
         thenShowing show: @escaping (Subject) -> Void
     ) {
+        guard !hasEnded else { return }
         loadTask = nil
         phase = .loading
         begin(loading: download, thenShowing: show)
