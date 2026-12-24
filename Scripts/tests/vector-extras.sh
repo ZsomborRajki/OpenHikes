@@ -89,12 +89,9 @@ fi
 STUB_BUCKET="$extras_bucket" \
     run_script "vector-extras upload refuses a name already in the bucket, before sending anything" \
     "$vector_extras" upload "$extras_archive"
-if expect_status 1 \
-    && expect_contains "$output" "extras-20261120-00.pmtiles is already in stub-bucket; build from a newer planet" \
-        "the error" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "extras-20261120-00.pmtiles is already in stub-bucket; build from a newer planet" \
+    calls- "?uploads"
 
 extras_archive="$extras_work/extras-20261120-01.pmtiles"
 printf 'archive' > "$extras_archive"

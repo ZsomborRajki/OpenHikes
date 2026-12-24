@@ -70,63 +70,47 @@ run_archive() {
 
 make_archive "$archive"
 run_archive "check-archive passes an archive that carries every product's languages"
-if expect_status 0 \
-    && expect_contains "$output" "ok      $watch_widgets/hr.lproj" "the checks" \
-    && expect_contains "$output" "ok      the bar layout region is compiled in" "the checks" \
-    && expect_contains "$output" "no StoreKit configuration or UI-test fixture" "the checks" \
-    && expect_absent "$output" "en.lproj" "the checks" \
-    && expect_absent "$output" "Base.lproj" "the checks"; then
-    pass
-fi
+check 0 \
+    output+ "ok      $watch_widgets/hr.lproj" \
+    output+ "ok      the bar layout region is compiled in" \
+    output+ "no StoreKit configuration or UI-test fixture" \
+    output- "en.lproj" \
+    output- "Base.lproj"
 
 make_archive "$archive"
 rm -rf "$watch_widgets/hr.lproj"
 run_archive "check-archive fails an archive missing one product's hr.lproj"
-if expect_status 1 \
-    && expect_contains "$output" "::error::The archive is missing $watch_widgets/hr.lproj" "the annotation" \
-    && expect_contains "$output" "ok      $watch_widgets/de.lproj" "the checks"; then
-    pass
-fi
+check 1 \
+    output+ "::error::The archive is missing $watch_widgets/hr.lproj" \
+    output+ "ok      $watch_widgets/de.lproj"
 
 make_archive "$archive"
 rm -rf "$archive/Products/Applications/OpenHikes.app/de.lproj"
 run_archive "check-archive fails an archive missing the language on knownRegions' opening line"
-if expect_status 1 \
-    && expect_contains "$output" "::error::The archive is missing $archived_app/de.lproj" "the annotation"; then
-    pass
-fi
+check 1 output+ "::error::The archive is missing $archived_app/de.lproj"
 
 make_archive "$archive"
 rm -rf "$archive/dSYMs/OpenWidgetExtension.appex.dSYM"
 run_archive "check-archive fails an archive without the widget's dSYM"
-if expect_status 1 \
-    && expect_contains "$output" "missing $archive/dSYMs/OpenWidgetExtension.appex.dSYM" "the annotation"; then
-    pass
-fi
+check 1 output+ "missing $archive/dSYMs/OpenWidgetExtension.appex.dSYM"
 
 make_archive "$archive"
 STUB_LIPO_ARCHS="x86_64" run_archive "check-archive fails a binary with no device slice"
-if expect_status 1 && expect_contains "$output" "no arm64 slice" "the annotation"; then
-    pass
-fi
+check 1 output+ "no arm64 slice"
 
 make_archive "$archive"
 STUB_NM_IMPORTS="_objc_msgSend" run_archive "check-archive fails an app built without the newer SDK's bar layout"
-if expect_status 1 && expect_contains "$output" "never asks UIKit for a bar's layout region" "the annotation"; then
-    pass
-fi
+check 1 output+ "never asks UIKit for a bar's layout region"
 
 make_archive "$archive"
 echo '<gpx/>' > "$archived_app/ThumseeLoop.gpx"
 mkdir -p "$archived_app/Configuration"
 : > "$archived_app/Configuration/OpenHikes.storekit"
 run_archive "check-archive fails an app carrying a UI-test fixture and a StoreKit configuration"
-if expect_status 1 \
-    && expect_contains "$output" "UI-test fixture in the archived app: ThumseeLoop.gpx" "the annotation" \
-    && expect_contains "$output" "StoreKit configuration in the archived app: Configuration/OpenHikes.storekit" "the annotation" \
-    && expect_absent "$output" "fixture in the archived app: .DS_Store" "the annotation"; then
-    pass
-fi
+check 1 \
+    output+ "UI-test fixture in the archived app: ThumseeLoop.gpx" \
+    output+ "StoreKit configuration in the archived app: Configuration/OpenHikes.storekit" \
+    output- "fixture in the archived app: .DS_Store"
 
 # A project read as having no languages but English is a check of nothing.
 english_root="$work/archive-repo-english"
@@ -137,19 +121,15 @@ printf '{ objects = { P = { isa = PBXProject; knownRegions = (en, Base); }; }; r
 make_archive "$archive"
 run_script "check-archive refuses a project with no language but English" \
     env OPENHIKES_REPOSITORY_ROOT="$english_root" "$archive_gate" "$archive"
-if expect_status 1 && expect_contains "$output" "Found no languages but English" "the annotation"; then
-    pass
-fi
+check 1 output+ "Found no languages but English"
 
 # And the project itself: every language it knows is looked for, so a new one
 # is checked from the change that adds it.
 rm -rf "$archive"
 mkdir -p "$archive"
 run_script "check-archive looks for every language the real project knows" "$archive_gate" "$archive"
-if expect_status 1 \
-    && expect_contains "$output" "missing $watch_widgets/de.lproj" "the checks" \
-    && expect_contains "$output" "missing $watch_widgets/hr.lproj" "the checks" \
-    && expect_absent "$output" "en.lproj" "the checks" \
-    && expect_absent "$output" "Base.lproj" "the checks"; then
-    pass
-fi
+check 1 \
+    output+ "missing $watch_widgets/de.lproj" \
+    output+ "missing $watch_widgets/hr.lproj" \
+    output- "en.lproj" \
+    output- "Base.lproj"

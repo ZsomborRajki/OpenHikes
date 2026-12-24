@@ -162,10 +162,7 @@ fi
 # the edge carried whole into both squares it touches.
 run_script "trail-cells inspect reads a hiking-routes square" \
     "$trail_cells" inspect "$routes_squares/cells/routes1_z14_550_771.cell"
-if expect_status 0 \
-    && expect_contains "$output" "scale 1000000, 6 routes, 3 lines, 6 points" "the square"; then
-    pass
-fi
+check 0 output+ "scale 1000000, 6 routes, 3 lines, 6 points"
 
 run_script "trail-cells build-routes files a stage under the routes it is a stage of, and no proposed route or network" \
     "$trail_cells" inspect "$routes_squares/cells/routes1_z14_544_776.cell"
@@ -251,10 +248,7 @@ fi
 
 run_script "trail-cells build-routes simplifies a way across the date line as the ground it covers" \
     "$trail_cells" inspect "$dateline_squares/cells/routes1_z7_18_89.cell"
-if expect_status 0 \
-    && expect_contains "$output" "scale 10000, 1 routes, 1 lines, 2 points" "the square"; then
-    pass
-fi
+check 0 output+ "scale 10000, 1 routes, 1 lines, 2 points"
 
 # The layer's squares are planned against the layer's own manifest: an empty
 # database means every square is sent and nothing of the day hikes' is read.
@@ -262,12 +256,8 @@ printf '%s\n' '{ "manifestExists": false, "complete": false, "listed": [], "dige
     > "$cells_work/routes-remote.json"
 run_script "trail-cells upload plans the hiking-routes layer's squares under its own manifest" \
     "$trail_cells" upload "$routes_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        "iCloud.tappium.com.OpenHikes, development, routes1_manifest: 7 squares to upload, 0 to delete, 0 unchanged." \
-        "the plan"; then
-    pass
-fi
+check 0 \
+    output+ "iCloud.tappium.com.OpenHikes, development, routes1_manifest: 7 squares to upload, 0 to delete, 0 unchanged."
 
 # The places' build files what a place search would have been handed: a node
 # of any kind, and a way or a relation only of a kind mapped as an area. Node 4
@@ -358,26 +348,20 @@ fi
 
 run_script "trail-cells build-places places a relation by its member nodes and ways, and keeps a place's name unescaped" \
     "$trail_cells" inspect "$places_squares/cells/places1_137_193.cell"
-if expect_status 0 \
-    && expect_contains "$output" "scale 1000000, 5 places" "the square" \
-    && expect_contains "$output" $'node/1\t47593738 13067046\tHoher Goell' "the square" \
-    && expect_contains "$output" $'way/16\t47705000 13000000\tAcross' "the square" \
-    && expect_contains "$output" $'relation/40\t47660000 13025000\t' "the square" \
-    && expect_contains "$output" $'relation/42\t47510000 13150000\t' "the square" \
-    && expect_contains "$output" $'relation/43\t47620000 13305000\t' "the square" \
-    && expect_absent "$output" "relation/44" "the square" \
-    && expect_absent "$output" "survey" "the square"; then
-    pass
-fi
+check 0 \
+    output+ "scale 1000000, 5 places" \
+    output+ $'node/1\t47593738 13067046\tHoher Goell' \
+    output+ $'way/16\t47705000 13000000\tAcross' \
+    output+ $'relation/40\t47660000 13025000\t' \
+    output+ $'relation/42\t47510000 13150000\t' \
+    output+ $'relation/43\t47620000 13305000\t' \
+    output- "relation/44" \
+    output- "survey"
 
 run_script "trail-cells upload plans the places' squares under their own manifest" \
     "$trail_cells" upload "$places_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        "iCloud.tappium.com.OpenHikes, development, places1_manifest: 3 squares to upload, 0 to delete, 0 unchanged." \
-        "the plan"; then
-    pass
-fi
+check 0 \
+    output+ "iCloud.tappium.com.OpenHikes, development, places1_manifest: 3 squares to upload, 0 to delete, 0 unchanged."
 
 # The trail graph's build files every trail that may be walked, whole, with its
 # nodes' ids, under every square its box touches, and names it after the first
@@ -442,12 +426,8 @@ fi
 
 run_script "trail-cells upload plans the trail graph's squares under their own manifest" \
     "$trail_cells" upload "$graph_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        "iCloud.tappium.com.OpenHikes, development, graph1_manifest: 2 squares to upload, 0 to delete, 0 unchanged." \
-        "the plan"; then
-    pass
-fi
+check 0 \
+    output+ "iCloud.tappium.com.OpenHikes, development, graph1_manifest: 2 squares to upload, 0 to delete, 0 unchanged."
 
 # Trails across the date line, as OpenStreetMap writes them: way 500 steps east
 # from 179.5° to −179.5°, way 501 west from −179.5° to 179.5°, and way 502 runs
@@ -566,17 +546,13 @@ fi
 
 run_script "trail-cells archive-tile finds no tile of the trail graph where no way is" \
     "$trail_cells" archive-tile "$routing_out/routing-20261122-00.pmtiles" routing1_z12_2196_1430
-if expect_status 0 && expect_contains "$output" "no tile 12/2196/1430" "the output"; then
-    pass
-fi
+check 0 output+ "no tile 12/2196/1430"
 
 # 6290 is 2194 with a bit the zoom does not have, which would read that tile.
 for routing_tile in routing1_z12_-1_1430 routing1_z12_6290_1430 routing1_z12_2194_4096; do
     run_script "trail-cells archive-tile refuses a tile off the trail graph's grid, $routing_tile" \
         "$trail_cells" archive-tile "$routing_out/routing-20261122-00.pmtiles" "$routing_tile"
-    if expect_status 2 && expect_contains "$output" "'$routing_tile' is not the name of a square of any set" "the error"; then
-        pass
-    fi
+    check 2 output+ "'$routing_tile' is not the name of a square of any set"
 done
 
 # A band osmium gave up on ends the tool's input like the last band, and the
@@ -690,19 +666,15 @@ STUB_OSMIUM_WAYS="$cells_work/routing-ways.opl" \
     STUB_OSMIUM_TIMESTAMP="2026-11-22T00:00:00Z" \
     run_script "trail-cells build-routing says a region is not the world" \
     "$trail_cells" build-routing "$cells_work/extract.osm.pbf" --out "$cells_work/routing-region"
-if expect_status 0 && expect_contains "$output" "Not marked complete" "the summary"; then
-    pass
-fi
+check 0 output+ "Not marked complete"
 
 # The app reads a tile the archive does not hold as ground with no ways on it,
 # so a regional build would blank every road outside its region.
 run_script "trail-cells upload-archive refuses a routing build that is not the whole world, before sending anything" \
     "$trail_cells" upload-archive "$cells_work/routing-region"
-if expect_status 1 \
-    && expect_contains "$output" "routing-20261122-00 is not the whole world" "the error" \
-    && expect_absent "$calls" "curl" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "routing-20261122-00 is not the whole world" \
+    calls- "curl"
 
 # The digest is what an upload compares, so the same extract has to give the
 # same squares, or every refresh would send the whole world again.
@@ -837,33 +809,27 @@ mv "$stub_bin/osmium" "$stub_bin/osmium.away"
 run_script "trail-cells build says how to get osmium when it is not installed" \
     "$trail_cells" build "$cells_work/extract.osm.pbf" --out "$cells_work/no-osmium"
 mv "$stub_bin/osmium.away" "$stub_bin/osmium"
-if expect_status 1 && expect_contains "$output" "brew install osmium-tool" "the error"; then
-    pass
-fi
+check 1 output+ "brew install osmium-tool"
 
 for build_command in build build-routes build-places build-graph; do
     run_script "trail-cells $build_command needs an extract" \
         "$trail_cells" "$build_command" --out "$cells_work/none"
-    if expect_status 2 \
-        && expect_contains "$output" "$build_command needs an OpenStreetMap extract" "the error" \
-        && expect_absent "$calls" "osmium" "the recorded calls"; then
-        pass
-    fi
+    check 2 \
+        output+ "$build_command needs an OpenStreetMap extract" \
+        calls- "osmium"
 done
 
 run_script "trail-cells build says when the extract is not there" \
     "$trail_cells" build "$cells_work/missing.osm.pbf"
-if expect_status 1 && expect_contains "$output" "there is no file" "the error" \
-    && expect_absent "$calls" "osmium" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "there is no file" \
+    calls- "osmium"
 
 run_script "trail-cells build rejects an option it does not understand" \
     "$trail_cells" build "$cells_work/extract.osm.pbf" --planet
-if expect_status 2 && expect_contains "$output" "unknown option '--planet'" "the error" \
-    && expect_absent "$calls" "osmium" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "unknown option '--planet'" \
+    calls- "osmium"
 
 # Each of the three sets the app reads from the tile server is packed out of
 # its build into one PMTiles archive, a square a tile, named for the set and
@@ -914,23 +880,15 @@ done
 
 run_script "trail-cells archive-tile finds no tile where no square is" \
     "$trail_cells" archive-tile "$cells_squares.archive/trails-20261112-21.pmtiles" trails1_0_0
-if expect_status 0 && expect_contains "$output" "no tile 11/0/0" "the output"; then
-    pass
-fi
+check 0 output+ "no tile 11/0/0"
 
 run_script "trail-cells archive-tile refuses a square of a set at a zoom the archive does not hold" \
     "$trail_cells" archive-tile "$cells_squares.archive/trails-20261112-21.pmtiles" places1_100_200
-if expect_status 2 \
-    && expect_contains "$output" "places1_100_200 is a places square, at zoom 9, and the archive holds zoom 11 to 11" \
-        "the error"; then
-    pass
-fi
+check 2 output+ "places1_100_200 is a places square, at zoom 9, and the archive holds zoom 11 to 11"
 
 run_script "trail-cells archive-tile refuses a name that is no square" \
     "$trail_cells" archive-tile "$cells_squares.archive/trails-20261112-21.pmtiles" trails1_720_0
-if expect_status 2 && expect_contains "$output" "'trails1_720_0' is not the name of a square of any set" "the error"; then
-    pass
-fi
+check 2 output+ "'trails1_720_0' is not the name of a square of any set"
 
 # The app reads a square the archive does not hold as ground with nothing on
 # it, so a region packed would answer "nothing here" for the rest of the world.
@@ -966,9 +924,7 @@ mkdir -p "$cells_work/stray-squares"
 sed 's/"kind" : "routes",//' "$routes_squares/routes-manifest.json" > "$cells_work/stray-squares/manifest.json"
 run_script "trail-cells pack refuses a build that lists another set's square" \
     "$trail_cells" pack "$cells_work/stray-squares"
-if expect_status 1 && expect_contains "$output" "which is not one of the trails squares" "the error"; then
-    pass
-fi
+check 1 output+ "which is not one of the trails squares"
 
 run_script "trail-cells pack refuses a directory that holds something else, and leaves it alone" \
     "$trail_cells" pack "$cells_squares" --out "$cells_work/not-a-build"
@@ -1101,33 +1057,28 @@ chmod +x "$stub_bin/df"
 run_script "trail-cells update-planet asks for no changes while there is no room beside the planet for its new copy" \
     "$trail_cells" update-planet "$cells_planet"
 rm "$stub_bin/df"
-if expect_status 1 && expect_contains "$output" "there is no room beside $cells_planet" "the error" \
-    && expect_absent "$calls" "pyosmium-up-to-date" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "there is no room beside $cells_planet" \
+    calls- "pyosmium-up-to-date"
 
 mv "$stub_bin/pyosmium-up-to-date" "$stub_bin/pyosmium-up-to-date.away"
 run_script "trail-cells update-planet says how to get pyosmium when it is not installed" \
     "$trail_cells" update-planet "$cells_planet"
 mv "$stub_bin/pyosmium-up-to-date.away" "$stub_bin/pyosmium-up-to-date"
-if expect_status 1 && expect_contains "$output" "pipx install osmium" "the error"; then
-    pass
-fi
+check 1 output+ "pipx install osmium"
 
 run_script "trail-cells update-planet says where a first planet comes from when there is none" \
     "$trail_cells" update-planet "$cells_work/missing-planet.osm.pbf"
-if expect_status 1 && expect_contains "$output" "there is no file" "the error" \
-    && expect_contains "$output" "wiki.openstreetmap.org/wiki/Planet.osm" "the error" \
-    && expect_absent "$calls" "pyosmium-up-to-date" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "there is no file" \
+    output+ "wiki.openstreetmap.org/wiki/Planet.osm" \
+    calls- "pyosmium-up-to-date"
 
 run_script "trail-cells update-planet takes its size in whole megabytes" \
     "$trail_cells" update-planet "$cells_planet" --size 1GB
-if expect_status 2 && expect_contains "$output" "whole number of megabytes" "the error" \
-    && expect_absent "$calls" "pyosmium-up-to-date" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "whole number of megabytes" \
+    calls- "pyosmium-up-to-date"
 
 # An upload is planned against what the database holds. Here that is read from
 # a file, because nothing in this suite may reach CloudKit: one square as the
@@ -1145,14 +1096,10 @@ EOF
 
 run_script "trail-cells upload plans to send what changed, delete what is gone and skip the rest" \
     "$trail_cells" upload "$cells_squares" --environment development --dry-run --against "$cells_work/remote.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        "iCloud.tappium.com.OpenHikes, development, trails1_manifest: 1 squares to upload, 1 to delete, 1 unchanged." \
-        "the plan" \
-    && expect_absent "$output" "no longer the whole world" "the plan of a world refreshed with a world" \
-    && expect_contains "$output" "nothing was changed" "the output"; then
-    pass
-fi
+check 0 \
+    output+ "iCloud.tappium.com.OpenHikes, development, trails1_manifest: 1 squares to upload, 1 to delete, 1 unchanged." \
+    output- "no longer the whole world" \
+    output+ "nothing was changed"
 
 # A tool from before there were two sets would take the layer's build for the
 # day hikes' and list the layer's squares under the day hikes' manifest. The
@@ -1168,11 +1115,9 @@ cat > "$cells_work/remote-mixed.json" <<EOF
 EOF
 run_script "trail-cells upload leaves alone the other set's squares that a manifest lists" \
     "$trail_cells" upload "$cells_squares" --environment development --dry-run --against "$cells_work/remote-mixed.json"
-if expect_status 0 \
-    && expect_contains "$output" "Leaving alone 2 records trails1_manifest lists that are not its squares." "the plan" \
-    && expect_contains "$output" ", trails1_manifest: 1 squares to upload, 0 to delete, 1 unchanged." "the plan"; then
-    pass
-fi
+check 0 \
+    output+ "Leaving alone 2 records trails1_manifest lists that are not its squares." \
+    output+ ", trails1_manifest: 1 squares to upload, 0 to delete, 1 unchanged."
 
 # A build whose manifest names the other set's squares is not uploaded under
 # this one's: here the layer's build, with its kind taken off.
@@ -1181,26 +1126,22 @@ sed 's/"kind" : "routes",//' "$routes_squares/routes-manifest.json" > "$cells_wo
 run_script "trail-cells upload refuses a build that lists another set's squares" \
     "$trail_cells" upload "$cells_work/routes-as-trails" --environment development --dry-run \
     --against "$cells_work/remote.json"
-if expect_status 1 && expect_contains "$output" "which is not one of the squares under trails1_manifest" "the error"; then
-    pass
-fi
+check 1 output+ "which is not one of the squares under trails1_manifest"
 
 # A region refreshed against a database that holds the world would delete
 # everywhere else, and send every search back to Overpass.
 run_script "trail-cells upload refuses to put a region where the whole world is" \
     "$trail_cells" upload "$cells_work/region" --environment production --dry-run --against "$cells_work/remote.json"
-if expect_status 1 && expect_contains "$output" "--replace-world" "the error" \
-    && expect_contains "$output" "send every search back to Overpass" "the error"; then
-    pass
-fi
+check 1 \
+    output+ "--replace-world" \
+    output+ "send every search back to Overpass"
 
 run_script "trail-cells upload replaces the world with a region when it is told that is meant" \
     "$trail_cells" upload "$cells_work/region" --environment production --dry-run --replace-world \
     --against "$cells_work/remote.json"
-if expect_status 0 && expect_contains "$output" ", production, trails1_manifest: 1 squares to upload, 1 to delete" "the plan" \
-    && expect_contains "$output" "Before any square is touched" "the plan"; then
-    pass
-fi
+check 0 \
+    output+ ", production, trails1_manifest: 1 squares to upload, 1 to delete" \
+    output+ "Before any square is touched"
 
 # The flag has to go before the first delete does, or a phone that searches
 # meanwhile keeps the gap for thirty days as a place with no trails. The
@@ -1219,36 +1160,26 @@ EOF
 run_script "trail-cells upload stops calling the squares the whole world before it deletes one, with no name to list" \
     "$trail_cells" upload "$cells_work/region" --environment production --dry-run --replace-world \
     --against "$cells_work/remote-world.json"
-if expect_status 0 && expect_contains "$output" ", production, trails1_manifest: 0 squares to upload, 1 to delete, 2 unchanged." \
-    "the plan" \
-    && expect_contains "$output" "Before any square is touched" "the plan"; then
-    pass
-fi
+check 0 \
+    output+ ", production, trails1_manifest: 0 squares to upload, 1 to delete, 2 unchanged." \
+    output+ "Before any square is touched"
 
 run_script "trail-cells upload needs to be told which environment" \
     "$trail_cells" upload "$cells_squares" --dry-run --against "$cells_work/remote.json"
-if expect_status 2 && expect_contains "$output" "--environment is required" "the error"; then
-    pass
-fi
+check 2 output+ "--environment is required"
 
 run_script "trail-cells upload takes development or production and nothing else" \
     "$trail_cells" upload "$cells_squares" --environment staging --dry-run --against "$cells_work/remote.json"
-if expect_status 2 && expect_contains "$output" "development or production" "the error"; then
-    pass
-fi
+check 2 output+ "development or production"
 
 run_script "trail-cells upload only plans against a saved state" \
     "$trail_cells" upload "$cells_squares" --environment development --against "$cells_work/remote.json"
-if expect_status 2 && expect_contains "$output" "--against only plans" "the error"; then
-    pass
-fi
+check 2 output+ "--against only plans"
 
 run_script "trail-cells upload says where the key comes from when it has none" \
     env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
     "$trail_cells" upload "$cells_squares" --environment development --dry-run
-if expect_status 2 && expect_contains "$output" "OPENHIKES_CLOUDKIT_KEY_ID" "the error"; then
-    pass
-fi
+check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID"
 
 # Each environment has keys of its own in the Console, so each may be named
 # apart. With only development's set, an upload to production has no key, and
@@ -1257,15 +1188,11 @@ run_script "trail-cells upload reads an environment's own key, and not another e
     env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
     OPENHIKES_CLOUDKIT_KEY_ID_DEVELOPMENT=dev-key OPENHIKES_CLOUDKIT_KEY_FILE_DEVELOPMENT="$cells_work/none.pem" \
     "$trail_cells" upload "$cells_squares" --environment production --dry-run
-if expect_status 2 && expect_contains "$output" "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION" "the error"; then
-    pass
-fi
+check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION"
 
 run_script "trail-cells upload does not take a container: it is the app's" \
     "$trail_cells" upload "$cells_squares" --environment development --container iCloud.example --dry-run
-if expect_status 2 && expect_contains "$output" "the container is the app's own" "the error"; then
-    pass
-fi
+check 2 output+ "the container is the app's own"
 
 # prune takes a set out of the public database once no installed build reads
 # it there, in an order a stopped prune can carry on from: the manifest says
@@ -1284,35 +1211,27 @@ cat > "$cells_work/prune-remote.json" <<'EOF'
 EOF
 run_script "trail-cells prune marks the manifest, then deletes the squares it lists, then the manifest" \
     "$trail_cells" prune trails --environment production --dry-run --against "$cells_work/prune-remote.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        "iCloud.tappium.com.OpenHikes, production, trails1_manifest: 2 squares to delete, then the manifest." "the plan" \
-    && expect_contains "$output" "Leaving alone 1 records trails1_manifest lists that are not its squares." "the plan" \
-    && expect_contains "$output" "Before any square is deleted, the manifest is made to say the squares are no longer \
-the whole world, so the builds that read them send every search back to Overpass." "the plan" \
-    && expect_contains "$output" "Dry run: nothing was changed." "the output"; then
-    pass
-fi
+check 0 \
+    output+ "iCloud.tappium.com.OpenHikes, production, trails1_manifest: 2 squares to delete, then the manifest." \
+    output+ "Leaving alone 1 records trails1_manifest lists that are not its squares." \
+    output+ "Before any square is deleted, the manifest is made to say the squares are no longer \
+the whole world, so the builds that read them send every search back to Overpass." \
+    output+ "Dry run: nothing was changed."
 
 # A prune that stopped after the first step finds the manifest saying so, and
 # goes on with the squares still there.
 sed 's/"complete": true/"complete": false/' "$cells_work/prune-remote.json" > "$cells_work/prune-resumed.json"
 run_script "trail-cells prune carries on from a manifest that already says the squares are not the world" \
     "$trail_cells" prune trails --environment development --dry-run --against "$cells_work/prune-resumed.json"
-if expect_status 0 \
-    && expect_contains "$output" "The manifest already says the squares are not the whole world." "the plan" \
-    && expect_absent "$output" "Before any square is deleted" "the plan"; then
-    pass
-fi
+check 0 \
+    output+ "The manifest already says the squares are not the whole world." \
+    output- "Before any square is deleted"
 
 printf '%s\n' '{ "manifestExists": false, "complete": false, "listed": [], "digests": {} }' \
     > "$cells_work/prune-gone.json"
 run_script "trail-cells prune finds nothing to delete where there is no manifest" \
     "$trail_cells" prune places --environment development --dry-run --against "$cells_work/prune-gone.json"
-if expect_status 0 \
-    && expect_contains "$output" "places1_manifest: there is no manifest, so no list of squares to delete" "the output"; then
-    pass
-fi
+check 0 output+ "places1_manifest: there is no manifest, so no list of squares to delete"
 
 cat > "$cells_work/prune-routes.json" <<'EOF'
 {
@@ -1324,31 +1243,22 @@ cat > "$cells_work/prune-routes.json" <<'EOF'
 EOF
 run_script "trail-cells prune takes each set's squares under its own manifest" \
     "$trail_cells" prune routes --environment development --dry-run --against "$cells_work/prune-routes.json"
-if expect_status 0 \
-    && expect_contains "$output" ", development, routes1_manifest: 2 squares to delete, then the manifest." "the plan" \
-    && expect_contains "$output" "leave the hiking-routes layer drawing nothing" "the plan"; then
-    pass
-fi
+check 0 \
+    output+ ", development, routes1_manifest: 2 squares to delete, then the manifest." \
+    output+ "leave the hiking-routes layer drawing nothing"
 
 run_script "trail-cells prune takes one of the sets and nothing else" \
     "$trail_cells" prune hikes --environment development --dry-run --against "$cells_work/prune-remote.json"
-if expect_status 2 && expect_contains "$output" "'hikes' is not a set of squares: graph, places, routes, trails." \
-    "the error"; then
-    pass
-fi
+check 2 output+ "'hikes' is not a set of squares: graph, places, routes, trails."
 
 run_script "trail-cells prune only plans against a saved state" \
     "$trail_cells" prune trails --environment development --against "$cells_work/prune-remote.json"
-if expect_status 2 && expect_contains "$output" "--against only plans" "the error"; then
-    pass
-fi
+check 2 output+ "--against only plans"
 
 run_script "trail-cells prune says where the key comes from when it has none" \
     env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
     "$trail_cells" prune trails --environment production --dry-run
-if expect_status 2 && expect_contains "$output" "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION" "the error"; then
-    pass
-fi
+check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION"
 
 # CloudKit refuses a slightly wrong signature with no word about which part, so
 # what the tool signs is checked by openssl, against the public half of a key
@@ -1388,20 +1298,14 @@ if expect_status 0; then
 fi
 
 run_script "trail-cells cell rejects a latitude that is not one" "$trail_cells" cell 91 0
-if expect_status 2 && expect_contains "$output" "not a latitude and a longitude" "the error"; then
-    pass
-fi
+check 2 output+ "not a latitude and a longitude"
 
 run_script "trail-cells inspect refuses a file that is not a square" \
     "$trail_cells" inspect "$cells_work/ways.opl"
-if expect_status 1 && expect_contains "$output" "error:" "the output"; then
-    pass
-fi
+check 1 output+ "error:"
 
 run_script "trail-cells rejects a command it does not have" "$trail_cells" deploy
-if expect_status 2 && expect_contains "$output" "unknown command 'deploy'" "the error"; then
-    pass
-fi
+check 2 output+ "unknown command 'deploy'"
 
 # build-elevation files the Copernicus DEM's heights into the elevation
 # squares. Its source is a folder here rather than the public bucket: one tile
@@ -1419,12 +1323,10 @@ expect_status 0 && pass
 run_script "trail-cells copernicus-tile reads the tile post for post" \
     "$trail_cells" copernicus-tile "$elevation_source/Copernicus_DSM_COG_10_S90_00_E010_00_DEM.tif" \
     --post 0,0 --post 3599,359
-if expect_status 0 \
-    && expect_contains "$output" "3600 × 360 posts from -89.0°N 10.0°E" "the tile" \
-    && expect_contains "$output" $'0,0\t100.0' "the tile" \
-    && expect_contains "$output" $'3599,359\t459.0' "the tile"; then
-    pass
-fi
+check 0 \
+    output+ "3600 × 360 posts from -89.0°N 10.0°E" \
+    output+ $'0,0\t100.0' \
+    output+ $'3599,359\t459.0'
 
 elevation_out="$cells_work/elevation"
 run_script "trail-cells build-elevation files a degree it reads, and one withheld with no heights" \
@@ -1459,9 +1361,7 @@ fi
 
 run_script "trail-cells upload-archive refuses an elevation build that is not the whole world" \
     "$trail_cells" upload-archive "$elevation_out"
-if expect_status 1 && expect_contains "$output" "is not the whole world" "the error"; then
-    pass
-fi
+check 1 output+ "is not the whole world"
 
 # Nor is a build with no --area the whole world when its tiles come from a
 # directory: a folder vouches for nothing, and the degrees it leaves out would
@@ -1478,9 +1378,7 @@ if expect_status 0 \
 fi
 run_script "trail-cells upload-archive refuses an elevation build from a folder" \
     "$trail_cells" upload-archive "$elevation_folder_out"
-if expect_status 1 && expect_contains "$output" "is not the whole world" "the error"; then
-    pass
-fi
+check 1 output+ "is not the whole world"
 
 # Installed builds of the app read these files, so what the tool makes of the
 # fixtures above is held to its digest: a line that changes is a file those
@@ -1622,11 +1520,9 @@ fi
 STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive refuses a routing name already in the bucket, before sending anything" \
     "$trail_cells" upload-archive "$routing_out"
-if expect_status 1 \
-    && expect_contains "$output" "routing-20261122-00.pmtiles is already in stub-bucket" "the error" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "routing-20261122-00.pmtiles is already in stub-bucket" \
+    calls- "?uploads"
 
 # A pack goes up as the trail maker's archive does, under the name the pack
 # gave it and on the same condition.
@@ -1647,22 +1543,17 @@ fi
 STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive refuses a name already in the bucket, before sending anything" \
     "$trail_cells" upload-archive "$cells_squares.archive"
-if expect_status 1 \
-    && expect_contains "$output" "trails-20261112-21.pmtiles is already in stub-bucket" "the error" \
-    && expect_absent "$calls" "?uploads" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "trails-20261112-21.pmtiles is already in stub-bucket" \
+    calls- "?uploads"
 
 STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive refuses a directory that is no archive's, before sending anything" \
     "$trail_cells" upload-archive "$cells_squares"
-if expect_status 1 \
-    && expect_contains "$output" "holds no archive-build.json" "the error" \
-    && expect_contains "$output" "If it holds a routing-build.json, an earlier build-routing wrote that: rename it" \
-        "the error" \
-    && expect_absent "$calls" "curl" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "holds no archive-build.json" \
+    output+ "If it holds a routing-build.json, an earlier build-routing wrote that: rename it" \
+    calls- "curl"
 
 cells_partial_pack="$bucket_work/partial-pack"
 mkdir -p "$cells_partial_pack"
@@ -1672,8 +1563,6 @@ sed 's/"complete" : true/"complete" : false/' "$routes_squares.archive/archive-b
 STUB_BUCKET="$routing_bucket" \
     run_script "trail-cells upload-archive refuses an archive that is not the whole world, before sending anything" \
     "$trail_cells" upload-archive "$cells_partial_pack"
-if expect_status 1 \
-    && expect_contains "$output" "routes-20261112-21 is not the whole world" "the error" \
-    && expect_absent "$calls" "curl" "the requests"; then
-    pass
-fi
+check 1 \
+    output+ "routes-20261112-21 is not the whole world" \
+    calls- "curl"

@@ -49,14 +49,14 @@ swift "$fit_work/watch-map.swift" "$fit_work"
 watch_map_check="$fit_work/watch-map-readiness"
 swiftc -O -o "$watch_map_check" "$repository_root/Scripts/lib/watch-map-readiness.swift"
 run_script "watch map readiness accepts loaded terrain" "$watch_map_check" "$fit_work/watch-loaded.png"
-if expect_status 0; then pass; fi
+check 0
 for incomplete in grid partial; do
     run_script "watch map readiness rejects $incomplete tiles despite the visible route" \
         "$watch_map_check" "$fit_work/watch-$incomplete.png"
-    if expect_status 1; then pass; fi
+    check 1
 done
 run_script "watch map readiness rejects an unreadable capture" "$watch_map_check" "$fit_work/missing.png"
-if expect_status 2; then pass; fi
+check 2
 
 # Exercise camera/status-bar changes with a simulated poll clock; no watch
 # simulator or wall-clock sleep belongs in a script gate.
@@ -103,23 +103,27 @@ BASH
 run_script "watch map capture waits through loading and a later camera or status-bar change" \
     bash "$work/watch-poll-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-poll" ready
-if expect_status 0 && expect_contains "$output" "polls=7" "the poll count" \
-    && expect_contains "$output" "ready-b" "the final verified frame"; then pass; fi
+check 0 \
+    output+ "polls=7" \
+    output+ "ready-b"
 run_script "watch map timeout retains the last loading frame as evidence" \
     bash "$work/watch-poll-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-poll" timeout
-if expect_status 1 && expect_contains "$output" "last frame:" "the error" \
-    && expect_contains "$output" "grid" "the retained frame"; then pass; fi
+check 1 \
+    output+ "last frame:" \
+    output+ "grid"
 run_script "watch map polling retries a transient screenshot failure" \
     bash "$work/watch-poll-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-poll" capture-retry
-if expect_status 0 && expect_contains "$output" "polls=7" "the poll count" \
-    && expect_contains "$output" "ready-b" "the final verified frame"; then pass; fi
+check 0 \
+    output+ "polls=7" \
+    output+ "ready-b"
 run_script "watch map capture failures report their cause at the deadline" \
     bash "$work/watch-poll-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-poll" capture-timeout
-if expect_status 1 && expect_contains "$output" "Could not capture the watch map" "the error" \
-    && expect_contains "$output" "watch temporarily unavailable" "the capture failure"; then pass; fi
+check 1 \
+    output+ "Could not capture the watch map" \
+    output+ "watch temporarily unavailable"
 
 # Renaming or adding a map frame must preserve both warm-up and verification.
 cat > "$work/watch-frame-fixture.sh" <<'BASH'
@@ -198,9 +202,9 @@ STUB_MAP_FAILURES=0 \
     run_script "watch warm-up leaves the companion's Maps alone when the map draws" \
     bash "$work/watch-warm-up-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-warm-up" false
-if expect_status 0 \
-    && expect_contains "$output" "warmed after 1 wait(s)" "the output" \
-    && expect_absent "$output" "maps " "the output"; then pass; fi
+check 0 \
+    output+ "warmed after 1 wait(s)" \
+    output- "maps "
 STUB_MAP_FAILURES=9 \
     run_script "watch warm-up gives up on a map that never draws, after three waits" \
     bash "$work/watch-warm-up-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
@@ -214,6 +218,6 @@ STUB_MAP_FAILURES=1 \
     run_script "watch warm-up warms an unpaired watch's map again without a companion to restart" \
     bash "$work/watch-warm-up-fixture.sh" "$repository_root/Scripts/lib/watch-screenshot-map.sh" \
     "$work/watch-warm-up" true
-if expect_status 0 \
-    && expect_contains "$output" "warmed after 2 wait(s)" "the output" \
-    && expect_absent "$output" "maps " "the output"; then pass; fi
+check 0 \
+    output+ "warmed after 2 wait(s)" \
+    output- "maps "

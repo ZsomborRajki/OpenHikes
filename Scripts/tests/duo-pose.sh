@@ -11,9 +11,7 @@ export OPENHIKES_DUO_POSE_SETTLE_SECONDS=1
 export OPENHIKES_DUO_POSE_TURN_SECONDS=1
 
 run_script "duo-pose refuses to guess a device" "$duo_pose" open
-if expect_status 2 && expect_contains "$output" "--device is required" "the error"; then
-    pass
-fi
+check 2 output+ "--device is required"
 
 run_script "duo-pose needs a value with --device" \
     "$duo_pose" open --device --orientation landscape
@@ -23,29 +21,23 @@ fi
 
 run_script "duo-pose refuses an orientation it does not know" \
     "$duo_pose" open --device "$pro_udid" --orientation sideways
-if expect_status 2 \
-    && expect_contains "$output" "Unknown orientation: sideways" "the error" \
-    && expect_absent "$calls" "hinge -d" "the recorded calls"; then
-    pass
-fi
+check 2 \
+    output+ "Unknown orientation: sideways" \
+    calls- "hinge -d"
 
 run_script "duo-pose refuses a device with one display" "$duo_pose" open --device "$pro_udid"
-if expect_status 1 \
-    && expect_contains "$output" "it is not an iPhone Duo" "the error" \
-    && expect_absent "$calls" "hinge -d" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "it is not an iPhone Duo" \
+    calls- "hinge -d"
 
 STUB_DISPLAYS="$work/displays-open.json" \
     run_script "duo-pose opens the hinge to 180° and reads the inner display back" \
     "$duo_pose" open --device "$pro_udid"
-if expect_status 0 \
-    && expect_contains "$calls" "hinge -d $pro_udid -t 1 set 180" "the recorded calls" \
-    && expect_absent "$calls" " orient " "the recorded calls" \
-    && expect_absent "$output" "could not confirm" "the output" \
-    && expect_contains "$output" "open, the inner display showing, portrait" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "hinge -d $pro_udid -t 1 set 180" \
+    calls- " orient " \
+    output- "could not confirm" \
+    output+ "open, the inner display showing, portrait"
 
 # A post that does not take is tried again by way of half-open, which is a
 # change from any angle; only when that does not take either is it an error.
@@ -72,13 +64,11 @@ fi
 STUB_HINGE_ANGLE_FAILS=1 STUB_DISPLAYS="$work/displays-closed.json" \
     run_script "duo-pose blames the event when the angle never arrives" \
     "$duo_pose" open --device "$pro_udid"
-if expect_status 1 \
-    && expect_contains "$output" "hinge failed to set the angle to 180°" "the error" \
-    && expect_contains "$output" "did not reach 180.0" "the error" \
-    && expect_contains "$output" "brew upgrade hinge" "the error" \
-    && expect_absent "$output" "stopped following" "the error"; then
-    pass
-fi
+check 1 \
+    output+ "hinge failed to set the angle to 180°" \
+    output+ "did not reach 180.0" \
+    output+ "brew upgrade hinge" \
+    output- "stopped following"
 
 # The other way round, as when only hinge's reading of the angle breaks. hinge
 # posts nothing where CoreMotion cannot report, so the angle goes out once more
@@ -87,44 +77,34 @@ fi
 STUB_HINGE_ANGLE_FAILS=1 STUB_DISPLAYS="$work/displays-open.json" \
     run_script "duo-pose takes a fold the display shows, warning that the angle went unconfirmed" \
     "$duo_pose" open --device "$pro_udid"
-if expect_status 0 \
-    && expect_contains "$calls" "hinge -d $pro_udid -t 0 set 180" "the recorded calls" \
-    && expect_contains "$output" "could not confirm the angle" "the warning" \
-    && expect_contains "$output" "did not reach 180.0" "the warning" \
-    && expect_contains "$output" "open, the inner display showing, portrait" "the output"; then
-    pass
-fi
+check 0 \
+    calls+ "hinge -d $pro_udid -t 0 set 180" \
+    output+ "could not confirm the angle" \
+    output+ "did not reach 180.0" \
+    output+ "open, the inner display showing, portrait"
 
 # Without hinge a Duo cannot be opened, and the error says what to install.
 OPENHIKES_HINGE="$work/no-hinge" STUB_DISPLAYS="$work/displays-closed.json" \
     run_script "duo-pose says what to install when it has to open a Duo without hinge" \
     "$duo_pose" open --device "$pro_udid"
-if expect_status 1 \
-    && expect_contains "$output" "cannot be opened: hinge is not installed" "the error" \
-    && expect_contains "$output" "brew install artemnovichkov/tap/hinge" "the error" \
-    && expect_absent "$calls" "hinge -" "the recorded calls"; then
-    pass
-fi
+check 1 \
+    output+ "cannot be opened: hinge is not installed" \
+    output+ "brew install artemnovichkov/tap/hinge" \
+    calls- "hinge -"
 
 # A simulator boots closed, so a closed pose needs no fold: without hinge it is
 # read back, and holds when the cover is already showing, upright.
 OPENHIKES_HINGE="$work/no-hinge" STUB_DISPLAYS="$work/displays-closed.json" \
     run_script "duo-pose reads a closed Duo back without hinge" \
     "$duo_pose" closed --device "$pro_udid"
-if expect_status 0 \
-    && expect_contains "$output" "closed, the cover display showing, portrait" "the output"; then
-    pass
-fi
+check 0 output+ "closed, the cover display showing, portrait"
 
 OPENHIKES_HINGE="$work/no-hinge" STUB_DISPLAYS="$work/displays-open.json" \
     run_script "duo-pose says what to install when a closed pose needs a fold after all" \
     "$duo_pose" closed --device "$pro_udid"
-if expect_status 1 \
-    && expect_contains "$output" "The cover display is not active, and closing the Duo needs hinge" \
-        "the error" \
-    && expect_contains "$output" "brew install artemnovichkov/tap/hinge" "the error"; then
-    pass
-fi
+check 1 \
+    output+ "The cover display is not active, and closing the Duo needs hinge" \
+    output+ "brew install artemnovichkov/tap/hinge"
 
 # Open, but on its side: every device orientation is tried, and the run fails
 # when none of them stands the interface upright, rather than reporting the
@@ -147,8 +127,6 @@ fi
 STUB_DISPLAYS="$work/displays-sideways.json" \
     run_script "duo-pose takes the inner display in landscape the way it opens" \
     "$duo_pose" open --device "$pro_udid" --orientation landscape
-if expect_status 0 \
-    && expect_absent "$calls" " orient " "the recorded calls" \
-    && expect_contains "$output" "open, the inner display showing, landscape" "the output"; then
-    pass
-fi
+check 0 \
+    calls- " orient " \
+    output+ "open, the inner display showing, landscape"

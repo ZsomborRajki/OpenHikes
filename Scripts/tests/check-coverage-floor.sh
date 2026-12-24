@@ -27,49 +27,37 @@ run_coverage() {
 write_coverage "$gate_work/above.json" OpenHikes.app 0.5742 5742 10000
 run_coverage "check-coverage-floor publishes what it measured over which selection" \
     "$gate_work/above.json"
-if expect_status 0 \
-    && expect_contains "$output" \
-        '`OpenHikes.app` line coverage **57.42%**, at or above the 55.00% floor (5742/10000 lines), measured over `OpenHikesTests`.' \
-        "the published line"; then
-    pass
-fi
+check 0 \
+    output+ '`OpenHikes.app` line coverage **57.42%**, at or above the 55.00% floor (5742/10000 lines), measured over `OpenHikesTests`.'
 
 # The floor is a floor. Equal to it is not under it.
 write_coverage "$gate_work/exact.json" OpenHikes.app 0.55 110 200
 run_coverage "check-coverage-floor passes coverage exactly at the floor" \
     "$gate_work/exact.json"
-if expect_status 0 && expect_contains "$output" "at or above" "the published line"; then
-    pass
-fi
+check 0 output+ "at or above"
 
 # The measured number is printed beside the failure, not instead of it.
 write_coverage "$gate_work/under.json" OpenHikes.app 0.4999 100 200
 run_coverage "check-coverage-floor fails under the floor and still says what it measured" \
     "$gate_work/under.json"
-if expect_status 1 \
-    && expect_contains "$output" "below the 55.00% floor" "the published line" \
-    && expect_contains "$output" "::error::Coverage fell to 49.99%" "the annotation" \
-    && expect_contains "$output" ".github/workflows/ci.yml" "the annotation"; then
-    pass
-fi
+check 1 \
+    output+ "below the 55.00% floor" \
+    output+ "::error::Coverage fell to 49.99%" \
+    output+ ".github/workflows/ci.yml"
 
 # A report with no such target is not zero coverage — it is a report about
 # something else, and the names it did carry are what say which.
 write_coverage "$gate_work/renamed.json" OpenHikesShared 0.9 90 100
 run_coverage "check-coverage-floor does not read a renamed target as a fall" \
     "$gate_work/renamed.json"
-if expect_status 1 \
-    && expect_contains "$output" "saw OpenHikesShared" "the annotation" \
-    && expect_absent "$output" "line coverage **" "the output"; then
-    pass
-fi
+check 1 \
+    output+ "saw OpenHikesShared" \
+    output- "line coverage **"
 
 printf '{"targets":[]}\n' > "$gate_work/uninstrumented.json"
 run_coverage "check-coverage-floor says it saw nothing on an uninstrumented build" \
     "$gate_work/uninstrumented.json"
-if expect_status 1 && expect_contains "$output" "saw nothing" "the annotation"; then
-    pass
-fi
+check 1 output+ "saw nothing"
 
 # Only when there is a job summary to write to.
 current="check-coverage-floor writes its line to the job summary"
@@ -116,23 +104,14 @@ FIXTURE
 
 run_coverage_excluding "check-coverage-floor measures what is left after the exclusions" \
     "$gate_work/files.json" "$gate_work/exclusions.txt"
-if expect_status 0 \
-    && expect_contains "$output" \
-        'line coverage **83.33%**, at or above the 80.00% floor (500/600 lines)' \
-        "the gated number" \
-    && expect_contains "$output" \
-        'Excludes 2 view files and the 500 lines in them; the whole target reads **45.45%** (500/1100).' \
-        "the whole-target figure"; then
-    pass
-fi
+check 0 \
+    output+ 'line coverage **83.33%**, at or above the 80.00% floor (500/600 lines)' \
+    output+ 'Excludes 2 view files and the 500 lines in them; the whole target reads **45.45%** (500/1100).'
 
 # The floor is about the filtered number.
 run_coverage_excluding "check-coverage-floor still fails on a fall in what it does measure" \
     "$gate_work/files.json" "$gate_work/exclusions.txt" 90.0
-if expect_status 1 \
-    && expect_contains "$output" "::error::Coverage fell to 83.33%" "the annotation"; then
-    pass
-fi
+check 1 output+ "::error::Coverage fell to 83.33%"
 
 # A path naming no file is the list rotting into an exemption nobody granted.
 cat > "$gate_work/stale.txt" <<'FIXTURE'
@@ -141,30 +120,22 @@ OpenHikes/Settings/SettingsScreen.swift
 FIXTURE
 run_coverage_excluding "check-coverage-floor refuses an exclusion that matches nothing" \
     "$gate_work/files.json" "$gate_work/stale.txt"
-if expect_status 1 \
-    && expect_contains "$output" "OpenHikes/Settings/SettingsScreen.swift" "the annotation" \
-    && expect_absent "$output" "OpenHikes/Settings/SettingsView.swift" "the annotation"; then
-    pass
-fi
+check 1 \
+    output+ "OpenHikes/Settings/SettingsScreen.swift" \
+    output- "OpenHikes/Settings/SettingsView.swift"
 
 # Without the per-file breakdown a report cannot be filtered, and measuring it
 # whole would be a pass at the wrong number.
 run_coverage_excluding "check-coverage-floor refuses to filter a report with no files" \
     "$gate_work/above.json" "$gate_work/exclusions.txt"
-if expect_status 1 && expect_contains "$output" "no per-file breakdown" "the annotation"; then
-    pass
-fi
+check 1 output+ "no per-file breakdown"
 
 run_coverage_excluding "check-coverage-floor says so when the exclusion list is missing" \
     "$gate_work/files.json" "$gate_work/never-written.txt"
-if expect_status 2 && expect_contains "$output" "No exclusion list at" "the annotation"; then
-    pass
-fi
+check 2 output+ "No exclusion list at"
 
 run_coverage "check-coverage-floor measures the whole target when nothing is excluded" \
     "$gate_work/files.json" 45.0
-if expect_status 0 \
-    && expect_contains "$output" "line coverage **45.45%**" "the published line" \
-    && expect_absent "$output" "Excludes" "the published line"; then
-    pass
-fi
+check 0 \
+    output+ "line coverage **45.45%**" \
+    output- "Excludes"

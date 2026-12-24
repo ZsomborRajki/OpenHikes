@@ -43,56 +43,42 @@ run_selection() {
 
 run_selection "check-sanitized-selection counts suites and tests wherever they nest" \
     "$gate_work/nested.json" 2 3
-if expect_status 0 \
-    && expect_contains "$output" "**3 tests**" "the published line" \
-    && expect_contains "$output" "**2 suites**" "the published line"; then
-    pass
-fi
+check 0 \
+    output+ "**3 tests**" \
+    output+ "**2 suites**"
 
 run_selection "check-sanitized-selection counts two suites sharing a name as two" \
     "$gate_work/shared-name.json" 2 2
-if expect_status 0 \
-    && expect_contains "$output" "**2 suites**" "the published line" \
-    && expect_contains "$output" "OpenHikesTests.xctest/StoreTests" "the listed suites" \
-    && expect_contains "$output" "OpenWidgetTests.xctest/StoreTests" "the listed suites"; then
-    pass
-fi
+check 0 \
+    output+ "**2 suites**" \
+    output+ "OpenHikesTests.xctest/StoreTests" \
+    output+ "OpenWidgetTests.xctest/StoreTests"
 
 # A fall means an identifier stopped matching and its suite was skipped
 # without a word.
 run_selection "check-sanitized-selection fails a suite that stopped resolving" \
     "$gate_work/nested.json" 3 3
-if expect_status 1 && expect_contains "$output" "fell to 2" "the annotation"; then
-    pass
-fi
+check 1 output+ "fell to 2"
 
 # A rise means the list grew and the pin did not, and the next fall would be
 # measured against a stale number.
 run_selection "check-sanitized-selection fails a suite added without the pin" \
     "$gate_work/nested.json" 1 3
-if expect_status 1 && expect_contains "$output" "rose to 2" "the annotation"; then
-    pass
-fi
+check 1 output+ "rose to 2"
 
 # Tests are a floor: a suite gaining one must not turn the build red.
 run_selection "check-sanitized-selection lets the test count rise above its floor" \
     "$gate_work/nested.json" 2 2
-if expect_status 0; then
-    pass
-fi
+check 0
 
 run_selection "check-sanitized-selection fails a suite emptied out under a name that resolves" \
     "$gate_work/nested.json" 2 9
-if expect_status 1 && expect_contains "$output" "Only 3 tests ran" "the annotation"; then
-    pass
-fi
+check 1 output+ "Only 3 tests ran"
 
 # Both are reported when both are wrong.
 printf '{"testNodes":[]}\n' > "$gate_work/nothing-ran.json"
 run_selection "check-sanitized-selection reports both pins when a run broke both" \
     "$gate_work/nothing-ran.json" 2 3
-if expect_status 1 \
-    && expect_contains "$output" "fell to 0" "the annotation" \
-    && expect_contains "$output" "Only 0 tests ran" "the annotation"; then
-    pass
-fi
+check 1 \
+    output+ "fell to 0" \
+    output+ "Only 0 tests ran"

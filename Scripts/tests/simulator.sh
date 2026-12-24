@@ -28,15 +28,11 @@ fi
 STUB_DEVICES="$work/devices-two-runtimes.txt" STUB_IOS_SDK_VERSION="27.1" \
     run_script "sdk_simulator_udid refuses a name the SDK's runtime has no device of" \
         bash -c 'source "$1"; sdk_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
-if expect_status 1 \
-    && expect_contains "$output" "No available iOS 27.1 simulator named 'iPhone 18 Pro'" "the error" \
-    && expect_contains "$output" "-- iOS 27.2 --" "the device list"; then
-    pass
-fi
+check 1 \
+    output+ "No available iOS 27.1 simulator named 'iPhone 18 Pro'" \
+    output+ "-- iOS 27.2 --"
 
 STUB_DEVICES="$work/devices-two-runtimes.txt" \
     run_script "sdk_simulator_udid fails when the Xcode has no iOS Simulator SDK" \
         bash -c 'source "$1"; sdk_simulator_udid "$2"' _ "$simulator_lib" "iPhone 18 Pro"
-if expect_status 1 && expect_contains "$output" "no iOS Simulator SDK" "the error"; then
-    pass
-fi
+check 1 output+ "no iOS Simulator SDK"
