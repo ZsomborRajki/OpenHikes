@@ -11,7 +11,6 @@
 //  feed's single jump still says which way at once.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikesData
 import OpenHikesShared
@@ -20,19 +19,10 @@ import Testing
 @Suite("Trail walk standstill")
 struct TrailWalkStandstillTests {
     private static let turn = TrailWalkPolicy.minimumTurnMeters
-    private static let metersPerDegreeLatitude = 111_320.0
-    private static let metersPerDegreeLongitude = 111_320.0 * cos(47 * Double.pi / 180)
-
-    private static func point(north: Double, east: Double = 0) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(
-            latitude: 47 + north / metersPerDegreeLatitude,
-            longitude: 12 + east / metersPerDegreeLongitude
-        )
-    }
 
     /// Two kilometres due north, a point every ten metres.
     private static let profile = RouteProfile(route: (0...200).map { index in
-        RouteCoordinate(point(north: Double(index) * 10))
+        RouteCoordinate(Fixture.point(north: Double(index) * 10))
     })
 
     /// Matches every `step` metres from `start` to `end`, of fixes good to
@@ -61,11 +51,11 @@ struct TrailWalkStandstillTests {
     @Test("fixes wandering within their accuracy at a standstill do not turn the walk")
     func aStandstillDoesNotTurnTheWalk() throws {
         let accuracy = 70.0
-        let standing = Self.point(north: 1000)
+        let standing = Fixture.point(north: 1000)
         var coverage = TrailWalkCoverage()
         var reference: Double?
         for north in stride(from: 0.0, through: 1000, by: 20) {
-            let match = try #require(Self.profile.nearestPoint(to: Self.point(north: north), near: reference))
+            let match = try #require(Self.profile.nearestPoint(to: Fixture.point(north: north), near: reference))
             coverage.record(distance: match.distanceAlongRoute, accuracy: 5)
             reference = match.distanceAlongRoute
         }
@@ -77,7 +67,7 @@ struct TrailWalkStandstillTests {
         ]
         var matched: [Double] = []
         for swing in swings {
-            let fix = Self.point(north: 1000 + swing.north, east: swing.east)
+            let fix = Fixture.point(north: 1000 + swing.north, east: swing.east)
             try #require(RouteGeometry.distanceMeters(from: fix, to: standing) <= accuracy)
             let match = try #require(Self.profile.nearestPoint(to: fix, near: reference))
             coverage.record(distance: match.distanceAlongRoute, accuracy: accuracy)

@@ -17,25 +17,15 @@ import Testing
 
 @Suite("The route profile's tie-break keeps to the match radius")
 struct RouteProfileMatchRadiusTieTests {
-    private static let metersPerDegreeLatitude = 111_320.0
-    private static let metersPerDegreeLongitude = 111_320.0 * cos(47 * Double.pi / 180)
-
-    private static func point(north: Double, east: Double = 0) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(
-            latitude: 47 + north / metersPerDegreeLatitude,
-            longitude: 12 + east / metersPerDegreeLongitude
-        )
-    }
-
     /// Due north for two hundred metres, a point every hundred. A fix beside
     /// the second leg and a little past the middle point projects square onto
     /// that leg, and onto the first leg only at its end, which lies nearer the
     /// start.
-    private static let straight = RouteProfile(route: [0.0, 100, 200].map { RouteCoordinate(Self.point(north: $0)) })
+    private static let straight = RouteProfile(route: [0.0, 100, 200].map { RouteCoordinate(Fixture.point(north: $0)) })
 
     /// 69 m beside the second leg, 46 m past the middle point: 83 m from the
     /// first leg's end, inside the tolerance of the 69 m projection.
-    private static let besideSecondLeg = Self.point(north: 146, east: 69)
+    private static let besideSecondLeg = Fixture.point(north: 146, east: 69)
 
     /// `LibraryPhotoMatcher.maximumOffRouteMeters`, in the app.
     private static let photoRadius = 100.0
@@ -62,11 +52,11 @@ struct RouteProfileMatchRadiusTieTests {
     @Test("a fix with a projection on the trail is not answered off it by the course")
     func courseKeepsToTheRadius() throws {
         let profile = RouteProfile(route: [
-            Self.point(north: 100, east: 100),
-            Self.point(north: 100),
-            Self.point(north: 0),
+            Fixture.point(north: 100, east: 100),
+            Fixture.point(north: 100),
+            Fixture.point(north: 0),
         ].map { RouteCoordinate($0) })
-        let fix = Self.point(north: 30, east: 85)
+        let fix = Fixture.point(north: 30, east: 85)
 
         let match = try #require(profile.nearestPoint(to: fix, heading: 160))
 
@@ -112,7 +102,7 @@ struct RouteProfileMatchRadiusTieTests {
     func plainTieKeepsToTheCallersRadius() throws {
         let profile = Self.straight
         let match = try #require(profile.nearestPoint(
-            to: Self.point(north: 156.4, east: 85),
+            to: Fixture.point(north: 156.4, east: 85),
             matchRadius: Self.photoRadius
         ) { _ in false })
 
@@ -126,7 +116,7 @@ struct RouteProfileMatchRadiusTieTests {
     @Test("two projections on the trail still tie")
     func projectionsOnTheTrailStillTie() throws {
         let profile = Self.straight
-        let match = try #require(profile.nearestPoint(to: Self.point(north: 141, east: 60), near: 0))
+        let match = try #require(profile.nearestPoint(to: Fixture.point(north: 141, east: 60), near: 0))
 
         #expect(match.distanceAlongRoute.isApproximatelyEqual(to: profile.distances[1], absoluteTolerance: 1))
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 72.7, absoluteTolerance: 1))
@@ -138,7 +128,7 @@ struct RouteProfileMatchRadiusTieTests {
     @Test("off the trail the tie keeps its whole tolerance")
     func offTheTrailTheToleranceIsWhole() throws {
         let profile = Self.straight
-        let match = try #require(profile.nearestPoint(to: Self.point(north: 146, east: 80), near: 0))
+        let match = try #require(profile.nearestPoint(to: Fixture.point(north: 146, east: 80), near: 0))
 
         #expect(match.distanceAlongRoute.isApproximatelyEqual(to: profile.distances[1], absoluteTolerance: 1))
         #expect(match.offRouteMeters.isApproximatelyEqual(to: 92.3, absoluteTolerance: 1))
@@ -147,8 +137,8 @@ struct RouteProfileMatchRadiusTieTests {
     /// Three kilometres north and back, the way back `apart` metres to the
     /// east, a point every hundred metres.
     private static func outAndBack(apart: Double) -> RouteProfile {
-        let out = stride(from: 0.0, through: 3000, by: 100).map { Self.point(north: $0) }
-        let back = stride(from: 3000.0, through: 0, by: -100).map { Self.point(north: $0, east: apart) }
+        let out = stride(from: 0.0, through: 3000, by: 100).map { Fixture.point(north: $0) }
+        let back = stride(from: 3000.0, through: 0, by: -100).map { Fixture.point(north: $0, east: apart) }
         return RouteProfile(route: (out + back).map { RouteCoordinate($0) })
     }
 
@@ -188,7 +178,7 @@ struct RouteProfileMatchRadiusTieTests {
     )
     func tiedTwinOutsideTheWindowIsNotTaken(ask: Ask) throws {
         let profile = Self.outAndBack(apart: 5)
-        let match = try #require(ask.match(Self.point(north: 1000, east: 78), on: profile))
+        let match = try #require(ask.match(Fixture.point(north: 1000, east: 78), on: profile))
         let wayOut = profile.distances[Self.wayOutAtOneKilometer]
 
         #expect(
@@ -203,7 +193,7 @@ struct RouteProfileMatchRadiusTieTests {
     @Test("a twin outside the window, nearer by more than the tolerance, is where the hiker is")
     func clearlyNearerTwinIsTaken() throws {
         let profile = Self.outAndBack(apart: 30)
-        let match = try #require(profile.nearestPoint(to: Self.point(north: 1000, east: 100), near: 1000))
+        let match = try #require(profile.nearestPoint(to: Fixture.point(north: 1000, east: 100), near: 1000))
 
         #expect(match.distanceAlongRoute.isApproximatelyEqual(
             to: profile.distances[Self.wayBackAtOneKilometer],

@@ -24,28 +24,18 @@ import Testing
 
 @Suite("Heading-first route matching")
 struct RouteProfileHeadingFirstTests {
-    private static let metersPerDegreeLatitude = 111_320.0
-    private static let metersPerDegreeLongitude = 111_320.0 * cos(47 * Double.pi / 180)
-
     /// How far a match may sit from the point under its fix. Every projection
     /// within ``RouteProfile/tieBreakToleranceMeters`` of the closest is tied,
     /// and continuity settles the tie toward the previous match, so a match
     /// trails the hiker by up to that much.
     private static let tolerance = RouteProfile.tieBreakToleranceMeters + 5
 
-    private static func point(north: Double, east: Double = 0) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(
-            latitude: 47 + north / metersPerDegreeLatitude,
-            longitude: 12 + east / metersPerDegreeLongitude
-        )
-    }
-
     /// A kilometre north, then a kilometre back along the same path, the
     /// return leg `returnOffset` metres to the east, a point every ten metres.
     private static func outAndBack(returnOffset: Double = 3) -> RouteProfile {
         var line: [CLLocationCoordinate2D] = []
-        for index in 0...100 { line.append(point(north: Double(index) * 10)) }
-        for index in (0...100).reversed() { line.append(point(north: Double(index) * 10, east: returnOffset)) }
+        for index in 0...100 { line.append(Fixture.point(north: Double(index) * 10)) }
+        for index in (0...100).reversed() { line.append(Fixture.point(north: Double(index) * 10, east: returnOffset)) }
         return RouteProfile(route: line.map { RouteCoordinate($0) })
     }
 
@@ -65,7 +55,7 @@ struct RouteProfileHeadingFirstTests {
         try #require(expected - reference > RouteProfile.continuitySearchRadiusMeters)
 
         let match = try #require(profile.nearestPointHeadingFirst(
-            to: Self.point(north: 200, east: 3),
+            to: Fixture.point(north: 200, east: 3),
             near: reference,
             heading: 180
         ))
@@ -82,7 +72,7 @@ struct RouteProfileHeadingFirstTests {
     func legBeyondTheTieIsNotAContender() throws {
         let profile = Self.outAndBack(returnOffset: RouteProfile.tieBreakToleranceMeters + 10)
         let match = try #require(profile.nearestPointHeadingFirst(
-            to: Self.point(north: 200),
+            to: Fixture.point(north: 200),
             near: 200,
             heading: 180
         ))
@@ -100,12 +90,12 @@ struct RouteProfileHeadingFirstTests {
     func wrongCourseCostsOneFix() throws {
         let profile = Self.outAndBack()
         let misled = try #require(profile.nearestPointHeadingFirst(
-            to: Self.point(north: 300),
+            to: Fixture.point(north: 300),
             near: 300,
             heading: 180
         ))
         let recovered = try #require(profile.nearestPointHeadingFirst(
-            to: Self.point(north: 310),
+            to: Fixture.point(north: 310),
             near: misled.distanceAlongRoute,
             heading: 0
         ))
@@ -124,10 +114,10 @@ struct RouteProfileHeadingFirstTests {
     func sparseWalkHomeReachesTheEnd() throws {
         let profile = Self.outAndBack()
         let outbound = stride(from: 0.0, through: 1000, by: 200).map { north in
-            (coordinate: Self.point(north: north), course: 0.0)
+            (coordinate: Fixture.point(north: north), course: 0.0)
         }
         let homeward = stride(from: 800.0, through: 0, by: -200).map { north in
-            (coordinate: Self.point(north: north, east: 3), course: 180.0)
+            (coordinate: Fixture.point(north: north, east: 3), course: 180.0)
         }
         var walk = TrailWalkRecord(
             hikeID: UUID(),
@@ -170,7 +160,7 @@ struct RouteProfileHeadingFirstTests {
         var worst = (step: 0, phone: 0.0, watch: 0.0)
         for step in 0...200 {
             let homeward = step > 100
-            let fix = Self.point(north: Double(homeward ? 200 - step : step) * 10, east: homeward ? 3 : 0)
+            let fix = Fixture.point(north: Double(homeward ? 200 - step : step) * 10, east: homeward ? 3 : 0)
             let course = homeward ? 180.0 : 0
             let phone = try #require(profile.nearestPointHeadingFirst(to: fix, near: reference, heading: course))
             let advanced = watch.advance(latitude: fix.latitude, longitude: fix.longitude, courseDegrees: course)

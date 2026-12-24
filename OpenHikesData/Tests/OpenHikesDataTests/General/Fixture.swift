@@ -71,7 +71,33 @@ enum Fixture {
             timestamp: Date(timeIntervalSince1970: 1_750_000_000 + minute * 60)
         )
     }
+
+    /// So many metres north and east of 47° N 12° E.
+    static func point(north: Double, east: Double = 0) -> CLLocationCoordinate2D {
+        let metersPerDegree = 111_320.0
+        return CLLocationCoordinate2D(
+            latitude: 47 + north / metersPerDegree,
+            longitude: 12 + east / (metersPerDegree * cos(47 * Double.pi / 180))
+        )
+    }
     // swiftlint:enable no_magic_numbers
+
+    /// Points along the equator at `longitudes`, the ones named in `resumed`
+    /// arriving after a pause.
+    static func equatorRoute(
+        _ longitudes: [Double],
+        resumingAt resumed: Set<Int>,
+        elevations: [Double?] = []
+    ) -> [RouteCoordinate] {
+        longitudes.enumerated().map { index, longitude in
+            RouteCoordinate(
+                latitude: 0,
+                longitude: longitude,
+                elevation: elevations.isEmpty ? nil : elevations[index],
+                boundary: resumed.contains(index) ? .paused : nil
+            )
+        }
+    }
 
     /// A hike along ``ridgeRoute``. `configure` runs after the insert, because
     /// ``Hike``'s device-local passthroughs do nothing on a row with no
