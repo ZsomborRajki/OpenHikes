@@ -93,31 +93,31 @@ struct LaunchWalkRestoreFailureTests {
         let (hike, _) = openWalk(in: context, ageSeconds: 3600)
         try context.save()
         let before = hike.walkInProgress
-        let session = TrailWalkSession(context: context, clock: { Self.fixedNow })
+        var saves = 0
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { _ in saves += 1 })
         session.fetchLocalStates = { _ in throw SidecarFetchFailure() }
 
         session.restoreAtLaunch()
 
         #expect(session.walkedHikeID == nil)
         #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
+        #expect(saves == 0)
         #expect(!context.hasChanges)
     }
 
     /// Asked of the saves too: the same record written again is a write no
     /// comparison sees.
     @Test("adopting a walk rewrites nothing")
-    func adoptionRewritesNothing() throws {
+    func adoptionRewritesNothing() async throws {
         let context = try Fixture.modelContext()
         let (hike, _) = openWalk(in: context, ageSeconds: 3600)
         try context.save()
         let before = hike.walkInProgress
         var saves = 0
-        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { context in
-            saves += 1
-            try context.save()
-        })
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { _ in saves += 1 })
 
         session.restoreAtLaunch()
+        await session.lineCheck?.value
 
         #expect(session.walkedHikeID == hike.id)
         #expect(hike.walkInProgress == before)
