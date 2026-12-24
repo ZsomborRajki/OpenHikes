@@ -254,8 +254,9 @@ private extension VectorTilePalette {
         }
 
         /// This palette's color for one read back off a pattern's pixels: a
-        /// table's for it, or for a color within a rounding of it, or the
-        /// rule's.
+        /// table's for it, or for the nearest color within a rounding of it, or
+        /// the rule's. Of two as near, the lower: a dictionary's order changes
+        /// with every launch, and drawn tiles are kept.
         private func nearest(to rgb: UInt32) -> UInt32 {
             if let named = named(rgb, as: .pattern) { return named }
             let tables = [roles[.pattern] ?? [:], shared]
@@ -263,7 +264,7 @@ private extension VectorTilePalette {
                 let close = table.keys
                     .map { (key: $0, distance: PatternBitmap.distance($0, rgb)) }
                     .filter { $0.distance <= PatternBitmap.rounding }
-                    .min { $0.distance < $1.distance }
+                    .min { ($0.distance, $0.key) < ($1.distance, $1.key) }
                 if let close, let own = table[close.key] { return own }
             }
             return rule(rgb, .pattern)
@@ -355,9 +356,10 @@ nonisolated private struct PatternBitmap {
         return rgb & (mask << VectorTilePalette.redShift | mask << VectorTilePalette.greenShift | mask)
     }
 
-    /// The colors most of the pattern is drawn in, the commonest first, each
-    /// the mean of the pixels at its level. A pattern faint all over, as
-    /// Carto's red hatch is, is read from every pixel it has.
+    /// The colors most of the pattern is drawn in, the commonest first and of
+    /// two as common the lower, each the mean of the pixels at its level. A
+    /// pattern faint all over, as Carto's red hatch is, is read from every pixel
+    /// it has.
     func mainColors() -> [UInt32] {
         let colors = mainColors(faintest: Self.faintest)
         return colors.isEmpty ? mainColors(faintest: 1) : colors
@@ -378,9 +380,10 @@ nonisolated private struct PatternBitmap {
             counted += 1
         }
         let least = max(Int(Double(counted) * Self.leastShare), 1)
-        return sums.values
-            .sorted { $0.count > $1.count }
+        return sums
+            .sorted { ($1.value.count, $0.key) < ($0.value.count, $1.key) }
             .prefix(Self.mostColors)
+            .map(\.value)
             .enumerated()
             .filter { index, entry in index == 0 || entry.count >= least }
             .map { _, entry in
