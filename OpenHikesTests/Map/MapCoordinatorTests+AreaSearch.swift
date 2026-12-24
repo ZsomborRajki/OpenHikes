@@ -73,6 +73,26 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    @Test("a pill withdrawn for a callout is hidden, and comes back when the callout closes")
+    func areaPillIsHiddenForACallout() async throws {
+        #if os(iOS)
+        let browser = await browsingBrowser()
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(community: browser), coordinator)
+        defer { detach(map) }
+        let pill = try #require(coordinator.areaSearchControl)
+        try #require(!pill.isHidden, "precondition: the tab has its pill up")
+
+        coordinator.withdrawAreaSearchForCallout(open: true)
+        await settle(until: "the withdrawn pill to be hidden") { pill.isHidden }
+
+        coordinator.withdrawAreaSearchForCallout(open: false)
+        #expect(!pill.isHidden)
+        #expect(pill.alpha == 1)
+        #expect(pill.isUserInteractionEnabled)
+        #endif
+    }
+
     @Test("a search that has answered leaves the pill where it is")
     func areaPillOutlivesItsAnswer() async throws {
         #if os(iOS)

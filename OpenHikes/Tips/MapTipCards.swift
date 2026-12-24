@@ -199,11 +199,7 @@ private extension MapView.Coordinator {
         }
         tipCards.card = card
         tipCards.shown = placement
-        card.fadeMapControl(
-            visible: true,
-            restingAlpha: tipCardRestingAlpha(at: placement),
-            animated: animated
-        ) { false }
+        card.fadeMapControl(visible: true, restingAlpha: tipCardRestingAlpha(at: placement), animated: animated)
     }
 
     /// Directly over the pill, against its leading edge and as wide as the map

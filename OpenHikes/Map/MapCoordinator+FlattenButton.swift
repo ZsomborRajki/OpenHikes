@@ -44,13 +44,7 @@ extension MapView.Coordinator {
         let visible = !isFlattening && Self.offersFlatten(atPitch: mapView.camera.pitch)
         guard visible != isFlattenButtonShown else { return }
         isFlattenButtonShown = visible
-        flattenButton.fadeMapControl(
-            visible: visible,
-            restingAlpha: sheetAlpha,
-            animated: animated
-        ) { [weak self] in
-            self?.isFlattenButtonShown == false
-        }
+        flattenButton.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
     }
 
     /// Lays the map flat where it is. The compass is what turns it north.

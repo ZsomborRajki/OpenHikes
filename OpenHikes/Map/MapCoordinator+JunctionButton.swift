@@ -58,9 +58,7 @@ extension MapView.Coordinator {
             visible: junctionButton.guide?.isOffered == true,
             restingAlpha: sheetAlpha,
             animated: animated
-        ) { [weak self] in
-            self?.junctionButton.guide?.isOffered != true
-        }
+        )
     }
 
     /// Stands the button on the pill in the slot above the credit line, whichever

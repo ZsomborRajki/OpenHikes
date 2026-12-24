@@ -201,14 +201,7 @@ extension MapView.Coordinator {
         #if os(iOS)
         guard let trailDraftControls else { return }
         let visible = trailDraftController?.isAvailable == true
-        trailDraftControls.fadeMapControl(
-            visible: visible,
-            restingAlpha: sheetAlpha,
-            animated: animated
-        ) { [weak self] in
-            guard let self else { return false }
-            return trailDraftController?.isAvailable != true
-        }
+        trailDraftControls.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
         // The junction warnings button stands on whichever pill is up.
         applyJunctionButtonPlacement()
         // A tip about one of these buttons goes and comes back with them.
