@@ -76,10 +76,20 @@ final class HikePlaceRows {
     /// `places` in the order they are met along `route`, reusing the anchors
     /// kept for `owner`.
     func rows(of places: [TrailPlace], along route: [RouteCoordinate], for owner: UUID) -> [TrailPlaceRow] {
+        TrailPlaceOrder.ordered(places, anchors: anchors(of: places, along: route, for: owner))
+    }
+
+    /// The anchors those rows are drawn from, by place: without any that is
+    /// still being measured.
+    func anchors(
+        of places: [TrailPlace],
+        along route: [RouteCoordinate],
+        for owner: UUID
+    ) -> [UUID: TrailPlaceAnchor] {
         // Read whatever else happens, so an answer landing later redraws every
         // screen that drew without it.
         _ = revision
-        guard route.count > 1, !places.isEmpty else { return TrailPlaceOrder.ordered(places, anchors: [:]) }
+        guard route.count > 1, !places.isEmpty else { return [:] }
         var entry = measured[owner].flatMap { $0.route == route ? $0 : nil } ?? Measured(route: route)
         // The storage just read, so the next comparison is answered by
         // identity.
@@ -97,7 +107,7 @@ final class HikePlaceRows {
         remember(entry, for: owner)
         let known = places.compactMap { place in entry.anchors[Spot(place)].map { (place.id, $0) } }
         // Two rows sharing an id, which nothing writes, must not trap.
-        return TrailPlaceOrder.ordered(places, anchors: Dictionary(known, uniquingKeysWith: { first, _ in first }))
+        return Dictionary(known, uniquingKeysWith: { first, _ in first })
     }
 
     private func request(_ places: [TrailPlace], along route: [RouteCoordinate], for owner: UUID) {
@@ -195,6 +205,22 @@ private struct Request: Equatable {
     let spots: Set<Spot>
 }
 
+nonisolated extension TrailPlaceOrder {
+    /// `places` in the order they are met along `route`, for a file or a link,
+    /// which nothing makes again once a screen's measuring lands. Only the
+    /// places missing from `anchors` are measured, so call it off the main
+    /// actor.
+    static func inWalkingOrder(
+        _ places: [TrailPlace],
+        along route: [RouteCoordinate],
+        measured anchors: [UUID: TrailPlaceAnchor]
+    ) -> [TrailPlace] {
+        let missing = places.filter { anchors[$0.id] == nil }
+        let found = Self.anchors(of: missing, along: route)
+        return ordered(places, anchors: anchors.merging(found) { known, _ in known }).map(\.place)
+    }
+}
+
 extension Hike {
     /// ``orderedPlaces``, from `rows` where there is one, and measured on the
     /// spot where there is not, as in a preview.
@@ -208,6 +234,13 @@ extension Hike {
     func orderedPlaces(along route: [RouteCoordinate], preparedBy rows: HikePlaceRows?) -> [TrailPlaceRow] {
         guard isAttached else { return [] }
         return rows?.rows(of: places, along: route, for: id) ?? TrailPlaceOrder.ordered(places, along: route)
+    }
+
+    /// What `rows` has measured of those places by now: what a file or a link
+    /// is given to finish. See ``TrailPlaceOrder/inWalkingOrder(_:along:measured:)``.
+    func placeAnchors(along route: [RouteCoordinate], preparedBy rows: HikePlaceRows?) -> [UUID: TrailPlaceAnchor] {
+        guard isAttached, let rows else { return [:] }
+        return rows.anchors(of: places, along: route, for: id)
     }
 
     /// The same along `line`, for every screen about a saved hike. `nil` on a

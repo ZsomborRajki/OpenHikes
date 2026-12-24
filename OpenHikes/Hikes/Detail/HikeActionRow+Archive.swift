@@ -20,9 +20,9 @@ extension HikeActionRow {
     /// The payload is a `Sendable` ``HikeArchive``, because the system calls
     /// the exporter off the main actor, where a `@Model` must not be read.
     /// Nothing is copied or zipped until a destination is picked.
-    func archiveLink(_ route: [RouteCoordinate]) -> some View {
+    func archiveLink(_ route: [RouteCoordinate], placeAnchors: [UUID: TrailPlaceAnchor]) -> some View {
         ShareLink(
-            item: HikeArchiveFile(archive: HikeArchive(hike: hike, route: route)),
+            item: HikeArchiveFile(archive: HikeArchive(hike: hike, route: route, placeAnchors: placeAnchors)),
             preview: SharePreview(
                 hike.displayTitle,
                 icon: Image(systemName: "photo.on.rectangle.angled")

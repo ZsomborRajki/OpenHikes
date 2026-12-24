@@ -296,6 +296,7 @@ private extension HikeDetailView {
             hike: hike,
             line: line,
             share: interaction.walkShare,
+            placeRows: placePins?.placeRows,
             hikeLinks: hikeLinks,
             watch: watchLink
         ) {

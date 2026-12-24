@@ -27,9 +27,11 @@ nonisolated enum GPXExport {
         /// ``Photograph``.
         var photographs: [Photograph] = []
         /// The places marked along the trail, as ``Hike/places`` gives them. The
-        /// writer orders them along ``route``: the rows a screen holds can lack
-        /// one that is still being measured (``HikePlaceRows``).
+        /// writer orders them along ``route``.
         var places: [TrailPlace] = []
+        /// Where the places a screen has measured stand along ``route``. The
+        /// writer measures the others.
+        var placeAnchors: [UUID: TrailPlaceAnchor] = [:]
     }
 
     /// One photograph's place and moment.
@@ -240,7 +242,7 @@ nonisolated private extension GPXExport {
     /// place the hiker called *Photo* from a photograph
     /// (``GPXImport/isPhotograph(symbol:name:isTimed:hasUnusableTime:photographName:)``).
     static func appendPlaces(_ track: Track, to xml: inout String) {
-        for place in TrailPlaceOrder.ordered(track.places, along: track.route).map(\.place) {
+        for place in TrailPlaceOrder.inWalkingOrder(track.places, along: track.route, measured: track.placeAnchors) {
             let latitude = place.latitude.formatted(coordinateStyle)
             let longitude = formattedLongitude(place.longitude)
             xml += "  <wpt lat=\"\(latitude)\" lon=\"\(longitude)\">\n"
@@ -536,7 +538,7 @@ extension GPXExport.Track {
 
     /// The same, along `route` as a hike's screen holds it: reading the hike's
     /// own line here would decode all of it on the main actor.
-    init(hike: Hike, route: [RouteCoordinate]) {
+    init(hike: Hike, route: [RouteCoordinate], placeAnchors: [UUID: TrailPlaceAnchor] = [:]) {
         self.init(
             name: hike.displayTitle,
             trackDescription: hike.trackDescription,
@@ -552,7 +554,8 @@ extension GPXExport.Track {
                     credit: CommonsPhotoCredit(photo)
                 )
             },
-            places: hike.places
+            places: hike.places,
+            placeAnchors: placeAnchors
         )
     }
 }
