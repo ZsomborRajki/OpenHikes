@@ -252,7 +252,7 @@ struct TileTransportTests {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
         let firstLoad = Task { await cache.loadTile(forKey: key, url: first) }
-        await StubTileProtocol.waitForRequest()
+        await settleDelegateHop(until: "the first caller's request to go out") { StubTileProtocol.requestCount == 1 }
         let secondLoad = Task(executorPreference: caller.queue) { await cache.loadTile(forKey: key, url: second) }
         await settleDelegateHop(until: "the second caller to wait for the tile") { caller.isWaiting }
         StubTileProtocol.releaseResponses()

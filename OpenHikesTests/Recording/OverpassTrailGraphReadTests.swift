@@ -57,10 +57,11 @@ struct OverpassTrailGraphReadTests {
 
     /// Reads the hut's region while the last of `answers` is on its way, the
     /// ones before it having been fetched and expired. The answer is let go
-    /// once the read has joined it or has returned without it.
+    /// once the read has joined it.
     ///
     /// - Parameter rewinding: Whether the clock is put back once the last
-    ///   request is out, which makes the kept copy current again.
+    ///   request is out, which makes the kept copy current again. The answer
+    ///   is then let go once the read has returned without it.
     private func read(
         whileFetchingLastOf answers: [OverpassHTTPResponse],
         rewinding: Bool = false
@@ -88,9 +89,12 @@ struct OverpassTrailGraphReadTests {
             defer { returned.isRaised = true }
             return try await provider.cachedGraph(covering: [Self.hut])
         }
-        await settleDelegateHop(until: "the read to join the request, or to return without it") {
-            if returned.isRaised { return true }
-            return await provider.waiterCount(for: region) == 2
+        if rewinding {
+            await settleDelegateHop(until: "the read to return without the request") { returned.isRaised }
+        } else {
+            await settleDelegateHop(until: "the read to join the request") {
+                await provider.waiterCount(for: region) == 2
+            }
         }
         await overpass.release()
         _ = await fetching.result
