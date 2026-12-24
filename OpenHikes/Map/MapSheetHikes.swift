@@ -162,7 +162,7 @@ struct MapSheetHikes: View, Equatable {
             }
             // Above Cancel: the way out of this dialog that keeps the record
             // names the request needs.
-            if hike.communitySubmissionID != nil {
+            if hike.communitySubmissionToWithdraw != nil {
                 Button("Ask for Removal First") { onWithdraw(hike) }
             }
             Button("Cancel", role: .cancel) { /* intentionally empty */ }

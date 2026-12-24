@@ -106,6 +106,24 @@ struct HikeDeletionPromptTests {
         #expect(message.contains("does not withdraw it"))
     }
 
+    /// An upload the app was closed over: only this device's own row names it,
+    /// and the deletion takes that row too.
+    @Test("a hike whose upload nobody has answered for is told its copy stands")
+    func unansweredUploadStands() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        #expect(hike.communitySubmissionToWithdraw == nil)
+
+        hike.unansweredUpload = UnansweredCommunityUpload(
+            submissionID: "submission-7",
+            photoIDs: [],
+            lastSentAt: .now
+        )
+
+        #expect(HikeDeletionPrompt(hike: hike).message.contains("does not withdraw it"))
+        #expect(hike.communitySubmissionToWithdraw == "submission-7", "what Ask for Removal First is offered on")
+    }
+
     /// And a hike that was never shared is told nothing about the community,
     /// because there is nothing to tell.
     @Test("an unshared hike says nothing about the community")

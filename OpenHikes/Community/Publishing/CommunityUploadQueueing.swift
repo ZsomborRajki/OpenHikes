@@ -106,7 +106,7 @@ enum CommunityUploadQueueing {
     /// - Parameters:
     ///   - submissionID: The name the upload is saved under.
     ///   - photoIDs: The pictures whose files are in the upload.
-    ///   - upload: The transport's call. Returns the submission's name.
+    ///   - uploading: The transport's call. Returns the submission's name.
     /// - Returns: ``CommunitySendOutcome/refused(_:)`` when nothing was
     ///   uploaded, with nothing left on the hike.
     static func send(
@@ -115,18 +115,25 @@ enum CommunityUploadQueueing {
         photoIDs: [UUID],
         of hike: Hike,
         save: (ModelContext) throws -> Void,
-        uploading upload: () async throws -> String
+        uploading: () async throws -> String
     ) async -> CommunitySendOutcome {
         guard hike.isAttached, let context = hike.modelContext else { return .refused(.noLongerAvailable) }
         // Another upload's name may be the only handle on what it left up there.
         guard hike[keyPath: kind.unanswered] == nil else {
             return .unfinished(.unavailable("An earlier upload has not been answered for."))
         }
-        hike[keyPath: kind.unanswered] = UnansweredCommunityUpload(
+        let upload = UnansweredCommunityUpload(
             submissionID: submissionID,
             photoIDs: photoIDs,
-            lastSentAt: .now
+            lastSentAt: .now,
+            replacedSubmissionID: hike[keyPath: kind.submission]
         )
+        hike[keyPath: kind.unanswered] = upload
+        // Read back, because a write to this device's row is dropped when the
+        // row cannot be fetched, and the save below would still succeed.
+        guard hike[keyPath: kind.unanswered] == upload else {
+            return .refused(.unavailable("The name of the upload could not be written down."))
+        }
         do {
             try save(context)
         } catch {
@@ -138,7 +145,7 @@ enum CommunityUploadQueueing {
         underWay.insert(submissionID)
         defer { underWay.remove(submissionID) }
         do {
-            let landed = try await upload()
+            let landed = try await uploading()
             record(kind, submissionID: landed, photoIDs: photoIDs, isQueued: true, on: hike, save: save)
             return .submitted
         } catch let unqueued as CommunityQueueingFailure {
@@ -148,8 +155,9 @@ enum CommunityUploadQueueing {
             record(kind, submissionID: unqueued.submissionID, photoIDs: photoIDs, isQueued: false, on: hike, save: save)
             return .unfinished(unqueued.failure)
         } catch let unanswered as CommunityUnansweredUpload {
-            log(unanswered.failure, as: "No answer to an upload, which may have landed as \(submissionID)")
-            keepUnanswered(kind, submissionID: submissionID, photoIDs: photoIDs, on: hike, save: save)
+            // Without the name: whoever holds it can read the upload.
+            log(unanswered.failure, as: "No answer to an upload, which may have landed")
+            keepUnanswered(kind, upload, on: hike, save: save)
             return .unfinished(unanswered.failure)
         } catch {
             let failure = CommunityFailure(error)
@@ -159,7 +167,12 @@ enum CommunityUploadQueueing {
         }
     }
 
-    /// Writes down that an upload reached the public database, in one commit.
+    /// Writes down that an upload reached the public database.
+    ///
+    /// The hike's own columns go to disk first, and only then does this device
+    /// let go of the name. They are in two stores, and one commit across both
+    /// can land in one alone: cut short in between, the upload is still owed,
+    /// and finishing it again settles that.
     ///
     /// - Parameters:
     ///   - photoIDs: The pictures whose files left the device.
@@ -185,33 +198,32 @@ enum CommunityUploadQueueing {
         // Kept beside a new name it would say *published* of a copy no reviewer
         // has seen, and the check would never ask about the new one.
         hike[keyPath: kind.result] = nil
-        hike[keyPath: kind.marker] = isQueued ? nil : submissionID
-        hike[keyPath: kind.unanswered] = nil
         // In the same commit, or the form would offer these pictures again as
         // new. When only the notice failed as well: they did leave the device.
         CommunityPublisher.markSent(photoIDs, on: hike)
-        commit(hike, save: save, failureMessage: "Sent an upload but could not record it locally")
+        guard commit(hike, save: save, failureMessage: "Sent an upload but could not record it locally")
+        else { return }
+        hike[keyPath: kind.marker] = isQueued ? nil : submissionID
+        hike[keyPath: kind.unanswered] = nil
+        commit(hike, save: save, failureMessage: "Recorded an upload but not what is still owed for it")
     }
 
     /// Writes down that an upload's answer was lost. The photographs are not
     /// marked sent, because nobody knows whether they were.
     private static func keepUnanswered(
         _ kind: CommunityUploadKind,
-        submissionID: String,
-        photoIDs: [UUID],
+        _ upload: UnansweredCommunityUpload,
         on hike: Hike,
         save: (ModelContext) throws -> Void
     ) {
         guard hike.isAttached else { return }
-        hike[keyPath: kind.unanswered] = UnansweredCommunityUpload(
-            submissionID: submissionID,
-            photoIDs: photoIDs,
-            lastSentAt: .now
-        )
+        var upload = upload
+        upload.lastSentAt = .now
+        hike[keyPath: kind.unanswered] = upload
         // For the hiker's other devices, which would offer to send it again. Not
         // over an earlier upload's name, which this one may never replace.
         if hike[keyPath: kind.submission] == nil {
-            hike[keyPath: kind.submission] = submissionID
+            hike[keyPath: kind.submission] = upload.submissionID
         }
         commit(hike, save: save, failureMessage: "Could not record that an upload was not answered")
     }
@@ -303,14 +315,38 @@ enum CommunityUploadQueueing {
             abandon(kind, submissionID: submissionID, on: hike, save: save)
             return .refused(.uploadNeverArrived)
         }
-        // The hike was shared from another device since. That copy keeps the
-        // hike's columns, and this one still goes to a reviewer, or nobody would
-        // ever see it.
-        if kind == .route, let current = hike.communitySubmissionID, current != submissionID {
-            return await sendNotice(kind, submissionID: submissionID, hike: hike, transport: transport, save: save)
+        let current = hike[keyPath: kind.submission]
+        guard current == nil || current == submissionID || current == upload.replacedSubmissionID else {
+            return await finishBesideAnother(kind, upload, hike: hike, transport: transport, save: save)
         }
         record(kind, submissionID: submissionID, photoIDs: upload.photoIDs, isQueued: false, on: hike, save: save)
         return nil
+    }
+
+    /// Finishes an upload that landed after another device had sent one of its
+    /// own. That one keeps the hike's columns, which may be all that says it is
+    /// still owed a notice, and this one still goes to a reviewer, or nobody
+    /// would ever see it.
+    private static func finishBesideAnother(
+        _ kind: CommunityUploadKind,
+        _ upload: UnansweredCommunityUpload,
+        hike: Hike,
+        transport: any CommunityTransporting,
+        save: (ModelContext) throws -> Void
+    ) async -> CommunitySendOutcome {
+        CommunityPublisher.markSent(upload.photoIDs, on: hike)
+        // Asked by name, because the check reads the columns.
+        let resultID: String? = switch kind {
+        case .route: try? await transport.publication(of: upload.submissionID)?.id
+        case .photos: try? await transport.contribution(of: upload.submissionID)
+        }
+        guard hike.isAttached else { return .refused(.noLongerAvailable) }
+        guard resultID == nil else {
+            clearDebt(of: kind, for: upload.submissionID, on: hike)
+            commit(hike, save: save, failureMessage: "Settled an upload's queue entry but could not record it locally")
+            return .submitted
+        }
+        return await sendNotice(kind, submissionID: upload.submissionID, hike: hike, transport: transport, save: save)
     }
 
     /// Saves the notice, and writes down that nothing is owed for the upload any
@@ -398,16 +434,19 @@ enum CommunityUploadQueueing {
         if hike[keyPath: kind.unanswered]?.submissionID == submissionID { hike[keyPath: kind.unanswered] = nil }
     }
 
-    private static func commit(
+    /// - Returns: Whether it was saved.
+    @discardableResult private static func commit(
         _ hike: Hike,
         save: (ModelContext) throws -> Void,
         failureMessage: String
-    ) {
-        guard let context = hike.modelContext else { return }
+    ) -> Bool {
+        guard let context = hike.modelContext else { return false }
         do {
             try save(context)
+            return true
         } catch {
             log(error, as: failureMessage)
+            return false
         }
     }
 
