@@ -308,21 +308,25 @@ nonisolated enum GPXImport {
     ///
     /// `<sym>` is read through ``TrailPlaceSymbol``'s own raw values, so a file
     /// this app wrote round-trips. Anything else keeps its name and note and
-    /// gets no symbol, rather than a guess at somebody else's table. The name
-    /// and note are bounded here, where the file enters (``BoundedText``).
+    /// gets no symbol, rather than a guess at somebody else's table. The note is
+    /// the `<desc>`, or else the `<cmt>`, as a track's is. Never both: most
+    /// writers put one text in the two, and a comment of its own is mostly a
+    /// code for the device or the page. The name and note are bounded here,
+    /// where the file enters (``BoundedText``).
     private static func place(_ waypoint: ParsedPoint) -> TrailPlace? {
         guard !isPhotograph(waypoint), let point = point(waypoint) else { return nil }
         return TrailPlace(
             coordinate: point.coordinate,
             name: BoundedText.boundedOrEmpty(waypoint.name, to: .title),
             symbol: waypoint.symbol.flatMap(symbol(named:)),
-            note: BoundedText.boundedOrEmpty(waypoint.note, to: .notes),
+            note: BoundedText.boundedOrEmpty(nonEmpty(waypoint.note) ?? waypoint.comment, to: .notes),
             osm: waypoint.osm
         )
     }
 
     /// A `<wpt>` read as a photograph, or `nil` for one that is not.
-    /// ``isPhotograph(symbol:name:isTimed:photographName:)`` is the rule.
+    /// ``isPhotograph(symbol:name:isTimed:hasUnusableTime:photographName:)`` is
+    /// the rule.
     private static func photograph(_ waypoint: ParsedPoint) -> Photograph? {
         guard isPhotograph(waypoint) else { return nil }
         // The track point's own guards, so a photograph is refused where a
@@ -356,7 +360,12 @@ nonisolated enum GPXImport {
     /// Whether a `<wpt>` is labelled as one of our photographs. One predicate
     /// for both readings, so that no `<wpt>` is a photograph and a place.
     private static func isPhotograph(_ waypoint: ParsedPoint) -> Bool {
-        isPhotograph(symbol: waypoint.symbol, name: waypoint.name, isTimed: waypoint.time != nil)
+        isPhotograph(
+            symbol: waypoint.symbol,
+            name: waypoint.name,
+            isTimed: waypoint.time != nil,
+            hasUnusableTime: waypoint.hasUnusableTime
+        )
     }
 
     private static func nonEmpty(_ string: String?) -> String? {
@@ -372,11 +381,15 @@ nonisolated private extension GPXImport {
         var longitude: Double?
         var elevation: Double?
         var time: Date?
+        /// Whether a `<time>` said something ``time`` could not take: words, or
+        /// a moment outside ``PlausibleTimestamp``.
+        var hasUnusableTime = false
         /// Read for a `<wpt>` only: a long track that names its points would
-        /// pay three string stores a point for what nothing reads.
+        /// pay four string stores a point for what nothing reads.
         var name: String?
         var symbol: String?
         var note: String?
+        var comment: String?
         /// The OpenStreetMap element a `<link href>` names, which is what
         /// ``GPXExport`` writes for a place that came from there. `nil` for any
         /// other link.
@@ -594,11 +607,14 @@ nonisolated private extension GPXImport {
                   path.dropLast().last == point.element else { return }
             switch element {
             case Element.elevation: point.value.elevation = Double(value)
-            case Element.time: point.value.time = date(from: value)
+            case Element.time:
+                point.value.time = date(from: value)
+                point.value.hasUnusableTime = point.value.time == nil && !value.isEmpty
             // Only for a waypoint: see ``ParsedPoint/name``.
             case Element.name where point.kind == .waypoint: point.value.name = value
             case Element.symbol where point.kind == .waypoint: point.value.symbol = value
             case Element.description where point.kind == .waypoint: point.value.note = value
+            case Element.comment where point.kind == .waypoint: point.value.comment = value
             default: return
             }
             pendingPoint = point

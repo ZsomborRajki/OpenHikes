@@ -141,14 +141,53 @@ struct GPXImportPhotographTests {
         #expect(track.route.count == 2)
     }
 
-    /// `HikePhoto.capturedAt` is not optional and every candidate substitute
-    /// sorts wrongly in the gallery, so a photograph with no `<time>` is the
-    /// one thing that is dropped rather than guessed at.
-    @Test("a photo waypoint with no time is dropped rather than given one")
-    func refusesAPhotographWithNoTime() throws {
-        let track = try GPXImport.track(in: Self.file(waypoint: nil, time: nil))
+    /// This app writes a time on every photograph, so one without is another
+    /// app's, and a place like the rest of that app's waypoints.
+    @Test("a photo waypoint with no time is a place", arguments: [nil, ""])
+    func untimedPhotographIsAPlace(time: String?) throws {
+        let track = try GPXImport.track(in: Self.file(waypoint: nil, name: "Eagle Rock", time: time))
 
         #expect(track.photographs.isEmpty)
+        #expect(track.places.map(\.name) == ["Eagle Rock"])
+        #expect(track.places.first?.symbol == nil)
+    }
+
+    /// The import has no date to give it, and *Photo* with its credit for a
+    /// note is not a place anybody marked.
+    @Test("our own photograph from before any plausible time is left out, not made a place")
+    func aPhotographTooOldForATimeIsNotAPlace() throws {
+        let track = try GPXImport.track(reimporting: GPXExport.Track(
+            name: "Ridge",
+            date: Date(timeIntervalSince1970: 1_700_000_000),
+            route: [
+                RouteCoordinate(latitude: 47.63, longitude: 12.86),
+                RouteCoordinate(latitude: 47.64, longitude: 12.86),
+            ],
+            photographs: [
+                GPXExport.Photograph(
+                    coordinate: CLLocationCoordinate2D(latitude: 47.635, longitude: 12.86),
+                    capturedAt: PlausibleTimestamp.earliest.addingTimeInterval(-1)
+                ),
+            ]
+        ))
+
+        #expect(track.photographs.isEmpty)
+        #expect(track.places.isEmpty)
+    }
+
+    @Test("an untimed photo waypoint on no track is counted among those left out")
+    func untimedPhotographOffEveryTrackIsCounted() throws {
+        let contents = try GPXImport.contents(in: """
+        <gpx version="1.1" creator="SomeoneElse" xmlns="http://www.topografix.com/GPX/1/1">
+        <wpt lat="47.605" lon="12.98"><name>On the first</name><sym>Photo</sym></wpt>
+        <wpt lat="46.0" lon="10.0"><name>On neither</name><sym>Photo</sym></wpt>
+        <trk><trkseg><trkpt lat="47.60" lon="12.98"/><trkpt lat="47.61" lon="12.98"/></trkseg></trk>
+        <trk><trkseg><trkpt lat="47.80" lon="12.90"/><trkpt lat="47.81" lon="12.90"/></trkseg></trk>
+        </gpx>
+        """)
+
+        #expect(contents.tracks.map { $0.places.map(\.name) } == [["On the first"], []])
+        #expect(contents.unplacedWaypoints == 1)
     }
 
     /// The same Web Mercator range check a track point gets. A photograph
@@ -275,6 +314,7 @@ struct GPXImportPhotographTests {
                 #expect(!isPhotograph(symbol: water, isTimed: false), "\(pair): a place")
                 #expect(!isPhotograph(symbol: water, isTimed: true), "\(pair): a place with a time")
                 #expect(!isPhotograph(symbol: nil, isTimed: false), "\(pair): a place of no kind")
+                #expect(!isPhotograph(symbol: GPXExport.photographSymbol, isTimed: false), "\(pair): no time")
                 #expect(isPhotograph(symbol: GPXExport.photographSymbol, isTimed: true), "\(pair): a photograph")
                 // The name alone is a photograph only as one of the two words
                 // the importing device reads: the symbol, or its own word.

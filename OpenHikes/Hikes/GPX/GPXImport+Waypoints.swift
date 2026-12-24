@@ -10,21 +10,27 @@ import Foundation
 import OpenHikesData
 
 nonisolated extension GPXImport {
-    /// Whether a `<wpt>` is one of our photographs.
+    /// Whether a `<wpt>` is one of our photographs. This app writes a `<time>`
+    /// on every one, and on no place (``GPXExport/appendPlaces(_:to:)``), so a
+    /// waypoint with none is a place, whatever it is called.
     ///
     /// The symbol decides first, because a hiker may call a spring *Photo*,
     /// which ``GPXExport`` writes as that name beside `<sym>Water</sym>`. The
-    /// name decides only beside a time: a reader that drops or swaps our symbol
-    /// keeps the name and the time, and no place this app writes has a `<time>`
-    /// (``GPXExport/appendPlaces(_:to:)``).
+    /// name is for a reader that drops or swaps our symbol and keeps the rest.
+    ///
+    /// - Parameter hasUnusableTime: The file gives a time, and ``TimeReader``
+    ///   refused it. Beside our symbol that is still a photograph, which is
+    ///   left out: a Commons copy can be older than ``PlausibleTimestamp``
+    ///   goes, and would come back as a place called *Photo*.
     static func isPhotograph(
         symbol: String?,
         name: String?,
         isTimed: Bool,
+        hasUnusableTime: Bool = false,
         photographName: String = GPXExport.photographName
     ) -> Bool {
         if let symbol {
-            if isPhotographLabel(symbol, photographName: photographName) { return true }
+            if isPhotographLabel(symbol, photographName: photographName) { return isTimed || hasUnusableTime }
             if Self.symbol(named: symbol) != nil { return false }
         }
         guard isTimed, let name else { return false }

@@ -236,7 +236,7 @@ nonisolated private extension GPXExport {
     /// No `<time>`: when a place was *marked* is a fact about the planning, and
     /// a reader would take it for a visit. It is also how the importer tells a
     /// place the hiker called *Photo* from a photograph
-    /// (``GPXImport/isPhotograph(symbol:name:isTimed:photographName:)``).
+    /// (``GPXImport/isPhotograph(symbol:name:isTimed:hasUnusableTime:photographName:)``).
     static func appendPlaces(_ track: Track, to xml: inout String) {
         for place in track.places {
             let latitude = place.latitude.formatted(coordinateStyle)
