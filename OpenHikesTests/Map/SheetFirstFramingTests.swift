@@ -132,23 +132,24 @@ struct SheetFirstFramingTests {
         let upright = try host()
         defer { upright.dismiss() }
         await settle(upright, on: "Photos")
-        #expect(mapController.showRegionRequest == 1, "precondition: the group is brought into view as it opens")
+        #expect(mapController.askedSpot != nil, "precondition: the group is brought into view as it opens")
+        #expect(mapController.command?.id == 1)
         upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
         defer { turned.dismiss() }
         await settle(turned, on: "Photos")
-        #expect(mapController.showRegionRequest == 1, "a turn must leave the camera where the hiker has it")
+        #expect(mapController.command?.id == 1, "a turn must leave the camera where the hiker has it")
 
         // What a tile does — see `MapSheet+CommonsPhotos.swift`.
         presentation.path.append(.commonsPhoto(Self.photo(2)))
         await settle(turned, on: "Photo")
-        #expect(mapController.revealedSpot?.latitude == Self.photo(2).pin.coordinate?.latitude)
-        let withThePhoto = mapController.showRegionRequest
+        #expect(mapController.askedSpot?.latitude == Self.photo(2).pin.coordinate?.latitude)
+        let withThePhoto = try #require(mapController.command?.id)
         presentation.path.removeLast()
         await settle(turned, on: "Photos")
-        #expect(mapController.showRegionRequest == withThePhoto, "Back from a photograph must not move the map")
+        #expect(mapController.command?.id == withThePhoto, "Back from a photograph must not move the map")
 
         presentation.path.removeAll()
         await turned.settle(until: "the group is popped") {
@@ -156,7 +157,8 @@ struct SheetFirstFramingTests {
         }
         presentation.showCommonsPhotos(group)
         await settle(turned, on: "Photos")
-        #expect(mapController.showRegionRequest == withThePhoto + 1, "opened again, it is brought into view again")
+        #expect(mapController.askedSpot != nil)
+        #expect(mapController.command?.id == withThePhoto + 1, "opened again, it is brought into view again")
     }
 
     @Test("Places Around Trail frames the trail once a push, through a turn and Back from Add Place")
@@ -166,14 +168,15 @@ struct SheetFirstFramingTests {
         let upright = try host()
         defer { upright.dismiss() }
         await settle(upright, on: "Places Around Trail")
-        #expect(mapController.fitRouteRequest == 1, "precondition: the trail is framed as the screen opens")
+        #expect(mapController.askedToFitRoute, "precondition: the trail is framed as the screen opens")
+        #expect(mapController.command?.id == 1)
         upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
         defer { turned.dismiss() }
         await settle(turned, on: "Places Around Trail")
-        #expect(mapController.fitRouteRequest == 1, "a turn must leave the map where the hiker has it")
+        #expect(mapController.command?.id == 1, "a turn must leave the map where the hiker has it")
 
         // What a press on the map does: see `MapSheet+Places.swift`.
         let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
@@ -181,7 +184,7 @@ struct SheetFirstFramingTests {
         await settle(turned, on: "New Place")
         presentation.path.removeLast()
         await settle(turned, on: "Places Around Trail")
-        #expect(mapController.fitRouteRequest == 1, "Back from Add Place must not move the map")
+        #expect(mapController.command?.id == 1, "Back from Add Place must not move the map")
 
         presentation.path.removeAll()
         await turned.settle(until: "the screen is popped") {
@@ -189,7 +192,8 @@ struct SheetFirstFramingTests {
         }
         presentation.path = [.placesAround(hike)]
         await settle(turned, on: "Places Around Trail")
-        #expect(mapController.fitRouteRequest == 2, "opened again, it frames the trail again")
+        #expect(mapController.askedToFitRoute)
+        #expect(mapController.command?.id == 2, "opened again, it frames the trail again")
     }
 
     /// The recording is under way before the screen is pushed, as from the
@@ -202,14 +206,15 @@ struct SheetFirstFramingTests {
         let upright = try host()
         defer { upright.dismiss() }
         await settle(upright, on: "Record Hike")
-        #expect(mapController.followUserRequest == 1, "precondition: the map follows as the screen opens")
+        #expect(mapController.askedToFollowUser, "precondition: the map follows as the screen opens")
+        #expect(mapController.command?.id == 1)
         upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
         defer { turned.dismiss() }
         await settle(turned, on: "Record Hike")
-        #expect(mapController.followUserRequest == 1, "a turn must leave the map where the hiker has it")
+        #expect(mapController.command?.id == 1, "a turn must leave the map where the hiker has it")
 
         // What *Places Nearby* and a press on its map do: see
         // `MapSheet+Places.swift`.
@@ -218,12 +223,12 @@ struct SheetFirstFramingTests {
         let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
         presentation.path.append(.newPlace(hike, spot))
         await settle(turned, on: "New Place")
-        #expect(mapController.followUserRequest == 1, "the map must stay under the new place's pin")
+        #expect(mapController.command?.id == 1, "the map must stay under the new place's pin")
         presentation.path.removeLast()
         await settle(turned, on: "Places Nearby")
         presentation.path.removeLast()
         await settle(turned, on: "Record Hike")
-        #expect(mapController.followUserRequest == 1, "Back must leave the map where the hiker has it")
+        #expect(mapController.command?.id == 1, "Back must leave the map where the hiker has it")
 
         presentation.path.removeAll()
         await turned.settle(until: "the screen is popped") {
@@ -231,7 +236,8 @@ struct SheetFirstFramingTests {
         }
         presentation.path = [.recording]
         await settle(turned, on: "Record Hike")
-        #expect(mapController.followUserRequest == 2, "opened again, it has the map follow again")
+        #expect(mapController.askedToFollowUser)
+        #expect(mapController.command?.id == 2, "opened again, it has the map follow again")
     }
 
     @Test("a recording that begins on its screen is followed, and not again at a Resume")
@@ -241,20 +247,21 @@ struct SheetFirstFramingTests {
         let window = try host()
         defer { window.dismiss() }
         await settle(window, on: "Record Hike")
-        let onOpening = mapController.followUserRequest
+        let onOpening = try #require(mapController.command?.id)
 
         await recorder.start()
         #expect(recorder.phase == .waitingForFix, "precondition: the recording has begun")
         await window.settle(until: "the map is asked to follow the recording") {
-            mapController.followUserRequest == onOpening + 1
+            mapController.command?.id == onOpening + 1
         }
+        #expect(mapController.askedToFollowUser)
 
         await settle(window, onBarOffering: "Pause")
         recorder.pause()
         await settle(window, onBarOffering: "Resume")
         await recorder.resume()
         await settle(window, onBarOffering: "Pause")
-        #expect(mapController.followUserRequest == onOpening + 1, "a Resume must leave the map where the hiker has it")
+        #expect(mapController.command?.id == onOpening + 1, "a Resume must leave the map where the hiker has it")
     }
 
     /// The Live Activity can open the screen while the launch still reads the
@@ -266,12 +273,12 @@ struct SheetFirstFramingTests {
         let window = try host()
         defer { window.dismiss() }
         await settle(window, on: "Record Hike")
-        let onOpening = mapController.followUserRequest
+        let onOpening = try #require(mapController.command?.id)
 
         await model.hikeRecorder.recoverOpenSession()
         #expect(model.hikeRecorder.isActive, "precondition: the recording was recovered")
         await settle(window, onBarOffering: "Pause")
-        #expect(mapController.followUserRequest == onOpening, "the map must stay where the hiker has it")
+        #expect(mapController.command?.id == onOpening, "the map must stay where the hiker has it")
     }
 
     /// As Control Center can begin one, with *Add Place* still open for the
@@ -283,18 +290,18 @@ struct SheetFirstFramingTests {
         let window = try host()
         defer { window.dismiss() }
         await settle(window, on: "Record Hike")
-        let onOpening = mapController.followUserRequest
+        let onOpening = try #require(mapController.command?.id)
 
         let spot = HikePlaceSpot(CLLocationCoordinate2D(latitude: 47, longitude: 13))
         presentation.path.append(.newPlace(hike, spot))
         await settle(window, on: "New Place")
         await model.hikeRecorder.start()
-        await window.settle(until: "the window hears of the start") { witness.followUserRequest == 1 }
-        #expect(mapController.followUserRequest == onOpening, "the map must stay under the new place's pin")
+        await window.settle(until: "the window hears of the start") { witness.command != nil }
+        #expect(mapController.command?.id == onOpening, "the map must stay under the new place's pin")
 
         presentation.path.removeLast()
         await settle(window, on: "Record Hike")
-        #expect(mapController.followUserRequest == onOpening, "Back must leave the map where the hiker has it")
+        #expect(mapController.command?.id == onOpening, "Back must leave the map where the hiker has it")
     }
 
     @Test("the trail maker frames its drawing once a push, through a turn")
@@ -305,13 +312,14 @@ struct SheetFirstFramingTests {
         let upright = try host()
         defer { upright.dismiss() }
         await settle(upright, on: "New Trail")
-        #expect(mapController.showRegionRequest == 1, "precondition: the drawing is framed as the maker opens")
+        #expect(mapController.askedRegion != nil, "precondition: the drawing is framed as the maker opens")
+        #expect(mapController.command?.id == 1)
         upright.dismiss()
 
         presentation.layout = .sidePanel
         let turned = try host()
         defer { turned.dismiss() }
         await settle(turned, on: "New Trail")
-        #expect(mapController.showRegionRequest == 1, "a turn must leave the camera where the hiker has it")
+        #expect(mapController.command?.id == 1, "a turn must leave the camera where the hiker has it")
     }
 }

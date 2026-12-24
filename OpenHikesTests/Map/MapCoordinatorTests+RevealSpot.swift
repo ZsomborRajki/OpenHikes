@@ -24,10 +24,9 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         settle(sheetMetrics, at: map.bounds.height * 0.45)
         let before = map.centerCoordinate
-        let controller = MapController()
-        controller.reveal(map.convert(coordinator.focusPoint(in: map), toCoordinateFrom: map))
+        let spot = map.convert(coordinator.focusPoint(in: map), toCoordinateFrom: map)
 
-        coordinator.applyRegionRequest(of: controller, on: map)
+        coordinator.carryOut(.reveal(spot), on: map)
 
         #expect(map.centerCoordinate.latitude.isApproximatelyEqual(to: before.latitude, absoluteTolerance: 1e-9))
         #expect(map.centerCoordinate.longitude.isApproximatelyEqual(to: before.longitude, absoluteTolerance: 1e-9))
@@ -50,10 +49,8 @@ extension MapCoordinatorTests {
         )
         let width = map.visibleMapRect.size.width
         let covered = map.convert(CGPoint(x: map.bounds.midX, y: map.bounds.height * 0.8), toCoordinateFrom: map)
-        let controller = MapController()
-        controller.reveal(covered)
 
-        coordinator.applyRegionRequest(of: controller, on: map)
+        coordinator.carryOut(.reveal(covered), on: map)
 
         let area = coordinator.focusArea(in: map)
         #expect(area.contains(map.convert(covered, toPointTo: map)), "out from under the sheet")
@@ -73,12 +70,10 @@ extension MapCoordinatorTests {
 
         controller.show(MKCoordinateRegion(center: spot, latitudinalMeters: 500, longitudinalMeters: 500))
         controller.reveal(spot)
-        #expect(controller.region == nil)
-        #expect(controller.revealedSpot?.latitude == spot.latitude)
+        #expect(controller.askedSpot?.latitude == spot.latitude)
 
         controller.showPhotoSpot(spot)
-        #expect(controller.revealedSpot == nil)
-        #expect(controller.region != nil)
-        #expect(controller.showRegionRequest == 3)
+        #expect(controller.askedRegion?.center.latitude == spot.latitude)
+        #expect(controller.command?.id == 3)
     }
 }

@@ -36,7 +36,8 @@ extension MapView.Coordinator {
     }
 
     /// Shows `region` inside the focus area, with no padding of its own: whoever
-    /// chose the region framed it already.
+    /// chose the region framed it already. Not through `setRegion`, which takes
+    /// no edge padding.
     func show(_ region: MKCoordinateRegion, on mapView: MKMapView, animated: Bool) {
         setVisible(
             region.mapRect,
@@ -132,13 +133,12 @@ extension MapView.Coordinator {
         return CGRect(x: left, y: top, width: max(0, right - left), height: max(0, bottom - top))
     }
 
-    /// Carries out ``MapController``'s last region request. Not through
-    /// `setRegion`, which takes no edge padding.
-    func applyRegionRequest(of controller: MapController, on mapView: MKMapView) {
-        if let region = controller.region {
-            show(region, on: mapView, animated: true)
-        } else if let spot = controller.revealedSpot {
-            slideIntoView(spot, on: mapView, clearance: Self.revealedSpotClearance)
+    func carryOut(_ move: MapController.Command.Move, on mapView: MKMapView) {
+        switch move {
+        case .fitRoute: fitToCurrentRoute(mapView, animated: true)
+        case .show(let region): show(region, on: mapView, animated: true)
+        case .reveal(let spot): slideIntoView(spot, on: mapView, clearance: Self.revealedSpotClearance)
+        case .followUser: mapView.setUserTrackingMode(.follow, animated: true)
         }
     }
 
