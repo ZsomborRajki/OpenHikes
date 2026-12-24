@@ -198,5 +198,63 @@ extension MapCoordinatorTests {
             renderer.borderColor?.components == Self.mapOutline(on: .dark)
         }
     }
+
+    /// The three kinds of line that hold a color of the map's are drawn again
+    /// from one place, ``MapView/Coordinator/observeMapAppearance(on:)``.
+    @Test("a map that turns over once recolours the outlines, the countries and the trail being drawn")
+    func oneTurnReachesEveryLine() async throws {
+        let coordinator = MapView.Coordinator()
+        let map = DrawnMapView()
+        map.delegate = coordinator
+        map.overrideUserInterfaceStyle = .light
+        map.updateTraitsIfNeeded()
+        defer { detach(map) }
+        coordinator.observeMapAppearance(on: map)
+
+        let outlines = OfflineCountryOutlines()
+        coordinator.observeCountryOutlines(outlines, on: map)
+        let country = OfflineCountryFixture.country(bytes: Data("SI".utf8))
+        let token = outlines.attach { _ in /* nothing chosen here */ }
+        outlines.show([country], installed: [country.id], selected: nil, token: token)
+        coordinator.observeTrailDraft(trailMaker, on: map)
+        trailMaker.setEditing(true)
+        for latitude in [Ground.south, Ground.north] {
+            trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: latitude, longitude: Ground.longitude))
+        }
+        await settle(until: "the country and the draft's line to be drawn") {
+            !coordinator.countryOutlineMap.polygons.isEmpty && !coordinator.trailDraftOverlays.isEmpty
+        }
+        let polygon = try #require(coordinator.countryOutlineMap.polygons.first)
+        let downloaded = try #require(map.renderer(for: polygon) as? MKMultiPolygonRenderer)
+        let line = try #require(coordinator.trailDraftOverlays.first)
+        let leg = try #require(map.renderer(for: line) as? BorderedPolylineRenderer)
+        #expect(downloaded.strokeColor?.cgColor.components == Self.accent(.light), "precondition")
+        #expect(leg.strokeColor?.cgColor.components == Self.accent(.light), "precondition")
+        #expect(leg.borderColor?.components == Self.mapOutline(on: .light), "precondition")
+
+        map.overrideUserInterfaceStyle = .dark
+        map.updateTraitsIfNeeded()
+        await settle(until: "the leg's outline to turn white") {
+            leg.borderColor?.components == Self.mapOutline(on: .dark)
+        }
+        #expect(downloaded.strokeColor?.cgColor.components == Self.accent(.dark))
+        #expect(leg.strokeColor?.cgColor.components == Self.accent(.dark))
+    }
     #endif
 }
+
+#if canImport(UIKit)
+/// Answers for the renderers of its overlays, as MapKit's own map does only
+/// where it has drawn them, which it does not outside a window.
+private final class DrawnMapView: MKMapView {
+    private var renderers: [ObjectIdentifier: MKOverlayRenderer] = [:]
+
+    override func renderer(for overlay: any MKOverlay) -> MKOverlayRenderer? {
+        let key = ObjectIdentifier(overlay)
+        if let drawn = renderers[key] { return drawn }
+        let drawn = delegate?.mapView?(self, rendererFor: overlay)
+        renderers[key] = drawn
+        return drawn
+    }
+}
+#endif

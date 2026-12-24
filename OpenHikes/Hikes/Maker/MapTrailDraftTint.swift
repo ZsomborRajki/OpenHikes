@@ -39,8 +39,8 @@ extension MapView.Coordinator {
 
     /// The appearance the map is showing, or about to: its override where it
     /// has one, because the traits take that in only on the next layout pass.
-    /// Whatever else draws a resolved color over the map resolves it here too
-    /// (`MapCoordinator+CountryOutlines.swift`).
+    /// Whatever else draws a resolved color over the map resolves it here too,
+    /// and draws it again from ``observeMapAppearance(on:)``.
     static func mapTraits(of mapView: MKMapView) -> UITraitCollection {
         let override = mapView.overrideUserInterfaceStyle
         return override == .unspecified
@@ -81,16 +81,6 @@ extension MapView.Coordinator {
            let renderer = mapView.renderer(for: line) as? MKPolylineRenderer {
             renderer.strokeColor = tint
             renderer.setNeedsDisplay()
-        }
-    }
-
-    /// Keeps the draft's color following the map's appearance: the map view's
-    /// override over tiles, and the phone's over Apple's own maps.
-    func observeTrailDraftTint(on mapView: MKMapView) {
-        mapView.registerForTraitChanges(
-            [UITraitUserInterfaceStyle.self]
-        ) { [weak self] (map: MKMapView, _: UITraitCollection) in
-            self?.refreshTrailDraftTint(on: map)
         }
     }
     #endif

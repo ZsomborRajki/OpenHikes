@@ -145,6 +145,8 @@ struct MapView: MapViewRepresentable, Equatable {
         let mapView = MKMapView()
         mapView.delegate = coordinator
         mapView.showsUserLocation = true
+        // First: a color taken from the map before this could miss a turn.
+        coordinator.observeMapAppearance(on: mapView)
         // Which points of interest are shown is the configuration's, installed
         // by `applyTileSource(to:_:)`: a new configuration replaces the filter.
         //
@@ -162,10 +164,6 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.observeRouteShading(routeShading, on: mapView)
         coordinator.observePhotoPins(photoPins, on: mapView)
         coordinator.observeHikePlaces(placePins, on: mapView)
-        #if os(iOS)
-        coordinator.observeTrailDraftTint(on: mapView)
-        #endif
-        coordinator.observeLineOutlines(on: mapView)
         coordinator.community = community
         coordinator.searchCompleter = searchCompleter
         coordinator.drawnRouteTap = drawnRouteTap
