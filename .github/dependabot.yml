@@ -1,10 +1,8 @@
 version: 2
 
 updates:
-  # The actions this repository runs are SHA-pinned in .github/workflows/, which
-  # makes them immutable but also invisible to a human reading the diff. Grouping
-  # every action into one weekly pull request keeps the SHA and its `# vX.Y.Z`
-  # comment updated together rather than one action at a time.
+  # The workflows pin each action by its SHA, and Dependabot moves the
+  # `# vX.Y.Z` comment beside it along with it.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -17,26 +15,10 @@ updates:
     commit-message:
       prefix: "ci"
 
-  # Three roots, because the packages live in three places. `/` covers the Xcode
-  # project: Dependabot reads the version constraints out of
-  # OpenHikes.xcodeproj/project.pbxproj and updates the nested
-  # project.xcworkspace/xcshareddata/swiftpm/Package.resolved, which is where
-  # this repository's five pinned dependencies actually are.
-  # `/OpenHikesShared` covers the shared package. Its library has no
-  # dependency, deliberately, but its test target links swift-numerics, and
-  # its own Package.resolved pins that. `/OpenHikesData` declares three —
-  # swift-collections and swift-algorithms for the library, and swift-numerics
-  # for its tests alone — and its Package.resolved pins them too. Each
-  # package's pins match the versions the project resolves only while a bump
-  # reaches every lockfile, so both are listed here, or the app's would move on
-  # and theirs would not.
-  # Scripts/check-resolved-pins.sh, in ci.yml's `Verify resolved packages`,
-  # fails a pull request that leaves a package's lockfile apart from the app's.
-  #
-  # A bump here has to keep the `Verify resolved packages` step in ci.yml green,
-  # which fails if `xcodebuild -resolvePackageDependencies` would rewrite
-  # Package.resolved — so the lockfile in the pull request has to be the one
-  # Xcode itself would produce.
+  # The app's lockfile (`/`, nested in OpenHikes.xcodeproj) and the two packages'
+  # have to move together, or the package suites test other versions than the app
+  # ships. `Verify resolved packages` in ci.yml fails a pull request that leaves
+  # one behind, or whose lockfile is not the one Xcode would write.
   - package-ecosystem: "swift"
     directories:
       - "/"

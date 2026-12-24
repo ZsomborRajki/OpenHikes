@@ -1,8 +1,7 @@
 name: Dependency review
 
-# Runs on ubuntu rather than macos-26: it reads GitHub's dependency graph
-# through the API and never builds anything, so a macOS runner would cost ten
-# times as much to do exactly the same work.
+# On ubuntu rather than on a Mac: it reads GitHub's dependency graph through the
+# API and builds nothing.
 on:
   pull_request:
     paths:
@@ -26,11 +25,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Free on public repositories, and it compares the dependency graph
-      # either side of the pull request rather than scanning the whole tree —
-      # so it only speaks up when a pull request actually adds, removes or
-      # bumps a package. The paths filter above is what stops it running on
-      # every pull request to say nothing.
       - name: Review dependency changes
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:

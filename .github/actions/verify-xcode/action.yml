@@ -7,11 +7,8 @@ description: >-
 runs:
   using: composite
   steps:
-    # DEVELOPER_DIR is pinned by path rather than selected by a third-party
-    # action, which keeps the toolchain exact and this repository free of
-    # actions it does not own. The cost of that pin is this step: when the
-    # runner image drops the exact version, xcodebuild otherwise fails
-    # somewhere deep in a build log with nothing naming the real cause.
+    # The path is pinned, not chosen by a third-party action, so that this
+    # repository runs none.
     - name: Verify the pinned Xcode is installed
       shell: bash
       run: |

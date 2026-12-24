@@ -33,7 +33,6 @@
 import Foundation
 
 enum Upload {
-    /// Which set of squares a build is, and so which manifest it replaces.
     /// Which set of squares a build is, and so which manifest it replaces. The
     /// sets share their record types and nothing else: each has a manifest
     /// record and record names of its own.
