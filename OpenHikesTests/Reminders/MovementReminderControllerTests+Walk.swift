@@ -33,9 +33,10 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.first?.body.contains("Ridge Loop") == true)
     }
 
-    /// The same precedence the widget and the Lock Screen apply. A hiker
-    /// recording their own track along an imported route has one walk, and
-    /// the recording is the half that would be lost.
+    /// The same precedence the widget and the Lock Screen apply. No walk
+    /// starts beside a recording, but a launch can bring back a paused one
+    /// beside a recording it recovers, and the recording is the half that
+    /// would be lost.
     @Test("a recording suppresses the walk's reminder")
     func recordingOutranksTheWalk() async {
         let harness = MovementReminderHarness.harness()

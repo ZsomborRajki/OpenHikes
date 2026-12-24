@@ -12,10 +12,8 @@
 //  one call site.
 //
 //  So the tests are written against the *set* rather than case by case
-//  wherever they can be. A new ``MovementReminderKind`` compiles against an
-//  exhaustive switch without anybody choosing which side of the line it
-//  belongs on, and "every kind that breaks through a Focus is one of these"
-//  is the assertion that notices.
+//  wherever they can be: a new ``MovementReminderKind`` let through a Focus
+//  fails until it is named here as a warning.
 //
 
 import Foundation
@@ -36,7 +34,7 @@ struct MovementReminderUrgencyTests {
 
         #expect(
             Set(raised) == Self.warnings,
-            "only a warning is worth interrupting a Focus, and both of them must"
+            "only a warning is worth interrupting a Focus, and all three must"
         )
     }
 
@@ -53,9 +51,9 @@ struct MovementReminderUrgencyTests {
     }
 
     /// `.critical` overrides the ringer switch and is granted by request;
-    /// `.passive` would keep the banner off the Lock Screen entirely, which
-    /// is where every one of these is read. Neither is reachable today and
-    /// neither should become reachable by accident.
+    /// `.passive` neither lights the screen nor makes a sound, and every one
+    /// of these is meant to be noticed as it is shown. Neither is reachable
+    /// today and neither should become reachable by accident.
     @Test("no kind asks for a level this app has not argued for", arguments: MovementReminderKind.allCases)
     func levelsStayInsideTheTwoChosen(kind: MovementReminderKind) {
         #expect(kind.interruptionLevel == .timeSensitive || kind.interruptionLevel == .active)
@@ -71,9 +69,8 @@ struct MovementReminderUrgencyTests {
     }
 
     /// The finer half of the same argument the level makes, and the one that
-    /// matters when several are waiting together: a summary that led with
-    /// "Taking a break?" and buried the warning under it would be ordering
-    /// them by arrival, which is what an unset score does.
+    /// matters when several are waiting together: a summary must not lead with
+    /// "Taking a break?" and bury the warning under it.
     @Test("nothing a Focus may hold outranks something that breaks through one")
     func relevanceAgreesWithTheInterruptionLevel() throws {
         let raised = MovementReminderKind.allCases.filter { $0.interruptionLevel == .timeSensitive }

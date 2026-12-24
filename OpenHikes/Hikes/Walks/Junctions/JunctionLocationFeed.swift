@@ -42,7 +42,7 @@ final class DormantJunctionLocationFeed: JunctionLocationFeeding {
 #if os(iOS)
 @MainActor
 final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
-    /// Wider than a recording accepts: a warning needs to know which trail the
+    /// What a recording accepts too: a warning needs to know which trail the
     /// hiker is on, not where on it to the meter.
     nonisolated static let maximumHorizontalAccuracy: CLLocationAccuracy = 50
 
