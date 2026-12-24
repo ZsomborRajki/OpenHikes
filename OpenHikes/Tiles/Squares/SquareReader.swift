@@ -146,7 +146,7 @@ nonisolated extension SquareReader {
             return Reading(shortfall: .uncovered)
 
         case .unread:
-            logger.error("Which archive holds the \(set.rawValue, privacy: .public) squares now could not be read.")
+            logger.error("The archive listed for the \(set.rawValue, privacy: .public) squares could not be read.")
             return Reading(shortfall: .unreachable)
         }
     }

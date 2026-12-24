@@ -112,8 +112,9 @@ extension HikingRouteSquaresTests {
         #expect(library.holdsAll(squares))
         #expect(Set(database.requests.last ?? []) == [Self.name(failed), Self.name(broken)])
 
-        let nextLaunch = StubTrailCellDatabase()
-        await Self.bringIn(squares, from: Self.library(nextLaunch, directory: directory, clock: clock.read))
-        #expect(nextLaunch.requests.isEmpty, "every square was kept, those of the first request too")
+        // With the network refused, only the disk can bring them in.
+        let nextLaunch = Self.library(database, directory: directory, clock: clock.read, allowsFetching: { false })
+        await Self.bringIn(squares, from: nextLaunch)
+        #expect(nextLaunch.holdsAll(squares), "every square was kept, those of the first request too")
     }
 }
