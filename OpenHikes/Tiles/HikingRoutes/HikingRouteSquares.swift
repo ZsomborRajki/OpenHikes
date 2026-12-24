@@ -192,8 +192,8 @@ nonisolated final class HikingRouteSquares: Sendable {
 
     /// The tile server, as the layer reads it: its own archive, never the
     /// day hikes', on its own timeouts.
-    static func liveServer() -> SquareArchiveServer {
-        SquareArchiveServer.live(.routes, requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
+    static func liveServer(manifests: TileServerManifestReader = .live) -> SquareArchiveServer {
+        .live(.routes, requestTimeout: requestTimeout, resourceTimeout: resourceTimeout, manifests: manifests)
     }
 
     /// Where the files live for an ordinary launch.
@@ -422,7 +422,7 @@ nonisolated private extension HikingRouteSquares {
             fail(squares)
             return
         }
-        let arrived = reader.sort(answer.cells, named: names)
+        let arrived = reader.sort(answer, named: names)
         let read = zip(squares, names).compactMap { square, name in arrived.files[name].map { (square, $0) } }
         let failed = zip(squares, names).filter { arrived.files[$1] == nil }.map(\.0)
         hold(read)

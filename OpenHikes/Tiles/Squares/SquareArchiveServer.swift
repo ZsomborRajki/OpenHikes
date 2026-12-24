@@ -17,9 +17,10 @@
 //  other answer is a square that could not be read, and a call in which every
 //  square failed throws.
 //
-//  **A call has one archive and one deadline.** When the archive is gone, every
-//  square of the call is asked again of the new one: a place that moved between
-//  two squares from one build to the next would otherwise be in neither. At the
+//  **A call has one archive and one deadline.** When the archive is gone, or
+//  replaced while it was asked, every square of the call is asked again of the
+//  new one: a place that moved between two squares from one build to the next
+//  would otherwise be in neither, and an older square is kept for weeks. At the
 //  deadline what is still out is cancelled, and what arrived is kept. A
 //  cancelled call throws `CancellationError`, whatever arrived.
 //
@@ -97,24 +98,33 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
     func fetch(cellsNamed names: [String]) async throws -> TrailCellFetch {
         let deadline = callTimeout.map { clock().addingTimeInterval($0) }
         if archive == nil {
-            try await readManifest(unlessReadWithin: TileServerManifestReader.readInterval)
+            await manifests.read(unlessReadWithin: TileServerManifestReader.readInterval, mayAsk: mayReadManifest)
         } else {
             manifests.startRead(unlessReadWithin: TileServerManifestReader.readInterval, mayAsk: mayReadManifest)
         }
+        try Task.checkCancellation()
         guard let asked = archive else { return TrailCellFetch(manifest: .absent, cells: [:]) }
         var found = try await answers(for: names, in: asked, until: deadline)
         if found.values.contains(.retired) {
             // Retired since the manifest was read.
-            try await readManifest(unlessReadWithin: TileServerManifestReader.retiredReadInterval)
-            guard let next = archive else { return TrailCellFetch(manifest: .absent, cells: [:]) }
-            guard next != asked else { return TrailCellFetch(manifest: .unread, cells: [:]) }
-            found = try await answers(for: names, in: next, until: deadline)
-            guard !found.values.contains(.retired) else { return TrailCellFetch(manifest: .unread, cells: [:]) }
+            await manifests.read(
+                unlessReadWithin: TileServerManifestReader.retiredReadInterval,
+                mayAsk: mayReadManifest
+            )
+            try Task.checkCancellation()
         }
-        return TrailCellFetch(manifest: .complete, cells: found.compactMapValues { answer in
+        // Before the archive, so that a manifest that lands in between counts.
+        let isSettled = !manifests.isReading
+        guard let newest = archive else { return TrailCellFetch(manifest: .absent, cells: [:]) }
+        if newest != asked {
+            found = try await answers(for: names, in: newest, until: deadline)
+        }
+        guard !found.values.contains(.retired) else { return TrailCellFetch(manifest: .unread, cells: [:]) }
+        let cells = found.compactMapValues { answer -> TrailCellFetch.Cell? in
             guard case .cell(let cell) = answer else { return nil }
             return cell
-        })
+        }
+        return TrailCellFetch(manifest: .complete, cells: cells, mayBeKept: isSettled)
     }
 
     /// What the server says of each of `names` in `archive`. A square whose
@@ -254,11 +264,6 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
         }
     }
 
-    private func readManifest(unlessReadWithin interval: Duration) async throws {
-        await manifests.read(unlessReadWithin: interval, mayAsk: mayReadManifest)
-        try Task.checkCancellation()
-    }
-
     private static let ok = 200
     private static let noContent = 204
     private static let gone = 410
@@ -273,19 +278,21 @@ nonisolated extension SquareArchiveServer {
     ///   - configuration: The session its requests are made in, for a library
     ///     held to more than the timeouts, or `nil` for
     ///     ``sessionConfiguration(requestTimeout:resourceTimeout:)``'s.
+    ///   - manifests: The launch's, but in a suite.
     ///   - mayReadManifest: See the initializer.
     static func live(
         _ set: SquareArchive,
         requestTimeout: TimeInterval,
         resourceTimeout: TimeInterval,
         configuration: URLSessionConfiguration? = nil,
+        manifests: TileServerManifestReader = .live,
         mayReadManifest: @escaping @Sendable () -> Bool = { true }
     ) -> SquareArchiveServer {
         let session = configuration
             ?? sessionConfiguration(requestTimeout: requestTimeout, resourceTimeout: resourceTimeout)
         return SquareArchiveServer(
             set: set,
-            manifests: .live,
+            manifests: manifests,
             mayReadManifest: mayReadManifest,
             requestTimeout: requestTimeout,
             callTimeout: resourceTimeout,

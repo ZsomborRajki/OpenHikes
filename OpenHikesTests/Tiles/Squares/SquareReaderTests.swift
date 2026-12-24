@@ -63,6 +63,18 @@ struct SquareReaderTests {
         }
     }
 
+    @Test("an answer a later build may be about to replace is read, and not kept")
+    func anAnswerNotToBeKept() async throws {
+        try await Self.withStore { store in
+            let answer = TrailCellFetch(manifest: .complete, cells: ["sea": .absent], mayBeKept: false)
+
+            let reading = Self.reader(StubTrailCellDatabase(), store: store).sort(answer, named: ["sea"])
+
+            #expect(reading.files == ["sea": nil])
+            #expect(store.bytes(ofCellNamed: "sea") == nil)
+        }
+    }
+
     @Test("a kept empty square is read as one, and a download's blank one is asked for")
     func blankDownloadIsNotEmpty() async throws {
         try await Self.withStore { store in
