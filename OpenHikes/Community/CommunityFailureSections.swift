@@ -99,7 +99,7 @@ extension View {
         ) { _ in
             Button("OK", role: .cancel) { binding.wrappedValue = nil }
         } message: { failure in
-            message(failure)
+            message(failure.aboutSubmission)
         }
     }
 }
