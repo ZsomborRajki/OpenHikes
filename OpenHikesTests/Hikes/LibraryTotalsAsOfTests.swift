@@ -128,7 +128,7 @@ struct LibraryTotalsAsOfTests {
         let totals = Self.totals(
             [
                 .hike(on: nil, meters: 8000, id: trail),
-                .hike(on: morning, meters: 4000),
+                .hike(on: morning, meters: 4000, lasting: 3600),
             ],
             [.walk(of: trail, on: morning.addingTimeInterval(1800), covered: 2000, lasting: 2 * 3600)]
         )
@@ -146,7 +146,7 @@ struct LibraryTotalsAsOfTests {
         let totals = Self.totals(
             [
                 .hike(on: nil, meters: 8000, id: trail),
-                .hike(on: Self.now.addingTimeInterval(1800), meters: 9000),
+                .hike(on: Self.now.addingTimeInterval(1800), meters: 9000, lasting: 3600),
             ],
             [.walk(of: trail, on: Self.now.addingTimeInterval(-3600), covered: 2000, lasting: 2 * 3600)]
         )
