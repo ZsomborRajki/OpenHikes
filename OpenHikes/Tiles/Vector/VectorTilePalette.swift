@@ -357,9 +357,9 @@ nonisolated private struct PatternBitmap {
     }
 
     /// The colors most of the pattern is drawn in, the commonest first and of
-    /// two as common the lower, each the mean of the pixels at its level. A
-    /// pattern faint all over, as Carto's red hatch is, is read from every pixel
-    /// it has.
+    /// two as common the one at the lower level, each the mean of the pixels at
+    /// its level. A pattern faint all over, as Carto's red hatch is, is read from
+    /// every pixel it has.
     func mainColors() -> [UInt32] {
         let colors = mainColors(faintest: Self.faintest)
         return colors.isEmpty ? mainColors(faintest: 1) : colors
