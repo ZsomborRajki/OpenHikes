@@ -17,7 +17,7 @@ import UIKit
 @Suite("Map control modals isolation")
 struct MapControlModalsIsolationTests {
     private let model: OpenHikesModel
-    private let sandbox = TileSandbox()
+    private let tiles = TileSandbox()
     private let modals = MapControlModals()
     private let passes = BodyCounter()
 
@@ -28,10 +28,19 @@ struct MapControlModalsIsolationTests {
             backgroundTracker: BackgroundTrailTracker(
                 container: container,
                 monitor: StubLocationMonitor(),
+                regionMonitor: FakeTrailRegionMonitor(),
                 defaults: Scratch.defaults()
             ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container, automaticallyRecovers: false),
+            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
+            hikeRecorder: HikeRecorder(
+                container: container,
+                photoStore: PhotoStoreSandbox().store,
+                source: StubRecordingLocationSource(),
+                defaults: Scratch.defaults(),
+                powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
+                journalDirectory: Scratch.path(),
+                automaticallyRecovers: false
+            ),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             defaults: Scratch.defaults()
