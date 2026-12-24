@@ -92,8 +92,9 @@ nonisolated enum SeededCommunityScenario: String {
     /// Two walks and two waymarked routes around the Königssee, for the App
     /// Store frame of the nearby list alone.
     case showcase = "showcase"
-    /// ``published``, and then not: one yes from `publication(of:)` and `nil`
-    /// after it, for a hike believed live and then found gone.
+    /// ``published``, and then not: one yes from
+    /// `publishedRecord(of:submissionID:)` and `nil` after it, for a hike
+    /// believed live and then found gone.
     case takenDown = "takenDown"
 }
 

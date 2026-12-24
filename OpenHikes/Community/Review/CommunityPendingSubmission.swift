@@ -28,8 +28,7 @@ import Foundation
 /// points at. The text is bounded on the way in, because a stranger wrote it.
 nonisolated struct CommunityPendingSubmission: Identifiable, Hashable, Sendable {
     /// The *notice* record's name, which is this queue entry's identity and
-    /// what ``CommunityTransporting/decline(_:)`` and
-    /// ``CommunityTransporting/publish(_:)`` delete when they are done.
+    /// what ``CommunityTransporting/publish(_:)`` deletes when it is done.
     var id: String
     /// The submission this is about.
     var submissionID: String

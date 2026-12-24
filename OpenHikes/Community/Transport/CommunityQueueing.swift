@@ -15,8 +15,8 @@
 //  - **An unanswered submission is asked about by name before anything else**
 //    (``CommunityTransporting/holdsSubmission(_:)``).
 //  - **The repair is the missing notice and nothing else**
-//    (``CommunityTransporting/queueForReview(submissionID:)``), now or after a
-//    relaunch.
+//    (``CommunityTransporting/queueForReview(_:submissionID:)``), now or after
+//    a relaunch.
 //  - **The notice is named after its submission**
 //    (``CommunitySchema/Notice/recordName(forSubmission:)``), so saving it
 //    again after a lost answer leaves one.

@@ -11,8 +11,8 @@
 //  - **A listing is saved before its notice is deleted**, and a takedown
 //    deletes the listing before the submission. Either way a failure in between
 //    leaves something a reviewer can finish.
-//  - ``keepOnlyPhotos(_:of:staging:)`` is the one place that edits a
-//    submission: the two photo fields, before any listing names the record.
+//  - ``keepOnlyPhotos(_:of:submissionID:staging:)`` is the one place that edits
+//    a submission: the two photo fields, before any listing names the record.
 //
 
 import Algorithms
@@ -174,11 +174,7 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued submissions")
         }
 
-        let alreadyPublished = await published(
-            ids,
-            as: CommunitySchema.listingType,
-            through: CommunitySchema.Listing.submission
-        )
+        let alreadyPublished = await published(ids, of: .route)
         return notices.compactMap { notice in
             Self.pending(from: notice, in: submissions, skipping: alreadyPublished)
         }
@@ -211,11 +207,7 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued photos")
         }
 
-        let alreadyPublished = await published(
-            ids,
-            as: CommunitySchema.contributionType,
-            through: CommunitySchema.Contribution.photoSubmission
-        )
+        let alreadyPublished = await published(ids, of: .photos)
         return notices.compactMap { notice in
             Self.pendingPhotos(from: notice, in: submissions, skipping: alreadyPublished)
         }
@@ -309,22 +301,21 @@ nonisolated extension CloudKitCommunityTransport {
         )
     }
 
-    /// Which of `submissionIDs` a published record of `recordType` already
-    /// names through `field`, in one query. Both back-references are QUERYABLE.
-    /// A submission type never is, which is why the published one is asked.
+    /// Which of `submissionIDs` a published record already names, in one query.
+    /// Both back-references are QUERYABLE. A submission type never is, which is
+    /// why the published one is asked.
     ///
     /// A failure is logged and the queue is drawn with what may already be
     /// published. For photographs, whose screen does not say so, that is the
     /// hazard ``pendingPhotos(from:ids:)`` names.
     private func published(
         _ submissionIDs: [CKRecord.ID],
-        as recordType: String,
-        through field: String
+        of kind: CommunityUploadKind
     ) async -> Set<CKRecord.ID> {
         let references = submissionIDs.map { CKRecord.Reference(recordID: $0, action: .none) }
         let query = CKQuery(
-            recordType: recordType,
-            predicate: NSPredicate(format: "%K IN %@", field, references)
+            recordType: kind.publishedType,
+            predicate: NSPredicate(format: "%K IN %@", kind.backReference, references)
         )
         do {
             let (matches, _) = try await database.records(
@@ -334,14 +325,14 @@ nonisolated extension CloudKitCommunityTransport {
             return Set(
                 matches.compactMap { match in
                     (try? match.1.get())
-                        .flatMap { $0[field] as? CKRecord.Reference }?
+                        .flatMap { $0[kind.backReference] as? CKRecord.Reference }?
                         .recordID
                 }
             )
         } catch {
             Self.logger.error(
                 """
-                Could not check the review queue against published \(recordType, privacy: .public) \
+                Could not check the review queue against published \(kind.publishedType, privacy: .public) \
                 records: \(error.localizedDescription, privacy: .public)
                 """
             )
@@ -349,29 +340,8 @@ nonisolated extension CloudKitCommunityTransport {
         }
     }
 
-    /// The rewritten pins file's name, inside the review screen's own
-    /// directory. Not the name ``CloudKitCommunityTransport/stage(_:)`` uploads
-    /// under.
-    static var reviewedPinsFilename: String { "reviewedPhotoPins.json" }
-
     @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        of pending: CommunityPendingSubmission,
-        staging: URL
-    ) async throws {
-        try await rewritePhotos(
-            of: CKRecord.ID(recordName: pending.submissionID),
-            keeping: kept,
-            cheapKey: CommunitySchema.Submission.title,
-            photosField: CommunitySchema.Submission.photos,
-            pinsField: CommunitySchema.Submission.photoPins,
-            staging: staging
-        )
-    }
-
-    @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
+    func publish(_ pending: CommunityPendingSubmission) async throws {
         let record = CKRecord(
             recordType: CommunitySchema.listingType,
             recordID: CKRecord.ID(
@@ -381,7 +351,7 @@ nonisolated extension CloudKitCommunityTransport {
         record[CommunitySchema.Listing.submission] = CKRecord.Reference(
             recordID: CKRecord.ID(recordName: pending.submissionID),
             // `.none`: deleting a submission must not sweep its listing away,
-            // or ``takeDown(_:)`` would have no order.
+            // or a takedown would have no order.
             action: .none
         )
         record[CommunitySchema.Listing.title] = pending.title
@@ -401,8 +371,8 @@ nonisolated extension CloudKitCommunityTransport {
         do {
             saved = try await savePublication(
                 record,
-                of: pending.submissionID,
-                through: CommunitySchema.Listing.submission,
+                of: .route,
+                submissionID: pending.submissionID,
                 corrections: [CommunitySchema.Listing.title, CommunitySchema.Listing.photoCount]
             )
         } catch {
@@ -411,103 +381,61 @@ nonisolated extension CloudKitCommunityTransport {
 
         // Read back as the browse path reads it: a listing that cannot be read
         // is published and invisible, and the reviewer should hear so here.
-        guard let listing = CommunityListing(record: saved) else {
+        guard CommunityListing(record: saved) != nil else {
             throw CommunityFailure.unavailable(
                 String(localized: "The hike was published but the listing came back unreadable.")
             )
         }
 
-        // The hike is live, so a failure from here on is not a failed
-        // publication. It leaves a notice that ``reviewQueue()`` filters out.
-        do {
-            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: pending.id))
-        } catch {
-            Self.logger.error(
-                """
-                Published a hike but could not clear its queue entry \
-                \(pending.id, privacy: .public): \
-                \(error.localizedDescription, privacy: .public)
-                """
-            )
-        }
-        return listing
+        await clearNotice(pending.id, of: .route)
     }
 
-    @concurrent
-    func decline(_ pending: CommunityPendingSubmission) async throws {
-        do {
-            try await deleteDeclined(
-                pending.submissionID,
-                publishedAs: CommunitySchema.Listing.recordName(forSubmission: pending.submissionID),
-                ofType: CommunitySchema.listingType,
-                through: CommunitySchema.Listing.submission
-            )
-        } catch {
-            throw Self.thrown(from: error, while: "declining a submission")
-        }
-    }
-
-    @concurrent
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
-        try await takeDown(
-            published: listing.id,
-            submission: listing.submissionID,
-            describing: "a hike"
-        )
-    }
-
-    /// Deletes a published record and then the submission behind it, for a hike
-    /// and for photographs.
+    /// Deletes a published record and then the submission behind it.
     ///
     /// In that order, because a failure in between has to leave a submission
     /// nobody can find, never a published record that opens on nothing.
     /// Repeatable: a record already gone counts as deleted, so a second try
     /// reaches the submission the first could not delete.
-    ///
-    /// - Parameters:
-    ///   - submissionID: `nil` for a listing with no submission, whose
-    ///     unlisting is the whole takedown.
-    ///   - what: What is being taken down, for the log alone.
+    @concurrent
     func takeDown(
+        _ kind: CommunityUploadKind,
         published publishedID: String,
-        submission submissionID: String?,
-        describing what: String
+        submissionID: String
     ) async throws -> CommunityTakedownOutcome {
         do {
             _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: publishedID))
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """
-                Taking \(what, privacy: .public) down: \(publishedID, privacy: .public) \
-                was already unlisted; deleting its submission
+                Taking a \(kind.publishedType, privacy: .public) down: \
+                \(publishedID, privacy: .public) was already unlisted; deleting its submission
                 """
             )
         } catch {
             // Nothing has been removed, so the whole takedown failed.
-            throw Self.thrown(from: error, while: "taking \(what) down")
+            throw Self.thrown(from: error, while: "taking a \(kind.publishedType) down")
         }
-        guard let submissionID else { return .complete }
         do {
             _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """
-                Taking \(what, privacy: .public) down: submission \
+                Taking a \(kind.publishedType, privacy: .public) down: submission \
                 \(submissionID, privacy: .public) was already deleted
                 """
             )
         } catch {
             Self.logger.error(
                 """
-                Unlisted \(what, privacy: .public) but could not delete the submission \
-                \(submissionID, privacy: .public): \
+                Unlisted a \(kind.publishedType, privacy: .public) but could not delete the \
+                submission \(submissionID, privacy: .public): \
                 \(error.localizedDescription, privacy: .public)
                 """
             )
             // Reported rather than thrown, a cancellation included: it is
             // unlisted for everybody, and a throw would say it is not.
             return .unlisted(
-                cleanupFailure: Self.failure(from: error, while: "deleting the submission behind \(what)")
+                cleanupFailure: Self.failure(from: error, while: "deleting a \(kind.submissionType)")
             )
         }
         return .complete

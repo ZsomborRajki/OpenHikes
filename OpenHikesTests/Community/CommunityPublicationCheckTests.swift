@@ -29,31 +29,12 @@ struct CommunityPublicationCheckTests {
         through transport: StubCommunityTransport,
         as resultID: String = "result-1"
     ) {
-        switch kind {
-        case .route: transport.publicationResult = .success(listing(id: resultID))
-        case .photos: transport.contributionResult = .success(resultID)
-        }
+        transport.publicationResults = [kind: .success(resultID)]
     }
 
-    /// The submissions a check asked about, of either kind.
-    private static func checks(on transport: StubCommunityTransport) -> [String] {
-        transport.recording.publicationChecks + transport.recording.contributionChecks
-    }
-
-    private static func listing(id: String = "listing-1") -> CommunityListing {
-        CommunityListing(
-            id: id,
-            submissionID: "submission-1",
-            title: "Pilis Ridge",
-            authorName: "Anna",
-            authorID: "author-1",
-            hikeDate: .now,
-            distanceMeters: 1000,
-            photoCount: 0,
-            latitude: 47.7,
-            longitude: 18.9,
-            publishedAt: .now
-        )
+    /// Fails every check, of either kind.
+    private static func failChecks(on transport: StubCommunityTransport) {
+        transport.publicationResults = [.route: .failure(.unreachable), .photos: .failure(.unreachable)]
     }
 
     // MARK: The three states
@@ -125,7 +106,7 @@ struct CommunityPublicationCheckTests {
 
         #expect(changed)
         #expect(hike[keyPath: kind.result] == "result-1")
-        #expect(Self.checks(on: transport) == ["sub-1"])
+        #expect(transport.recording.publicationChecks == [kind: ["sub-1"]])
     }
 
     /// No published record is not a refusal, so nothing written here may let
@@ -154,7 +135,7 @@ struct CommunityPublicationCheckTests {
         for hike in [never, live] {
             #expect(await !CommunityUploadCheck.refresh(kind, of: hike, transport: transport))
         }
-        #expect(Self.checks(on: transport).isEmpty)
+        #expect(transport.recording.publicationChecks.isEmpty)
     }
 
     /// It runs because a screen appeared and nobody asked, so an offline phone
@@ -164,14 +145,13 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.sentHike(kind, in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .failure(.unreachable)
-        transport.contributionResult = .failure(.unreachable)
+        Self.failChecks(on: transport)
 
         let changed = await CommunityUploadCheck.refresh(kind, of: hike, transport: transport)
 
         #expect(!changed)
         #expect(kind.state(of: hike) == .awaitingReview)
-        #expect(Self.checks(on: transport) == ["sub-1"])
+        #expect(transport.recording.publicationChecks == [kind: ["sub-1"]])
     }
 
     /// The published record is real all the same, so a refused commit costs one
@@ -203,11 +183,10 @@ struct CommunityPublicationCheckTests {
         Self.publish(kind, through: transport)
         let gate = AsyncGate()
         transport.beforePublicationReturns = { await gate.wait() }
-        transport.beforeContributionReturns = { await gate.wait() }
 
         let check = Task { await CommunityUploadCheck.refresh(kind, of: hike, transport: transport) }
         await settleDelegateHop(until: "the check reaches the transport") {
-            Self.checks(on: transport) == ["sub-1"]
+            transport.recording.publicationChecks == [kind: ["sub-1"]]
         }
         hike[keyPath: kind.submission] = "sub-2"
         await gate.open()
@@ -218,7 +197,7 @@ struct CommunityPublicationCheckTests {
         Self.publish(kind, through: transport, as: "result-2")
         #expect(await CommunityUploadCheck.refresh(kind, of: hike, transport: transport))
         #expect(hike[keyPath: kind.result] == "result-2")
-        #expect(Self.checks(on: transport) == ["sub-1", "sub-2"])
+        #expect(transport.recording.publicationChecks == [kind: ["sub-1", "sub-2"]])
     }
 
     // MARK: Asking again, because somebody asked
@@ -237,7 +216,7 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.publishedHike(in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .success(Self.listing())
+        Self.publish(.route, through: transport, as: "listing-1")
 
         let liveness = try await CommunityPublicationCheck.liveness(
             of: hike,
@@ -257,7 +236,6 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.publishedHike(in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .success(nil)
 
         let liveness = try await CommunityPublicationCheck.liveness(
             of: hike,
@@ -290,7 +268,7 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.publishedHike(in: context)
         let transport = StubCommunityTransport()
-        transport.publicationResult = .failure(.unreachable)
+        Self.failChecks(on: transport)
 
         await #expect(throws: CommunityFailure.unreachable) {
             try await CommunityPublicationCheck.liveness(of: hike, transport: transport)

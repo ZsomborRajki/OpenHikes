@@ -70,8 +70,8 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         let submissionID = try await saveSubmission(record, while: "submitting a hike")
 
         // Thrown with the submission's name, or a retry uploads everything
-        // again (``queueUploaded(_:through:)``).
-        try await queueUploaded(submissionID, through: queueForReview)
+        // again (``queueUploaded(_:submissionID:)``).
+        try await queueUploaded(.route, submissionID: submissionID)
         return submissionID
     }
 
@@ -142,35 +142,6 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 reason: "a title search"
             )
         )
-    }
-
-    /// Whether a submission of this hiker's has been published yet. No
-    /// exclusion set: a hiker who has blocked themselves still wants to know.
-    ///
-    /// CloudKit matches a reference field only against a reference. It leans on
-    /// ``CommunitySchema/Listing/submission`` being QUERYABLE.
-    @concurrent
-    func publication(of submissionID: String) async throws -> CommunityListing? {
-        let reference = CKRecord.Reference(
-            recordID: CKRecord.ID(recordName: submissionID),
-            action: .none
-        )
-        let predicate = NSPredicate(
-            format: "%K == %@",
-            CommunitySchema.Listing.submission,
-            reference
-        )
-        let query = CKQuery(recordType: CommunitySchema.listingType, predicate: predicate)
-        do {
-            let (matches, _) = try await database.records(
-                matching: query,
-                resultsLimit: 1
-            )
-            guard let record = try matches.first?.1.get() else { return nil }
-            return CommunityListing(record: record)
-        } catch {
-            throw Self.thrown(from: error, while: "checking whether a hike is published")
-        }
     }
 
     /// Runs a browse query through

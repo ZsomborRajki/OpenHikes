@@ -189,7 +189,7 @@ private extension CommunityPhotoReviewView {
 
     func decline() {
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
-            try await transport.declinePhotos(pending)
+            try await transport.decline(.photos, submissionID: pending.photoSubmissionID)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }
@@ -202,11 +202,13 @@ extension CommunityPhotoReviewView {
         guard canPublish, let contribution = decisions.subject else { return }
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             let count = try await decisions.publishedPhotoCount(of: contribution) { kept, staging in
-                try await transport.keepOnlyPhotos(kept, ofPending: pending, staging: staging)
+                try await transport.keepOnlyPhotos(
+                    kept, of: .photos, submissionID: pending.photoSubmissionID, staging: staging
+                )
             }
             var decided = pending
             decided.photoCount = count
-            _ = try await transport.publishPhotos(decided)
+            try await transport.publishPhotos(decided)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }

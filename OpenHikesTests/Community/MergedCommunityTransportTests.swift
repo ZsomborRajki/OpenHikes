@@ -490,19 +490,21 @@ extension MergedCommunityTransportTests {
         let listing = CommunityListing(curated: trail, editedAt: .now)
 
         await #expect(throws: CommunityFailure.notPermitted) {
-            try await merged.transport.takeDown(listing)
+            try await merged.transport.takeDown(.route, published: listing.id, submissionID: "submission-1")
         }
         #expect(merged.cloudKit.recording.takenDown.isEmpty)
     }
 
-    @Test("a published hike is still taken down")
-    func takingDownAPublishedHikeForwards() async throws {
+    @Test("what was published is still taken down", arguments: [CommunityUploadKind.route, .photos])
+    func takingDownAPublicationForwards(kind: CommunityUploadKind) async throws {
         let merged = Self.merged()
 
-        let outcome = try await merged.transport.takeDown(Self.published("listing-a", metersNorth: Offset.nearest))
+        let outcome = try await merged.transport.takeDown(kind, published: "record-a", submissionID: "submission-1")
 
         #expect(outcome == .complete)
-        #expect(merged.cloudKit.recording.takenDown == ["listing-a"])
+        #expect(merged.cloudKit.recording.takenDown == [
+            .init(kind: kind, publishedID: "record-a", submissionID: "submission-1"),
+        ])
     }
 }
 
@@ -520,37 +522,41 @@ extension MergedCommunityTransportTests {
 
         let queue = try await merged.transport.reviewQueue()
         _ = try await merged.transport.detail(ofPending: pending, downloadingInto: Self.downloads)
-        try await merged.transport.keepOnlyPhotos([], of: pending, staging: Self.downloads)
-        _ = try await merged.transport.publish(pending)
-        try await merged.transport.decline(pending)
-        let photos = CommunityPhotoAttribution(
-            contributionID: "contribution-1",
-            photoSubmissionID: "photo-submission-1",
-            credit: nil,
-            authorID: "author-1"
-        )
-        _ = try await merged.transport.takeDownPhotos(photos)
+        try await merged.transport.publish(pending)
+        let photos = CommunityPendingPhotos.stub()
+        try await merged.transport.publishPhotos(photos)
+        let uploads = [(CommunityUploadKind.route, pending.submissionID), (.photos, photos.photoSubmissionID)]
+        for (kind, name) in uploads {
+            try await merged.transport.keepOnlyPhotos([], of: kind, submissionID: name, staging: Self.downloads)
+            try await merged.transport.decline(kind, submissionID: name)
+        }
 
         #expect(queue.hikes == [pending])
         #expect(merged.cloudKit.recording.queueRequests == 1)
         #expect(merged.cloudKit.recording.pendingDetailRequests == [pending.submissionID])
-        #expect(merged.cloudKit.recording.photoEdits.map(\.submissionID) == [pending.submissionID])
+        #expect(merged.cloudKit.recording.photoEdits.map(\.kind) == [.route, .photos])
+        #expect(merged.cloudKit.recording.photoEdits.map(\.submissionID) == ["submission-1", "photo-submission-1"])
         #expect(merged.cloudKit.recording.published == [pending])
-        #expect(merged.cloudKit.recording.declined == [pending])
-        #expect(merged.cloudKit.recording.takenDownPhotos == [photos])
+        #expect(merged.cloudKit.recording.publishedPhotos == [photos])
+        #expect(merged.cloudKit.recording.declined == [.route: ["submission-1"], .photos: ["photo-submission-1"]])
         #expect(merged.overpass.recording.isQuiet)
     }
 
-    @Test("sharing a hike and checking on it are CloudKit's alone")
-    func submissionMethodsForward() async throws {
+    @Test(
+        "sharing a hike, queueing it and checking on it are CloudKit's alone",
+        arguments: [CommunityUploadKind.route, .photos]
+    )
+    func submissionMethodsForward(kind: CommunityUploadKind) async throws {
         let merged = Self.merged()
         let draft = SeededCommunityFixture.draft()
 
         let submissionID = try await merged.transport.submit(draft)
-        let publication = try await merged.transport.publication(of: submissionID)
+        try await merged.transport.queueForReview(kind, submissionID: "submission-2")
+        let publication = try await merged.transport.publishedRecord(of: kind, submissionID: submissionID)
 
         #expect(merged.cloudKit.recording.submissions.map(\.title) == [draft.title])
-        #expect(merged.cloudKit.recording.publicationChecks == [submissionID])
+        #expect(merged.cloudKit.recording.queueAttempts[kind]?.last == "submission-2")
+        #expect(merged.cloudKit.recording.publicationChecks == [kind: [submissionID]])
         #expect(publication == nil, "nothing is published until a reviewer publishes it")
         #expect(merged.overpass.recording.isQuiet)
     }

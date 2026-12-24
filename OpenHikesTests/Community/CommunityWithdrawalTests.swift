@@ -21,7 +21,7 @@ struct CommunityWithdrawalTests {
         submissionID: String = "submission-42",
         listingID: String? = "listing-42",
         title: String = "Ben Nevis",
-        kind: CommunityWithdrawal.Subject = .hike,
+        kind: CommunityUploadKind = .route,
         note: String = ""
     ) -> CommunityWithdrawal {
         CommunityWithdrawal(
@@ -158,7 +158,7 @@ struct CommunityWithdrawalTests {
         let body = Self.withdrawal(
             submissionID: "photo-submission-9",
             listingID: "contribution-9",
-            kind: .photographs
+            kind: .photos
         ).body
 
         #expect(body.contains("\(CommunitySchema.contributionType): contribution-9"))
@@ -169,13 +169,13 @@ struct CommunityWithdrawalTests {
 
     @Test("a photo withdrawal says the trail is not part of the request")
     func photoWithdrawalSpareTheTrail() {
-        let published = Self.withdrawal(kind: .photographs).body
+        let published = Self.withdrawal(kind: .photos).body
         #expect(published.contains("The trail itself is not part of this request."))
         // A hiker can add photographs to a hike they published themselves.
         #expect(!published.contains("somebody else"))
 
         // Nothing is published yet, so it is *withdraw* and not *take down*.
-        let waiting = Self.withdrawal(listingID: nil, kind: .photographs).body
+        let waiting = Self.withdrawal(listingID: nil, kind: .photos).body
         #expect(waiting.contains("withdraw"))
         #expect(waiting.contains("There is no \(CommunitySchema.contributionType) record yet"))
     }
@@ -189,7 +189,7 @@ struct CommunityWithdrawalTests {
 
         hike.communityPhotoSubmissionID = "photo-submission-9"
         let waiting = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
-        #expect(waiting.kind == .photographs)
+        #expect(waiting.kind == .photos)
         #expect(waiting.isAboutPhotographs)
         #expect(!waiting.isPublished)
 
@@ -330,7 +330,7 @@ struct CommunityWithdrawalTests {
         (nil, "Waiting for review", "These photos were sent and have not been published yet."),
     ])
     func photoFormAsksAboutThePhotographs(listingID: String?, status: String, footer: String) {
-        let request = Self.withdrawal(listingID: listingID, kind: .photographs)
+        let request = Self.withdrawal(listingID: listingID, kind: .photos)
 
         #expect(request.formTitle == "Ask for Photo Removal")
         #expect(request.titleLabel == "Photos from")

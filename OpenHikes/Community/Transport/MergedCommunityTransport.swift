@@ -17,9 +17,9 @@
 //    answer replaces it. A curated route goes early only if it came with its
 //    line, because fetching one waits until the page's room is known.
 //  - **A curated listing never reaches CloudKit.** A call about one listing
-//    routes on its ``CommunityOrigin``, not on how its id is spelled, and a
-//    takedown refuses a curated one: it would build record ids out of its names
-//    and delete them.
+//    routes on its ``CommunityOrigin``, not on how its id is spelled. A takedown
+//    is handed only names, and refuses a curated route's: it would build record
+//    ids out of them and delete those.
 //
 
 import Algorithms
@@ -188,14 +188,13 @@ nonisolated extension MergedCommunityTransport {
 
     /// Always CloudKit: a submission is one, whatever trail it came from.
     @concurrent
-    func queueForReview(submissionID: String) async throws {
-        try await published.queueForReview(submissionID: submissionID)
+    func queueForReview(_ kind: CommunityUploadKind, submissionID: String) async throws {
+        try await published.queueForReview(kind, submissionID: submissionID)
     }
 
-    /// Always CloudKit: a ``Hike/communitySubmissionID`` is a record name.
     @concurrent
-    func publication(of submissionID: String) async throws -> CommunityListing? {
-        try await published.publication(of: submissionID)
+    func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String? {
+        try await published.publishedRecord(of: kind, submissionID: submissionID)
     }
 
     @concurrent
@@ -219,34 +218,39 @@ nonisolated extension MergedCommunityTransport {
     @concurrent
     func keepOnlyPhotos(
         _ kept: [CommunityKeptPhoto],
-        of pending: CommunityPendingSubmission,
+        of kind: CommunityUploadKind,
+        submissionID: String,
         staging: URL
     ) async throws {
-        try await published.keepOnlyPhotos(kept, of: pending, staging: staging)
+        try await published.keepOnlyPhotos(kept, of: kind, submissionID: submissionID, staging: staging)
     }
 
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing {
+    func publish(_ pending: CommunityPendingSubmission) async throws {
         try await published.publish(pending)
     }
 
     @concurrent
-    func decline(_ pending: CommunityPendingSubmission) async throws {
-        try await published.decline(pending)
+    func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
+        try await published.decline(kind, submissionID: submissionID)
     }
 
     /// Refuses a curated route, which has no records to delete (see the file's
     /// header). ``CommunityHikeView`` does not offer the action for one; this
     /// is the guard behind that.
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome {
-        guard !listing.isCurated else {
+    func takeDown(
+        _ kind: CommunityUploadKind,
+        published publishedID: String,
+        submissionID: String
+    ) async throws -> CommunityTakedownOutcome {
+        guard !CommunityIdentity.isCurated(publishedID) else {
             Self.logger.error(
-                "Refused to take down \(listing.id, privacy: .public): it is not a published hike."
+                "Refused to take down \(publishedID, privacy: .public): it is not a published record."
             )
             throw CommunityFailure.notPermitted
         }
-        return try await published.takeDown(listing)
+        return try await published.takeDown(kind, published: publishedID, submissionID: submissionID)
     }
 
     // MARK: - Contributed photographs
@@ -257,16 +261,6 @@ nonisolated extension MergedCommunityTransport {
     @concurrent
     func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String {
         try await published.submitPhotos(draft)
-    }
-
-    @concurrent
-    func queuePhotosForReview(submissionID: String) async throws {
-        try await published.queuePhotosForReview(submissionID: submissionID)
-    }
-
-    @concurrent
-    func contribution(of photoSubmissionID: String) async throws -> String? {
-        try await published.contribution(of: photoSubmissionID)
     }
 
     @concurrent
@@ -312,29 +306,8 @@ nonisolated extension MergedCommunityTransport {
     }
 
     @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        ofPending pending: CommunityPendingPhotos,
-        staging: URL
-    ) async throws {
-        try await published.keepOnlyPhotos(kept, ofPending: pending, staging: staging)
-    }
-
-    @concurrent
-    func publishPhotos(
-        _ pending: CommunityPendingPhotos
-    ) async throws -> CommunityPhotoContribution {
+    func publishPhotos(_ pending: CommunityPendingPhotos) async throws {
         try await published.publishPhotos(pending)
-    }
-
-    @concurrent
-    func declinePhotos(_ pending: CommunityPendingPhotos) async throws {
-        try await published.declinePhotos(pending)
-    }
-
-    @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome {
-        try await published.takeDownPhotos(contribution)
     }
 }
 

@@ -38,11 +38,7 @@ enum CommunityWaitingCheck {
               hike[keyPath: kind.result] == nil
         else { return .notWaiting }
 
-        if let resultID = try await CommunityUploadCheck.publishedRecord(
-            of: kind,
-            from: submissionID,
-            through: transport
-        ) {
+        if let resultID = try await transport.publishedRecord(of: kind, submissionID: submissionID) {
             let recorded = CommunityUploadCheck.record(resultID, of: submissionID, as: kind, on: hike, save: save)
             return recorded ? .published : .notWaiting
         }

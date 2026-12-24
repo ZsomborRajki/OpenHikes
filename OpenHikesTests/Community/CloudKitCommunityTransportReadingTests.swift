@@ -173,10 +173,13 @@ struct CloudKitCommunityTransportReadingTests {
         let set = contribution(publishing: "photos-1")
         let database = ScriptedCommunityDatabase(records: [published, set])
 
-        #expect(try await database.transport.publication(of: "hike-1")?.id == published.recordID.recordName)
-        #expect(try await database.transport.contribution(of: "photos-1") == set.recordID.recordName)
-        #expect(try await database.transport.publication(of: "hike-2") == nil)
-        #expect(try await database.transport.contribution(of: "photos-2") == nil)
+        let answer = { (kind: CommunityUploadKind, submissionID: String) in
+            try await database.transport.publishedRecord(of: kind, submissionID: submissionID)
+        }
+        #expect(try await answer(.route, "hike-1") == published.recordID.recordName)
+        #expect(try await answer(.photos, "photos-1") == set.recordID.recordName)
+        #expect(try await answer(.route, "hike-2") == nil)
+        #expect(try await answer(.photos, "photos-2") == nil)
 
         let listings = ScriptedCommunityDatabase.Request.query(
             recordType: CommunitySchema.listingType,
@@ -189,17 +192,25 @@ struct CloudKitCommunityTransportReadingTests {
         #expect(database.requests == [listings, sets, listings, sets])
     }
 
-    @Test("a question that fails is not an answer of unpublished")
-    func failedQuestion() async throws {
+    /// It is live and in nobody's list, so its author is not told that others
+    /// can see the hike.
+    @Test("a listing that cannot be read is not said to be published")
+    func unreadableListing() async throws {
+        let published = listing("hike-1", latitude: 47)
+        published[CommunitySchema.Listing.authorID] = nil
+        let database = ScriptedCommunityDatabase(records: [published])
+
+        #expect(try await database.transport.publishedRecord(of: .route, submissionID: "hike-1") == nil)
+    }
+
+    @Test("a question that fails is not an answer of unpublished", arguments: [CommunityUploadKind.route, .photos])
+    func failedQuestion(about kind: CommunityUploadKind) async throws {
         let database = ScriptedCommunityDatabase()
         database.refuseQueries(of: CommunitySchema.listingType, with: CKError(.networkFailure))
         database.refuseQueries(of: CommunitySchema.contributionType, with: CKError(.networkFailure))
 
         await #expect(throws: CommunityFailure.unreachable) {
-            try await database.transport.publication(of: "hike-1")
-        }
-        await #expect(throws: CommunityFailure.unreachable) {
-            try await database.transport.contribution(of: "photos-1")
+            try await database.transport.publishedRecord(of: kind, submissionID: "submission-1")
         }
     }
 

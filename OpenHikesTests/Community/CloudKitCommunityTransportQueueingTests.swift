@@ -276,7 +276,7 @@ struct CloudKitCommunityTransportQueueingTests {
     func routeRepairSavesOnlyTheNotice() async throws {
         let database = ScriptedCommunityDatabase()
 
-        try await database.transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(.route, submissionID: "submission-7")
 
         let saved = database.saved
         #expect(saved.count == 1)
@@ -293,7 +293,7 @@ struct CloudKitCommunityTransportQueueingTests {
     func photoRepairSavesOnlyTheNotice() async throws {
         let database = ScriptedCommunityDatabase()
 
-        try await database.transport.queuePhotosForReview(submissionID: "photo-submission-7")
+        try await database.transport.queueForReview(.photos, submissionID: "photo-submission-7")
 
         let saved = database.saved
         #expect(saved.count == 1)
@@ -311,9 +311,9 @@ struct CloudKitCommunityTransportQueueingTests {
     func noticeNameIsDeterministic() async throws {
         let database = ScriptedCommunityDatabase()
 
-        try await database.transport.queueForReview(submissionID: "submission-7")
-        try await database.transport.queueForReview(submissionID: "submission-7")
-        try await database.transport.queueForReview(submissionID: "submission-8")
+        try await database.transport.queueForReview(.route, submissionID: "submission-7")
+        try await database.transport.queueForReview(.route, submissionID: "submission-7")
+        try await database.transport.queueForReview(.route, submissionID: "submission-8")
 
         let names = database.saved.map(\.recordName)
         #expect(names.count == 3)
@@ -330,7 +330,7 @@ struct CloudKitCommunityTransportQueueingTests {
     func existingNoticeCountsAsQueued() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("submission-7"))
 
-        try await database.transport.queueForReview(submissionID: "submission-7")
+        try await database.transport.queueForReview(.route, submissionID: "submission-7")
 
         #expect(database.saved.count == 1)
     }
@@ -347,7 +347,7 @@ struct CloudKitCommunityTransportQueueingTests {
             with: CKError.partialFailure([noticeID: CKError(.serverRecordChanged)])
         )
 
-        try await database.transport.queuePhotosForReview(submissionID: "photo-submission-7")
+        try await database.transport.queueForReview(.photos, submissionID: "photo-submission-7")
 
         #expect(database.saved.count == 1)
     }
@@ -363,7 +363,7 @@ struct CloudKitCommunityTransportQueueingTests {
         database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.permissionFailure))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await database.transport.queueForReview(submissionID: "submission-7")
+            try await database.transport.queueForReview(.route, submissionID: "submission-7")
         }
 
         guard case .unavailable? = failure else {
@@ -382,7 +382,7 @@ struct CloudKitCommunityTransportQueueingTests {
         database.refuseSaves(of: CommunitySchema.noticeType, with: CKError(.referenceViolation))
 
         let failure = await #expect(throws: CommunityFailure.self) {
-            try await database.transport.queueForReview(submissionID: "submission-7")
+            try await database.transport.queueForReview(.route, submissionID: "submission-7")
         }
 
         #expect(failure == .uploadGone)

@@ -47,7 +47,6 @@ struct CommunityReviewDecisionTests {
         let gate = AsyncGate()
         desk.transport.beforePublishReturns = { await gate.wait() }
         desk.transport.publishResult = .failure(.unreachable)
-        desk.transport.publishPhotosResult = .failure(.unreachable)
 
         let first = await desk.openReview(of: kind)
         first.publish()

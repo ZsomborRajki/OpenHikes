@@ -27,27 +27,27 @@ import Testing
 @Suite("Review queue: published photographs")
 struct CloudKitReviewQueuePublishedPhotosTests {
     /// Publishes the queued set for `photoSubmissionID` with its notice's
-    /// delete refused, and returns what the publication answered.
+    /// delete refused.
     private static func publishLeavingTheNotice(
         _ photoSubmissionID: String,
         in database: ScriptedCommunityDatabase
-    ) async throws -> CommunityPhotoContribution {
+    ) async throws {
         database.refuseDeletes(
             of: [ReviewQueueFixture.noticeName(for: photoSubmissionID)],
             with: CKError(.networkFailure)
         )
         let queue = try await database.transport.reviewQueue()
         let row = try #require(queue.photographs.first { $0.photoSubmissionID == photoSubmissionID })
-        return try await database.transport.publishPhotos(ReviewQueueFixture.stamped(row))
+        try await database.transport.publishPhotos(ReviewQueueFixture.stamped(row))
     }
 
     @Test("photographs published while their notice could not be cleared are not offered again")
     func publishedPhotosLeaveTheQueue() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos("photos-1"))
 
-        let published = try await Self.publishLeavingTheNotice("photos-1", in: database)
+        // Not thrown: the publication is reported as the success it was.
+        try await Self.publishLeavingTheNotice("photos-1", in: database)
 
-        #expect(published.photoSubmissionID == "photos-1", "the publication is reported as the success it was")
         #expect(database.contains(ReviewQueueFixture.noticeName(for: "photos-1")), "the cleanup was refused")
 
         // The next look, and the one after it: nothing is offered, so nothing
@@ -66,7 +66,7 @@ struct CloudKitReviewQueuePublishedPhotosTests {
             records: ReviewQueueFixture.photos("photos-1") + ReviewQueueFixture.photos("photos-2")
         )
 
-        _ = try await Self.publishLeavingTheNotice("photos-1", in: database)
+        try await Self.publishLeavingTheNotice("photos-1", in: database)
         let refreshed = try await database.transport.reviewQueue()
 
         #expect(refreshed.photographs.map(\.photoSubmissionID) == ["photos-2"])
@@ -78,7 +78,7 @@ struct CloudKitReviewQueuePublishedPhotosTests {
     @Test("the check asks the published contributions, never a submission type")
     func checkAsksThePublishedType() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos("photos-1"))
-        _ = try await Self.publishLeavingTheNotice("photos-1", in: database)
+        try await Self.publishLeavingTheNotice("photos-1", in: database)
         database.forgetRequests()
 
         _ = try await database.transport.reviewQueue()
@@ -96,7 +96,7 @@ struct CloudKitReviewQueuePublishedPhotosTests {
     @Test("a check that fails offers the set rather than failing the queue")
     func failedCheckOffersTheSet() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos("photos-1"))
-        _ = try await Self.publishLeavingTheNotice("photos-1", in: database)
+        try await Self.publishLeavingTheNotice("photos-1", in: database)
         database.refuseQueries(of: CommunitySchema.contributionType, with: CKError(.networkFailure))
 
         let refreshed = try await database.transport.reviewQueue()

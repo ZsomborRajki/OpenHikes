@@ -37,13 +37,6 @@ extension CommunityUploadQueueingTests {
         )
     }
 
-    private func queueAttempts(_ kind: CommunityUploadKind, on transport: StubCommunityTransport) -> [String] {
-        switch kind {
-        case .route: transport.recording.queueAttempts
-        case .photos: transport.recording.photoQueueAttempts
-        }
-    }
-
     private func isUnfinished(_ outcome: CommunitySendOutcome) -> Bool {
         guard case .unfinished = outcome else { return false }
         return true
@@ -203,7 +196,7 @@ extension CommunityUploadQueueingTests {
         #expect(outcome == .submitted)
         let recording = transport.recording
         #expect(recording.submissionChecks == [Self.uploadID])
-        #expect(queueAttempts(kind, on: transport) == [Self.uploadID])
+        #expect(transport.recording.queueAttempts == [kind: [Self.uploadID]])
         #expect(recording.submissions.isEmpty)
         #expect(recording.photoDrafts.isEmpty)
         #expect(hike[keyPath: kind.submission] == Self.uploadID)
@@ -228,7 +221,7 @@ extension CommunityUploadQueueingTests {
         let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
         #expect(outcome == .submitted)
         #expect(transport.recording.submissionChecks == [Self.uploadID])
-        #expect(transport.recording.queueAttempts == [Self.uploadID, Self.uploadID])
+        #expect(transport.recording.queueAttempts == [.route: [Self.uploadID, Self.uploadID]])
     }
 
     /// The name is on disk before the upload begins, so the next launch has it,
@@ -264,7 +257,7 @@ extension CommunityUploadQueueingTests {
             let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
 
             #expect(outcome == .submitted)
-            #expect(queueAttempts(kind, on: transport) == [Self.uploadID])
+            #expect(transport.recording.queueAttempts == [kind: [Self.uploadID]])
             #expect(hike[keyPath: kind.submission] == Self.uploadID)
             #expect(hike.photos.allSatisfy { $0.sentToCommunityAt != nil })
         }
@@ -287,7 +280,7 @@ extension CommunityUploadQueueingTests {
         let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
-        #expect(queueAttempts(kind, on: transport) == [Self.uploadID])
+        #expect(transport.recording.queueAttempts == [kind: [Self.uploadID]])
         #expect(hike[keyPath: kind.submission] == "submission-elsewhere")
         #expect(hike[keyPath: kind.result] == "result-elsewhere")
         #expect(kind.pendingSubmissionID(of: hike) == nil)
@@ -304,13 +297,12 @@ extension CommunityUploadQueueingTests {
         _ = await loseTheAnswer(to: kind, of: hike)
         hike[keyPath: kind.submission] = "submission-elsewhere"
         let transport = StubCommunityTransport()
-        transport.publicationResult = .success(listing(id: "listing-7", submissionID: Self.uploadID))
-        transport.contributionResult = .success("contribution-7")
+        transport.publicationResults[kind] = .success("result-7")
 
         let outcome = await CommunityUploadQueueing.finish(kind, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
-        #expect(queueAttempts(kind, on: transport).isEmpty)
+        #expect(transport.recording.queueAttempts.isEmpty)
         #expect(hike[keyPath: kind.submission] == "submission-elsewhere")
         #expect(hike[keyPath: kind.result] == nil)
         #expect(kind.pendingSubmissionID(of: hike) == nil)
@@ -362,7 +354,7 @@ extension CommunityUploadQueueingTests {
         )
 
         #expect(outcome == .refused(.uploadNeverArrived))
-        #expect(queueAttempts(kind, on: transport).isEmpty)
+        #expect(transport.recording.queueAttempts.isEmpty)
         #expect(hike[keyPath: kind.submission] == nil)
         #expect(hike[keyPath: kind.marker] == nil)
         #expect(hike[keyPath: kind.unanswered] == nil)
@@ -406,7 +398,7 @@ extension CommunityUploadQueueingTests {
 
         #expect(isUnfinished(outcome))
         #expect(kind.pendingSubmissionID(of: hike) == Self.uploadID)
-        #expect(queueAttempts(kind, on: transport).isEmpty)
+        #expect(transport.recording.queueAttempts.isEmpty)
     }
 
     /// Reached when the form is taken down over a long upload and opened again.
@@ -494,6 +486,6 @@ extension CommunityUploadQueueingTests {
         #expect(outcome == .unfinished(.unreachable))
         #expect(kind.pendingSubmissionID(of: hike) == Self.uploadID)
         #expect(hike[keyPath: kind.submission] == Self.uploadID)
-        #expect(queueAttempts(kind, on: transport).isEmpty)
+        #expect(transport.recording.queueAttempts.isEmpty)
     }
 }

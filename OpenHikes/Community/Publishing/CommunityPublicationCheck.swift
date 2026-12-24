@@ -32,7 +32,7 @@ enum CommunityPublicationCheck {
               hike.communityListingID != nil
         else { return .notPublished }
 
-        let listing = try await transport.publication(of: submissionID)
+        let listingID = try await transport.publishedRecord(of: .route, submissionID: submissionID)
 
         // The hike may have been deleted while the request was out, or shared
         // again from another device.
@@ -41,7 +41,7 @@ enum CommunityPublicationCheck {
               hike.communityListingID != nil
         else { return .notPublished }
 
-        return listing == nil ? .takenDown : .live
+        return listingID == nil ? .takenDown : .live
     }
 
     /// Forgets that `hike` was ever shared, so that a corrected walk can be

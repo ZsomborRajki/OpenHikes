@@ -36,7 +36,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == "submission-7")
         let recording = transport.recording
         #expect(recording.submissions.count == 1)
-        #expect(recording.queueAttempts == ["submission-7"])
+        #expect(recording.queueAttempts == [.route: ["submission-7"]])
     }
 
     /// The photographs went up too. Unmarked, they would be offered again, and
@@ -88,7 +88,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == nil)
         let recording = transport.recording
         #expect(recording.photoDrafts.count == 1)
-        #expect(recording.photoQueueAttempts == ["photo-submission-7"])
+        #expect(recording.queueAttempts == [.photos: ["photo-submission-7"]])
         #expect(hike.photos.allSatisfy { $0.sentToCommunityAt != nil })
     }
 
@@ -110,7 +110,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.communitySubmissionID == "submission-7")
         let recording = transport.recording
         #expect(recording.submissions.count == 1)
-        #expect(recording.queueAttempts == ["submission-7", "submission-7"])
+        #expect(recording.queueAttempts == [.route: ["submission-7", "submission-7"]])
     }
 
     @Test("a retry that fails leaves the hike exactly as unfinished as before")
@@ -135,7 +135,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == nil)
         let recording = transport.recording
         #expect(recording.submissions.count == 1)
-        #expect(recording.queueAttempts == ["submission-7", "submission-7", "submission-7"])
+        #expect(recording.queueAttempts == [.route: ["submission-7", "submission-7", "submission-7"]])
     }
 
     /// The marker is a column in the device-local store, and a fresh context
@@ -166,7 +166,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.pendingCommunityQueueing == nil)
         let recording = transport.recording
         #expect(recording.submissions.isEmpty)
-        #expect(recording.queueAttempts == ["submission-7"])
+        #expect(recording.queueAttempts == [.route: ["submission-7"]])
     }
 
     /// The marker and the mirrored column are in different stores, and one
@@ -230,14 +230,14 @@ struct CommunityUploadQueueingTests {
         let hike = Fixture.hike(in: context)
         let transport = stubFailingTheNotice(submissionID: "submission-7")
         _ = await CommunityPublisher.share(hike, authorName: "Anna", transport: transport)
-        transport.publicationResult = .success(listing(id: "listing-7", submissionID: "submission-7"))
+        transport.publicationResults[.route] = .success("listing-7")
 
         let outcome = await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.communityListingID == "listing-7")
         #expect(hike.pendingCommunityQueueing == nil)
-        #expect(transport.recording.queueAttempts == ["submission-7"])
+        #expect(transport.recording.queueAttempts == [.route: ["submission-7"]])
     }
 
     /// Declined, or deleted by a reviewer in the meantime. A hike can be sent
@@ -285,7 +285,7 @@ struct CommunityUploadQueueingTests {
         #expect(hike.communityPhotoSubmissionID == "photo-submission-7")
         let recording = transport.recording
         #expect(recording.photoDrafts.count == 1)
-        #expect(recording.photoQueueAttempts == ["photo-submission-7", "photo-submission-7"])
+        #expect(recording.queueAttempts == [.photos: ["photo-submission-7", "photo-submission-7"]])
     }
 
     @Test("a contribution that is already published is not queued again")
@@ -302,14 +302,14 @@ struct CommunityUploadQueueingTests {
             transport: transport,
             store: sandbox.store
         )
-        transport.contributionResult = .success("contribution-9")
+        transport.publicationResults[.photos] = .success("contribution-9")
 
         let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: transport)
 
         #expect(outcome == .submitted)
         #expect(hike.communityPhotoContributionID == "contribution-9")
         #expect(hike.pendingCommunityPhotoQueueing == nil)
-        #expect(transport.recording.photoQueueAttempts == ["photo-submission-7"])
+        #expect(transport.recording.queueAttempts == [.photos: ["photo-submission-7"]])
     }
 
     @Test("a contribution that no longer exists releases the hike")

@@ -19,6 +19,8 @@ struct CloudKitPhotoRewriteTests {
     nonisolated enum Kind: CaseIterable, Sendable {
         case hike, photographs
 
+        var upload: CommunityUploadKind { self == .hike ? .route : .photos }
+
         var photos: String {
             self == .hike ? CommunitySchema.Submission.photos : CommunitySchema.PhotoSubmission.photos
         }
@@ -88,14 +90,12 @@ struct CloudKitPhotoRewriteTests {
         of kind: Kind,
         in database: ScriptedCommunityDatabase
     ) async throws {
-        switch kind {
-        case .hike:
-            try await database.transport.keepOnlyPhotos(kept, of: .stub(submissionID: Self.name), staging: staging)
-        case .photographs:
-            var pending = CommunityPendingPhotos.stub()
-            pending.photoSubmissionID = Self.name
-            try await database.transport.keepOnlyPhotos(kept, ofPending: pending, staging: staging)
-        }
+        try await database.transport.keepOnlyPhotos(
+            kept,
+            of: kind.upload,
+            submissionID: Self.name,
+            staging: staging
+        )
     }
 
     /// What `keepOnly` fails with, after which the submission has to hold every

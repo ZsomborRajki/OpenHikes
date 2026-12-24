@@ -75,7 +75,11 @@ struct CommunityPhotoTakedownTests {
         if let contribution { database.refuseDeletes(of: [photos.contributionID], with: contribution) }
         if let submission { database.refuseDeletes(of: [photos.photoSubmissionID], with: submission) }
         do {
-            let outcome = try await database.transport.takeDownPhotos(photos)
+            let outcome = try await database.transport.takeDown(
+                .photos,
+                published: photos.contributionID,
+                submissionID: photos.photoSubmissionID
+            )
             return (.success(outcome), database.deletions)
         } catch let failure as CommunityFailure {
             return (.failure(failure), database.deletions)

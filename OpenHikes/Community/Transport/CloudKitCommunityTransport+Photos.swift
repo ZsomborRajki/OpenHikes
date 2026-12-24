@@ -10,11 +10,8 @@
 //  because an OpenStreetMap route has no record. So nothing cascades: taking a
 //  hike down leaves its contributions where nobody can reach them.
 //
-//  ``contribution(of:)`` leans on
-//  ``CommunitySchema/Contribution/photoSubmission`` being QUERYABLE and
-//  ``contributedPhotos(for:excluding:downloadingInto:)`` on
-//  ``CommunitySchema/Contribution/listing``. Without the first, a contributor's
-//  own screen says *waiting for review* for good.
+//  ``contributedPhotos(for:excluding:downloadingInto:)`` leans on
+//  ``CommunitySchema/Contribution/listing`` being QUERYABLE.
 //
 
 import CloudKit
@@ -67,30 +64,8 @@ nonisolated extension CloudKitCommunityTransport {
 
         // Thrown with the submission's name, or a retry uploads everything
         // again.
-        try await queueUploaded(submissionID, through: queuePhotosForReview)
+        try await queueUploaded(.photos, submissionID: submissionID)
         return submissionID
-    }
-
-    @concurrent
-    func contribution(of photoSubmissionID: String) async throws -> String? {
-        let reference = CKRecord.Reference(
-            recordID: CKRecord.ID(recordName: photoSubmissionID),
-            action: .none
-        )
-        let query = CKQuery(
-            recordType: CommunitySchema.contributionType,
-            predicate: NSPredicate(
-                format: "%K == %@",
-                CommunitySchema.Contribution.photoSubmission,
-                reference
-            )
-        )
-        do {
-            let (matches, _) = try await database.records(matching: query, resultsLimit: 1)
-            return try matches.first?.1.get().recordID.recordName
-        } catch {
-            throw Self.thrown(from: error, while: "checking whether photos are published")
-        }
     }
 
     // MARK: - Reading a hike's contributions

@@ -38,8 +38,8 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// The server refused a reviewer's action or the queue, because this
     /// account is not in the `reviewer` role in this environment.
     ///
-    /// ``MergedCommunityTransport/takeDown(_:)`` throws it for a curated
-    /// listing too, which has no submission to delete.
+    /// ``MergedCommunityTransport/takeDown(_:published:submissionID:)`` throws
+    /// it for a curated listing too, which has no records to delete.
     case notPermitted
     /// No Apple Account on the device, or iCloud is off for it. Raised by a
     /// write, and by the review queue, the one read that needs an account.
@@ -170,29 +170,30 @@ nonisolated protocol CommunityTransporting: Sendable {
     ///
     /// Two errors mean that a second upload could leave two copies:
     /// ``CommunityQueueingFailure`` when only the queueing failed, repaired by
-    /// ``queueForReview(submissionID:)``, and ``CommunityUnansweredUpload`` when
+    /// ``queueForReview(_:submissionID:)``, and ``CommunityUnansweredUpload`` when
     /// nobody knows whether the upload landed, which
     /// ``holdsSubmission(_:)`` can say later. After any other, nothing was
     /// uploaded.
     @concurrent
     func submit(_ draft: CommunitySubmissionDraft) async throws -> String
 
-    /// Queues a hike submission that was uploaded and never reached the
-    /// reviewer's queue.
+    /// Queues a submission that was uploaded and never reached the reviewer's
+    /// queue.
     ///
     /// Repeatable: a submission already queued is a success and is queued once.
     /// Throws ``CommunityFailure/uploadGone`` when no submission has that name
     /// any more.
     @concurrent
-    func queueForReview(submissionID: String) async throws
+    func queueForReview(_ kind: CommunityUploadKind, submissionID: String) async throws
 
-    /// The listing published from `submissionID`, or `nil` if there is none. A
-    /// `nil` is never "rejected": a reviewer who declined and one who has not
-    /// looked leave the same absence (``CommunityUploadCheck``).
+    /// The name of the record published from `submissionID`, or `nil` if there
+    /// is none. A `nil` is never "rejected": a reviewer who declined and one who
+    /// has not looked leave the same absence (``CommunityUploadCheck``).
     ///
-    /// Needs ``CommunitySchema/Listing/submission`` QUERYABLE.
+    /// Needs ``CommunityUploadKind/backReference`` QUERYABLE. Without it every
+    /// upload of that kind reads as *waiting for review* for good.
     @concurrent
-    func publication(of submissionID: String) async throws -> CommunityListing?
+    func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String?
 
     /// Whether the server still holds the hike or the photographs uploaded as
     /// `submissionID`, or anything published from them.
@@ -292,30 +293,33 @@ nonisolated protocol CommunityTransporting: Sendable {
         downloadingInto directory: URL
     ) async throws -> CommunityHikeDetail
 
-    /// Rewrites `pending`'s submission so it carries only `kept`, deleting
-    /// every other photograph on it.
+    /// Rewrites a submission so it carries only `kept`, deleting every other
+    /// photograph on it.
     ///
     /// A photograph has to come off the record: one only left out of the
     /// listing can still be fetched through the submission the listing names.
     /// CloudKit cannot drop one element of an asset field, so the kept ones are
     /// sent again.
     ///
-    /// **Call this before ``publish(_:)``, never after.** Until a listing
-    /// exists nobody but a reviewer can reach the submission. The other order
-    /// edits a record people are already reading.
+    /// **Call this before ``publish(_:)`` or ``publishPhotos(_:)``, never
+    /// after.** Until a published record exists nobody but a reviewer can reach
+    /// the submission. The other order edits a record people are already
+    /// reading.
     ///
     /// Only the two photo fields are written. This is the one exception to a
     /// submission being write-once (``CommunitySchema``).
     ///
     /// - Parameters:
     ///   - kept: The photographs to keep, in the order they should end up in.
-    ///     Empty takes both fields off the record.
+    ///     Empty takes both fields off the record. Contributed photographs are
+    ///     their whole submission, so there the caller declines instead.
     ///   - staging: A directory the caller owns and deletes, for the rewritten
     ///     pins file.
     @concurrent
     func keepOnlyPhotos(
         _ kept: [CommunityKeptPhoto],
-        of pending: CommunityPendingSubmission,
+        of kind: CommunityUploadKind,
+        submissionID: String,
         staging: URL
     ) async throws
 
@@ -332,32 +336,41 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// Repeatable: an attempt whose answer was lost left a listing, and the
     /// next one updates its title and photograph count and makes no second.
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws -> CommunityListing
+    func publish(_ pending: CommunityPendingSubmission) async throws
 
-    /// Deletes `pending`'s submission and its notice, publishing nothing, and
-    /// first any listing a failed ``publish(_:)`` left behind.
+    /// Deletes a submission and its notice, publishing nothing, and first any
+    /// published record a failed ``publish(_:)`` or ``publishPhotos(_:)`` left
+    /// behind.
     ///
     /// A decline leaves no record, as the privacy policy and the terms say. The
     /// submission has to go now, because nothing lists submissions: one left
     /// behind would be a stranger's photographs and route in a public database
     /// with nobody able to find them.
     @concurrent
-    func decline(_ pending: CommunityPendingSubmission) async throws
+    func decline(_ kind: CommunityUploadKind, submissionID: String) async throws
 
-    /// Unlists a published hike and deletes the submission behind it, for a
-    /// takedown request. The submission is not kept, for the reason
-    /// ``decline(_:)`` gives.
+    /// Unlists a published hike or a published set of photographs and deletes
+    /// the submission behind it, for a takedown request. The submission is not
+    /// kept, for the reason ``decline(_:submissionID:)`` gives. Taking
+    /// photographs down leaves the hike they were added to alone.
     ///
-    /// The listing goes first, and it may be repeated: see
-    /// ``CloudKitCommunityTransport/takeDown(published:submission:describing:)``.
+    /// The published record goes first, and it may be repeated: see
+    /// ``CloudKitCommunityTransport/takeDown(_:published:submissionID:)``.
     ///
+    /// - Parameter publishedID: The published record's name, which an earlier
+    ///   build did not derive from the submission's
+    ///   (``CommunitySchema/Listing/recordName(forSubmission:)``).
     /// - Returns: ``CommunityTakedownOutcome/complete`` when both records are
     ///   gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` when
-    ///   the hike is unlisted but its submission could not be deleted.
-    /// - Throws: Only when nothing was removed by this call, so the hike is
-    ///   still published.
+    ///   it is unlisted but its submission could not be deleted.
+    /// - Throws: Only when nothing was removed by this call, so it is still
+    ///   published.
     @concurrent
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome
+    func takeDown(
+        _ kind: CommunityUploadKind,
+        published publishedID: String,
+        submissionID: String
+    ) async throws -> CommunityTakedownOutcome
 
     // MARK: - Photographs offered to a hike that already exists
 
@@ -365,20 +378,6 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// name, on ``submit(_:)``'s terms, its errors included.
     @concurrent
     func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String
-
-    /// ``queueForReview(submissionID:)`` for contributed photographs, and as
-    /// repeatable.
-    @concurrent
-    func queuePhotosForReview(submissionID: String) async throws
-
-    /// The record name of the contribution published from `photoSubmissionID`,
-    /// or `nil` if there is none, which is never "declined", as in
-    /// ``publication(of:)``.
-    ///
-    /// Needs ``CommunitySchema/Contribution/photoSubmission`` QUERYABLE.
-    /// Without it every contributed set reads as *waiting for review* for good.
-    @concurrent
-    func contribution(of photoSubmissionID: String) async throws -> String?
 
     /// Every published set of photographs on the hike `listingID` names,
     /// downloaded into `directory`, oldest first. The caller owns and deletes
@@ -407,18 +406,6 @@ nonisolated protocol CommunityTransporting: Sendable {
         downloadingInto directory: URL
     ) async throws -> CommunityPhotoContribution
 
-    /// ``keepOnlyPhotos(_:of:staging:)`` for contributed photographs, on the
-    /// same terms: call it before ``publishPhotos(_:)``, never after.
-    ///
-    /// The photographs are the whole submission here, so leaving them all out
-    /// is a decline, and the caller declines instead.
-    @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        ofPending pending: CommunityPendingPhotos,
-        staging: URL
-    ) async throws
-
     /// Publishes `pending`, putting its photographs on the hike it names, and
     /// takes it out of the queue. As repeatable as ``publish(_:)``, and it too
     /// reads nothing back off the submission.
@@ -426,26 +413,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// The listing is not touched: ``CommunitySchema/Listing/photoCount``
     /// counts the author's own photographs.
     @concurrent
-    func publishPhotos(_ pending: CommunityPendingPhotos) async throws -> CommunityPhotoContribution
-
-    /// Deletes `pending`'s submission and its notice, publishing nothing, for
-    /// the reason ``decline(_:)`` does. A published set a failed
-    /// ``publishPhotos(_:)`` left behind goes first.
-    @concurrent
-    func declinePhotos(_ pending: CommunityPendingPhotos) async throws
-
-    /// Unlists a published set of photographs and deletes the submission behind
-    /// it, the published record first, as repeatable as ``takeDown(_:)``. The
-    /// hike and its own photographs are not touched.
-    ///
-    /// - Returns: ``CommunityTakedownOutcome/complete`` when both records are
-    ///   gone, and ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` when
-    ///   the photographs are off the hike but the submission could not be
-    ///   deleted.
-    /// - Throws: Only when nothing was removed by this call, so the photographs
-    ///   are still published.
-    @concurrent
-    func takeDownPhotos(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome
+    func publishPhotos(_ pending: CommunityPendingPhotos) async throws
 
     /// Openly licensed photographs from Wikimedia Commons taken along `route`,
     /// downloaded into `directory`, for a curated route, and none for anything

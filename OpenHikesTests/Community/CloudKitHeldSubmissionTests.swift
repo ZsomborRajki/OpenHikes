@@ -33,7 +33,7 @@ struct CloudKitHeldSubmissionTests {
     func published() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("sub-1"))
         let queue = try await database.transport.reviewQueue()
-        _ = try await database.transport.publish(ReviewQueueFixture.stamped(try #require(queue.hikes.first)))
+        try await database.transport.publish(ReviewQueueFixture.stamped(try #require(queue.hikes.first)))
 
         #expect(try await database.transport.holdsSubmission("sub-1"))
     }
@@ -50,8 +50,7 @@ struct CloudKitHeldSubmissionTests {
     @Test("a declined upload is gone")
     func declined() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("sub-1"))
-        let queue = try await database.transport.reviewQueue()
-        try await database.transport.decline(try #require(queue.hikes.first))
+        try await database.transport.decline(.route, submissionID: "sub-1")
 
         #expect(try await !database.transport.holdsSubmission("sub-1"))
     }

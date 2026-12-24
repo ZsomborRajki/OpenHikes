@@ -15,7 +15,7 @@
 //  - A **photograph** is the submission's. Left out of the listing alone, it
 //    could still be fetched by anybody who opens the hike, so the record is
 //    rewritten, before the listing exists
-//    (``CommunityTransporting/keepOnlyPhotos(_:of:staging:)``).
+//    (``CommunityTransporting/keepOnlyPhotos(_:of:submissionID:staging:)``).
 //
 //  **A failed action is reported here**, unlike the queue's failed load.
 //
@@ -175,7 +175,7 @@ private extension CommunityReviewView {
 
     func decline() {
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
-            try await transport.decline(pending)
+            try await transport.decline(.route, submissionID: pending.submissionID)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }
@@ -188,7 +188,9 @@ extension CommunityReviewView {
         guard review.canPublish(pending), let detail = decisions.subject else { return }
         decisions.decide(leaving: onFinished, ifStill: remainsPushed) {
             let count = try await decisions.publishedPhotoCount(of: detail) { kept, staging in
-                try await transport.keepOnlyPhotos(kept, of: pending, staging: staging)
+                try await transport.keepOnlyPhotos(
+                    kept, of: .route, submissionID: pending.submissionID, staging: staging
+                )
             }
             var decided = pending
             // The reviewer's title, which is the listing's alone.
@@ -197,7 +199,7 @@ extension CommunityReviewView {
             // shorter gallery than it said, and one that claims fewer hides a
             // photograph anybody can still fetch.
             decided.photoCount = count
-            _ = try await transport.publish(decided)
+            try await transport.publish(decided)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }

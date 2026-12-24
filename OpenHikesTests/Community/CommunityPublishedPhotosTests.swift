@@ -119,7 +119,7 @@ struct CommunityPublishedPhotosTests {
             publish: screen.publish
         )
 
-        #expect(transport.recording.photoEdits.map { Review.indexes(of: $0.kept) } == [[0, 2], [0, 1, 2]])
+        expectEdits(of: .route, to: pending.submissionID, on: transport)
         #expect(transport.recording.published.map(\.photoCount) == (unanswered == .listing ? [2, 3] : [3]))
     }
 
@@ -159,8 +159,19 @@ struct CommunityPublishedPhotosTests {
             publish: screen.publish
         )
 
-        #expect(transport.recording.contributionPhotoEdits.map { Review.indexes(of: $0.kept) } == [[0, 2], [0, 1, 2]])
+        expectEdits(of: .photos, to: pending.photoSubmissionID, on: transport)
         #expect(transport.recording.publishedPhotos.map(\.photoCount) == (unanswered == .listing ? [2, 3] : [3]))
+    }
+
+    /// That the submission lost the second photograph and was given it back.
+    private func expectEdits(
+        of kind: CommunityUploadKind,
+        to submissionID: String,
+        on transport: StubCommunityTransport
+    ) {
+        let edits = transport.recording.photoEdits
+        #expect(edits.map { Review.indexes(of: $0.kept) } == [[0, 2], [0, 1, 2]])
+        #expect(edits.allSatisfy { $0.kind == kind && $0.submissionID == submissionID })
     }
 
     /// Strikes the second photograph off and publishes into a failure, then
@@ -180,7 +191,6 @@ struct CommunityPublishedPhotosTests {
             transport.keepPhotosResult = .failure(.unreachable)
         case .listing:
             transport.publishResult = .failure(.unreachable)
-            transport.publishPhotosResult = .failure(.unreachable)
         }
         decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
         publish()
@@ -189,8 +199,7 @@ struct CommunityPublishedPhotosTests {
 
         decisions.decisionFailure = nil
         transport.keepPhotosResult = .success(())
-        transport.publishResult = nil
-        transport.publishPhotosResult = nil
+        transport.publishResult = .success(())
         decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
         publish()
         await settleDelegateHop(until: "the second publish to land") { !decisions.isDeciding }
