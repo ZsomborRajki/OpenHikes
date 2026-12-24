@@ -6,6 +6,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+@testable import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -21,10 +22,13 @@ struct TemporaryStorageDeletionTests {
     private let sandbox = TileSandbox()
     private let fallback: StartupModelProbe
     private let healthy: StartupModelProbe
+    /// In place of the App Group, where a deletion clears the widgets' files.
+    private let widgetFolder: URL
 
     init() throws {
         fallback = try StartupModelProbe(startupIssue: StorageStartupIssue(underlyingDescription: "corrupt"))
         healthy = try StartupModelProbe(startupIssue: nil)
+        widgetFolder = try Scratch.folder()
         try sandbox.save(key: Self.key)
     }
 
@@ -105,19 +109,68 @@ struct TemporaryStorageDeletionTests {
         #expect(!sandbox.isSaved(Self.key))
     }
 
-    private func deleteHikeClaimingTheTile(on launch: StartupModelProbe) async throws {
+    /// A recording whose journal outlived the save is recovered again on that
+    /// launch, with the id of the hike it was saved as.
+    @Test("a deleted hike leaves its widgets' files, because a saved hike can have its id")
+    func deletedHikeLeavesItsWidgets() async throws {
+        let kept = try await deleteHikeClaimingTheTile(on: fallback)
+        #expect(kept == WidgetFiles(trail: true, map: true))
+
+        let cleared = try await deleteHikeClaimingTheTile(on: healthy)
+        #expect(cleared == WidgetFiles(trail: false, map: false))
+    }
+
+    /// Which of a pinned hike's files are there for its widget to draw.
+    private struct WidgetFiles: Equatable {
+        let trail: Bool
+        let map: Bool
+    }
+
+    /// Deletes a pinned hike as the map's sheet does, and answers what is left
+    /// of its widget's files.
+    @discardableResult private func deleteHikeClaimingTheTile(
+        on launch: StartupModelProbe
+    ) async throws -> WidgetFiles {
         let hike = try hikeClaimingTheTile(on: launch)
-        let outcome = HikeDeletion.delete(
-            hike,
-            among: [hike],
-            autoSave: launch.model.autoSaveController,
-            storageIsDurable: launch.model.storageIsDurable,
-            store: HikePhotoStore(storageRoot: Scratch.path())
-        )
-        guard case let .committed(plan) = outcome else {
-            Issue.record("the hike itself is deleted on either launch")
-            return
+        let hikeID = hike.id
+        let folder = widgetFolder
+        return try await SharedStore.$containerOverride.withValue(SharedStore.ContainerOverride { folder }) {
+            try fileWidget(of: hikeID)
+            let outcome = HikeDeletion.delete(
+                hike,
+                among: [hike],
+                autoSave: launch.model.autoSaveController,
+                storageIsDurable: launch.model.storageIsDurable,
+                store: HikePhotoStore(storageRoot: Scratch.path())
+            )
+            if case let .committed(plan) = outcome {
+                await plan?.removeExclusiveTiles(from: sandbox.cache)
+            } else {
+                Issue.record("the hike itself is deleted on either launch")
+            }
+            return widgetFiles(of: hikeID)
         }
-        await plan?.removeExclusiveTiles(from: sandbox.cache)
+    }
+
+    private func fileWidget(of hikeID: UUID) throws {
+        SharedStore.saveTrailSnapshot(
+            SharedTrailSnapshot(
+                hikeID: hikeID,
+                title: "Pinned",
+                tintHex: "#34C759",
+                totalDistanceMeters: 1000,
+                polyline: [.init(latitude: 47.5, longitude: 11), .init(latitude: 47.51, longitude: 11)]
+            )
+        )
+        let coverage = UnitMercatorRect(originX: 0.5, originY: 0.3, width: 0.01, height: 0.01)
+        SharedStore.saveBasemapSet(TrailBasemapSet(hikeID: hikeID, coverage: coverage, images: []))
+        try #require(widgetFiles(of: hikeID) == WidgetFiles(trail: true, map: true))
+    }
+
+    private func widgetFiles(of hikeID: UUID) -> WidgetFiles {
+        WidgetFiles(
+            trail: SharedStore.loadTrailSnapshot(for: hikeID) != nil,
+            map: SharedStore.loadBasemapSet(for: hikeID) != nil
+        )
     }
 }

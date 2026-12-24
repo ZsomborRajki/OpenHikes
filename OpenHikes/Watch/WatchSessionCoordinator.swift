@@ -90,8 +90,8 @@ final class WatchSessionCoordinator: NSObject {
     /// waiting for the library to change.
     @ObservationIgnored private let preferenceObservation = PreferenceObservation()
     /// False for a launch on the in-memory fallback, which takes no walk from the
-    /// watch and sends again none of the trails it keeps: see ``keep(_:)`` and
-    /// ``answer(_:)``.
+    /// watch, sends again none of the trails it keeps and takes none off it: see
+    /// ``keep(_:)``, ``answer(_:)`` and ``removeFromWatch(_:)``.
     @ObservationIgnored private let storageIsDurable: Bool
     /// How many reads of each sent trail are under way, which the watch asking
     /// for one leaves alone. Counted, because a hiker can send one again while
@@ -398,8 +398,11 @@ extension WatchSessionCoordinator {
 
     /// Takes `hikeID` off the watch: the next library leaves it out, and a copy
     /// of its trail still queued is cancelled.
+    ///
+    /// Not on the in-memory fallback: the list is of saved hikes, and a recording
+    /// recovered a second time there has the id of the one it was saved as.
     func removeFromWatch(_ hikeID: UUID) {
-        guard sentHikes.remove(hikeID) else { return }
+        guard storageIsDurable, sentHikes.remove(hikeID) else { return }
         sentHikes.store(in: defaults)
         sentHikesChanged()
         #if canImport(WatchConnectivity)

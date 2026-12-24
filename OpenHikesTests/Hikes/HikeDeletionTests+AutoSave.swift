@@ -69,6 +69,7 @@ extension HikeDeletionTests {
             hike,
             among: [hike],
             autoSave: controller,
+            storageIsDurable: true,
             store: photos.store
         ) { _ in
             throw CocoaError(.fileWriteUnknown)
@@ -99,6 +100,7 @@ extension HikeDeletionTests {
             hike,
             among: [hike],
             autoSave: controller,
+            storageIsDurable: true,
             store: photos.store
         )
 

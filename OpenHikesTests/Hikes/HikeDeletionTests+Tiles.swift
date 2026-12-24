@@ -64,6 +64,7 @@ extension HikeDeletionTests {
             doomed,
             among: [doomed, survivor],
             autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
+            storageIsDurable: true,
             store: photos.store
         ) { modelContext in
             tilesAtSave = (sandbox.isSaved(Self.sharedTileKey), sandbox.isSaved(Self.exclusiveTileKey))
@@ -131,6 +132,7 @@ extension HikeDeletionTests {
             doomed,
             among: [doomed, survivor],
             autoSave: controller,
+            storageIsDurable: true,
             store: photos.store
         )
 
@@ -157,6 +159,7 @@ extension HikeDeletionTests {
             doomed,
             among: [doomed, survivor],
             autoSave: AutoSaveController(store: sandbox.store, drainInterval: nil),
+            storageIsDurable: true,
             store: photos.store
         ) { _ in
             throw CocoaError(.fileWriteUnknown)

@@ -229,6 +229,7 @@ struct RefusedSaveScopeTests {
             doomed,
             among: [doomed, survivor],
             autoSave: controller,
+            storageIsDurable: true,
             store: photos.store,
             save: Self.save(refusingEverySave: refusesEverySave) { context in
                 context.deletedModelsArray.contains { ($0 as? Hike)?.id == doomedID }
@@ -279,6 +280,7 @@ struct RefusedSaveScopeTests {
             hike,
             among: [hike],
             autoSave: controller,
+            storageIsDurable: true,
             store: photos.store,
             save: Self.save(refusingEverySave: refusesEverySave) { context in
                 context.deletedModelsArray.contains { ($0 as? Hike)?.id == hikeID }
