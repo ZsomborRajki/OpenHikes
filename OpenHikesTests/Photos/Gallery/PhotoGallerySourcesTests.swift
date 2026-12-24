@@ -89,6 +89,21 @@ struct PhotoGallerySourcesTests {
         #expect(sources.anchor(for: Self.photo, visibleIn: gallery) == nil)
     }
 
+    @Test("every place that draws a placeholder for a photograph is found, on screen or not")
+    func findsPlaceholders() {
+        let strip = tile(at: CGRect(x: 20, y: 0, width: 100, height: 100))
+        let place = tile(at: CGRect(x: 900, y: 0, width: 100, height: 100))
+        let drawn = tile(at: CGRect(x: 140, y: 0, width: 100, height: 100))
+        let other = tile(at: CGRect(x: 260, y: 0, width: 100, height: 100), of: .hike(UUID()))
+        for anchor in [strip, place, other] { anchor.image = nil }
+
+        #expect(Set(sources.placeholders(for: Self.photo)) == [strip, place])
+
+        strip.image = drawn.image
+        place.image = drawn.image
+        #expect(sources.placeholders(for: Self.photo).isEmpty)
+    }
+
     /// A pin's callout stands over a strip that shows the same photograph, and
     /// the one the hiker touched is the one it comes out of.
     @Test("a pin's callout is flown into only when it is what was touched")

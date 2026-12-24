@@ -851,9 +851,9 @@ is promoted, and stamps the version at build time: the tags, not
   the owner's decision (`PhotoGallery`), and never as a screen on the sheet's
   path, but for the share form's.
   - What opens one names its photograph with
-    `photoGallerySource(_:image:cornerRadius:)`, its strip follows the pages
-    with `followsPhotoGallery(id:)`, and the screen or card claims the pins
-    *Show on Map* opens with `photoMapPins(_:photos:onOpen:)`.
+    `photoGallerySource(_:image:cornerRadius:onFileFound:)`, its strip follows
+    the pages with `followsPhotoGallery(id:)`, and the screen or card claims
+    the pins *Show on Map* opens with `photoMapPins(_:photos:onOpen:)`.
   - A question that a fix or a Lock Screen button can raise is put up with
     `photoGalleryGivesWay(while:)`, or it is asked underneath the photograph.
   - What a page says in place of a photograph wears

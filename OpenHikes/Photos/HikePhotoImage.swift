@@ -72,6 +72,13 @@ nonisolated extension HikePhotoStore: HikePhotoReading {}
 /// the reads ask about once the store is done, or during the hop back, which
 /// the `show:` forms ask about on the main actor.
 nonisolated enum HikePhotoLoader {
+    /// What a view's load is keyed on: the photograph, and how often it has
+    /// been asked for again.
+    struct Attempt: Hashable {
+        let photo: UUID
+        let count: Int
+    }
+
     /// The strip's read, and the map callout's.
     @concurrent
     static func thumbnail(
@@ -128,6 +135,12 @@ nonisolated enum HikePhotoLoader {
         let answer = await display(for: photo, in: store)
         guard !Task.isCancelled else { return }
         show(answer)
+    }
+
+    /// Whether the photograph's file is here, asked without fetching it.
+    @concurrent
+    static func isOnThisDevice(_ photo: HikePhoto, in store: some HikePhotoReading) async -> Bool {
+        store.hasImage(for: photo)
     }
 
     /// `answer`, unless the task that asked was cancelled while the store
