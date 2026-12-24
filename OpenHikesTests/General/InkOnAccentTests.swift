@@ -20,8 +20,13 @@ struct InkOnAccentTests {
     private static let size = CGSize(width: 90, height: 60)
 
     /// The contrast between the lightest and the darkest of `view`, which are the
-    /// ink and its ground. Clear of the edges, where glass draws its rim.
-    private static func contrast(of view: some View, in style: UIUserInterfaceStyle) throws -> Double {
+    /// ink and its ground. Clear of the edges, where glass draws its rim. `rows`
+    /// is the part of its height to look at, from the top.
+    private static func contrast(
+        of view: some View,
+        in style: UIUserInterfaceStyle,
+        rows: Range<Double> = 0..<1
+    ) throws -> Double {
         let filling = view.frame(width: size.width, height: size.height).ignoresSafeArea()
         let hosted = try HostedWindow(filling, size: size)
         defer { hosted.dismiss() }
@@ -32,7 +37,8 @@ struct InkOnAccentTests {
             hosted.window.drawHierarchy(in: bounds, afterScreenUpdates: true)
         }
         let picture = try Picture(#require(drawn.cgImage))
-        let luminances = (0..<picture.height).flatMap { y in
+        let height = Double(picture.height)
+        let luminances = (Int(rows.lowerBound * height)..<Int(rows.upperBound * height)).flatMap { y in
             (0..<picture.width).map { x in luminance(picture[x, y]) }
         }
         let darkest = try #require(luminances.min())
@@ -52,8 +58,11 @@ struct InkOnAccentTests {
     @Test("the Following tile", arguments: [UIUserInterfaceStyle.light, .dark])
     func followingTile(style: UIUserInterfaceStyle) throws {
         let tile = ActionTile(title: Text("Following"), mark: .icon("location.fill.viewfinder"), isProminent: true)
-        let contrast = try Self.contrast(of: tile, in: style)
-        #expect(contrast >= Self.leastForText, "\(contrast)")
+        // Each by itself, or one that can be read would stand in for the other.
+        let icon = try Self.contrast(of: tile, in: style, rows: 0..<0.5)
+        let word = try Self.contrast(of: tile, in: style, rows: 0.7..<1)
+        #expect(icon >= Self.leastForGlyphs, "\(icon)")
+        #expect(word >= Self.leastForText, "\(word)")
     }
 
     /// The tint only washes the material there, so white and the page's own
