@@ -93,36 +93,47 @@ is_square_list() {
   [[ " ${SQUARE_LISTS[*]} " == *" $1 "* ]]
 }
 
-# `has_list <list> <file>`: whether a manifest has the list at all.
-has_list() {
-  plutil -extract "$1" json -o /dev/null "$2" 2>/dev/null
-}
-
-# One value of a JSON file, by key path (`basemaps.0.name`); an array's count.
-value() {
-  plutil -extract "$1" raw -o - "$2" 2>/dev/null
+# `with_manifest <file> <what it is> <filter> [<jq option>…]`: what a jq filter
+# makes of a manifest, or a failure that says what is wrong with a file that is
+# not a whole one. The file is read as text, because jq takes an empty one for
+# no input at all and succeeds.
+with_manifest() {
+  local file="$1" what="$2" filter="$3"
+  shift 3
+  [[ -f "$file" ]] || die "no manifest at $file"
+  jq -Rrs --arg what "$what" --arg squares "${SQUARE_LISTS[*]}" "$@" '
+    def refuse($why): "vector-archives: \($why)\n" | halt_error(1);
+    def square_lists: $squares | split(" ")[];
+    def lists: "basemaps", "extras", square_lists;
+    ([fromjson?][0] | objects) // {}
+    | if .version != 1 then refuse("\($what) is not a version 1 manifest") else . end
+    | if .revision | tojson | test("^[1-9][0-9]*$") then . else refuse("\($what) has no revision") end
+    | (lists as $list
+        | .[$list]
+        | if . == null and ($list | IN(square_lists)) then empty
+          elif type != "array" then refuse("\($what) has no \($list)")
+          elif . == [] and $list == "basemaps" then refuse("\($what) names no basemap")
+          else to_entries[] end
+        | .key as $index
+        | (.value | objects | .name) // null
+        | if type != "string" then refuse("\($list) \($index) in \($what) has no name")
+          elif test("^[a-z0-9]+(-[a-z0-9]+)*$") then empty
+          else refuse("\u0027\(.)\u0027 is not a name the app reads, in \($what)") end
+      ), .
+    | '"$filter" "$file"
 }
 
 # `manifest_names <file> <what it is>`: each archive a manifest names, a line
 # each. A file that is not a whole manifest fails rather than naming nothing,
 # since `prune` deletes whatever no manifest names.
 manifest_names() {
-  local file="$1" what="$2" list count index name
-  [[ -f "$file" ]] || die "no manifest at $file"
-  [[ "$(value version "$file")" == 1 ]] || die "$what is not a version 1 manifest"
-  [[ "$(value revision "$file")" =~ ^[1-9][0-9]*$ ]] || die "$what has no revision"
-  for list in basemaps extras "${SQUARE_LISTS[@]}"; do
-    if is_square_list "$list" && ! has_list "$list" "$file"; then
-      continue
-    fi
-    count="$(value "$list" "$file")" && [[ "$count" =~ ^[0-9]+$ ]] || die "$what has no $list"
-    [[ "$list" != basemaps ]] || (( count > 0 )) || die "$what names no basemap"
-    for (( index = 0; index < count; index++ )); do
-      name="$(value "$list.$index.name" "$file")" || die "$list $index in $what has no name"
-      [[ "$name" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "'$name' is not a name the app reads, in $what"
-      printf '%s\n' "$name"
-    done
-  done
+  with_manifest "$1" "$2" '.[lists] | arrays | .[].name'
+}
+
+# A manifest's revision, or a failure where it has none.
+revision_of() {
+  local revision
+  revision="$(jq .revision "$1")" && [[ "$revision" =~ ^[1-9][0-9]*$ ]] && printf '%s\n' "$revision"
 }
 
 # Whether the tile server serves an archive: its TileJSON answers.
@@ -150,7 +161,7 @@ publish() {
   check
   r2_load_keys
   local revision live_revision status served_manifest="$SCRATCH/served.json"
-  revision="$(value revision "$MANIFEST")"
+  revision="$(revision_of "$MANIFEST")"
   status="$(curl -s -o "$served_manifest" -w "%{http_code}" "$SERVER/manifest.json")"
   case "$status" in
     200)
@@ -158,7 +169,7 @@ publish() {
         echo "vector-archives: $SERVER already has revision $revision"
         return
       fi
-      live_revision="$(value revision "$served_manifest")" || die "the manifest on $SERVER has no revision"
+      live_revision="$(revision_of "$served_manifest")" || die "the manifest on $SERVER has no revision"
       (( revision > live_revision )) \
         || die "revision $revision is not above $live_revision, which $SERVER has; raise it"
       ;;
@@ -179,26 +190,21 @@ publish() {
 basemap() {
   local day="${1:-}"
   [[ -z "$day" || "$day" =~ ^[0-9]{8}$ ]] || usage
-  local schema index_file="$SCRATCH/builds.json" count index key version size=""
-  schema="$(value basemaps.0.schema "$MANIFEST")" || die "$MANIFEST names no basemap to take the schema from"
-  curl -sf -o "$SCRATCH/builds.list" "$PROTOMAPS_INDEX" || die "could not read $PROTOMAPS_INDEX"
-  # The index is a bare array, which plutil reads only under a key.
-  { printf '{"builds":'; cat "$SCRATCH/builds.list"; printf '}'; } > "$index_file"
-  count="$(value builds "$index_file")" || die "$PROTOMAPS_INDEX is not a list of builds"
-  for (( index = count - 1; index >= 0; index-- )); do
-    key="$(value "builds.$index.key" "$index_file")"
-    version="$(value "builds.$index.version" "$index_file")"
-    if [[ -n "$day" ]]; then
-      [[ "$key" == "$day.pmtiles" ]] || continue
-      [[ "${version%%.*}" == "$schema" ]] \
-        || die "Protomaps built $day with basemaps $version, and the app reads schema $schema"
-    else
-      [[ "${version%%.*}" == "$schema" && "$key" =~ ^[0-9]{8}\.pmtiles$ ]] || continue
-    fi
-    size="$(value "builds.$index.size" "$index_file")"
-    break
-  done
+  local schema build key version size
+  schema="$(jq -er '.basemaps[0].schema' "$MANIFEST")" || die "$MANIFEST names no basemap to take the schema from"
+  curl -sf -o "$SCRATCH/builds.json" "$PROTOMAPS_INDEX" || die "could not read $PROTOMAPS_INDEX"
+  build="$(jq -er --arg day "$day" --arg schema "$schema" '
+    map(select(
+      if $day != "" then .key == "\($day).pmtiles"
+      else (.key // "" | test("^[0-9]{8}\\.pmtiles$")) and (.version // "" | split(".")[0]) == $schema end
+    ))
+    | last
+    | [.key, .version // "unknown", .size]
+    | @tsv' "$SCRATCH/builds.json")" || die "$PROTOMAPS_INDEX is not a list of builds"
+  IFS=$'\t' read -r key version size <<< "$build"
   [[ -n "$size" ]] || die "Protomaps lists no ${day:-build} of schema $schema"
+  [[ "${version%%.*}" == "$schema" ]] \
+    || die "Protomaps built $day with basemaps $version, and the app reads schema $schema"
   day="${key%.pmtiles}"
   local name="planet-$day" head status etag length parts
   echo "vector-archives: Protomaps' $day build, basemaps $version, $size bytes"
@@ -287,11 +293,10 @@ use() {
   # server's. It has to be the server's revision, or one past it not yet
   # published.
   local revision live_revision=0
-  revision="$(value revision "$MANIFEST")" && [[ "$revision" =~ ^[1-9][0-9]*$ ]] || die "$MANIFEST has no revision"
+  revision="$(revision_of "$MANIFEST")" || die "$MANIFEST has no revision"
   case "$(curl -s -o "$SCRATCH/served.json" -w "%{http_code}" "$SERVER/manifest.json")" in
     200)
-      live_revision="$(value revision "$SCRATCH/served.json")" && [[ "$live_revision" =~ ^[1-9][0-9]*$ ]] \
-        || die "the manifest on $SERVER has no revision"
+      live_revision="$(revision_of "$SCRATCH/served.json")" || die "the manifest on $SERVER has no revision"
       (( revision > live_revision )) || cmp -s "$MANIFEST" "$SCRATCH/served.json" \
         || die "$SERVER has revision $live_revision, and $MANIFEST is revision $revision and not the same; \
 bring it up to the server's (curl -o '$MANIFEST' $SERVER/manifest.json), then use $name again"
@@ -299,88 +304,49 @@ bring it up to the server's (curl -o '$MANIFEST' $SERVER/manifest.json), then us
     404) ;;
     *) die "$SERVER would not give its manifest, whose revision this one must pass" ;;
   esac
-  # An archive the list already has keeps its own schema or generation and zoom;
-  # a new one takes the head's, which it replaces.
-  local count index from=0 level zoom
-  if is_square_list "$list" && ! has_list "$list" "$MANIFEST"; then
-    count=0
-  else
-    count="$(value "$list" "$MANIFEST")" || die "$MANIFEST has no $list"
-  fi
-  for (( index = 0; index < count; index++ )); do
-    [[ "$(value "$list.$index.name" "$MANIFEST")" != "$name" ]] || { from="$index"; break; }
-  done
-  level="${override:-$(value "$list.$from.$key" "$MANIFEST")}" || die "$MANIFEST has no $list to take the $key from"
+  (( revision > live_revision )) || revision=$(( live_revision + 1 ))
+  # The deepest zoom an archive of squares has tiles at, as the server reads it
+  # out of the archive.
+  local zoom=null
   if is_square_list "$list"; then
-    # The deepest zoom its tiles are at, as the server reads it out of the
-    # archive.
     curl -s -o "$SCRATCH/tileset.json" "$SERVER/$name.json"
-    zoom="$(value maxzoom "$SCRATCH/tileset.json")" && [[ "$zoom" =~ ^[0-9]+$ ]] \
+    zoom="$(jq .maxzoom "$SCRATCH/tileset.json")" && [[ "$zoom" =~ ^[0-9]+$ ]] \
       || die "$SERVER does not say what zoom $name's tiles are"
-  else
-    zoom="$(value "$list.$from.$zoom_key" "$MANIFEST")" || die "$MANIFEST has no $list to take the $zoom_key from"
   fi
-  # The new archive first, then of the rest only the first of each schema
-  # other than its own, or each generation earlier than its own: the builds
-  # that would draw the rest draw the new one instead.
-  local entries=("$name$TAB$level$TAB$zoom") seen=" $level " other other_level
-  for (( index = 0; index < count; index++ )); do
-    other="$(value "$list.$index.name" "$MANIFEST")"
-    other_level="$(value "$list.$index.$key" "$MANIFEST")"
-    [[ "$other" != "$name" && "$seen" != *" $other_level "* ]] || continue
-    [[ "$list" == basemaps ]] || (( other_level < level )) || continue
-    seen+="$other_level "
-    entries+=("$other$TAB$other_level$TAB$(value "$list.$index.$zoom_key" "$MANIFEST")")
-  done
-  # An archive already first still drops what no build draws behind it.
-  if [[ "$(entry_lines "$list" "$key" "$zoom_key" "${entries[@]}")" \
-    == "$(current_lines "$list" "$key" "$zoom_key")" ]]; then
+  # An archive the list already has keeps its own schema or generation and zoom;
+  # a new one takes the head's, which it replaces. It goes first, then of the
+  # rest only the first of each schema other than its own, or each generation
+  # earlier than its own: the builds that would draw the rest draw the new one
+  # instead. An archive already first still drops what no build draws behind it,
+  # and nothing is written where there is nothing to drop. The lists are laid
+  # out in one order, and a list the manifest does not have is left out of it.
+  with_manifest "$MANIFEST" "$MANIFEST" '
+    (.[$list] // []) as $listed
+    | (first($listed[] | select(.name == $name)) // $listed[0]) as $from
+    | def field($key; $given):
+        $given // $from[$key] // refuse("\($what) has no \($list) to take the \($key) from");
+      {name: $name, ($key): field($key; $level), ($zoom_key): field($zoom_key; $zoom)} as $new
+    | .[$list] = reduce ($listed[] | select(.name != $name)) as $other ([$new];
+        if any(.[]; .[$key] == $other[$key]) or ($list != "basemaps" and $other[$key] > $new[$key]) then .
+        else . + [$other] end)
+    | if all(.[$list][] | .[$key], .[$zoom_key]; type == "number") then .
+      else refuse("an archive of the \($list) in \($what) has no \($key) or \($zoom_key)") end
+    | if .[$list] == $listed then empty else . end
+    | [lists as $list
+        | .[$list]
+        | arrays
+        | map("    { \(to_entries | map("\(.key | tojson): \(.value | tojson)") | join(", ")) }")
+        | "  \($list | tojson): [\n\(join(",\n"))\n  ]"]
+    | "{\n  \"version\": 1,\n  \"revision\": \($revision),\n\(join(",\n"))\n}"' \
+    --arg name "$name" --arg list "$list" --arg key "$key" --arg zoom_key "$zoom_key" \
+    --argjson level "${override:-null}" --argjson zoom "$zoom" --argjson revision "$revision" \
+    > "$SCRATCH/manifest.json" || exit 1
+  if [[ ! -s "$SCRATCH/manifest.json" ]]; then
     echo "vector-archives: $name is already the manifest's first of its $list"
     return
   fi
-  local basemaps extras squares="" square lines
-  (( revision > live_revision )) || revision=$(( live_revision + 1 ))
-  basemaps="$(current_lines basemaps schema maximumZoom)"
-  extras="$(current_lines extras generation minimumZoom)"
-  case "$list" in
-    basemaps) basemaps="$(entry_lines basemaps schema maximumZoom "${entries[@]}")" ;;
-    extras) extras="$(entry_lines extras generation minimumZoom "${entries[@]}")" ;;
-  esac
-  for square in "${SQUARE_LISTS[@]}"; do
-    if [[ "$square" == "$list" ]]; then
-      lines="$(entry_lines "$square" generation zoom "${entries[@]}")"
-    else
-      lines="$(current_lines "$square" generation zoom)"
-    fi
-    # A list the manifest does not have is written as it was before there
-    # was one: not at all.
-    [[ -z "$lines" ]] || squares+="$(printf ',\n  "%s": [\n%s\n  ]' "$square" "$lines")"
-  done
-  printf '{\n  "version": 1,\n  "revision": %s,\n  "basemaps": [\n%s\n  ],\n  "extras": [\n%s\n  ]%s\n}\n' \
-    "$revision" "$basemaps" "$extras" "$squares" > "$SCRATCH/manifest.json"
   mv "$SCRATCH/manifest.json" "$MANIFEST"
   echo "vector-archives: $name heads the $list at revision $revision; next, Scripts/vector-archives.sh publish"
-}
-
-# A list's entries as the manifest lays them out, from `name<TAB>level<TAB>zoom`.
-entry_lines() {
-  local key="$2" zoom_key="$3" line name level zoom separator=""
-  shift 3
-  for line in "$@"; do
-    IFS=$'\t' read -r name level zoom <<< "$line"
-    printf '%s    { "name": "%s", "%s": %s, "%s": %s }' "$separator" "$name" "$key" "$level" "$zoom_key" "$zoom"
-    separator=$',\n'
-  done
-}
-
-# A list as the manifest has it now.
-current_lines() {
-  local list="$1" key="$2" zoom_key="$3" entries=() count index
-  count="$(value "$list" "$MANIFEST")" || count=0
-  for (( index = 0; index < count; index++ )); do
-    entries+=("$(value "$list.$index.name" "$MANIFEST")$TAB$(value "$list.$index.$key" "$MANIFEST")$TAB$(value "$list.$index.$zoom_key" "$MANIFEST")")
-  done
-  (( count == 0 )) || entry_lines "$list" "$key" "$zoom_key" "${entries[@]}"
 }
 
 # `prune [--dry-run]`
