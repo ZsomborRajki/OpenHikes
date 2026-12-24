@@ -72,21 +72,26 @@ struct HikePhotoTileRefreshTests {
         #expect(commons.downloads.count == 1)
     }
 
-    @Test("a tile draws a photograph whose file could not be read, once a page can read it")
-    func tileDrawsAFileThatBecameReadable() async throws {
-        let photo = HikePhoto()
+    @Test("a photograph whose file could not be read says so until a page can read it, and is then drawn")
+    func unreadableFileThatBecameReadable() async throws {
+        let photo = Self.pinned(HikePhoto())
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
         try Data("half a photograph".utf8).write(to: store.url(for: photo))
+        let callout = try await callout(for: photo, saying: "unavailable")
         let window = try HostedWindow(probe(of: photo))
         defer { window.dismiss() }
         pages.open()
         await window.settle(until: "the page to find a file it cannot read") { pages.found == [true] }
         #expect(!canFlyBack(photo, in: window))
+        #expect(callout.accessibilityLabel?.hasSuffix("unavailable") == true)
 
         try CommonsRefetchStub.thumbnail.write(to: store.url(for: photo), options: .atomic)
         pages.open()
+        await window.settle(until: "the tile and the callout to have the photograph") {
+            canFlyBack(photo, in: window) && callout.galleryAnchor.image != nil
+        }
 
-        await window.settle(until: "the tile to have the photograph") { canFlyBack(photo, in: window) }
+        #expect(callout.accessibilityLabel?.hasSuffix("unavailable") == false)
     }
 
     /// No strip need be on screen for this: the callout is what was touched.
@@ -94,16 +99,8 @@ struct HikePhotoTileRefreshTests {
     func calloutDrawsWhatAPageDownloaded() async throws {
         commons.releaseDownloads()
         commons.refuseQuestions(true)
-        var photo = CommonsRefetchStub.copy(of: Self.fileName)
-        photo.latitude = 47.6301
-        photo.longitude = 12.8802
-        let pin = try #require(PhotoMapPin.pins(for: [photo]).first)
-        let callout = PhotoCalloutPreview()
-        callout.galleryAnchor.sources = gallery.sources
-        callout.show(pin, store: store) { _ in /* unused */ }
-        await settleDelegateHop(until: "the callout to find the copy did not download") {
-            callout.accessibilityLabel?.hasSuffix("not downloaded") == true
-        }
+        let photo = Self.pinned(CommonsRefetchStub.copy(of: Self.fileName))
+        let callout = try await callout(for: photo, saying: "not downloaded")
 
         commons.refuseQuestions(false)
         let window = try HostedWindow(probe(of: photo, hasTile: false))
@@ -113,6 +110,27 @@ struct HikePhotoTileRefreshTests {
 
         #expect(callout.accessibilityLabel?.hasSuffix("not downloaded") == false)
         #expect(commons.questions.count == 2, "the page's question and none of the callout's")
+        #expect(commons.downloads.count == 1)
+    }
+
+    private static func pinned(_ photo: HikePhoto) -> HikePhoto {
+        var photo = photo
+        photo.latitude = 47.6301
+        photo.longitude = 12.8802
+        return photo
+    }
+
+    /// The callout of `photo`'s pin, once it has found out why it has no
+    /// picture.
+    private func callout(for photo: HikePhoto, saying reason: String) async throws -> PhotoCalloutPreview {
+        let pin = try #require(PhotoMapPin.pins(for: [photo]).first)
+        let callout = PhotoCalloutPreview()
+        callout.galleryAnchor.sources = gallery.sources
+        callout.show(pin, store: store) { _ in /* unused */ }
+        await settleDelegateHop(until: "the callout to say \"\(reason)\"") {
+            callout.accessibilityLabel?.hasSuffix(reason) == true
+        }
+        return callout
     }
 
     /// A window with the photograph's tile in it, which Commons has refused.

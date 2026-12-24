@@ -85,7 +85,7 @@ struct HikePhotoPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: HikePhotoLoader.Attempt(photo: photo.id, count: attempt)) {
+        .task(id: Attempt(photo: photo.id, count: attempt)) {
             display = .loading
             // Nothing is reported while the load is in flight: the lazy stack
             // brings a page in again as a swipe lands on it, and a *no* here
@@ -102,16 +102,17 @@ struct HikePhotoPage: View {
         }
     }
 
-    /// Has the tiles with no picture of this photograph read its file, if it is
-    /// here now. Asked of the disk rather than of this page's answer, which a
-    /// page closed or swiped past never gets: its download goes on without it.
+    /// Gives this photograph to the places that draw a placeholder for it, if
+    /// its file is here now. Asked of the disk rather than of this page's
+    /// answer, which a page closed or swiped past never gets: its download goes
+    /// on without it.
     private func fillPlaceholders() async {
         let source = PhotoGallerySource.hike(photo.id)
         guard let sources = gallery?.sources,
               !sources.placeholders(for: source).isEmpty,
-              await HikePhotoLoader.isOnThisDevice(photo, in: store)
+              let found = await HikePhotoLoader.storedThumbnail(for: photo, in: store)
         else { return }
-        for tile in sources.placeholders(for: source) { tile.onFileFound?() }
+        for place in sources.placeholders(for: source) { place.onPictureFound?(found.image) }
     }
 
     /// While it is decoded, the thumbnail its tile already has, which is the
@@ -133,6 +134,11 @@ struct HikePhotoPage: View {
         case .unavailable(.notOnThisDevice), .unavailable(.notDownloaded), .unavailable(.goneFromCommons): false
         case .loading, .unavailable(.placeOnly): false
         }
+    }
+
+    private struct Attempt: Hashable {
+        let photo: UUID
+        let count: Int
     }
 
     /// VoiceOver cannot describe a photograph, so it gets what the app knows.

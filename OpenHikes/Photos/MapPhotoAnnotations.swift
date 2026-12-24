@@ -80,28 +80,19 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
         // connection may be back, and there is no picture to flash.
         let loads = shown?.photo.id != pin.photo.id || unavailability == .notDownloaded
         shown = pin
-        if loads {
-            load(from: store)
-        } else {
-            // A pin's count changes under a preview still showing the same
-            // photo.
-            accessibilityLabel = Self.label(for: pin, unavailable: unavailability)
-        }
-    }
-
-    /// Reads the photograph, and again when the gallery opened from this
-    /// callout has brought the file it lacked.
-    private func load(from store: HikePhotoStore) {
-        guard let pin = shown else { return }
-        unavailability = nil
-        accessibilityLabel = Self.label(for: pin)
+        if loads { unavailability = nil }
+        // On every call, because a pin's count changes under a preview still
+        // showing the same photo. After the line above, so a recycled view does
+        // not speak the last pin's answer.
+        accessibilityLabel = Self.label(for: pin, unavailable: unavailability)
+        guard loads else { return }
         galleryAnchor.source = .hike(pin.photo.id)
-        galleryAnchor.onFileFound = { [weak self] in self?.load(from: store) }
+        galleryAnchor.onPictureFound = { [weak self] in self?.draw($0) }
         showPlaceholder("photo")
         loadTask?.cancel()
         loadTask = Task { [weak self] in
             let display = await HikePhotoLoader.thumbnail(for: pin.photo, in: store)
-            guard !Task.isCancelled, let self, let shown, shown.photo.id == pin.photo.id else { return }
+            guard let self, let shown, shown.photo.id == pin.photo.id else { return }
             switch display {
             case .ready(let loaded):
                 showPicture(loaded.image, of: .hike(pin.photo.id))
@@ -111,11 +102,20 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
                 showPlaceholder(reason.symbolName)
                 accessibilityLabel = Self.label(for: shown, unavailable: reason)
             case .loading:
-                // Cancelled: the load that replaced this one has set its own
-                // placeholder.
+                // Cancelled: the view is being recycled onto another pin, which
+                // sets its own placeholder.
                 break
             }
         }
+    }
+
+    /// Draws the photograph a page of the gallery has found, where this could
+    /// not have it.
+    private func draw(_ found: UIImage) {
+        guard let shown else { return }
+        unavailability = nil
+        accessibilityLabel = Self.label(for: shown)
+        showPicture(found, of: .hike(shown.photo.id))
     }
 
     override func handleTap() {
