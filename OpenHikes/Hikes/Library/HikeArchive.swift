@@ -60,22 +60,14 @@ nonisolated extension HikeArchive {
     static let photoDirectoryName = "Photos"
     static let creditsFileName = "Credits.txt"
 
-    /// Builds the archive on disk and returns the `.zip`. Staged under
-    /// ``GPXExport/stagingDirectory``, so that a later share's purge sweeps an
-    /// abandoned one too.
+    /// Builds the archive on disk and returns the `.zip`.
     @concurrent
     static func write(
         _ archive: HikeArchive,
         store: HikePhotoStore = .shared
     ) async throws -> URL {
         assertOffMainThread("Archiving a hike must stay off the main thread")
-        let directory = GPXExport.stagingDirectory
-        StagedFiles.purge(in: directory, before: .now - StagedFiles.shareLifetime)
-
-        let staged = directory.appending(
-            path: UUID().uuidString,
-            directoryHint: .isDirectory
-        )
+        let staged = try StagedFiles.shareDirectory()
         let root = try stage(archive, in: staged, store: store)
         return try zip(root, named: "\(archive.stem).zip", into: staged)
     }
