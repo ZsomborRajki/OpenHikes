@@ -56,7 +56,7 @@ struct PinnedTrailLivePublicationTests {
                 ifCurrent: 0
             )
             if paused {
-                #expect(await writer.applyWalk(Self.walk(paused: true), hikeID: input.hikeID, ifCurrent: 0) != nil)
+                #expect(await writer.applyWalk(Self.walk(paused: true), hikeID: input.hikeID) != nil)
             }
             gate.open()
             #expect(await staticPublish.value == .keep)

@@ -164,11 +164,8 @@ final class TrailWalkActivityTests {
         #expect(tracker.walkedHikeID == nil)
     }
 
-    /// The deferred selection used to be applied beside the walk's terminal
-    /// write rather than after it. It bumped the revision that write was
-    /// gated on, so the write was rejected, the completion carrying the
-    /// closing figures never ran, and the panel came down with nothing — the
-    /// abandoned walk's ending, for a walk the hiker had just finished.
+    /// Applied before the walk's last write, the waiting selection would take
+    /// the panel down with nothing on it, as an abandoned walk's is.
     @Test("a walk that ends with another trail waiting still lingers with its result")
     func endLingersWithASelectionWaiting() async throws {
         let clock = TestClock()
@@ -200,6 +197,39 @@ final class TrailWalkActivityTests {
         #expect(final.coveredFractionComplete == fraction)
         #expect(dismissAfter == HikeLiveActivityController.finishedDismissAfter)
         #expect(tracker.trackedHikeID == other.id, "and the deferred selection still lands")
+    }
+
+    /// The start tracks another trail while the ended walk's last write is
+    /// still queued.
+    @Test("a walk on another trail right behind the end of one leaves its result and the waiting selection")
+    func endLingersWithAnotherWalkStarted() async throws {
+        let clock = TestClock()
+        let session = walkSession(clock: clock)
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        tracker.hikeSelectionChanged(to: hike)
+        await tracker.waitForSelectionPublish()
+        try await startWalk(session, hike: hike, profile: profile, clock: clock)
+        let next = Fixture.hike(in: context, title: "Next", route: Fixture.loopRoute)
+        tracker.hikeSelectionChanged(to: next)
+
+        clock.advance(by: 1)
+        session.end()
+        #expect(session.start(hike: next, profile: RouteProfile(route: next.route)))
+        await tracker.waitForLiveFixPublish()
+        await controller.settle()
+
+        guard case let .end(finalState, _)? = presenter.calls.last else {
+            Issue.record("ending the walk should end the activity, got \(presenter.calls)")
+            return
+        }
+        #expect(finalState?.runState == .finished)
+        #expect(SharedStore.load()?.walk == nil, "the widget lets go of the walk that ended")
+
+        session.end()
+        await tracker.waitForLiveFixPublish()
+        await tracker.waitForSelectionPublish()
+        #expect(SharedStore.load()?.hikeID == next.id, "the selection was still waiting")
     }
 
     /// An abandoned walk has no result the hiker was waiting for: the panel
