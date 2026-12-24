@@ -197,7 +197,7 @@ struct NearbyPlaceSuggestionsTests {
         #expect(finder.phase == .found)
     }
 
-    @Test("an empty list is an answer only once OpenStreetMap has given one")
+    @Test("an empty list is an answer only once the search has been answered")
     func emptyListWaitsForTheAnswer() async {
         let finder = NearbyPlaceFinder()
         #expect(finder.phase == .idle)
