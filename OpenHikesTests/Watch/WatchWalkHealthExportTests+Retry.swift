@@ -126,14 +126,7 @@ extension WatchWalkHealthExportTests.Harness {
     /// What a return to the foreground makes, through this harness's writer
     /// and its queue, waited for.
     func retry() async {
-        let health = RouteEditWorkout.Health(
-            writer: writer,
-            queue: export.queue,
-            container: container,
-            defaults: export.defaults,
-            weatherState: export.weatherState
-        )
-        for task in RouteEditWorkout.retryOwed(through: health) {
+        for task in RouteEditWorkout.retryOwed(through: export.health) {
             await task.value
         }
     }

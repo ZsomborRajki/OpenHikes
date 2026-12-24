@@ -37,7 +37,7 @@ struct RouteTrimView: View {
     let preview: RouteTrimPreview
     /// What an edit needs to replace the hike's workout, or `nil` on a launch
     /// with no Health.
-    var health: RouteEditWorkout.Health?
+    var health: HikeWorkoutAccess?
     /// Who draws a stretch along another path, and who knows the junctions:
     /// see ``RouteReroute``.
     var routing: RouteReroute.Services?

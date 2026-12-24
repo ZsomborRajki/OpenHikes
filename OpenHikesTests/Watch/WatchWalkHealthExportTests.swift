@@ -211,13 +211,13 @@ struct WatchWalkHealthExportTests {
         ///   on disk, as the external storage it is in the app.
         init(savesToHealth: Switch, container: ModelContainer? = nil) throws {
             self.container = try container ?? Fixture.modelContainer()
-            export = WatchWalkHealthExport(
+            export = WatchWalkHealthExport(health: HikeWorkoutAccess(
                 writer: writer,
                 queue: HikeWorkoutQueue(),
                 container: self.container,
                 defaults: Self.defaults(savesToHealth: savesToHealth),
                 weatherState: { .idle }
-            )
+            ))
         }
 
         static func defaults(savesToHealth: Switch) -> UserDefaults {

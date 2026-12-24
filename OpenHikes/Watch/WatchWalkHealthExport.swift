@@ -19,34 +19,25 @@
 import Foundation
 import OpenHikesData
 import OpenHikesShared
-import SwiftData
 
 @MainActor
 struct WatchWalkHealthExport {
-    let writer: any HikeWorkoutWriting
-    /// The recorder's, so a walk's write takes its turn with everything else
-    /// asked of Health for its hike.
-    let queue: HikeWorkoutQueue
-    let container: ModelContainer
-    let defaults: UserDefaults
-    /// The phone's weather, kept only when the reading is about this walk: see
-    /// ``HikeWorkoutWeather``.
-    let weatherState: () -> WeatherBadgeState
+    let health: HikeWorkoutAccess
 
     /// Whether the hiker asked for walks in Health, read at each arrival.
-    var isAsked: Bool { HikeWorkoutExport.isEnabled(in: defaults) }
+    var isAsked: Bool { HikeWorkoutExport.isEnabled(in: health.defaults) }
 
     /// Writes the walk to Health if this arrival saved it and the hiker asked
     /// for that. A write Health could not take stays owed.
     func export(_ walk: WatchRecordedWalk, after outcome: WatchWalkImportOutcome) async {
         guard case .imported(let saved) = outcome, isAsked else { return }
         let request = request(for: walk, savedAs: saved)
-        await queue.enqueue(for: saved.hikeID) { [writer, container] in
+        await health.queue.enqueue(for: saved.hikeID) { [health] in
             await HikeWorkoutExport.export(
                 request,
                 owing: saved.owedWorkoutFiling,
-                with: writer,
-                filingInto: container
+                with: health.writer,
+                filingInto: health.container
             )
         }.value
     }
@@ -66,26 +57,11 @@ struct WatchWalkHealthExport {
             elevationGainMeters: walk.elevationGainMeters,
             elevationLossMeters: walk.elevationLossMeters,
             weather: HikeWorkoutWeather(
-                state: weatherState(),
+                state: health.weatherState(),
                 walkFrom: walk.startedAt,
                 to: endedAt
             ),
             route: saved.route
-        )
-    }
-}
-
-extension WatchWalkHealthExport {
-    /// The export through `recorder`'s writer and its queue, or `nil` on a
-    /// launch with no Health.
-    init?(recorder: HikeRecorder, container: ModelContainer, defaults: UserDefaults) {
-        guard let writer = recorder.workoutWriter else { return nil }
-        self.init(
-            writer: writer,
-            queue: recorder.workoutQueue,
-            container: container,
-            defaults: defaults,
-            weatherState: recorder.weatherState
         )
     }
 }

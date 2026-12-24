@@ -209,9 +209,11 @@ struct HealthWorkoutRetryTests {
             defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
         }
 
-        var export: WatchWalkHealthExport {
-            WatchWalkHealthExport(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
+        var health: HikeWorkoutAccess {
+            HikeWorkoutAccess(writer: writer, queue: queue, container: container, defaults: defaults) { .idle }
         }
+
+        var export: WatchWalkHealthExport { WatchWalkHealthExport(health: health) }
 
         /// The walk's arrival: its import, then its export.
         func arrive() async throws -> ImportedWatchWalk {
@@ -222,12 +224,6 @@ struct HealthWorkoutRetryTests {
 
         /// What a return to the foreground makes, waited for.
         func retry() async {
-            let health = RouteEditWorkout.Health(
-                writer: writer,
-                queue: queue,
-                container: container,
-                defaults: defaults
-            ) { .idle }
             for task in RouteEditWorkout.retryOwed(through: health) {
                 await task.value
             }

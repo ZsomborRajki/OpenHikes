@@ -285,10 +285,10 @@ struct HealthKitWorkoutWriterTests {
 
         /// What an edit replaces this hike's workout through, with the
         /// switch on, as a replacement needs it.
-        func health() -> RouteEditWorkout.Health {
+        func health() -> HikeWorkoutAccess {
             let defaults = Scratch.defaults()
             defaults.set(true, forKey: SettingsSwitch.saveHikesToHealth.key)
-            return RouteEditWorkout.Health(
+            return HikeWorkoutAccess(
                 writer: writer,
                 queue: HikeWorkoutQueue(),
                 container: container,

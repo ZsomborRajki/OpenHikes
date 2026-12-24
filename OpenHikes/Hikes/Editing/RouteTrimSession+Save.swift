@@ -18,7 +18,7 @@ extension RouteTrimSession {
         let hike: Hike
         let context: ModelContext
         /// `nil` on a launch with no Health.
-        var health: RouteEditWorkout.Health?
+        var health: HikeWorkoutAccess?
         /// The hike's line as its screens hold it, or none while a newer one
         /// is being read: see ``ShownLine/isSettled``.
         let settledLine: () -> [RouteCoordinate]
@@ -166,7 +166,7 @@ extension RouteTrimSession {
 
 extension RouteTrimSession.Destination {
     /// A line still being read is no line to write against.
-    init(hike: Hike, context: ModelContext, health: RouteEditWorkout.Health?, line: ShownLine) {
+    init(hike: Hike, context: ModelContext, health: HikeWorkoutAccess?, line: ShownLine) {
         self.init(
             hike: hike,
             context: context,
