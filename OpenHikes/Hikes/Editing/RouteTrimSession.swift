@@ -144,9 +144,6 @@ final class RouteTrimSession: SheetSession {
     @ObservationIgnored private(set) var cutWhenLoaded: Set<RouteTrimHandle> = []
     /// Whether nothing was cut off the line the map draws for the hike.
     @ObservationIgnored private var ownLineIsWhole = true
-    /// Whether the cuts became a step only so a stretch could be picked out:
-    /// leaving the stretch alone gives them back as cuts.
-    @ObservationIgnored private(set) var trimStepIsOnlyForTheStretch = false
     /// `nil` on a launch with no router, where a stretch can still be
     /// straightened or taken out: see ``RouteReroute``.
     @ObservationIgnored var routing: RouteReroute.Services?
@@ -240,7 +237,6 @@ final class RouteTrimSession: SheetSession {
         sourcesRevision += 1
         checks = saved?.checks ?? []
         isSelectingStretch = false
-        trimStepIsOnlyForTheStretch = false
         junctionMeters = []
         isOwedALook = sources.edit?.isOwedALook ?? false
         hasOriginal = sources.edit?.original != nil
@@ -546,9 +542,9 @@ extension RouteTrimSession {
                 distances: line.distances,
                 cuts: cuts,
                 replacing: sources.current,
+                recordedBefore: currentRecordedSeconds,
                 cutBefore: cutWhenLoaded,
-                assembly: pieces,
-                recordedBefore: currentRecordedSeconds
+                assembly: pieces
             )
         }
     }
@@ -568,7 +564,6 @@ extension RouteTrimSession {
         with next: [RouteStep],
         cuts: EditedLine.Cuts = EditedLine.Cuts(),
         selectingStretch: Bool = false,
-        trimStepIsOnlyForTheStretch onlyForTheStretch: Bool = false,
         isNewStep: Bool = false
     ) async -> Bool {
         // Before the wait: `next` was worked out on the line shown now.
@@ -590,7 +585,6 @@ extension RouteTrimSession {
             : await Self.groundLeft(of: sources.current, by: after.route)
         guard shown == sourcesRevision else { return false }
         isSelectingStretch = selectingStretch
-        trimStepIsOnlyForTheStretch = onlyForTheStretch
         line = after
         startMeters = min(max(cuts.range?.lowerBound ?? 0, 0), after.totalMeters)
         endMeters = min(max(cuts.range?.upperBound ?? after.totalMeters, startMeters), after.totalMeters)
@@ -672,20 +666,14 @@ extension RouteTrimSession {
         // A stretch keeps a pause at either edge on its side: see
         // `RouteStep.swift`.
         let takesOffPause = isSelectingStretch || pausesTakenOff.contains(handle.endPause)
-        return switch handle {
-        case .start: line.startSpot(at: startMeters, takingOffPause: takesOffPause)
-        case .end: line.endSpot(at: endMeters, takingOffPause: takesOffPause)
-        }
+        return line.spot(of: handle, at: position(of: handle), takingOffPause: takesOffPause)
     }
 
     /// Where the kept line ends: the cut, or the line's own end while the
     /// handles cut nothing.
     func keptSpot(of handle: RouteTrimHandle) -> RouteTrimLine.Spot? {
         guard isSelectingStretch, let line else { return spot(of: handle) }
-        return switch handle {
-        case .start: line.startSpot(at: 0)
-        case .end: line.endSpot(at: line.totalMeters)
-        }
+        return line.spot(of: handle, at: handle == .start ? 0 : line.totalMeters)
     }
 
     /// `nil` where the line has no clock.

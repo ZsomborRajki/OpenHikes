@@ -86,7 +86,7 @@ struct RouteEditSaveTests {
 
         let outcome = RouteEditSave.write(try Self.edited(keeping: 0...6), to: hike, replacing: Self.route, in: context)
 
-        #expect(outcome == .saved(Array(Self.route[0...6])))
+        #expect(outcome == .saved)
         #expect(hike.route == Array(Self.route[0...6]))
         #expect(hike.originalRoute == Self.route)
         #expect(hike.distanceMeters.isApproximatelyEqual(to: Self.distances[6], absoluteTolerance: 0.01))
@@ -208,7 +208,7 @@ struct RouteEditSaveTests {
 
         let outcome = RouteEditSave.revert(hike, from: hike.route, in: context)
 
-        #expect(outcome == .saved(Self.route))
+        #expect(outcome == .saved)
         #expect(hike.route == Self.route)
         #expect(hike.originalRoute.isEmpty)
         #expect(hike.distanceMeters.isApproximatelyEqual(to: Self.length - 40, absoluteTolerance: 0.01))

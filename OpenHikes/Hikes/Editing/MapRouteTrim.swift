@@ -360,9 +360,7 @@ final class RouteTrimHandleView: MKAnnotationView {
 
 #if canImport(UIKit)
 extension MapView.Coordinator {
-    /// Adds the recognizer that drags a handle. Idempotent.
     func installRouteTrimDrag(on mapView: MKMapView) {
-        guard routeTrimMap.dragRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRouteTrimDrag(_:)))
         recognizer.minimumPressDuration = Self.trimHandlePressDuration
         // The delegate's `gestureRecognizerShouldBegin` lets it begin only

@@ -226,25 +226,27 @@ nonisolated struct RouteTrimLine: Sendable {
         return lengths.map { $0 / cumulative }
     }
 
-    /// Where a line that begins `meters` along this one begins: across a
-    /// pause, the fix after it, as ``RouteTrim`` cuts it.
+    /// Where a cut `meters` along the line stands: across a pause, a start on
+    /// the fix after it and an end on the fix before, as ``RouteTrim`` cuts it.
     ///
     /// - Parameter takingOffPause: whether a cut on the line's own end takes
     ///   off the pause there.
-    func startSpot(at meters: Double, takingOffPause: Bool = false) -> Spot {
+    func spot(of handle: RouteTrimHandle, at meters: Double, takingOffPause: Bool = false) -> Spot {
         // A pause on it included, as ``RouteTrim`` leaves it.
-        if isLeftAlone(.start, at: meters, takingOffPause: takingOffPause), let first = profile.coordinates.first {
-            return Spot(coordinate: first, drawnFraction: 0)
+        if isLeftAlone(handle, at: meters, takingOffPause: takingOffPause),
+           let end = handle == .start ? profile.coordinates.first : profile.coordinates.last {
+            return Spot(coordinate: end, drawnFraction: handle == .start ? 0 : 1)
         }
-        return spot(at: bracket(meters, for: .start))
-    }
-
-    /// Across a pause, the fix before it.
-    func endSpot(at meters: Double, takingOffPause: Bool = false) -> Spot {
-        if isLeftAlone(.end, at: meters, takingOffPause: takingOffPause), let last = profile.coordinates.last {
-            return Spot(coordinate: last, drawnFraction: 1)
-        }
-        return spot(at: bracket(meters, for: .end))
+        let leg = bracket(meters, for: handle)
+        return Spot(
+            coordinate: RouteGeometry.interpolate(
+                from: profile.coordinates[leg.lower],
+                to: profile.coordinates[leg.upper],
+                fraction: leg.fraction
+            ),
+            drawnFraction: drawnFractions[leg.lower]
+                + (drawnFractions[leg.upper] - drawnFractions[leg.lower]) * leg.fraction
+        )
     }
 
     /// The clock at a cut, read as the save reads it: see
@@ -287,18 +289,6 @@ nonisolated struct RouteTrimLine: Sendable {
         let length = distances[upper] - distances[lower]
         let fraction = length > 0 ? ((meters - distances[lower]) / length).clamped(to: 0...1) : 0
         return Bracket(lower: lower, upper: upper, fraction: fraction)
-    }
-
-    private func spot(at leg: Bracket) -> Spot {
-        Spot(
-            coordinate: RouteGeometry.interpolate(
-                from: profile.coordinates[leg.lower],
-                to: profile.coordinates[leg.upper],
-                fraction: leg.fraction
-            ),
-            drawnFraction: drawnFractions[leg.lower]
-                + (drawnFractions[leg.upper] - drawnFractions[leg.lower]) * leg.fraction
-        )
     }
 
     /// How far along the line the spot nearest `coordinate` is, around

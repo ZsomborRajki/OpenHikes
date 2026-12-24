@@ -62,7 +62,7 @@ struct RouteEditForeignLineTests {
         hike.drawnRouteData = Self.plan(editedUnder: nil)
         try context.save()
         let trimmed = RouteEditSave.write(try Self.middleThird(of: drawn), to: hike, replacing: drawn, in: context)
-        try #require(trimmed.isSaved)
+        try #require(trimmed == .saved)
         try #require(hike.drawnRouteData == nil, "the trim cleared the 1.6 plan")
 
         hike.replaceRoute(with: Self.line(at: Line.redrawnLongitude))
@@ -95,7 +95,7 @@ struct RouteEditForeignLineTests {
 
         let outcome = RouteEditSave.write(try Self.middleThird(of: redrawn), to: hike, replacing: redrawn, in: context)
 
-        #expect(outcome.isSaved)
+        #expect(outcome == .saved)
         #expect(hike.route.allSatisfy { $0.longitude == Line.redrawnLongitude }, "the 1.6 line, cut")
         #expect(hike.originalRoute == redrawn)
         #expect(hike.routeEdit?.describes(hike.route) == true)
@@ -119,7 +119,7 @@ struct RouteEditForeignLineTests {
         let hike = Fixture.hike(in: context, route: drawn)
         try context.save()
         let trimmed = RouteEditSave.write(try Self.middleThird(of: drawn), to: hike, replacing: drawn, in: context)
-        try #require(trimmed.isSaved)
+        try #require(trimmed == .saved)
 
         let sources = await RouteEditSources.reading(hike, drawn: hike.route, in: context.container)
 
@@ -141,7 +141,7 @@ struct RouteEditForeignLineTests {
         #expect(hike.isSharedCopyOutOfDate)
 
         let trimmed = RouteEditSave.write(try Self.middleThird(of: drawn), to: hike, replacing: drawn, in: context)
-        try #require(trimmed.isSaved)
+        try #require(trimmed == .saved)
         #expect(hike.drawnRouteData == nil)
         #expect(hike.isSharedCopyOutOfDate, "the edit here keeps the notice")
 

@@ -95,7 +95,7 @@ extension MapCoordinatorTests {
         #expect(drawn.alpha == 1)
         #expect(coordinator.routeTrimMap.leadingRenderer?.alpha == 0)
         let end = try #require(coordinator.routeTrimMap.endHandle)
-        let cut = try #require(session.line).endSpot(at: session.endMeters)
+        let cut = try #require(session.line).spot(of: .end, at: session.endMeters)
         #expect(end.coordinate.latitude == cut.coordinate.latitude)
     }
 
