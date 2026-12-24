@@ -272,8 +272,6 @@ struct HikePhotoThumbnail: View {
     let label: String
 
     @State private var display = PhotoDisplay.loading
-    /// Raised when the gallery over this tile has brought the file it lacked.
-    @State private var attempt = 0
 
     var body: some View {
         ZStack {
@@ -287,11 +285,13 @@ struct HikePhotoThumbnail: View {
         }
         .frame(width: size, height: size)
         .photoTileClip(cornerRadius: cornerRadius)
-        .photoGallerySource(.hike(photo.id), image: picture, cornerRadius: cornerRadius) { attempt += 1 }
+        .photoGallerySource(.hike(photo.id), image: picture, cornerRadius: cornerRadius) { found in
+            display = .ready(LoadedPhotoImage(image: found))
+        }
         // The button around the picture has no label of its own.
         .accessibilityElement()
         .accessibilityLabel(accessibilityLabel)
-        .task(id: HikePhotoLoader.Attempt(photo: photo.id, count: attempt)) {
+        .task(id: photo.id) {
             await HikePhotoLoader.thumbnail(for: photo, in: store) { display = $0 }
         }
     }

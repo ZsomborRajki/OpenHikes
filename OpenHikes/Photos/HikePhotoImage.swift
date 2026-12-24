@@ -72,13 +72,6 @@ nonisolated extension HikePhotoStore: HikePhotoReading {}
 /// the reads ask about once the store is done, or during the hop back, which
 /// the `show:` forms ask about on the main actor.
 nonisolated enum HikePhotoLoader {
-    /// What a view's load is keyed on: the photograph, and how often it has
-    /// been asked for again.
-    struct Attempt: Hashable {
-        let photo: UUID
-        let count: Int
-    }
-
     /// The strip's read, and the map callout's.
     @concurrent
     static func thumbnail(
@@ -137,10 +130,14 @@ nonisolated enum HikePhotoLoader {
         show(answer)
     }
 
-    /// Whether the photograph's file is here, asked without fetching it.
+    /// The strip's picture if its file is on this device, and `nil` if not:
+    /// nothing is downloaded for it, and a cancelled task gets it too.
     @concurrent
-    static func isOnThisDevice(_ photo: HikePhoto, in store: some HikePhotoReading) async -> Bool {
-        store.hasImage(for: photo)
+    static func storedThumbnail(
+        for photo: HikePhoto,
+        in store: some HikePhotoReading
+    ) async -> LoadedPhotoImage? {
+        store.thumbnail(for: photo).map { LoadedPhotoImage(image: $0) }
     }
 
     /// `answer`, unless the task that asked was cancelled while the store
@@ -165,10 +162,14 @@ nonisolated enum HikePhotoLoader {
         guard reason == .notOnThisDevice, photo.license != nil, !Task.isCancelled else {
             return .unavailable(reason)
         }
-        switch await store.restore(photo) {
+        let outcome = await store.restore(photo)
+        // Whatever became of this request, another view's can have brought the
+        // file while it was out.
+        if let image = read() { return .ready(LoadedPhotoImage(image: image)) }
+        switch outcome {
         case .restored:
             // On this device now, and it would not decode.
-            return read().map { .ready(LoadedPhotoImage(image: $0)) } ?? .unavailable(.unreadable)
+            return .unavailable(.unreadable)
         case .refused:
             return .unavailable(.goneFromCommons)
         case .unanswered:

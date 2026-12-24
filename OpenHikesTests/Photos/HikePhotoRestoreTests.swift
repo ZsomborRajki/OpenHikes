@@ -176,6 +176,38 @@ struct HikePhotoRestoreTests {
         #expect(Self.isReady(await HikePhotoLoader.display(for: Self.commonsCopy(), in: ArrivingReads())))
     }
 
+    /// A tile scrolled in beside the page it belongs to asks for itself.
+    @Test("a request that fails after another view has brought the file shows the photograph")
+    func failedRequestReadsWhatAnotherBrought() async throws {
+        let sandbox = Sandbox()
+        let commons = CommonsRefetchStub(holdingFirstQuestion: true)
+        commons.refuseQuestions(true)
+        let store = sandbox.store(asking: commons)
+        let photo = Self.commonsCopy()
+        let load = Task { await HikePhotoLoader.thumbnail(for: photo, in: store) }
+        await settleDelegateHop(until: "the question is out") { commons.isHoldingQuestion }
+
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        try CommonsRefetchStub.thumbnail.write(to: store.url(for: photo))
+        commons.answerHeldQuestion()
+
+        #expect(Self.isReady(await load.value))
+    }
+
+    @Test("a stored thumbnail is read, and one that is not here is not asked for")
+    func storedThumbnailAsksNothing() async {
+        let sandbox = Sandbox()
+        let commons = CommonsRefetchStub()
+        let store = sandbox.store(asking: commons)
+        let photo = Self.commonsCopy()
+
+        #expect(await HikePhotoLoader.storedThumbnail(for: photo, in: store) == nil)
+        #expect(commons.requests.isEmpty)
+
+        _ = await HikePhotoLoader.display(for: photo, in: store)
+        #expect(await HikePhotoLoader.storedThumbnail(for: photo, in: store) != nil)
+    }
+
     @Test("a launch with nowhere to ask reads a missing copy as on another device")
     func launchWithoutCommonsAsksNothing() async {
         let sandbox = Sandbox()
