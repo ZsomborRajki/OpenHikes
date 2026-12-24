@@ -27,19 +27,13 @@ private typealias LineColor = NSColor
 nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
     /// The hike's chosen line pattern.
     var pattern: RouteLinePattern = .default {
-        didSet {
-            invalidateBorderLine()
-            invalidateShadeLines()
-            invalidateRunLines()
-        }
+        didSet { forgetCopies() }
     }
 
     /// The hike's border color. A clear one draws nothing.
     ///
     /// Behind a lock because it changes on the main thread while MapKit draws on
-    /// its own. It is written before the copies built from it are dropped, and
-    /// each copy is built under its own lock from the color read there, so none
-    /// in the old color outlives the change.
+    /// its own.
     var borderColor: CGColor? {
         get { heldBorderColor.withLockUnchecked { $0 } }
         set {
@@ -48,50 +42,43 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
                 color = newValue
                 return true
             }
-            guard changed else { return }
-            invalidateBorderLine()
-            invalidateShadeLines()
-            invalidateRunLines()
+            if changed { forgetCopies() }
         }
     }
 
     private let heldBorderColor = OSAllocatedUnfairLock<CGColor?>(uncheckedState: nil)
 
     override var lineWidth: CGFloat {
-        didSet {
-            invalidateBorderLine()
-            invalidateShadeLines()
-            invalidateRunLines()
-        }
+        didSet { forgetCopies() }
     }
 
-    // The rest of the stroke, which a paused line's runs copy.
+    // MapKit's own properties, overridden only to notice a change.
     #if canImport(UIKit)
     override var strokeColor: UIColor? {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
     #else
     override var strokeColor: NSColor? {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
     #endif
 
     override var lineCap: CGLineCap {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
 
     override var lineJoin: CGLineJoin {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
 
     // MapKit's own type, optional and Objective-C.
     // swiftlint:disable:next legacy_objc_type discouraged_optional_collection
     override var lineDashPattern: [NSNumber]? {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
 
     override var lineDashPhase: CGFloat {
-        didSet { invalidateRunLines() }
+        didSet { forgetCopies() }
     }
 
     /// The walked runs a paused line is stroked as, behind a lock as
@@ -231,8 +218,14 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         )
     }
 
-    private func invalidateBorderLine() {
+    /// Drops every prepared copy of the line, for the next draw to build what it
+    /// needs. Whatever changes how the line is stroked calls this once the new
+    /// value is in place: a copy is built under its own lock from the values read
+    /// there, so none built from an old one is left when this returns.
+    private func forgetCopies() {
         borderLine.withLockUnchecked { $0 = nil }
+        shadeState.withLockUnchecked { $0.built = nil }
+        runState.withLockUnchecked { $0.built = nil }
     }
 
     /// The border's copy of the line at `scale`: the one built already if it
@@ -567,10 +560,7 @@ nonisolated extension DirectionalPolylineRenderer {
         let chevrons = pattern.chevronMetrics(forWidth: Double(lineWidth)).map { metrics in
             (metrics.halfLength + metrics.halfWidth + metrics.strokeWidth) * 2 / Double(zoomScale)
         } ?? 0
-        let reach = stroke + chevrons
-        let bounds = overlay.boundingMapRect.insetBy(dx: -reach, dy: -reach).intersection(mapRect)
-        guard !bounds.isNull, !bounds.isEmpty else { return nil }
-        return rect(for: bounds)
+        return layerRect(over: overlay.boundingMapRect, reach: stroke + chevrons, in: mapRect)
     }
 
     /// How much wider a dashed or dotted stretch's hole, and a blend's recoloring,
@@ -579,10 +569,6 @@ nonisolated extension DirectionalPolylineRenderer {
     /// solid stretch covers its hole again, and outside a layer the extra pixel
     /// would be cleared out of the map.
     static let holeOverreach: CGFloat = 2
-
-    private func invalidateShadeLines() {
-        shadeState.withLockUnchecked { $0.built = nil }
-    }
 
     /// The stretches' renderers at `scale`: the ones built already if they still
     /// fit, or new ones.

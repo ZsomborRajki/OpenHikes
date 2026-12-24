@@ -67,10 +67,6 @@ nonisolated extension DirectionalPolylineRenderer {
         }
     }
 
-    func invalidateRunLines() {
-        runState.withLockUnchecked { $0.built = nil }
-    }
-
     /// The line's stroke: MapKit's own over the whole overlay, or the walked runs'
     /// copies when the line was paused.
     func strokeLine(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
@@ -153,10 +149,7 @@ nonisolated extension DirectionalPolylineRenderer {
         guard runs.count > 1, alpha > 0, alpha < 1 else { return nil }
         let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
         let bounds = runs.reduce(MKMapRect.null) { $0.union($1.polyline.boundingMapRect) }
-            .insetBy(dx: -reach, dy: -reach)
-            .intersection(mapRect)
-        guard !bounds.isNull, !bounds.isEmpty else { return nil }
-        return rect(for: bounds)
+        return layerRect(over: bounds, reach: reach, in: mapRect)
     }
 
     /// The runs' copies whose strokes can reach into `mapRect`.
