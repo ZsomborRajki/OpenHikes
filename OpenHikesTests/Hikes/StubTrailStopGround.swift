@@ -23,6 +23,7 @@ nonisolated final class StubTrailStopGround: TrailStopGroundReading, Sendable {
         var heightsByLatitude: [Double: Double] = [:]
         var trailAsks = 0
         var heightAsks = 0
+        var trailGate: TestGate?
     }
 
     private let answers: Mutex<Answers>
@@ -42,10 +43,12 @@ nonisolated final class StubTrailStopGround: TrailStopGroundReading, Sendable {
 
     @concurrent
     func trail(at _: CLLocationCoordinate2D) async -> TrailStopTrail {
-        answers.withLock { answers in
+        let (trail, gate) = answers.withLock { answers in
             answers.trailAsks += 1
-            return answers.trail
+            return (answers.trail, answers.trailGate)
         }
+        await gate?.wait()
+        return trail
     }
 
     @concurrent
@@ -62,6 +65,12 @@ nonisolated final class StubTrailStopGround: TrailStopGroundReading, Sendable {
     /// The graph under a spot arriving, or turning out to hold a name.
     func setTrail(_ trail: TrailStopTrail) {
         answers.withLock { $0.trail = trail }
+    }
+
+    /// Holds the next question about a path until the gate is opened. Its answer
+    /// is what the graph said as it was asked.
+    func holdTrail(at gate: TestGate) {
+        answers.withLock { $0.trailGate = gate }
     }
 
     /// A height for the spots on one line of latitude, so two stops of one

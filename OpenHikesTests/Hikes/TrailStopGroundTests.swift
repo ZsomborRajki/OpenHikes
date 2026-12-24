@@ -124,4 +124,12 @@ struct TrailStopGroundTests {
         let graph = Self.graph(name: "Rinnkendlsteig", offset: 0.0010)
         #expect(TrailStopGround.trailName(at: Spot.coordinate, in: graph) == nil)
     }
+
+    /// *Unread* would have every leg that lands ask again.
+    @Test("a launch with no graph to read answers that no named way runs here")
+    func noGraphIsFinal() async {
+        let ground = TrailStopGround(places: nil, graph: nil, elevation: nil)
+
+        #expect(await ground.trail(at: Spot.coordinate) == .unnamed)
+    }
 }

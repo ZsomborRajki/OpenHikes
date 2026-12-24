@@ -82,4 +82,25 @@ struct TrailDraftStopDescriptionTests {
             maker.draft.waypoints.map(\.name) == ["Rinnkendlsteig", "Rinnkendlsteig"]
         }
     }
+
+    @Test("a stop taken away while its path is being read leaves the next one to be named")
+    func aStopTakenAwayMidQuestion() async throws {
+        let ground = StubTrailStopGround(trail: .named("Rinnkendlsteig"))
+        let gate = TestGate()
+        ground.holdTrail(at: gate)
+        let maker = TrailDraftController(ground: ground)
+        maker.setEditing(true)
+        maker.appendWaypoint(at: Self.coordinate(Lake.hut))
+        maker.appendWaypoint(at: Self.coordinate(Lake.chapel))
+        await settleDelegateHop(until: "the first stop's question to be out") { gate.isHolding }
+
+        let first = try #require(maker.draft.waypoints.first?.id)
+        maker.removeStop(id: first)
+        gate.open()
+
+        await settleDelegateHop(until: "the stop left standing to be named") {
+            maker.draft.waypoints.map(\.name) == ["Rinnkendlsteig"]
+        }
+        #expect(ground.trailAsks == 2)
+    }
 }
