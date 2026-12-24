@@ -16,6 +16,9 @@
 //  ``CommunityHikeDetail/previewPhotos`` number the same pictures the same way.
 //  Filtered in one alone, a map pin would open the page next to its own.
 //
+//  The open gallery is the one place that keeps a set taken down in it: see
+//  ``CommunityPhotoViewer/Live``.
+//
 
 import CoreLocation
 import Foundation
@@ -139,5 +142,67 @@ struct CommunityContributionVisibilityTests {
         #expect(visible.photosOnRecord == detail.photosOnRecord)
         #expect(visible.ownGalleryPhotos == detail.ownGalleryPhotos)
         #expect(visible.galleryPhotos == detail.ownGalleryPhotos)
+    }
+
+    // MARK: - The gallery open over it
+
+    /// A gallery opened now over `detail`, as `MapSheet.openGallery` opens it.
+    private static func gallery(
+        over detail: CommunityHikeDetail,
+        review: CommunityReviewQueue,
+        blockList: CommunityBlockList = .scratch()
+    ) -> CommunityPhotoViewer.Live {
+        let session = CommunityPreviewSession(listing: detail.listing)
+        session.phase = .loaded(detail)
+        return CommunityPhotoViewer.Live(session: session, blockList: blockList, review: review)
+    }
+
+    /// Its page has the menu that finishes the takedown, and the alert that
+    /// says so. Alone, first and last, beside another contributor's.
+    @Test(
+        "photographs whose takedown half failed keep their pages in the open gallery",
+        arguments: [["c1"], ["c1", "c2"], ["c2", "c1"]]
+    )
+    func aHalfFailedTakedownKeepsItsPages(sets: [String]) async throws {
+        let detail = Self.detail(own: 0, sets.map { Self.contribution(id: $0, authorID: "author-\($0)") })
+        let transport = StubCommunityTransport()
+        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .unreachable))
+        let review = CommunityReviewQueue(transport: nil)
+        let gallery = Self.gallery(over: detail, review: review)
+        let photos = try #require(
+            gallery.photos(otherwise: []).compactMap(\.contribution).first { $0.contributionID == "c1" }
+        )
+
+        _ = try await review.takeDown(photos, through: transport)
+
+        #expect(gallery.photos(otherwise: []) == detail.galleryPhotos)
+        #expect(review.takenDownContributions == ["c1"], "which the strip behind it leaves out")
+    }
+
+    @Test("photographs taken down before the gallery opened are not in it")
+    func aGalleryOpenedAfterATakedownLeavesThemOut() {
+        let detail = Self.detail(own: 1, [
+            Self.contribution(id: "c1", authorID: "author-1"),
+            Self.contribution(id: "c2", authorID: "author-2"),
+        ])
+        let review = CommunityReviewQueue(transport: nil)
+        review.tookDown(contribution: "c1")
+
+        let gallery = Self.gallery(over: detail, review: review)
+
+        #expect(gallery.photos(otherwise: []).map(\.fileURL) == [
+            Self.url("own-0"), Self.url("c2-0"), Self.url("c2-1"),
+        ])
+    }
+
+    @Test("a contributor blocked in the open gallery leaves it at once")
+    func aBlockReachesTheOpenGallery() {
+        let detail = Self.detail(own: 1, [Self.contribution(id: "c1", authorID: "author-1")])
+        let blockList = CommunityBlockList.scratch()
+        let gallery = Self.gallery(over: detail, review: CommunityReviewQueue(transport: nil), blockList: blockList)
+
+        blockList.block("author-1", name: nil)
+
+        #expect(gallery.photos(otherwise: []) == detail.ownGalleryPhotos)
     }
 }

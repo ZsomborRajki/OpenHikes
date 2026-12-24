@@ -63,7 +63,10 @@ extension CommunityHikeView {
     /// ``CommunityPreviewSession/phase`` keeps every set, so unblocking brings
     /// the photographs back without a download.
     func visible(_ detail: CommunityHikeDetail) -> CommunityHikeDetail {
-        detail.visible(to: blockList, review: review)
+        detail.excluding(
+            authors: blockList.blockedIDs,
+            contributions: review?.takenDownContributions ?? []
+        )
     }
 
     /// Hands the map where this hike's photographs were taken, and what a tap
@@ -89,16 +92,5 @@ extension CommunityHikeView {
         let photos = visible(current).galleryPhotos
         guard let photo = photos.first(where: { $0.fileURL == file }) else { return }
         onOpenPhoto(photos, photo.index)
-    }
-}
-
-extension CommunityHikeDetail {
-    /// This detail without the contributed sets of authors they blocked, nor
-    /// the ones a reviewer took down. Both the strip and a gallery over it
-    /// (``CommunityPhotoViewer/Live``) draw this, so the gallery never pages
-    /// through a photograph the strip has hidden.
-    @MainActor
-    func visible(to blockList: CommunityBlockList, review: CommunityReviewQueue?) -> CommunityHikeDetail {
-        excluding(authors: blockList.blockedIDs, contributions: review?.takenDownContributions ?? [])
     }
 }

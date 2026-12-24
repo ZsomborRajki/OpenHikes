@@ -181,14 +181,19 @@ final class CommunityReviewQueue {
     ///
     /// Recorded on both outcomes, because the photographs are off the hike once
     /// the first delete lands, and never on a throw, which says that nothing
-    /// was removed.
+    /// was removed. A second try after an unlisting never throws: whichever
+    /// delete it failed at, only the cleanup is left.
     func takeDown(
         _ contribution: CommunityPhotoAttribution,
         through transport: any CommunityTransporting
     ) async throws -> CommunityTakedownOutcome {
-        let outcome = try await transport.takeDownPhotos(contribution)
-        tookDown(contribution: contribution.contributionID)
-        return outcome
+        do {
+            let outcome = try await transport.takeDownPhotos(contribution)
+            tookDown(contribution: contribution.contributionID)
+            return outcome
+        } catch let error where takenDownContributions.contains(contribution.contributionID) {
+            return .unlisted(cleanupFailure: CommunityFailure(error))
+        }
     }
 
     /// Acting changes the answer, so the next selection of the tab asks again.

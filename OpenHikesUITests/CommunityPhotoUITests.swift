@@ -133,4 +133,43 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
             "the hike author's own photograph should carry no per-photo menu"
         )
     }
+
+    // MARK: - A takedown that half failed
+
+    /// The photographs are off the hike and the copy behind them is not
+    /// deleted, which only the menu of the page still open can do.
+    @MainActor
+    func testAHalfFailedTakedownIsFinishedFromThePageItLeftOpen() {
+        let app = launchCommunity(scenario: .reviewingCutShort)
+        selectCommunityTab(in: app)
+        openCommunityHike(titled: SeededHike.lakeTitle, in: app)
+        tapWhenReady(communityPhotoTile(at: 0, in: app))
+
+        takeThePhotographsDown(in: app)
+        let notice = app.alerts["Taken down, but not deleted"]
+        XCTAssertTrue(
+            notice.waitForExistence(timeout: UITestTimeout.existence),
+            "a takedown that left a copy behind should say so"
+        )
+        notice.buttons["OK"].tap()
+        XCTAssertTrue(waitUntil { !notice.exists }, "OK should close the notice")
+        XCTAssertTrue(
+            app.navigationBars["1 of \(SeededContribution.photoCount)"].exists,
+            "and leave the photograph it is about on screen"
+        )
+
+        takeThePhotographsDown(in: app)
+        awaitClosedPhotoGallery(in: app)
+        XCTAssertTrue(
+            communityPhotoTile(at: 0, in: app).waitForNonExistence(timeout: UITestTimeout.navigation),
+            "the hike should be left without the photographs"
+        )
+    }
+
+    @MainActor
+    private func takeThePhotographsDown(in app: XCUIApplication) {
+        tapWhenReady(element("community-photo-actions", in: app))
+        tapWhenReady(element("community-photo-take-down", in: app))
+        tapWhenReady(element("community-photo-take-down-confirm", in: app))
+    }
 }

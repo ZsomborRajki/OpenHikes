@@ -303,6 +303,23 @@ struct CommunityReviewQueueTests {
         #expect(transport.recording.takenDownPhotos == [Self.photos, Self.photos])
     }
 
+    /// A connection that is still gone fails the second try at the published
+    /// record, which is deleted already. Thrown, it would say that nothing had
+    /// been taken down.
+    @Test("a second try that gets no further still says the photographs are off the hike")
+    func aRetryThatFailsIsStillAPartialTakeDown() async throws {
+        let transport = StubCommunityTransport()
+        let queue = CommunityReviewQueue(transport: nil)
+
+        transport.takeDownPhotosResult = .success(.unlisted(cleanupFailure: .notPermitted))
+        _ = try await queue.takeDown(Self.photos, through: transport)
+        transport.takeDownPhotosResult = .failure(.unreachable)
+        let retried = try await queue.takeDown(Self.photos, through: transport)
+
+        #expect(retried == .unlisted(cleanupFailure: .unreachable))
+        #expect(queue.takenDownContributions == [Self.photos.contributionID])
+    }
+
     /// A cancelled task still runs to its end, and without the generation it
     /// would clear ``isLoading`` for the request that replaced it.
     @Test("a superseded request does not clear the flag for the one that replaced it")
