@@ -112,17 +112,15 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
             line.polylines.map { ($0, line.color) }
         }
         let strokes = strokes(for: drawn, scale: scale)
-        let covered = crossing.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) }
-            .insetBy(dx: -reach, dy: -reach)
-            .intersection(mapRect)
-        guard !covered.isNull, !covered.isEmpty else { return }
+        let bounds = crossing.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) }
+        guard let layer = layerRect(over: bounds, reach: reach, in: mapRect) else { return }
 
         context.saveGState()
         // MapKit can leave a dash on the context, which a solid stroke would
         // otherwise inherit.
         context.setLineDash(phase: 0, lengths: [])
         context.setAlpha(layerAlpha)
-        context.beginTransparencyLayer(in: rect(for: covered), auxiliaryInfo: nil)
+        context.beginTransparencyLayer(in: layer, auxiliaryInfo: nil)
         for (polyline, stroke) in zip(drawn.map(\.0), strokes) {
             guard let border = stroke.border else { continue }
             drawInPlace(of: polyline, context: context) {

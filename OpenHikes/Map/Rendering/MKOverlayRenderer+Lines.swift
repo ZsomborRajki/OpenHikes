@@ -19,6 +19,13 @@ nonisolated extension MKOverlayRenderer {
             * Double(contentScaleFactor / zoomScale)
     }
 
+    /// The part of `bounds`, grown by `reach`, that lies in `mapRect`, in the
+    /// renderer's own points, or `nil` where there is none.
+    func layerRect(over bounds: MKMapRect, reach: Double, in mapRect: MKMapRect) -> CGRect? {
+        let covered = bounds.insetBy(dx: -reach, dy: -reach).intersection(mapRect)
+        return covered.isNull || covered.isEmpty ? nil : rect(for: covered)
+    }
+
     /// Runs `draw` with the context moved from this overlay's corner to
     /// `polyline`'s, which is where a renderer of `polyline` measures from.
     func drawInPlace(of polyline: MKPolyline, context: CGContext, _ draw: () -> Void) {

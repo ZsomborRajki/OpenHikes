@@ -208,6 +208,22 @@ struct BorderedPolylineRendererTests {
         #expect((3...5).contains(borderedRows - lineRows), "\(lineRows) rows grew to \(borderedRows)")
     }
 
+    /// The layer is a bitmap made on every draw, so it is never larger than the
+    /// tile.
+    @Test("a layer is the line and its stroke, cut at the tile's edge, and none where they miss the tile")
+    func layerStopsAtTheTile() {
+        let renderer = Self.renderer(on: DirectionalPolylineRendererTests.line(), border: nil)
+        let line = MKMapRect(x: 1000, y: 2000, width: 100, height: 0)
+        func layer(in tile: MKMapRect) -> CGRect? { renderer.layerRect(over: line, reach: 10, in: tile) }
+
+        let whole = MKMapRect(x: 900, y: 1900, width: 256, height: 256)
+        #expect(layer(in: whole) == renderer.rect(for: MKMapRect(x: 990, y: 1990, width: 120, height: 20)))
+        let crossed = MKMapRect(x: 1050, y: 1995, width: 256, height: 256)
+        #expect(layer(in: crossed) == renderer.rect(for: MKMapRect(x: 1050, y: 1995, width: 60, height: 15)))
+        #expect(layer(in: MKMapRect(x: 1110, y: 1900, width: 256, height: 256)) == nil, "they only touch")
+        #expect(layer(in: MKMapRect(x: 1500, y: 1900, width: 256, height: 256)) == nil)
+    }
+
     // MARK: - An outline that changes
 
     /// The map turning over changes the outline of a line MapKit has already
