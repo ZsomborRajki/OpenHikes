@@ -189,6 +189,15 @@ enum RouteEditRefusal: LocalizedError, Equatable, Sendable {
     /// Past ``RouteSteps/maximumPathCoordinates``.
     case tooMuchToKeep
 
+    /// Whether no change to the route can be saved here yet, so *Edit Route*
+    /// closes with the alert.
+    var closesTheEditor: Bool {
+        switch self {
+        case .newerVersion, .notHereYet: true
+        case .lineChanged, .noMappedWay, .noOriginal, .notSaved, .tooMuchToKeep: false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .lineChanged, .notSaved: String(localized: "This route couldn’t be saved.")

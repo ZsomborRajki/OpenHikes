@@ -46,7 +46,8 @@ struct RouteTrimView: View {
     var onFirstAppear: () -> Void = { /* no-op default */ }
     /// Brings one stretch into view above the sheet.
     var onShowStretch: ([CLLocationCoordinate2D]) -> Void = { _ in /* no-op default */ }
-    /// Leaves the screen, once a save or a revert has landed.
+    /// Leaves the screen: once a save or a revert has landed, and with an alert
+    /// that says the route cannot be edited here yet.
     var onDone: () -> Void = { /* no-op default */ }
 
     @Environment(\.modelContext) private var modelContext
@@ -98,7 +99,7 @@ struct RouteTrimView: View {
             session.show(on: preview)
             onFirstAppear()
         }
-        .routeEditRefusal(of: session)
+        .routeEditRefusal(of: session, onClose: onDone)
     }
 
     private var destination: RouteTrimSession.Destination {
@@ -205,15 +206,17 @@ struct RouteRevertButton: View {
 }
 
 extension View {
-    /// The alert for a save or a revert that did not land. A modifier of its
-    /// own, so that the screen does not read the refusal.
-    func routeEditRefusal(of session: RouteTrimSession) -> some View {
-        modifier(RouteEditRefusalAlert(session: session))
+    /// The alert for a refusal, whose *OK* calls `onClose` for one that
+    /// ``RouteEditRefusal/closesTheEditor``. A modifier of its own, so that the
+    /// screen does not read the refusal.
+    func routeEditRefusal(of session: RouteTrimSession, onClose: @escaping () -> Void) -> some View {
+        modifier(RouteEditRefusalAlert(session: session, onClose: onClose))
     }
 }
 
 private struct RouteEditRefusalAlert: ViewModifier {
     let session: RouteTrimSession
+    let onClose: () -> Void
 
     func body(content: Content) -> some View {
         content.alert(
@@ -223,8 +226,12 @@ private struct RouteEditRefusalAlert: ViewModifier {
                 set: { if !$0 { session.refusal = nil } }
             ),
             presenting: session.refusal
-        ) { _ in
-            Button("OK", role: .cancel) { /* the alert closes itself */ }
+        ) { shown in
+            Button("OK", role: .cancel) {
+                // An edit from the hiker's other device can refuse a *Save* and
+                // then the load, and the alert keeps the words it came up with.
+                if shown.closesTheEditor || session.refusal?.closesTheEditor == true { onClose() }
+            }
         } message: { refusal in
             Text(refusal.recoverySuggestion ?? "")
         }
