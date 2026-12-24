@@ -20,7 +20,7 @@ extension OpenHikesView {
     ///
     /// What these closures reach is **captured rather than read off `self`**,
     /// because they outlive every copy of this struct.
-    func claimMapTaps(mapModes: MapModesPresentation) {
+    func claimMapTaps(mapControls: MapControlModals) {
         appModel.community.onOpenListing { [sheet, selection = $selectedHike, context = modelContext] listing in
             sheet.open(
                 listing,
@@ -45,8 +45,8 @@ extension OpenHikesView {
             sheet.showDrawnRoute(hike)
         }
         // *Map Modes* opens it over the map once it has gone: see
-        // ``MapModesPresentation``.
-        mapModes.onOpenOfflineMaps { [sheet] in
+        // ``MapControlModals/mapModesDidDismiss()``.
+        mapControls.onOpenOfflineMaps { [sheet] in
             sheet.showOfflineCountries()
         }
     }

@@ -18,27 +18,6 @@
 import Foundation
 import SwiftUI
 
-/// Whether the weather detail sheet is up.
-///
-/// A reference type, because the badge raises it and the map sheet's contents
-/// present it. A `@State` flag would re-run the root view, which draws the map,
-/// each time it changed.
-@Observable
-final class WeatherDetailPresentation {
-    private(set) var isPresented = false
-
-    /// Building it reads the flag, so it is built in the modifier that presents
-    /// the sheet and nowhere above (*Render isolation, in practice* in
-    /// `AGENTS.md`).
-    var isPresentedBinding: Binding<Bool> {
-        Binding(get: { self.isPresented }, set: { self.isPresented = $0 })
-    }
-
-    func present() {
-        isPresented = true
-    }
-}
-
 extension View {
     func weatherDetailSheet(
         _ modals: MapControlModals,
@@ -61,7 +40,7 @@ private struct WeatherDetailSheetModifier: ViewModifier {
     @State private var detent: PresentationDetent = .large
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: modals.binding(modals.weatherDetail.isPresentedBinding, for: presenter)) {
+        content.sheet(isPresented: modals.binding(Bindable(modals).showsWeatherDetail, for: presenter)) {
             WeatherDetailView(weather: weather)
                 // Both, because at an accessibility text size Apple Weather's
                 // credits in full do not fit a half sheet, and a legal notice

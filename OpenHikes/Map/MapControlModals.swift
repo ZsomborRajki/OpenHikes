@@ -14,7 +14,7 @@
 //  maker's leave the map live behind them, the pill and the badge included,
 //  and the map sheet's contents are what present the card. So they are
 //  already presenting something when one of those controls is tapped.
-//  Measured on `--ui-testing` launches (#1403):
+//  Measured on `--ui-testing` launches:
 //
 //  - A sheet asked for from under the card — the forecast, and *Map Modes*
 //    before it went through here — waited, and came up when the card was
@@ -46,8 +46,9 @@ import SwiftUI
 /// What the map's own controls open, and which sheet puts each up.
 ///
 /// A reference type the root view holds and both sides reach: the map raises
-/// the presentations, and the sheets put them up. Each is a constant here, so
-/// reading one off this object is no dependency of the body that does.
+/// the flags, and each is read by the modifier that presents it, in its own
+/// body. The root view hands this on and reads none of them, or raising one
+/// would run the whole map screen's body again.
 @Observable
 final class MapControlModals {
     /// A sheet that can present what a map control opens.
@@ -59,12 +60,12 @@ final class MapControlModals {
     }
 
     /// *Map Modes*, from the pill's upper half.
-    let mapModes = MapModesPresentation()
+    var showsMapModes = false
     /// Why the map cannot show where the hiker is, from the pill's lower half
     /// once location has been refused.
-    let locationAccess = LocationAccessPrompt()
+    var showsLocationAccess = false
     /// The forecast, from the weather badge.
-    let weatherDetail = WeatherDetailPresentation()
+    var showsWeatherDetail = false
     /// What closes all of them, and anything else over the map sheet.
     let covers = MapSheetCovers()
 
@@ -73,6 +74,12 @@ final class MapControlModals {
     /// Whether the card is to close, for *Offline Maps* to open on the map
     /// sheet under it.
     private(set) var isClosingCard = false
+
+    /// What *Map Modes*' *Offline Maps* row opens, handed over by the screen
+    /// that holds the map sheet's path.
+    @ObservationIgnored private var openOfflineMaps: (() -> Void)?
+    /// Set by the row, and read once *Map Modes* has gone.
+    @ObservationIgnored private var opensOfflineMapsOnDismiss = false
 
     func cardDidAppear() {
         cardsInFront += 1
@@ -84,17 +91,34 @@ final class MapControlModals {
         cardsInFront = max(0, cardsInFront - 1)
         guard isClosingCard, cardsInFront == 0 else { return }
         isClosingCard = false
-        mapModes.didDismiss()
+        openAwaitedOfflineMaps()
+    }
+
+    func onOpenOfflineMaps(_ open: @escaping () -> Void) {
+        openOfflineMaps = open
+    }
+
+    /// Closes *Map Modes* and, once it is down, opens *Offline Maps*: pushed
+    /// while the sheet is still going, it would land behind it.
+    func dismissMapModesOpeningOfflineMaps() {
+        opensOfflineMapsOnDismiss = true
+        showsMapModes = false
     }
 
     /// *Map Modes* has gone, from whichever presenter put it up. Its row's
     /// *Offline Maps* waits for a card in front to go too.
     func mapModesDidDismiss() {
-        guard cardsInFront > 0, mapModes.opensOfflineMapsOnDismiss else {
-            mapModes.didDismiss()
-            return
+        guard opensOfflineMapsOnDismiss else { return }
+        if cardsInFront > 0 {
+            isClosingCard = true
+        } else {
+            openAwaitedOfflineMaps()
         }
-        isClosingCard = true
+    }
+
+    private func openAwaitedOfflineMaps() {
+        opensOfflineMapsOnDismiss = false
+        openOfflineMaps?()
     }
 
     /// Whether `presenter` is the one to put up what a map control opens:

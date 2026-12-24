@@ -308,7 +308,7 @@ extension MapView {
         // The lower half: MapKit's button, or the one that stands in for it.
         let location = UIView()
         location.addSubview(tracking)
-        let refused = makeRefusedTrackingButton(coordinator)
+        let refused = makeRefusedTrackingButton()
         location.addSubview(refused)
 
         let stack = UIStackView(arrangedSubviews: [makeMapModesButton(), location])
@@ -349,9 +349,7 @@ extension MapView {
 
         let button = UIButton(
             configuration: configuration,
-            // The presentation itself, which holds nothing of the map's, so
-            // this closes no loop.
-            primaryAction: UIAction { [mapModes] _ in mapModes.present() }
+            primaryAction: UIAction { [weak mapControls] _ in mapControls?.showsMapModes = true }
         )
         button.accessibilityLabel = String(localized: "Map Modes")
         button.accessibilityIdentifier = "map-modes-button"
@@ -361,18 +359,14 @@ extension MapView {
     /// The button that stands in the capsule when the hiker has refused location.
     /// A second button, because MapKit's cannot be told to do anything else: its
     /// tap goes to the map view, which spins an indicator and gives up.
-    private func makeRefusedTrackingButton(_ coordinator: Coordinator) -> UIButton {
+    private func makeRefusedTrackingButton() -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.image = MapGlassPill.symbol("location.slash")
         configuration.baseForegroundColor = .secondaryLabel
 
         let button = UIButton(
             configuration: configuration,
-            // The map view retains the coordinator, and the button is under the
-            // map view, so this has to be weak.
-            primaryAction: UIAction { [weak coordinator] _ in
-                coordinator?.locationAccessPrompt?.show()
-            }
+            primaryAction: UIAction { [weak mapControls] _ in mapControls?.showsLocationAccess = true }
         )
         button.translatesAutoresizingMaskIntoConstraints = false
         button.isHidden = true

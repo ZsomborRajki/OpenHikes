@@ -130,7 +130,8 @@ extension View {
 }
 
 /// A modifier so that its own body, and nothing above it, reads the question
-/// and builds the bindings that read it again — see ``LocationAccessPrompt``.
+/// and builds the bindings that read it again — see
+/// ``MapControlModals/binding(_:for:)``.
 private struct WalkEndAlerts: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter

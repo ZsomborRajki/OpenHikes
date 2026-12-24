@@ -30,7 +30,8 @@ extension View {
 }
 
 /// A modifier so that its own body, and nothing above it, reads the question
-/// and builds the binding that reads it again — see ``LocationAccessPrompt``.
+/// and builds the binding that reads it again — see
+/// ``MapControlModals/binding(_:for:)``.
 private struct QuickActionWalkAlert: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter
