@@ -263,7 +263,7 @@ struct SquareArchiveServerTests {
         #expect(reader.archive == Self.current.name)
 
         held.release()
-        await reader.manifests.read(unlessReadWithin: TileServerManifestReader.readInterval) { false }
+        #expect(await first.confirmation?.value == false)
         let second = try await reader.fetch(cellsNamed: [Self.tileName])
         #expect(second == TrailCellFetch(manifest: .complete, cells: [Self.tileName: .found(Self.squareFile)]))
         #expect(tiles.manifestReads == 1)

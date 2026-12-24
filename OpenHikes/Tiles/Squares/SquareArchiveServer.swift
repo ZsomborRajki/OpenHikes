@@ -123,22 +123,17 @@ nonisolated final class SquareArchiveServer: TrailCellFetching {
         return TrailCellFetch(manifest: .complete, cells: cells, confirmation: confirmation(of: newest))
     }
 
-    /// Whether `archive` is still the newest once the manifest under way has
-    /// been read, or `nil` where it is the newest now. A read that fails leaves
-    /// it the newest there is, as it does for the squares asked for next.
+    /// Whether `archive` is still the newest once no manifest is being read, or
+    /// `nil` where that is so now. A read that fails leaves it the newest there
+    /// is, as it does for the squares asked for next.
     private func confirmation(of archive: String) -> Task<Bool, Never>? {
-        let read = manifests.readUnderWay
-        guard !isNewest(archive) else { return nil }
+        // The read before the archive, here and below, so that a manifest that
+        // lands in between counts.
+        if manifests.readUnderWay == nil, self.archive == archive { return nil }
         return Task {
-            await read?.value
-            return self.isNewest(archive)
+            while let read = manifests.readUnderWay { await read.value }
+            return self.archive == archive
         }
-    }
-
-    /// Whether `archive` is the newest, with no manifest under way that could
-    /// name another: asked first, so that one that lands in between counts.
-    private func isNewest(_ archive: String) -> Bool {
-        manifests.readUnderWay == nil && self.archive == archive
     }
 
     /// What the server says of each of `names` in `archive`. A square whose

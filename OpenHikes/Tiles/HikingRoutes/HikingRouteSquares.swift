@@ -391,7 +391,7 @@ nonisolated private extension HikingRouteSquares {
         Self.logger.notice(
             """
             Fetched \(read.count, privacy: .public) hiking route squares, \
-            \(arrived.keptBytes, privacy: .public) bytes, \
+            \(arrived.bytes, privacy: .public) bytes, \
             \(failed.count, privacy: .public) failed, in \(started.duration(to: .now), privacy: .public).
             """
         )

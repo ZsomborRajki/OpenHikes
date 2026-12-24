@@ -39,7 +39,8 @@ nonisolated struct SquareReader<File: Sendable>: Sendable {
         var downloaded = 0
         /// How many squares were not held.
         var asked = 0
-        var keptBytes = 0
+        /// The bytes of the squares that arrived.
+        var bytes = 0
         /// The write that waits for ``TrailCellFetch/confirmation``. No library
         /// waits for it in turn: it is here for a suite.
         var laterWrite: Task<Void, Never>?
@@ -184,6 +185,7 @@ nonisolated extension SquareReader {
                 reading.failed += 1
             }
         }
+        reading.bytes = fresh.reduce(0) { $0 + $1.value.count }
         if let confirmation = answer.confirmation {
             reading.laterWrite = store.map { store in
                 Task { [fresh] in
@@ -192,7 +194,6 @@ nonisolated extension SquareReader {
             }
         } else {
             store?.save(fresh)
-            reading.keptBytes = fresh.reduce(0) { $0 + $1.value.count }
         }
         if reading.unreadable > 0 { reading.shortfall = .unreadable }
         if reading.failed > 0 { reading.shortfall = .unreachable }
