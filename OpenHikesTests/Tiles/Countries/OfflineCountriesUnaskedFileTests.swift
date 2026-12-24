@@ -60,6 +60,11 @@ struct OfflineCountriesUnaskedFileTests {
         OfflineCountryFixture.country(bytes: basemap, detail: detail, trails: trails, places: places)
     }
 
+    /// The same build as its list had it when the area came down.
+    private var mapOnly: OfflineCountryManifest.Country {
+        OfflineCountryFixture.country(bytes: basemap, detail: detail)
+    }
+
     private func key(_ role: Role) -> OfflineCountryDownloadKey {
         OfflineCountryDownloadKey(country: "SI", build: gained.build, role: role)
     }
@@ -68,7 +73,6 @@ struct OfflineCountriesUnaskedFileTests {
     private func install(in directory: URL, holdingItsMap: Bool = true) throws -> OfflineCountryStore {
         let store = OfflineCountryStore(directory: directory)
         try store.prepare()
-        let mapOnly = OfflineCountryFixture.country(bytes: basemap, detail: detail)
         if holdingItsMap { try basemap.write(to: store.fileURL(for: #require(mapOnly.files.first))) }
         try store.write(installed: [OfflineCountryStore.Record(country: mapOnly, installedAt: .now)])
         try store.cache(OfflineCountryFixture.manifest([gained]))
@@ -166,14 +170,45 @@ struct OfflineCountriesUnaskedFileTests {
         }
     }
 
-    @Test("a transfer still out beside a lost one is stopped before its file is asked for again")
+    @Test("a transfer still out runs on, and the lost file beside it is asked for once it lands and the device allows")
     func lostBesideOneStillRunning() async throws {
         try await OfflineCountryFixture.withDirectory { directory in
             try interrupt(install(in: directory))
-            let harness = await launch(in: directory, offering: [gained], stillRunning: [key(.trails): 1])
+            let conditions = Conditions()
+            conditions.decision = .denied("low-power-mode")
+            let harness = await launch(
+                in: directory,
+                offering: [gained],
+                stillRunning: [key(.trails): 1],
+                under: conditions
+            )
+            #expect(harness.countries.downloads["SI"]?.phase == .downloading)
 
-            #expect(harness.downloader.cancelledFiles == [key(.trails)])
-            #expect(harness.downloader.requests.map(\.key.role) == [.trails, .places])
+            // The session's own task, which an earlier launch started.
+            try harness.downloader.land(OfflineCountryTransfer(key: key(.trails), task: 77), as: trails)
+            #expect(harness.countries.downloads.isEmpty, "refused, with no row to say so")
+            #expect(harness.downloader.requests.isEmpty)
+
+            conditions.decision = .allowed
+            await harness.countries.refreshList()
+            #expect(harness.downloader.requests.map(\.key.role) == [.places])
+            try harness.downloader.land(.places, as: places)
+            await settleDelegateHop(until: "the area has both") { harness.countries.downloads.isEmpty }
+            #expect(harness.countries.installed["SI"]?.files.map(\.role) == [.basemap, .trails, .places])
+        }
+    }
+
+    @Test("the list that names the files is kept before they are asked for, for the next launch to go by")
+    func listIsKeptFirst() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let store = try install(in: directory)
+            try store.cache(OfflineCountryFixture.manifest([mapOnly]))
+            let conditions = Conditions()
+            var kept: [[OfflineCountryManifest.Country]] = []
+            conditions.onStart = { kept.append(store.cachedManifest()?.readableCountries ?? []) }
+            _ = await launch(in: directory, offering: [gained], under: conditions)
+
+            #expect(kept == [[gained]])
         }
     }
 
@@ -232,6 +267,26 @@ struct OfflineCountriesUnaskedFileTests {
             #expect(harness.countries.downloads.isEmpty)
             #expect(harness.countries.update(for: "SI") == newer)
             #expect(harness.downloader.requests.isEmpty)
+            #expect(store.pending().isEmpty)
+            #expect(!gained.files.contains(where: store.isStaged))
+        }
+    }
+
+    @Test("files left staged go once a read of the list shows that the server has moved past their build")
+    func updateListedLater() async throws {
+        let newer = OfflineCountryFixture.country(bytes: basemap, build: "20261220", trails: trails, places: places)
+        try await OfflineCountryFixture.withDirectory { directory in
+            let store = try install(in: directory)
+            try interrupt(store, landed: [.trails])
+            let conditions = Conditions()
+            conditions.decision = .denied("low-power-mode")
+            let harness = await launch(in: directory, offering: [gained], under: conditions)
+            #expect(gained.files.contains(where: store.isStaged), "kept while the build is offered")
+
+            harness.server.serve(OfflineCountryFixture.manifest([newer]))
+            await harness.countries.refreshList()
+
+            #expect(harness.countries.update(for: "SI") == newer)
             #expect(store.pending().isEmpty)
             #expect(!gained.files.contains(where: store.isStaged))
         }

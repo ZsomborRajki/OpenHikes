@@ -83,6 +83,9 @@ final class OfflineCountryDownload {
 
     var isStaged: Bool { files.allSatisfy { progress(of: $0.role).isStaged } }
 
+    /// Whether a transfer is still out for any of its files.
+    var isBringing: Bool { filesProgress.values.contains(where: \.isInFlight) }
+
     func progress(of role: OfflineCountryManifest.Role) -> Progress {
         filesProgress[role] ?? Progress()
     }
