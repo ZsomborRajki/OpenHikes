@@ -51,7 +51,7 @@ final class AppTips {
     /// wait on.
     private(set) var creationAudience: CreationTipsAudience
 
-    /// Built only after TipKit is configured — see ``forThisLaunch(startupIssue:)``.
+    /// Built only after TipKit is configured — see ``forThisLaunch(storageIsDurable:)``.
     private init() {
         main = TipGroup(.ordered) {
             RecordHikeTip()
@@ -73,13 +73,13 @@ final class AppTips {
     /// Loads TipKit for this launch, or returns `nil` for a launch that shows
     /// no tips. Once per process and before any view exists: TipKit has to be
     /// configured before a tip is drawn, and configuring it twice is an error.
-    static func forThisLaunch(startupIssue: StorageStartupIssue?) -> AppTips? {
+    static func forThisLaunch(storageIsDurable: Bool) -> AppTips? {
         let location: Tips.ConfigurationOption.DatastoreLocation
         switch TipLaunch(
             isHostingTests: AppLaunchEnvironment.isHostingTests,
             isUITesting: AppLaunchEnvironment.isUITesting,
             showsTips: AppLaunchEnvironment.launch.showsTips,
-            storeFailed: startupIssue != nil
+            storeFailed: !storageIsDurable
         ) {
         case .fresh:
             guard let directory = AppLaunchEnvironment.tipDatastoreDirectory() else { return nil }

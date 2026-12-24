@@ -27,7 +27,7 @@
 //  | `UIDeviceFamily` → `2` | an iPad runs the iPhone app, scaled up |
 //  | the widget's `UIDeviceFamily` → `2` | the archive passes, and an iPad has no widget |
 //  | `UISupportedInterfaceOrientations~ipad` | short of every orientation, App Store Connect refuses the upload |
-//  | `UIApplicationSceneManifest~ipad` | a second iPad window runs the launch's sweeps again |
+//  | `UIApplicationSceneManifest~ipad` | a second iPad window runs the map screen's `.task`s again |
 //
 //  Two things make this more than theoretical.
 //
@@ -299,9 +299,8 @@ struct InfoPlistContractTests {
 
     /// One window on an iPad, until the map screen can be more than one. Each
     /// window builds its own `OpenHikesView` over the one `OpenHikesModel`, and
-    /// that view's `onAppear` starts the launch's tile, photo and sidecar
-    /// sweeps and its `.task`s follow the library's lines: a second window
-    /// would run all of them again, beside the first. An iPhone shows one
+    /// that view's `.task`s follow the library's lines and poll the weather: a
+    /// second window would run them again, beside the first. An iPhone shows one
     /// window anyway, so its half of the manifest is left as it was.
     @Test("an iPad opens one window")
     func iPadOpensOneWindow() throws {

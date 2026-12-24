@@ -8,7 +8,7 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-/// The two sweeps `OpenHikesView.onAppear` runs at launch, and the one rule
+/// The two sweeps of files that run at launch, and the one rule
 /// they share: **a fetch that fails sweeps nothing.**
 ///
 /// Both hand a claim set to code whose entire job is deleting what is not in

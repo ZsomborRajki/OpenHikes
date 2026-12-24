@@ -67,7 +67,7 @@ struct OpenHikesApp: App {
                 recorder: appModel.hikeRecorder,
                 container: appModel.container,
                 walkUnderWay: { [weak walkSession = appModel.walkSession] in walkSession?.walkUnderWayTitle },
-                storageIsDurable: appModel.startupIssue == nil
+                storageIsDurable: appModel.storageIsDurable
             )
             AppDependencyManager.shared.add(dependency: coordinator)
             let recordingControl: any HikeRecordingControlHandling = coordinator
@@ -84,7 +84,7 @@ struct OpenHikesApp: App {
             SharedHikeCatalogPublisher.publish(
                 from: coordinator,
                 container: appModel.container,
-                storageIsDurable: appModel.startupIssue == nil,
+                storageIsDurable: appModel.storageIsDurable,
                 writer: appModel.backgroundTracker.snapshotWriter,
                 watch: appModel.watchLink
             )

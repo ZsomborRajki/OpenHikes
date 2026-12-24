@@ -15,12 +15,8 @@ import Testing
 /// A class so it owns the tile sandbox for as long as the model does: the
 /// controller holds the store, the store holds the cache, and the cache's
 /// directories go when this does.
-///
-/// Assembling one is the point rather than an inconvenience. Nothing else in
-/// the bundle builds an `OpenHikesModel`, which is exactly why the issue it
-/// carries out of a failed launch had never been exercised.
 @MainActor
-private final class StartupModelProbe {
+final class StartupModelProbe {
     let model: OpenHikesModel
     // periphery:ignore - assigned and never read on purpose; TileSandbox deletes
     // its directory on deinit, and the model above is still using it.
@@ -84,6 +80,7 @@ struct StorageStartupAlertTests {
 
         #expect(probe.model.startupIssue == nil, "dismissal has to clear the state the getter reads")
         #expect(!binding.wrappedValue, "an alert that re-presents itself cannot be dismissed at all")
+        #expect(!probe.model.storageIsDurable, "the hiker has put the alert away, not opened the store")
     }
 
     @Test("a healthy launch presents nothing")
@@ -91,6 +88,7 @@ struct StorageStartupAlertTests {
         let probe = try StartupModelProbe(startupIssue: nil)
 
         #expect(!presentationBinding(for: probe.model).wrappedValue)
+        #expect(probe.model.storageIsDurable)
     }
 
     /// The getter is a plain property read, so the alert only ever appears if

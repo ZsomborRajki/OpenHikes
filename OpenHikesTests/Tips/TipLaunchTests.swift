@@ -47,6 +47,6 @@ struct TipLaunchTests {
 
     @Test("this hosted launch has no tips at all")
     func thisLaunchHasNone() {
-        #expect(AppTips.forThisLaunch(startupIssue: nil) == nil)
+        #expect(AppTips.forThisLaunch(storageIsDurable: true) == nil)
     }
 }
