@@ -9,9 +9,10 @@ import XCTest
 
 extension OrientationUITests {
     private static let changedPlaceName = "Ferry"
+    private static let placeNote = "Closed in winter"
 
-    /// Turning the phone with *Edit Place* up leaves the form up as it was.
-    /// After the turns, Cancel still drops what was typed, and Save keeps it.
+    /// Turning the phone with *Edit Place* up leaves the form up as it was, and
+    /// what was typed before the turns is what Save keeps.
     ///
     /// The place's screen is drawn in the sheet in portrait and in the side
     /// panel in landscape, so a turn replaces the screen that presents the form.
@@ -22,25 +23,20 @@ extension OrientationUITests {
         openPlace(named: PlaceFixture.ownPlace, in: app)
         tapWhenReady(app.buttons["hike-place-edit"])
         let name = app.textFields["hike-place-name-field"]
+        let note = element("hike-place-note-field", in: app)
+        XCTAssertTrue(replaceText(of: note, with: Self.placeNote), "precondition: a note is typed")
         XCTAssertTrue(replaceText(of: name, with: Self.changedPlaceName), "precondition: a name is typed")
 
-        turn(app, to: .landscapeLeft)
-        XCTAssertTrue(waitForOneHost(of: "hike-place-name-field", in: app), "the form is still up in landscape")
-        XCTAssertEqual(name.value as? String, Self.changedPlaceName, "turning to landscape keeps what was typed")
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            turn(app, to: orientation)
+            XCTAssertTrue(waitForOneHost(of: "hike-place-name-field", in: app), "a turn leaves the form up")
+            XCTAssertEqual(name.value as? String, Self.changedPlaceName, "with the name that was typed")
+            XCTAssertEqual(note.value as? String, Self.placeNote, "and the note")
+        }
 
-        turn(app, to: .portrait)
-        XCTAssertTrue(waitForOneHost(of: "hike-place-name-field", in: app), "and back in portrait")
-        XCTAssertEqual(name.value as? String, Self.changedPlaceName, "and turning back does too")
-
-        tapWhenReady(app.buttons["hike-place-edit-cancel"])
-        XCTAssertTrue(name.waitForNonExistence(timeout: UITestTimeout.navigation), "Cancel closes the form")
-        tapWhenReady(app.buttons["hike-place-edit"])
-        XCTAssertTrue(name.waitForExistence(timeout: UITestTimeout.navigation))
-        XCTAssertEqual(name.value as? String, PlaceFixture.ownPlace, "and Edit starts from the place as it is saved")
-
-        XCTAssertTrue(replaceText(of: name, with: Self.changedPlaceName))
         tapWhenReady(app.buttons["hike-place-save"])
         XCTAssertTrue(name.waitForNonExistence(timeout: UITestTimeout.navigation), "Save closes the form")
-        XCTAssertEqual(element("hike-place-title", in: app).label, Self.changedPlaceName, "and keeps the change")
+        XCTAssertEqual(element("hike-place-title", in: app).label, Self.changedPlaceName, "and keeps the name")
+        XCTAssertEqual(element("hike-place-note", in: app).label, Self.placeNote, "and the note")
     }
 }

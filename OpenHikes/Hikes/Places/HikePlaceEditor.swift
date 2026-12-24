@@ -16,9 +16,14 @@ import SwiftUI
 struct HikePlaceEditor: View {
     let draft: HikePlaceDraft
     /// Kept by the sheet, with ``draft`` in it: see ``HikePlaceEditSession``.
-    @Bindable var session: HikePlaceEditSession
+    let session: HikePlaceEditSession
     /// Saves the change. The form closes only once it has been kept.
     let onSave: (HikePlaceDraft) throws(HikePlaceRefusal) -> Void
+
+    /// Set when *Save* was refused. The form stays up as the hiker left it, so
+    /// *Save* again is the retry. Not the session's, because a turn takes the
+    /// alert down and writes `nil` back.
+    @State private var refusal: HikePlaceRefusal?
 
     var body: some View {
         NavigationStack {
@@ -46,13 +51,13 @@ struct HikePlaceEditor: View {
                             try onSave(draft)
                             session.edit = nil
                         } catch {
-                            session.refusal = error
+                            refusal = error
                         }
                     }
                     .accessibilityIdentifier("hike-place-save")
                 }
             }
-            .hikePlaceRefusalAlert($session.refusal)
+            .hikePlaceRefusalAlert($refusal)
         }
     }
 }
