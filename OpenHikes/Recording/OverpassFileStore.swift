@@ -230,8 +230,7 @@ nonisolated extension OverpassFileStore {
     }
 
     /// The whole entry filed under `name`, when it was fetched included, on
-    /// the terms ``value(named:)`` reads it: for a cache whose values are
-    /// read into another that has to expire with them.
+    /// the terms ``value(named:)`` reads it.
     func entry(named name: String) -> OverpassFileEntry<Value>? {
         let url = fileURL(named: name)
         guard let stored = read(url) else { return nil }

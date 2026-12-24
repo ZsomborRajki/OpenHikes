@@ -149,7 +149,7 @@ extension TrailCellLibraryTests {
     /// for them again the next time.
     @Test("the device keeps at least as many squares as one search may read")
     func aSearchFitsInTheStore() {
-        #expect(TrailCellStore.maximumFiles >= TrailCellLibrary.maximumCellsPerSearch)
+        #expect(TrailCellLibrary.maximumFiles >= TrailCellLibrary.maximumCellsPerSearch)
     }
 
     // MARK: - A fetch that got some of them

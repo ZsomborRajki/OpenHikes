@@ -167,7 +167,7 @@ nonisolated final class HikingRouteSquares: Sendable {
             set: .routes,
             server: server,
             store: directory.map { directory in
-                TrailCellStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
+                OverpassFileStore(directory: directory, maximumFiles: Self.maximumStoredSquares, clock: clock)
             },
             empty: (file: .empty, bytes: RouteSquareFile(routes: [], lines: [], coordinateScale: 1).encoded()),
             logger: Self.logger

@@ -7,8 +7,8 @@
 //  earlier answers, then the server for the rest.
 //
 //  **A failure is never an empty square.** A square with no tile, in an archive
-//  that is the whole world, is read and kept as ``empty``. One that would not
-//  come, or came and was not a square, is missing from ``Reading/files``, and
+//  that is the whole world, is read as ``empty``. One that would not come, or
+//  came and was not a square, is missing from ``Reading/files``, and
 //  ``Reading/shortfall`` says why.
 //
 //  **What arrived is kept**, whatever the rest did, so the next answer asks
@@ -52,7 +52,7 @@ nonisolated struct SquareReader<File: Sendable>: Sendable {
     /// has.
     var downloads: (any DownloadedSquares)?
     /// `nil` for a set or a launch that keeps no squares.
-    var store: TrailCellStore?
+    var store: OverpassFileStore<Data>?
     /// The most squares one request names, or `nil` to ask for all at once.
     var maximumPerRequest: Int?
     /// What a square with no tile is read as, and the bytes it is kept as.
@@ -82,7 +82,7 @@ nonisolated extension SquareReader {
                     """
                 )
             }
-            if let bytes = store?.bytes(ofCellNamed: name), let file = kept(bytes, as: name) {
+            if let bytes = store?.value(named: name), let file = kept(bytes, as: name) {
                 reading.files[name] = file
             }
         }
@@ -146,10 +146,11 @@ nonisolated extension SquareReader {
     }
 
     /// The squares named `names` out of `answer`, from a set that is the whole
-    /// world.
+    /// world. One with no tile is kept too, or every search beside a lake would
+    /// ask for it again.
     func sort(_ answer: TrailCellFetch, named names: [String]) -> Reading {
         var reading = Reading()
-        var fresh: [(name: String, bytes: Data)] = []
+        var fresh: [(name: String, value: Data)] = []
         for name in names {
             switch answer.cells[name] ?? .failed {
             case .found(let bytes):
@@ -164,11 +165,11 @@ nonisolated extension SquareReader {
                     continue
                 }
                 reading.files[name] = file
-                fresh.append((name: name, bytes: bytes))
+                fresh.append((name: name, value: bytes))
 
             case .absent:
                 reading.files[name] = empty.file
-                fresh.append((name: name, bytes: empty.bytes))
+                fresh.append((name: name, value: empty.bytes))
 
             case .failed:
                 reading.failed += 1
@@ -176,7 +177,7 @@ nonisolated extension SquareReader {
         }
         if answer.mayBeKept {
             store?.save(fresh)
-            reading.keptBytes = fresh.reduce(0) { $0 + $1.bytes.count }
+            reading.keptBytes = fresh.reduce(0) { $0 + $1.value.count }
         }
         if reading.unreadable > 0 { reading.shortfall = .unreadable }
         if reading.failed > 0 { reading.shortfall = .unreachable }

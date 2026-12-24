@@ -75,7 +75,7 @@ nonisolated struct ElevationSquareLibrary: CuratedElevationSourcing {
             set: .elevation,
             server: server,
             downloads: downloads,
-            store: directory.map { TrailCellStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
+            store: directory.map { OverpassFileStore(directory: $0, maximumFiles: Self.maximumFiles, clock: clock) },
             empty: (file: nil, bytes: Data()),
             logger: Self.logger,
             decode: Self.file(named:decoding:)
