@@ -54,7 +54,8 @@ extension RecordingUITests {
         let app = launchedForQuickAction(arguments: ["--ui-test-expanded-sheet"])
         let importer = app.navigationBars["FullDocumentManagerViewControllerNavigationBar"]
         tapWhenReady(element("import-gpx-button", in: app))
-        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.navigation))
+        // The picker is another process, whose first screen on a new simulator is slow.
+        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.trace))
 
         returnByQuickAction(to: app)
 
@@ -62,7 +63,7 @@ extension RecordingUITests {
         XCTAssertFalse(importer.exists, "the importer should have closed")
         popScreen(in: app)
         tapWhenReady(element("import-gpx-button", in: app))
-        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.navigation), "and should open again")
+        XCTAssertTrue(importer.waitForExistence(timeout: UITestTimeout.trace), "and should open again")
     }
 
     /// The system share sheet over a hike's screen, which UIKit presents and
