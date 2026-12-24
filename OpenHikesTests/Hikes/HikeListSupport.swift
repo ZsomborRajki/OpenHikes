@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  What the suites about the library's order ask in one call and the app in
-//  two, because it does something between them.
+//  more, because it does something between them.
 //
 
 import Foundation
@@ -12,13 +12,37 @@ import OpenHikesData
 import SwiftData
 
 extension HikeListMetrics {
-    /// Measures `hikeIDs` and publishes what was found, with none of the
-    /// looks at history the list's task takes in between. Answers whether
-    /// anything was written.
+    /// Reads `hikeIDs`' lines and writes what they climb, as a pass of the
+    /// library's does. Answers whether anything was written.
     @MainActor
-    static func fillElevation(for hikeIDs: [UUID], in container: ModelContainer) async -> Bool {
-        let measurements = await measureElevation(for: hikeIDs, in: container)
-        return cacheElevation(measurements.figures, in: container)
+    static func fillElevation(for hikeIDs: [UUID], in container: ModelContainer) async throws -> Bool {
+        let found = await relief(of: hikeIDs, in: container)
+        return try cacheElevation(await changed(among: found, in: container), in: container)
+    }
+
+    static func relief(of hikeIDs: [UUID], in container: ModelContainer) async -> [UUID: Relief] {
+        await LibraryLines.readLines(hikeIDs, in: container).compactMapValues { read in
+            guard case let .line(_, _, relief) = read else { return nil }
+            return relief
+        }
+    }
+}
+
+extension Hike {
+    /// The figures the list is sorted by. The app reads and writes them only
+    /// on the sidecars it has fetched.
+    var climbMeters: Double? {
+        get { localState?.climbMeters }
+        set { writtenState?.climbMeters = newValue }
+    }
+
+    var descentMeters: Double? {
+        get { localState?.descentMeters }
+        set { writtenState?.descentMeters = newValue }
+    }
+
+    private var writtenState: HikeLocalState? {
+        modelContext.flatMap { try? HikeLocalState.forHike(id, in: $0) }
     }
 }
 

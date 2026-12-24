@@ -250,6 +250,8 @@ final class LibraryLinesStage {
     let library: LibraryLines
     let reads = ReadLog()
     let listings = ListingLog()
+    /// How a pass saves the climbs it writes.
+    var saving: (ModelContext) throws -> Void = { try $0.save() }
     private let checking: StoreHistoryCheck.Making
     private var task: Task<Void, Never>?
 
@@ -265,8 +267,14 @@ final class LibraryLinesStage {
     }
 
     func start() {
-        task = Task { [library, container, listings, reads, checking] in
-            await library.follow(in: container, listing: listings.list, reading: reads.read, checking: checking)
+        task = Task { [library, container, listings, reads, checking, saving] in
+            await library.follow(
+                in: container,
+                listing: listings.list,
+                reading: reads.read,
+                checking: checking,
+                saving: saving
+            )
         }
     }
 

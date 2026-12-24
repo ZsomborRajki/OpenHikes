@@ -55,6 +55,7 @@ struct CommunityListIsolationTests {
             review: CommunityReviewQueue(transport: nil),
             settings: StoredSettings(defaults: defaults),
             history: ShownHistory(),
+            libraryLines: LibraryLines(openRequests: HikeOpenRequests()),
             selectedHike: nil,
             onOpen: { _ in /* unused */ },
             onSelectResult: { _ in /* unused */ },

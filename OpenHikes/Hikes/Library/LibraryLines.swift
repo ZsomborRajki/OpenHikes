@@ -3,7 +3,8 @@
 //  OpenHikes
 //
 //  Every finished hike's line, thinned, as the map draws it faded beneath the
-//  selected route (`MapLibraryLines.swift`) and as its row draws it.
+//  selected route (`MapLibraryLines.swift`) and as its row draws it, and what
+//  it climbs, which the list can be sorted by (`HikeListMetrics.swift`).
 //
 //  A line is external storage, decoded whole when it is read, so:
 //
@@ -100,7 +101,7 @@ final class LibraryLines {
     nonisolated enum LineRead: Sendable {
         /// The line cut for the map (``LibraryLineOutline``), and as its row
         /// draws it, or `nil` where there is nothing to draw.
-        case line([[CLLocationCoordinate2D]], sketch: HikeLineSketch?)
+        case line([[CLLocationCoordinate2D]], sketch: HikeLineSketch?, relief: HikeListMetrics.Relief)
         /// The hike has gone since it was listed. The next listing takes it off
         /// the map.
         case gone
@@ -117,6 +118,10 @@ final class LibraryLines {
     /// Every finished hike's line, newest first.
     private(set) var lines: [LibraryLine] = []
 
+    /// Moves once for a pass that wrote a hike's climb, however many it wrote,
+    /// so that a list in that order arranges itself again once.
+    private(set) var reliefRevision = 0
+
     /// How many passes a failed read or listing has asked for. A seam: such a
     /// pass looks like any other, so a failure that kept asking would look like
     /// a busy store.
@@ -126,6 +131,9 @@ final class LibraryLines {
     @ObservationIgnored private let openRequests: HikeOpenRequests
     @ObservationIgnored private var outlines: [UUID: Outline] = [:]
     @ObservationIgnored private var reads = 0
+    /// What the lines read since the last write climb. Kept when the store
+    /// refuses it, for the next pass to write.
+    @ObservationIgnored private var unwrittenRelief: [UUID: HikeListMetrics.Relief] = [:]
     /// The line of each hike whose row has asked for it.
     @ObservationIgnored private var rowLines: [UUID: HikeRowLine] = [:]
 
@@ -162,7 +170,8 @@ final class LibraryLines {
         in container: ModelContainer,
         listing: Listing = LibraryLines.listHikes,
         reading: Reading = LibraryLines.readLines,
-        checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer
+        checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer,
+        saving: (ModelContext) throws -> Void = { try $0.save() }
     ) async {
         let saves = StoreSaves(in: container, checking: checking)
         let savedHere = RowsSavedHere(by: container.mainContext, of: [Hike.self], waking: saves)
@@ -215,6 +224,19 @@ final class LibraryLines {
             }
             if !failed.isSubset(of: owed) { askForOneMorePass(of: saves) }
             owed = failed
+            await writeRelief(in: container, saving: saving)
+        }
+    }
+
+    private func writeRelief(in container: ModelContainer, saving: (ModelContext) throws -> Void) async {
+        guard !unwrittenRelief.isEmpty else { return }
+        do {
+            let changed = try await HikeListMetrics.changed(among: unwrittenRelief, in: container)
+            guard !Task.isCancelled else { return }
+            if try HikeListMetrics.cacheElevation(changed, in: container, save: saving) { reliefRevision += 1 }
+            unwrittenRelief = [:]
+        } catch {
+            Self.logger.error("Could not keep the library's climbs: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -229,8 +251,9 @@ final class LibraryLines {
         var failed: Set<UUID> = []
         for hikeID in hikeIDs {
             switch read[hikeID] {
-            case let .line(runs, sketch):
+            case let .line(runs, sketch, relief):
                 reads += 1
+                unwrittenRelief[hikeID] = relief
                 outlines[hikeID] = Outline(runs: runs, sketch: sketch, revision: reads)
                 rowLines[hikeID]?.sketch = sketch
             case .gone:
@@ -295,7 +318,11 @@ nonisolated extension LibraryLines {
             guard let hike = try fetching() else { return .gone }
             let route = hike.route
             let sketch = HikeLineSketch(route: route)
-            return .line(LibraryLineOutline.runs(of: route), sketch: sketch.runs.isEmpty ? nil : sketch)
+            return .line(
+                LibraryLineOutline.runs(of: route),
+                sketch: sketch.runs.isEmpty ? nil : sketch,
+                relief: HikeListMetrics.Relief(of: route)
+            )
         } catch {
             logger.error("Could not read a library line: \(error.localizedDescription, privacy: .public)")
             return .failed

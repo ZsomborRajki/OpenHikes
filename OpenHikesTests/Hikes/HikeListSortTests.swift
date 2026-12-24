@@ -13,7 +13,6 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
-import Synchronization
 import Testing
 
 @Suite("The orders a library can be put in")
@@ -98,33 +97,6 @@ struct HikeListSortTests {
         #expect(arranged.map(\.title) == ["Long", "Middling", "Short"])
     }
 
-    @Test("only Hilliest asks for elevation figures to be validated", arguments: HikeListSort.allCases)
-    func onlyHilliestNeedsValidation(sort: HikeListSort) async throws {
-        let context = try Fixture.modelContext()
-        let hikes = try makeHikes(in: context)
-
-        let validated = try await Self.validated(hikes, under: sort)
-
-        #expect(validated == (sort == .hilliest ? [hikes.map(\.id)] : []))
-    }
-
-    @Test("a non-nil figure still needs its route identity validated")
-    func measuredHikesAreValidated() async throws {
-        let context = try Fixture.modelContext()
-        let hikes = try makeHikes(in: context)
-        for hike in hikes {
-            hike.climbMeters = 100
-            hike.descentMeters = 100
-        }
-
-        #expect(try await Self.validated(hikes, under: .hilliest) == [hikes.map(\.id)])
-    }
-
-    @Test("an empty library has nothing to validate")
-    func anEmptyListIsNotValidated() async throws {
-        #expect(try await Self.validated([], under: .hilliest).isEmpty)
-    }
-
     @Test("a hand-made order outranks whatever sort is chosen")
     func draggingWinsOverTheSort() throws {
         let context = try Fixture.modelContext()
@@ -138,23 +110,6 @@ struct HikeListSortTests {
         // happens behind them.
         let arranged = HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil, sort: .longest)
         #expect(arranged.map(\.title) == ["Short", "Long", "Middling"])
-    }
-
-    /// The hikes the list's task hands each measurement under `sort`. The
-    /// first cancels the task, which would otherwise wait for the next save.
-    private static func validated(_ hikes: [Hike], under sort: HikeListSort) async throws -> [[UUID]] {
-        let container = try hikes.first?.modelContext?.container ?? Fixture.modelContainer()
-        let first = FirstMeasurement()
-        let observing = Task {
-            await HikeListMetrics.observeElevation(
-                in: hikes,
-                sortedBy: sort,
-                container: container,
-                measuring: first.measure
-            ) { Issue.record("nothing was measured to publish") }
-        }
-        await observing.value
-        return first.asked
     }
 
     /// Three hikes whose length and date disagree, so an order that claims to
@@ -175,20 +130,5 @@ struct HikeListSortTests {
         }
         try context.save()
         return hikes
-    }
-}
-
-/// Notes the hikes it is asked to measure, measures none, and ends the task
-/// that asked.
-nonisolated private final class FirstMeasurement: Sendable {
-    private let log = Mutex<[[UUID]]>([])
-
-    var asked: [[UUID]] { log.withLock { $0 } }
-
-    @concurrent
-    func measure(_ hikeIDs: [UUID], in _: ModelContainer) async -> HikeListMetrics.ElevationMeasurements {
-        log.withLock { $0.append(hikeIDs) }
-        withUnsafeCurrentTask { $0?.cancel() }
-        return HikeListMetrics.ElevationMeasurements()
     }
 }

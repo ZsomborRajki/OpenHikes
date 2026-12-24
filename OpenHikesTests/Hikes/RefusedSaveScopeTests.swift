@@ -367,7 +367,6 @@ extension RefusedSaveScopeTests {
         hike.difficultyMetersByGrade = ["hiking": Self.measuredMeters]
         hike.climbMeters = Self.measuredClimb
         hike.descentMeters = Self.measuredDescent
-        hike.elevationRouteRevision = "measured-route"
         try context.save()
         return hike
     }
@@ -408,7 +407,6 @@ private struct EditedColumns: Equatable {
     let places: [String]
     let climb: Double?
     let descent: Double?
-    let elevationRevision: String?
 
     init(_ hike: Hike) {
         route = hike.route
@@ -423,6 +421,5 @@ private struct EditedColumns: Equatable {
         places = hike.places.map(\.name)
         climb = hike.climbMeters
         descent = hike.descentMeters
-        elevationRevision = hike.elevationRouteRevision
     }
 }

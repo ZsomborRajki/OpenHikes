@@ -285,7 +285,7 @@ enum RouteEditSave {
         edit.notOnFoot = edited.notOnFoot
         edit.lineRevision = edited.revision
         hike.routeEdit = edit
-        replaceLine(of: hike, with: edited.route, before: before)
+        replaceLine(of: hike, with: edited.route)
         hike.distanceMeters = max(0, min(edited.lengthMeters, hike.distanceMeters - edited.removedMeters))
         moveClocks(of: hike, walk: before.walk?.row, to: edited, original: edit.original)
         if let walk = before.walk?.row {
@@ -325,7 +325,7 @@ enum RouteEditSave {
         guard originalRoute.count > 1 else { return .refused(.noOriginal) }
         guard commitPending(in: context, save: save) else { return .refused(.notSaved) }
         let before = Unedited(hike, route: line, original: .was(originalRoute))
-        replaceLine(of: hike, with: originalRoute, before: before)
+        replaceLine(of: hike, with: originalRoute)
         hike.originalRoute = []
         hike.distanceMeters = original.distanceMeters
         hike.date = original.date
@@ -419,18 +419,13 @@ enum RouteEditSave {
         }
     }
 
-    private static func replaceLine(of hike: Hike, with route: [RouteCoordinate], before: Unedited) {
+    private static func replaceLine(of hike: Hike, with route: [RouteCoordinate]) {
         hike.replaceRoute(with: route)
         // Or a 1.6 build would reopen that drawing over this line: see
         // ``Hike/drawnRouteData``.
         if hike.drawnRouteData != nil { hike.drawnRouteData = nil }
         hike.surfaceMetersByCategory = [:]
         hike.difficultyMetersByGrade = [:]
-        if before.climb != nil || before.descent != nil {
-            hike.climbMeters = nil
-            hike.descentMeters = nil
-        }
-        if before.elevationRevision != nil { hike.elevationRouteRevision = nil }
     }
 
     /// The edit and the line it owes Health, in one save.
@@ -485,9 +480,6 @@ enum RouteEditSave {
         let drawn: Data?
         let surface: [String: Double]
         let difficulty: [String: Double]
-        let climb: Double?
-        let descent: Double?
-        let elevationRevision: String?
         let walk: Walk?
 
         init(_ hike: Hike, route: [RouteCoordinate], original: Original) {
@@ -499,9 +491,6 @@ enum RouteEditSave {
             drawn = hike.drawnRouteData
             surface = hike.surfaceMetersByCategory
             difficulty = hike.difficultyMetersByGrade
-            climb = hike.climbMeters
-            descent = hike.descentMeters
-            elevationRevision = hike.elevationRouteRevision
             walk = hike.recordedWalk.map { Walk(row: $0, figures: RouteEdit.RecordedWalk($0)) }
         }
 
@@ -524,9 +513,6 @@ enum RouteEditSave {
             if hike.drawnRouteData != drawn { hike.drawnRouteData = drawn }
             if hike.surfaceMetersByCategory != surface { hike.surfaceMetersByCategory = surface }
             if hike.difficultyMetersByGrade != difficulty { hike.difficultyMetersByGrade = difficulty }
-            if hike.climbMeters != climb { hike.climbMeters = climb }
-            if hike.descentMeters != descent { hike.descentMeters = descent }
-            if hike.elevationRouteRevision != elevationRevision { hike.elevationRouteRevision = elevationRevision }
             if let walk, RouteEdit.RecordedWalk(walk.row) != walk.figures { walk.figures.write(to: walk.row) }
         }
     }

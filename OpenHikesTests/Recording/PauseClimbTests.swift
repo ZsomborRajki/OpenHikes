@@ -162,7 +162,7 @@ struct PauseClimbTests {
         let hike = Fixture.hike(in: context, title: "Lift", route: prepared.route)
         try context.save()
 
-        _ = await HikeListMetrics.fillElevation(for: [hike.id], in: container)
+        _ = try await HikeListMetrics.fillElevation(for: [hike.id], in: container)
 
         let cached = try Fixture.hike(hike.id, in: ModelContext(container))
         #expect(cached.climbMeters == 20)

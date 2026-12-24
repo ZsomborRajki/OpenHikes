@@ -335,21 +335,6 @@ extension Hike {
         set { mutableLocalState?.listOrder = newValue }
     }
 
-    public var climbMeters: Double? {
-        get { localState?.climbMeters }
-        set { mutableLocalState?.climbMeters = newValue }
-    }
-
-    public var descentMeters: Double? {
-        get { localState?.descentMeters }
-        set { mutableLocalState?.descentMeters = newValue }
-    }
-
-    public var elevationRouteRevision: String? {
-        get { localState?.elevationRouteRevision }
-        set { mutableLocalState?.elevationRouteRevision = newValue }
-    }
-
     public var unqueuedSubmissionID: String? {
         get { localState?.unqueuedSubmissionID }
         set { mutableLocalState?.unqueuedSubmissionID = newValue }
