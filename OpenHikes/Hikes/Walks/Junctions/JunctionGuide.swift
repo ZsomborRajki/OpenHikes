@@ -182,7 +182,7 @@ final class JunctionGuide {
         let earlier = guided?.announcer?.junctions ?? []
         guided?.preparation = Task { [weak self, walk, graph] in
             var read: (line: RouteProfile, found: TrailJunctionFinder.Found)?
-            if let line = await walk.lineForJunctions(),
+            if case let .along(line) = await walk.carriedLine(),
                let found = try? await TrailJunctionFinder.find(along: line, from: graph, keeping: earlier) {
                 read = (line, found)
             }

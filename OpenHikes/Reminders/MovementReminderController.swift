@@ -142,7 +142,7 @@ extension MovementReminderController {
     ) -> Bool {
         warnings.resetRecording()
         withdraw(.pauseRecording)
-        forgetAutoPause()
+        recordingAutoPauseDidEnd()
         guard isEnabled, let coordinate, CLLocationCoordinate2DIsValid(coordinate) else {
             pausedRecording = nil
             return false
@@ -187,7 +187,7 @@ extension MovementReminderController {
     func recordingDidResume() {
         pausedRecording = nil
         withdraw(.resumeRecording)
-        forgetAutoPause()
+        recordingAutoPauseDidEnd()
     }
 
     /// The recording is over, has failed, or was discarded.
@@ -196,7 +196,7 @@ extension MovementReminderController {
         warnings.resetRecording()
         withdraw(.resumeRecording)
         withdraw(.pauseRecording)
-        forgetAutoPause()
+        recordingAutoPauseDidEnd()
     }
 
     /// Posts the banner a long auto-pause is owed, to be shown
@@ -209,7 +209,7 @@ extension MovementReminderController {
     ///
     /// - Parameter stoppedAt: when the stop began.
     func recordingDidAutoPause(since stoppedAt: Date) {
-        forgetAutoPause()
+        recordingAutoPauseDidEnd()
         guard isEnabled else { return }
         let pause = UUID()
         autoPausedRecording = pause
@@ -224,19 +224,15 @@ extension MovementReminderController {
         }
     }
 
-    /// The hiker walked on from a pause Auto-Pause made.
+    /// A pause Auto-Pause made is over. Whatever ended it, walking on or a
+    /// button, has answered its banner.
     func recordingAutoPauseDidEnd() {
-        forgetAutoPause()
+        autoPausedRecording = nil
+        withdraw(.longAutoPause)
     }
 
     private func mayPostLongAutoPause(_ pause: UUID) -> Bool {
         isEnabled && autoPausedRecording == pause
-    }
-
-    /// Whatever ends a pause Auto-Pause made has answered its banner.
-    private func forgetAutoPause() {
-        autoPausedRecording = nil
-        withdraw(.longAutoPause)
     }
 
     /// Whether a fix is evidence about this pause.

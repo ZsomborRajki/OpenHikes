@@ -52,7 +52,7 @@ struct TrailJunctionRegionTests {
     func forkBetweenPoints() async throws {
         let provider = Self.provider()
 
-        let junctions = try await TrailJunctionFinder.junctions(along: Self.line, from: provider)
+        let junctions = try await TrailJunctionFinder.find(along: Self.line, from: provider).junctions
 
         let junction = try #require(junctions.first)
         #expect(junctions.count == 1)
@@ -73,7 +73,7 @@ struct TrailJunctionRegionTests {
             await provider.prefetch(around: point)
         }
 
-        let junctions = try await TrailJunctionFinder.junctions(along: Self.line, from: provider)
+        let junctions = try await TrailJunctionFinder.find(along: Self.line, from: provider).junctions
 
         #expect(junctions.count == 1)
         let fetched = await provider.fetchedRegions()
@@ -99,10 +99,10 @@ struct TrailJunctionRegionTests {
         let end = JunctionFixture.inRegion(0, 40_000, 40_000)
         let provider = Self.provider()
 
-        let junctions = try await TrailJunctionFinder.junctions(
+        let junctions = try await TrailJunctionFinder.find(
             along: RouteProfile(route: JunctionFixture.line([start, end])),
             from: provider
-        )
+        ).junctions
 
         #expect(junctions.isEmpty)
         let fetched = await provider.fetchedRegions()

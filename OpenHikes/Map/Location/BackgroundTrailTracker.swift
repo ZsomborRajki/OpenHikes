@@ -280,7 +280,7 @@ final class BackgroundTrailTracker: NSObject {
         // Ahead of the throttle, which is the widget's and not the reminder's:
         // the off-trail dwell runs from the first fix past its threshold, and
         // rejoining re-arms it.
-        reportRouteDistance(hikeID: hike.id, offRouteMeters: match?.offRouteMeters, at: now)
+        walkSession?.recordRouteDistance(hikeID: hike.id, offRouteMeters: match?.offRouteMeters, at: now)
 
         let wasOnRoute = lastForegroundPublish?.wasOnRoute ?? false
         let threshold = wasOnRoute ? Self.offRouteExitMeters : RouteProfile.followMatchThresholdMeters
@@ -367,7 +367,7 @@ final class BackgroundTrailTracker: NSObject {
                 // can happen with the phone in a pocket.
                 walkSession?.recordOffRoute(hikeID: hikeID)
             }
-            reportRouteDistance(
+            walkSession?.recordRouteDistance(
                 hikeID: hikeID,
                 offRouteMeters: matched.offRouteMeters,
                 at: timestamp

@@ -102,7 +102,7 @@ nonisolated struct MovementWatch: Equatable, Sendable {
     /// The newest reading taken. A reading carries its fix's own time, and
     /// fixes arrive out of order: significant-change delivery batches, and
     /// often begins with a cached one. An older reading is dropped.
-    private(set) var lastObservedAt: Date?
+    private var lastObservedAt: Date?
     private(set) var remindersSent = 0
     /// The last attempt, whatever became of it, or the reminder itself if that
     /// went out later.

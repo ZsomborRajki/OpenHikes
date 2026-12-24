@@ -98,16 +98,16 @@ struct WalkShareFlow: View {
         guard !Task.isCancelled, session.generation == generation else { return nil }
         // On a trail changed since the walk, the card draws the outline without
         // the covered stretches and leaves the climb off.
-        let matches = trail?.matches(walk, on: line) ?? false
+        let walkedProfile = trail?.walkedProfile(of: walk, on: line)
         let ranges = walk.coverage.ranges
-        let drawing = await Self.drawing(of: ranges, along: trail?.profile, walked: matches)
+        let drawing = await Self.drawing(of: ranges, along: trail?.profile, walked: walkedProfile != nil)
         guard !Task.isCancelled, session.generation == generation else { return nil }
         let hike = walk.hike
         return WalkShareCard(
             figures: WalkShareFigures(
                 walk: walk,
                 title: hike?.displayTitle ?? String(localized: "Hike"),
-                profile: matches ? trail?.profile : nil
+                profile: walkedProfile
             ),
             shape: drawing.shape,
             elevation: drawing.elevation,
