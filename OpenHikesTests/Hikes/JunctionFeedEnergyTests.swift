@@ -44,4 +44,15 @@ struct JunctionFeedEnergyTests {
             "a walk begun conserving is given the accuracy back too"
         )
     }
+
+    @Test("A phone that is hot and in Low Power Mode is set once, whichever of the two passes first")
+    func onlyAnotherGPSSettingCounts() {
+        let lowPower = PowerState(isLowPowerModeEnabled: true)
+        let both = PowerState(isLowPowerModeEnabled: true, thermalState: .serious)
+        let hot = PowerState(thermalState: .serious)
+
+        let set = profilesSet(under: [lowPower, both, hot, both, lowPower])
+
+        #expect(set.map { $0 != nil } == [true, false, false, false, false])
+    }
 }

@@ -90,8 +90,8 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
         for fix in fixes { deliver(fix) }
     }
 
-    /// Asked at every fix and not observed, so a change that comes while the
-    /// hiker stands still takes effect once they walk on.
+    /// Asked at every batch of fixes and not observed, so a change that comes
+    /// while the hiker stands still takes effect once they walk on.
     private func updateEnergyProfile() {
         guard let profile = Self.profileToApply(over: appliedProfile, power: .reported()) else { return }
         appliedProfile = profile
@@ -99,7 +99,8 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
         manager.distanceFilter = profile.distanceFilter
     }
 
-    /// `nil` where `applied` is already what `power` calls for.
+    /// `nil` where `applied` already asks the GPS for what `power` calls for.
+    /// Its `reason` is the recording screen's, and no difference here.
     nonisolated static func profileToApply(
         over applied: RecordingEnergyProfile?,
         power: PowerState
@@ -108,7 +109,10 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
             isLowPowerModeEnabled: power.isLowPowerModeEnabled,
             thermalState: power.thermalState
         ))
-        return profile == applied ? nil : profile
+        guard profile.desiredAccuracy != applied?.desiredAccuracy
+            || profile.distanceFilter != applied?.distanceFilter
+        else { return nil }
+        return profile
     }
 }
 
@@ -123,7 +127,8 @@ extension SystemJunctionLocationFeed: CLLocationManagerDelegate {
                 )
             }
             .map { JunctionFix(coordinate: $0.coordinate, course: LocationFixPolicy.course(of: $0)) }
-        guard !fixes.isEmpty else { return }
+        // An empty batch too, or a feed whose fixes are all too coarse would
+        // never be given the accuracy back.
         onMainActor { [weak self] in self?.receive(fixes) }
     }
 
