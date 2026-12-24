@@ -73,10 +73,16 @@ extension PlaceUITests {
         XCTAssertTrue(retry.waitForExistence(timeout: UITestTimeout.navigation), "Add Place and back keeps it")
 
         let retries = app.buttons.matching(identifier: "Try Again")
-        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
-            turn(app, to: orientation)
-            // One, once the host the screen was in has gone.
-            XCTAssertTrue(waitUntil { retries.count == 1 }, "and so does a turn")
-        }
+        let panel = element("map-side-panel", in: app)
+        turn(app, to: .landscapeLeft)
+        XCTAssertTrue(panel.waitForExistence(timeout: UITestTimeout.navigation))
+        // The panel's own, and not the one in the sheet, which leaves later.
+        XCTAssertTrue(
+            waitUntil { retries.count == 1 && retries.firstMatch.frame.maxX <= panel.frame.maxX },
+            "a turn keeps it"
+        )
+        turn(app, to: .portrait)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: UITestTimeout.navigation))
+        XCTAssertTrue(retry.waitForExistence(timeout: UITestTimeout.navigation), "and so does the turn back")
     }
 }

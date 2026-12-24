@@ -245,6 +245,31 @@ struct TrailPointFinderTests {
         #expect(delivered.names == ["Spring"])
     }
 
+    /// The hut is there, and did not fit among the nearest places.
+    @Test("an answer cut to a kind since switched off does not say nothing is here")
+    func aCutAnswerIsNotNothingHere() async {
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let carParks = (0..<TrailPointQuery.maximumResults).map { index in
+            Self.place(47.6, 12.9 + Double(index) * 0.0001, name: "Car Park", symbol: .parking)
+        }
+        let hut = Self.place(47.6, 12.95, name: "Hut", symbol: .shelter)
+        let finder = TrailPointFinder(source: StubPointSource {
+            for await _ in gate { break }
+            return carParks + [hut]
+        })
+        let delivered = Self.delivering(finder)
+        Self.settled(finder)
+
+        finder.search(along: [], avoiding: [])
+        finder.filter.setShows(false, .parking)
+        open.yield()
+        await settleDelegateHop(until: "the search to land") { !finder.isSearching }
+
+        #expect(delivered.names.isEmpty)
+        #expect(delivered.answers.last?.isCut == true)
+        #expect(finder.notice == nil)
+    }
+
     @Test("with every kind switched off the pill cannot be tapped")
     func everyKindOffDisablesThePill() {
         let finder = Self.finder(answering: [])

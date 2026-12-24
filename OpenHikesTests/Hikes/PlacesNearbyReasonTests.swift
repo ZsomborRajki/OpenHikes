@@ -170,6 +170,9 @@ final class PlacesNearbyReasonTests {
         around.finder.filter.setShows(false, .water)
 
         await window.settle(until: "the spring is off the map") { around.candidates.isEmpty }
+        window.render()
+        // The last search the finder took, which is still the first.
+        await around.finder.task?.value
         #expect(session.search.phase == .found)
         #expect(server.asked.count == 1)
     }

@@ -226,7 +226,7 @@ final class HikePlacesAroundSearch: SheetSession {
             let rows = await Self.ordered(places, along: route)
             guard let self else { return }
             askedAbout.formUnion(merge(rows))
-            if !found.isEmpty { phase = .found }
+            if phase != .searching, !found.isEmpty { phase = .found }
         }
     }
 
@@ -278,18 +278,27 @@ final class HikePlacesAroundSearch: SheetSession {
     }
 
     /// Adds the rows not already found, one of each OpenStreetMap element, and
-    /// answers the ids that now stand for every row given. One pass over
-    /// `rows`, because a search can answer with thousands and this runs on the
-    /// main actor.
+    /// answers the ids that now stand for every row given. An element found
+    /// before takes the kind it has now: a peak also tagged a viewpoint is a
+    /// viewpoint while *Summits* is off. One pass over `rows`, because a search
+    /// can answer with thousands and this runs on the main actor.
     @discardableResult private func merge(_ rows: [TrailPlaceRow]) -> Set<UUID> {
         var added: [TrailPlaceRow] = []
+        var kinds: [UUID: TrailPlaceSymbol] = [:]
         let standing = rows.map { row in
             let key = TrailPlaceSearchKey(row.place)
-            if let id = ids[key] { return id }
+            if let id = ids[key] {
+                kinds[id] = row.place.symbol
+                return id
+            }
             ids[key] = row.id
             added.append(row)
             return row.id
         }
+        let changed = found.indices.filter { index in
+            kinds[found[index].id].map { $0 != found[index].place.symbol } ?? false
+        }
+        for index in changed { found[index].place.symbol = kinds[found[index].id] }
         if !added.isEmpty { found += added }
         return Set(standing)
     }
