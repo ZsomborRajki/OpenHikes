@@ -40,8 +40,10 @@ nonisolated struct WeatherSnapshot: Codable, Equatable, Sendable {
     let conditions: WeatherConditions
     /// Empty when WeatherKit has no hourly forecast for the place.
     let hourly: [WeatherHourSummary]
-    /// The week, beginning with the day the reading was taken on. In an old
-    /// reading that day is over, so a reader looks for the day in progress.
+    /// The week, beginning with the day the reading was asked for on, or with
+    /// the one before while its light lasts
+    /// (``WeatherDaySummary/kept(of:asOf:calendar:)``). So the first day can be
+    /// over, as in an old reading, and a reader looks for the day in progress.
     ///
     /// Empty when WeatherKit has no daily forecast for the place, or none that
     /// reaches the reading.
@@ -114,14 +116,8 @@ extension WeatherHourSummary {
 }
 
 extension WeatherDaySummary {
-    /// The days from the one in progress on, by
-    /// ``WeatherDaySummary/upcoming(in:asOf:calendar:)``, cut to
-    /// ``WeatherDailyPolicy/horizon`` for the reason the hours are.
-    nonisolated static func summaries(
-        from forecast: Forecast<DayWeather>,
-        notBefore start: Date,
-        calendar: Calendar = .autoupdatingCurrent
-    ) -> [Self] {
+    /// What a reading asked for at `date` keeps of `forecast`.
+    nonisolated static func summaries(from forecast: Forecast<DayWeather>, asOf date: Date) -> [Self] {
         let week = forecast.map { day in
             Self(
                 date: day.date,
@@ -134,10 +130,7 @@ extension WeatherDaySummary {
                 civilDusk: day.sun.civilDusk
             )
         }
-        return Array(
-            upcoming(in: week, asOf: start, calendar: calendar)
-                .prefix(WeatherDailyPolicy.horizon)
-        )
+        return kept(of: week, asOf: date)
     }
 }
 

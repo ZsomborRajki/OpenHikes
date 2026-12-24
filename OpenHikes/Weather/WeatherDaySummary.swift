@@ -54,8 +54,8 @@ extension WeatherDaySummary {
     /// The days of `week` that have not ended as of `date`, the day in
     /// progress first.
     ///
-    /// Applied to a reading as it is fetched and again as it is drawn
-    /// (``WeatherToday``).
+    /// Applied to a reading as it is fetched (``kept(of:asOf:calendar:)``) and
+    /// again as it is drawn (``WeatherToday``).
     ///
     /// A day is kept until it ends (``WeatherForecastDay``), never compared by
     /// calendar day: read from California, Tokyo's today can begin yesterday,
@@ -77,6 +77,21 @@ extension WeatherDaySummary {
                 return end > date
             }
             .map { week[$0] }
+    }
+
+    /// The days a reading asked for at `date` keeps: a week from the day in
+    /// progress on, and the day before it only while its light lasts, for
+    /// ``WeatherDaylight/current(in:asOf:calendar:)`` to find.
+    nonisolated static func kept(
+        of forecast: [Self],
+        asOf date: Date,
+        calendar: Calendar = .autoupdatingCurrent
+    ) -> [Self] {
+        let upcoming = upcoming(in: forecast, asOf: date, calendar: calendar)
+        let week = Array(upcoming.prefix(WeatherDailyPolicy.horizon))
+        guard let lastEvening = forecast.dropLast(upcoming.count).last,
+              !lastEvening.daylight.isOver(asOf: date) else { return week }
+        return [lastEvening] + week
     }
 }
 
@@ -118,10 +133,23 @@ nonisolated enum WeatherForecastDay {
 }
 
 nonisolated enum WeatherDailyPolicy {
-    /// Seven days, and not the ten WeatherKit sends: the strip is for choosing
+    /// Seven days, and not the ten WeatherKit has: the strip is for choosing
     /// a day this week, and seven always reach the next weekend. It bounds
     /// what is stored with every reading too.
     static let horizon = 7
+
+    private static let daySeconds: TimeInterval = 86_400
+
+    /// The time to ask WeatherKit's days for at `now`. It answers with each day
+    /// whose midnight, at the place, falls in it, and with ten at the most.
+    ///
+    /// Told in hours, because the place's zone is not known: in any zone, and
+    /// over a change of the clocks, this holds the midnights of today and the
+    /// six days after it, that of yesterday while its light can last, and
+    /// never more than ten.
+    static func spanToAsk(at now: Date) -> Range<Date> {
+        now.addingTimeInterval(-2 * daySeconds)..<now.addingTimeInterval(Double(horizon) * daySeconds)
+    }
 }
 
 #if DEBUG
