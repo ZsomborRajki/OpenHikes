@@ -52,7 +52,9 @@ extension HikeRecorder {
             on: clock()
         ) ?? false
         hasParkedPausedSensors = true
-        if watches {
+        // Without access nothing would be delivered, and the watch would open
+        // a background session for it.
+        if watches, source.authorization == .authorized {
             source.startMovementWatch()
         } else {
             source.stopMovementWatch()

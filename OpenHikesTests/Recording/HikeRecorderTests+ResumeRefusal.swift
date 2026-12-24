@@ -266,10 +266,13 @@ extension HikeRecorderTests {
         #expect(hike.route.count == 4, "every fix before and after the loss is in the saved hike")
     }
 
-    /// The panel's Resume can be what wakes the app, and the change made in
-    /// Settings before it is then heard while that Resume waits.
-    @Test("a change of permission heard while the panel's Resume waits leaves the panel up, saying why")
-    func locationTakenAwayWhileTheResumeWaits() async {
+    /// The panel's Resume can be what wakes the app, and what was changed in
+    /// Settings before it is then reported while that Resume waits. Its own
+    /// answer is the one that counts, and the panel stays up for it.
+    @Test("a permission reported while the panel's Resume waits leaves the answer to the Resume", arguments: [
+        true, false,
+    ])
+    func permissionReportedWhileTheResumeWaits(granted: Bool) async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
         _ = await refusedLockScreenResume(on: recorder, harness)
@@ -282,15 +285,13 @@ extension HikeRecorderTests {
         }
 
         recorder.locationManagerDidChangeAuthorization(CLLocationManager())
-        await settleDelegateHop(until: "the change to refuse the Resume") {
-            recorder.phase == .failed(.preciseLocationRequired)
-        }
-        source.answerFullAccuracyRequests(granted: false)
+        await settleDelegateHop()
+        source.answerFullAccuracyRequests(granted: granted)
         let outcome = await again.value
         await harness.controller.settle()
 
-        #expect(outcome == .refused(.needsPreciseLocation))
+        #expect(outcome == (granted ? .completed : .refused(.needsPreciseLocation)))
         #expect(harness.presenter.endCount == 0)
-        #expect(harness.presenter.updatedStates.last?.controlRefusal == .needsPreciseLocation)
+        #expect(harness.presenter.updatedStates.last?.controlRefusal == (granted ? nil : .needsPreciseLocation))
     }
 }

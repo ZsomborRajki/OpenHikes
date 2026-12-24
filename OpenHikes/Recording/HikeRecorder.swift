@@ -490,11 +490,21 @@ extension HikeRecorder {
             await source.requestTemporaryFullAccuracy()
             guard isResumeWanted(attempt, of: session) else { return }
         }
-        guard source.hasFullAccuracy else {
-            refuseResume(.preciseLocationRequired)
+        if let refusal = locationRefusal {
+            refuseResume(refusal)
             return
         }
         guard let resumedAt = await reopenJournal(resuming: attempt, of: session) else { return }
+        // Asked again, because only this Resume hears of a change made while
+        // it waited: see ``locationManagerDidChangeAuthorization(_:)``. The
+        // journal has the walk resumed by now, and it is still paused.
+        if let refusal = locationRefusal {
+            enqueueJournalOperation { journal in
+                try await journal.pause(at: resumedAt)
+            }
+            refuseResume(refusal)
+            return
+        }
         // Before any recording sensor starts: the watch owns the same
         // `CLLocationManager`, and a recording feed started on top of
         // significant-change monitoring leaves the monitoring behind.
@@ -515,6 +525,12 @@ extension HikeRecorder {
         publishSharedRecordingSnapshot(force: true)
     }
 
+    /// Why Core Location would give this recording no line now, or `nil`.
+    private var locationRefusal: RecordingFailure? {
+        guard source.authorization == .authorized else { return .locationDenied }
+        return source.hasFullAccuracy ? nil : .preciseLocationRequired
+    }
+
     /// A resume refused before it changed anything: the walk is still paused,
     /// and only the app can put right what stopped it.
     ///
@@ -523,7 +539,7 @@ extension HikeRecorder {
     /// that asked, after this returns, and ending the panel here would take
     /// that reason, and the walk, off a locked phone. The panel still offers
     /// Resume and Stop, so both have to work: see ``reopenRefusedResume()``.
-    func refuseResume(_ failure: RecordingFailure) {
+    private func refuseResume(_ failure: RecordingFailure) {
         fail(failure, endsActivity: false)
         failureIsRefusedResume = true
     }
