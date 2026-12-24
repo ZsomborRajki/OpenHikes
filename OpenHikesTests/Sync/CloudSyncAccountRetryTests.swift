@@ -3,9 +3,8 @@
 //  OpenHikesTests
 //
 //  An account read that cannot tell is not an answer, and nothing posts
-//  `CKAccountChanged` after one: before #1785 a launch whose first read threw
-//  or came back `.couldNotDetermine` said "Checking iCloud…" until the hiker
-//  left the app and came back, whatever mirroring went on to do.
+//  `CKAccountChanged` after one, so the coordinator has to ask again by itself,
+//  and to say so once it stops.
 //
 //  The coordinator is handed a scripted read and a clock this suite moves by
 //  hand, so the waits between questions are barriers rather than sleeps, and
@@ -71,6 +70,16 @@ struct CloudSyncAccountRetryTests {
         await coordinator.accountCheckLanded()
     }
 
+    /// Asks every question there is, and has each answered `.unknown`.
+    private func runOutOfQuestions(asking account: ScriptedAccount, of coordinator: CloudSyncCoordinator) async {
+        coordinator.start()
+        for delay in CloudSyncCoordinator.accountRetryDelays {
+            await settleIntoRetry(coordinator)
+            #expect(coordinator.status.title == "Checking iCloud…", "a question is still owed")
+            await elapse(delay, asking: account, of: coordinator)
+        }
+    }
+
     @Test("an account that comes back unknown is asked about again, and the row leaves Checking iCloud…")
     func unknownThenAvailableSettlesTheRow() async {
         let account = ScriptedAccount([.unknown, .available])
@@ -95,20 +104,52 @@ struct CloudSyncAccountRetryTests {
         #expect(!coordinator.isWaitingToAskAboutTheAccount, "a definite answer owes no further question")
     }
 
-    @Test("an account that never answers is asked about a bounded number of times")
+    @Test("an account that never answers is asked about a bounded number of times, and then is not ready")
     func retriesAreBounded() async {
         let account = ScriptedAccount([.unknown])
         let coordinator = coordinator(answering: account)
 
-        coordinator.start()
-        for delay in CloudSyncCoordinator.accountRetryDelays {
-            await settleIntoRetry(coordinator)
-            await elapse(delay, asking: account, of: coordinator)
-        }
+        await runOutOfQuestions(asking: account, of: coordinator)
 
         #expect(account.asked == CloudSyncCoordinator.accountRetryDelays.count + 1)
         #expect(!coordinator.isWaitingToAskAboutTheAccount)
-        #expect(coordinator.status.title == "Checking iCloud…")
+        #expect(coordinator.status.title == "iCloud Isn’t Ready")
+        #expect(coordinator.status.detail.contains("Settings app"), "it says what the hiker can do")
+    }
+
+    /// Or the row would go from the warning to "Checking iCloud…" and back
+    /// each time the app comes to the front.
+    @Test("a foregrounding leaves the row at not ready until an answer can tell")
+    func notReadyStandsUntilAnAnswer() async {
+        let account = ScriptedAccount([.unknown, .unknown, .unknown, .unknown, .unknown, .available])
+        let coordinator = coordinator(answering: account)
+        await runOutOfQuestions(asking: account, of: coordinator)
+
+        coordinator.sceneDidBecomeActive()
+        #expect(coordinator.status.title == "iCloud Isn’t Ready", "asked, and not answered")
+        await settleIntoRetry(coordinator)
+        #expect(coordinator.status.title == "iCloud Isn’t Ready", "answered, and still nobody can tell")
+
+        await elapse(CloudSyncCoordinator.accountRetryDelays[0], asking: account, of: coordinator)
+
+        #expect(coordinator.status.title == "Synced with iCloud")
+    }
+
+    /// An export that went through is proof that the warning no longer holds.
+    @Test("a sync that goes through while iCloud is not ready asks about the account at once")
+    func syncWhileNotReadyAsksAgain() async {
+        let account = ScriptedAccount([.unknown, .unknown, .unknown, .unknown, .available])
+        let coordinator = coordinator(answering: account)
+        await runOutOfQuestions(asking: account, of: coordinator)
+
+        let pass = CloudSyncPass(id: UUID(), startDate: .now)
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .began))
+        coordinator.apply(CloudSyncEvent(pass: pass, outcome: .succeeded))
+        #expect(coordinator.status.title == "iCloud Isn’t Ready", "only the account's own answer moves the row")
+        await coordinator.accountCheckLanded()
+
+        #expect(coordinator.status.title == "Synced with iCloud")
+        #expect(coordinator.status.detail.contains("Last synced"))
     }
 
     @Test("turning the switch off ends the questions")

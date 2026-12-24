@@ -98,36 +98,9 @@ private struct CloudSyncStatusSymbol: View {
     let status: CloudSyncStatus
 
     var body: some View {
-        Image(systemName: symbolName)
-            .foregroundStyle(symbolStyle)
+        let row = status.row
+        Image(systemName: row.symbolName)
+            .foregroundStyle(row.symbolColor)
             .accessibilityHidden(true)
-    }
-
-    private var symbolName: String {
-        // Ahead of the account, because a launch that never mirrors leaves the
-        // account unresolved, which is no warning to raise.
-        if status.activity == .disabled { return "icloud.slash.fill" }
-        guard status.account.isUsable else { return "exclamationmark.icloud.fill" }
-        switch status.activity {
-        case .disabled: return "icloud.slash.fill"
-        case .failed: return "exclamationmark.icloud.fill"
-        case .idle: return "checkmark.icloud.fill"
-        case .retrying: return "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill"
-        case .working: return "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill"
-        }
-    }
-
-    private var symbolStyle: Color {
-        if status.activity == .disabled { return .secondary }
-        guard status.account.isUsable else { return .orange }
-        switch status.activity {
-        case .disabled: return .secondary
-        case .failed: return .orange
-        case .idle: return .accentColor
-        // Not the accent color of a finished pass, and not orange, because
-        // there is nothing to fix.
-        case .retrying: return .secondary
-        case .working: return .accentColor
-        }
     }
 }

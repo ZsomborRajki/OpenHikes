@@ -15,6 +15,7 @@
 
 import Foundation
 @testable import OpenHikes
+import SwiftUI
 import Testing
 
 @MainActor
@@ -252,6 +253,56 @@ struct CloudSyncStatusTests {
         status.failed(event, reason: "Zone missing")
 
         #expect(status.title == "No Apple Account")
+    }
+
+    @Test("each state has the symbol and the color its words call for")
+    func symbolGoesWithTheWords() {
+        let status = CloudSyncStatus()
+        let warning = "exclamationmark.icloud.fill", arrows = "arrow.trianglehead.2.clockwise.rotate.90.icloud.fill"
+        func expectSymbol(_ name: String, _ color: Color, over title: String) {
+            #expect(status.row.title == title)
+            #expect(status.row.symbolName == name, "\(title)")
+            #expect(status.row.symbolColor == color, "\(title)")
+        }
+
+        expectSymbol("icloud.fill", .secondary, over: "Checking iCloud…")
+        status.account = .notReady
+        expectSymbol(warning, .orange, over: "iCloud Isn’t Ready")
+        status.account = .noAccount
+        expectSymbol(warning, .orange, over: "No Apple Account")
+        status.account = .restricted
+        expectSymbol(warning, .orange, over: "iCloud Restricted")
+
+        status.account = .available
+        expectSymbol("checkmark.icloud.fill", .accentColor, over: "Synced with iCloud")
+        status.activity = .working
+        expectSymbol(arrows, .accentColor, over: "Syncing…")
+        status.activity = .retrying
+        expectSymbol(arrows, .secondary, over: "Waiting for iCloud")
+        status.activity = .failed("Zone missing")
+        expectSymbol(warning, .orange, over: "Sync Problem")
+        status.activity = .disabled
+        expectSymbol("icloud.slash.fill", .secondary, over: "Sync Off")
+    }
+
+    /// A checkmark over "Restart to Apply" says that all is synced.
+    @Test(
+        "a switch that waits for a relaunch outranks every other state, in the symbol too",
+        arguments: [CloudAccountStatus.available, .noAccount, .notReady, .restricted, .unknown],
+        [CloudSyncActivity.disabled, .failed("Zone missing"), .idle, .retrying, .working]
+    )
+    func pendingRelaunchOutranksEverything(account: CloudAccountStatus, activity: CloudSyncActivity) {
+        let status = CloudSyncStatus()
+        status.account = account
+        status.activity = activity
+        status.pendingRelaunch = true
+
+        #expect(status.row == CloudSyncStatus.Row(
+            title: "Restart to Apply",
+            detail: "Quit and reopen OpenHikes to finish changing this setting.",
+            symbolName: "arrow.clockwise.icloud.fill",
+            symbolColor: .secondary
+        ))
     }
 }
 

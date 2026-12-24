@@ -60117,6 +60117,118 @@
         }
       }
     },
+    "iCloud Isn’t Ready" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud není připravený"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud ist nicht bereit"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το iCloud δεν είναι έτοιμο"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud no está listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud n’est pas prêt"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud nije spreman"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az iCloud nem áll készen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud non è pronto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloudの準備ができていません"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud is niet gereed"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usługa iCloud nie jest gotowa"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iCloud Não Está Pronto"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O iCloud não está pronto"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud nu este pregătit"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud не готов"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud är inte redo"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Hazır Değil"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud не готовий"
+          }
+        }
+      }
+    },
     "iCloud Restricted" : {
       "localizations" : {
         "cs" : {
@@ -90154,6 +90266,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OpenHikes темний рельєф"
+          }
+        }
+      }
+    },
+    "OpenHikes tries again each time you open it. If the problem continues, check your Apple Account in the Settings app." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes to zkusí znovu při každém otevření. Pokud problém přetrvává, zkontrolujte svůj účet Apple v aplikaci Nastavení."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes versucht es bei jedem Öffnen erneut. Wenn das Problem weiterhin besteht, prüfe deinen Apple Account in der App „Einstellungen“."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το OpenHikes δοκιμάζει ξανά κάθε φορά που το ανοίγετε. Αν το πρόβλημα παραμένει, ελέγξτε τον λογαριασμό Apple σας στην εφαρμογή Ρυθμίσεις."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes vuelve a intentarlo cada vez que abres la app. Si el problema persiste, comprueba tu cuenta de Apple en la app Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes réessaie à chaque ouverture. Si le problème persiste, vérifiez votre compte Apple dans l’app Réglages."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes pokušava ponovno pri svakom otvaranju. Ako se problem nastavi, provjerite svoj Apple račun u aplikaciji Postavke."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az OpenHikes minden megnyitáskor újrapróbálkozik. Ha a probléma továbbra is fennáll, ellenőrizze az Apple-fiókját a Beállítások appban."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes riprova ogni volta che la apri. Se il problema persiste, verifica il tuo Apple Account nell’app Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikesは開くたびに再試行します。問題が解決しない場合は、“設定”アプリでApple Accountを確認してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes probeert het opnieuw elke keer dat je de app opent. Als het probleem aanhoudt, controleer dan je Apple Account in de Instellingen-app."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes ponawia próbę przy każdym otwarciu. Jeśli problem się utrzymuje, sprawdź swoje konto Apple w aplikacji Ustawienia."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes tenta novamente sempre que você o abre. Se o problema persistir, verifique sua Conta Apple no app Ajustes."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenHikes volta a tentar sempre que o abre. Se o problema persistir, verifique a sua conta Apple na aplicação Definições."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes reîncearcă la fiecare deschidere. Dacă problema persistă, verificați contul Apple în aplicația Configurări."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes повторяет попытку при каждом открытии. Если проблема сохраняется, проверьте свой Аккаунт Apple в приложении «Настройки»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes försöker igen varje gång du öppnar appen. Om problemet kvarstår kontrollerar du ditt Apple-konto i appen Inställningar."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes her açılışta yeniden dener. Sorun sürerse Ayarlar uygulamasında Apple Hesabınızı denetleyin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes повторює спробу під час кожного відкриття. Якщо проблема не зникає, перевірте свій обліковий запис Apple у Параметрах."
           }
         }
       }
