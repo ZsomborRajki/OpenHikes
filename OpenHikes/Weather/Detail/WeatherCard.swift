@@ -6,6 +6,7 @@
 //  panels share. The panel's fill is the sky's to say (``WeatherSky/panel``).
 //
 
+import OpenHikesShared
 import SwiftUI
 
 enum WeatherCardMetrics {

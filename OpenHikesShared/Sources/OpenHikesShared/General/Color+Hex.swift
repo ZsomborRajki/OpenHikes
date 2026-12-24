@@ -2,15 +2,14 @@
 //  Color+Hex.swift
 //  OpenHikesShared
 //
-//  A subset of the app's own `OpenHikes/General/Color+Hex.swift`, which reads
-//  a hike's stored tint and never produces one.
+//  Reads the tint a hike stores, for every target that draws one. Only the app
+//  writes it (`OpenHikes/General/Color+Hex.swift`).
 //
 
 import SwiftUI
 
 public extension Color {
     /// Parses "#RRGGBB" or "#RRGGBBAA" (with or without the leading `#`).
-    /// Mirrors the app target's own `Color.init?(hex:)` exactly.
     init?(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("#") { s.removeFirst() }

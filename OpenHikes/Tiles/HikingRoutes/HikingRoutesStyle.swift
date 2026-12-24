@@ -26,6 +26,7 @@
 
 import CoreGraphics
 import Foundation
+import OpenHikesShared
 import SwiftUI
 #if canImport(UIKit)
 import UIKit

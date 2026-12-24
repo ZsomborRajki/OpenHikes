@@ -1725,8 +1725,6 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   - The widget deep link needs no `CFBundleURLTypes`, because the system routes
     a `widgetURL` straight to the owning app.
   - A trim cannot delete a tile that was just promoted.
-  - The two copies of `Color+Hex` are the widget's cost, and `ColorHexTests`
-    holds them equal.
   - `.readWrite` photo access is required for reading and for limited access.
   - The bare `Task {}`s on main-actor types are main-actor work.
   - `aps-environment = development` is correct, because signing substitutes
