@@ -137,19 +137,11 @@ struct TrailPointQueryTests {
         #expect(TrailPointQuery.query(in: boxes) == nil, "and there is no request to make")
     }
 
-    /// A quarter of how wide a trail search Overpass is asked about, and
-    /// deliberately: that one lists relations, whose count grows slowly with
-    /// area, and this lists features, whose count grows with it directly.
-    @Test("the ceiling is tighter than the curated one")
-    func theCeilingIsTighterThanTheCuratedOne() {
-        #expect(TrailPointQuery.maximumRadiusMeters < CuratedTrailQuery.maximumOverpassRadiusMeters)
-
-        let atCuratedCeiling = Self.area(radiusMeters: CuratedTrailQuery.maximumOverpassRadiusMeters)
-        #expect(!CuratedTrailQuery.searchBoxes(for: atCuratedCeiling).isEmpty)
-        #expect(
-            TrailPointQuery.searchBoxes(for: atCuratedCeiling).isEmpty,
-            "the same area is a trail search and not a place search"
-        )
+    @Test("places still cover a ten-kilometer radius where day hikes need the squares")
+    func placeAndTrailCeilingsAreIndependent() {
+        let area = Self.area(radiusMeters: 10_000)
+        #expect(!TrailPointQuery.searchBoxes(for: area).isEmpty)
+        #expect(CuratedTrailQuery.listingWithLinesQuery(in: CuratedTrailQuery.searchBoxes(for: area)) == nil)
     }
 
     /// The date line is ``CuratedTrailQuery``'s arithmetic, reused rather than

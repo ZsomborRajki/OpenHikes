@@ -49,8 +49,7 @@ extension CuratedTrailSourceTests {
         let (source, stub) = Self.makeSource(
             [
                 Self.gatewayRefusal(),
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
+                Self.ok(Self.areaWithLinesBody),
             ],
             pause: pauses.pause
         )
@@ -58,7 +57,7 @@ extension CuratedTrailSourceTests {
         let trails = try await Self.search(source)
 
         #expect(trails.map(\.name) == ["Near Loop", "Far Path"], "the second ask answered")
-        #expect(await stub.requestCount == 3, "the refused listing pass, again, then the geometry")
+        #expect(await stub.requestCount == 2, "one refusal and one retry")
         #expect(pauses.recorded == [OverpassRequest.busyRetryDelay], "waited once, briefly")
     }
 
@@ -89,8 +88,7 @@ extension CuratedTrailSourceTests {
         let (source, stub) = Self.makeSource(
             [
                 Self.gatewayRefusal(),
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
+                Self.ok(Self.areaWithLinesBody),
             ],
             clock: clock,
             onRequest: { clock.advance(by: 25) },
@@ -115,7 +113,7 @@ extension CuratedTrailSourceTests {
                     statusCode: Self.httpTooManyRequests,
                     headers: ["retry-after": "120"]
                 ),
-                Self.ok(Self.listingBody),
+                Self.ok(Self.areaWithLinesBody),
             ],
             pause: pauses.pause
         )
@@ -137,8 +135,7 @@ extension CuratedTrailSourceTests {
         let (source, stub) = Self.makeSource(
             [
                 Self.ok(#"{"elements":[],"remark":"runtime error: Query timed out"}"#),
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
+                Self.ok(Self.areaWithLinesBody),
             ],
             pause: pauses.pause
         )
@@ -146,7 +143,7 @@ extension CuratedTrailSourceTests {
         let trails = try await Self.search(source)
 
         #expect(!trails.isEmpty)
-        #expect(await stub.requestCount == 3)
+        #expect(await stub.requestCount == 2)
         #expect(pauses.recorded == [OverpassRequest.busyRetryDelay])
     }
 }

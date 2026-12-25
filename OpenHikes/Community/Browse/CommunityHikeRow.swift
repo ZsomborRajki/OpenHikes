@@ -44,16 +44,10 @@ struct CommunityHikeRow: View {
         isSpoken: Bool = false,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        // A curated route whose line was refused has no distance, and *0 m*
-        // would be false. See ``CommunityListing/drawnDistanceMeters``.
-        var parts: [String] = []
-        if let meters = listing.drawnDistanceMeters {
-            parts.append(
-                isSpoken
-                    ? HikeFormat.spokenLength(meters, locale: locale)
-                    : HikeFormat.length(meters, locale: locale)
-            )
-        }
+        let distance = isSpoken
+            ? HikeFormat.spokenLength(listing.distanceMeters, locale: locale)
+            : HikeFormat.length(listing.distanceMeters, locale: locale)
+        var parts = [distance]
         if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))
         }

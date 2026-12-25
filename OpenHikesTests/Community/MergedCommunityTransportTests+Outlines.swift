@@ -86,20 +86,15 @@ extension MergedCommunityTransportTests {
         #expect(half.outlines == answer.outlines)
     }
 
-    @Test("a route whose line was refused, or that found no room, brings none")
+    @Test("a route that found no room on the page brings no outline")
     func onlyDrawnRowsBringLines() async throws {
-        let refused = Self.merged(curated: [Self.winding(Relation.wimbach)])
-        refused.overpass.geometryResult = .refused(.busy)
         let crowded = Self.merged(
             published: [Self.published("listing-a", metersNorth: Offset.nearest)],
             curated: [Self.winding(Relation.wimbach), Self.winding(Relation.almbach)]
         )
 
-        let refusedAnswer = try await Self.answer(refused)
         let crowdedAnswer = try await Self.answer(crowded, limit: 2)
 
-        #expect(refusedAnswer.listings.count == 1)
-        #expect(refusedAnswer.outlines.isEmpty)
         #expect(Array(crowdedAnswer.outlines.keys) == [CommunityIdentity.curated(relationID: Relation.wimbach)])
     }
 

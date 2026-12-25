@@ -25,17 +25,13 @@ import Testing
 struct MergedCommunityTransportTests {
     static let center = CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.9900)
 
-    /// Half of ``CuratedTrailQuery/maximumOverpassRadiusMeters``, so that no
-    /// search here is too wide to ask.
     private static let radiusMeters: Double = 20_000
 
     /// What every search here asks about unless a case says otherwise: a
     /// circle, with no rectangle of the map's.
     static let area = CommunitySearchArea(coordinate: center, radiusMeters: radiusMeters)
 
-    /// The page both halves are budgeted from:
-    /// ``CuratedTrailQuery/geometryBatchLimit`` and ``CommunityBrowser``'s own
-    /// page are this number too.
+    /// The page both halves are budgeted from.
     static let page = 25
 
     private static let metersPerDegreeLatitude: Double = 111_320
@@ -248,50 +244,6 @@ extension MergedCommunityTransportTests {
         #expect(rows.count == Self.page)
         #expect(rows.filter(\.isCurated).count == Self.page - publishedCount)
         #expect(rows.filter { !$0.isCurated }.count == publishedCount)
-    }
-
-    @Test("a full page of published hikes buys no geometry at all")
-    func afullPageSkipsTheGeometryPass() async throws {
-        let step = 50.0
-        let merged = Self.merged(
-            published: (0..<Self.page).map { index in
-                Self.published("listing-\(index)", metersNorth: Double(index) * step)
-            },
-            curated: (0..<Self.page).map { index in
-                Self.trail(Relation.base + Int64(index), named: "Weg \(index)", metersNorth: 10)
-            }
-        )
-
-        _ = try await Self.nearby(merged)
-
-        #expect(
-            merged.overpass.recording.areaRequests.count == 1,
-            "the cheap pass still runs, beside CloudKit"
-        )
-        #expect(merged.overpass.recording.completionSizes.isEmpty)
-    }
-
-    /// Asserted on the request, because the rows are the same when a whole
-    /// page is asked for and cut afterwards.
-    @Test("geometry is fetched for the rows that fit, not for the page")
-    func geometryIsFetchedOnlyForTheRoomLeft() async throws {
-        let publishedCount = 20
-        let offered = Self.page + 5
-        let merged = Self.merged(
-            published: (0..<publishedCount).map { index in
-                Self.published("listing-\(index)", metersNorth: Offset.farthest)
-            },
-            curated: (0..<offered).map { index in
-                Self.trail(Relation.base + Int64(index), named: "Weg \(index)", metersNorth: Offset.nearest)
-            }
-        )
-
-        _ = try await Self.nearby(merged)
-
-        #expect(
-            merged.overpass.recording.completionSizes == [Self.page - publishedCount],
-            "five rows of room, five lines fetched"
-        )
     }
 
     /// There is no center to sort by, so what comes back is the order the

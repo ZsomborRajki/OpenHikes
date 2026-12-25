@@ -33,10 +33,8 @@ nonisolated enum TrailPointQuery {
     /// The widest search this will ask Overpass about, in meters of radius.
     ///
     /// Set by density: its square is the box in this file's header, where a
-    /// search answers 578 elements and 122 KB. Features grow with the area,
-    /// unlike the relations ``CuratedTrailQuery/maximumOverpassRadiusMeters``
-    /// is set for, so four times the radius would be some 8,000 elements and
-    /// over a megabyte.
+    /// search answers 578 elements and 122 KB. Four times the radius would
+    /// be some 8,000 elements and over a megabyte.
     static let maximumRadiusMeters: Double = 10_000
 
     /// How long Overpass may spend on it, in seconds. Under the client's own

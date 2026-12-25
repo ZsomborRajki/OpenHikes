@@ -2,10 +2,6 @@
 //  CuratedTrailSourceTests.swift
 //  OpenHikesTests
 //
-//  Most assertions are about a request: how many were made, in what order, and
-//  carrying what. The rows would be the same from a source that never cached,
-//  or that downloaded every line in the box.
-//
 //  The transport and the clock are injected, because a back-off can be watched
 //  only against a clock the test holds.
 //
@@ -17,7 +13,6 @@ import OpenHikesData
 import Testing
 
 /// Records every request and answers each with the next queued response.
-/// Internal for `CuratedTrailSourceTests+Geometry`.
 actor CuratedTransportStub {
     /// A queue that has run dry answers with a success and no body, so that an
     /// unexpected request fails on that body and not on a status code.
@@ -60,26 +55,6 @@ actor CuratedTransportStub {
 struct CuratedTrailSourceTests {
     // MARK: - Fixtures
 
-    private static let center = CLLocationCoordinate2D(latitude: 47.62, longitude: 12.97)
-    private static let searchRadius: Double = 10_000
-
-    static var area: CommunitySearchArea {
-        CommunitySearchArea(coordinate: center, radiusMeters: searchRadius)
-    }
-
-    /// Two named day hikes and a continental path, which the filter drops: see
-    /// ``CuratedTrailQuery/maximumSpanMeters``.
-    static let listingBody = """
-    {"elements":[
-        {"type":"relation","id":11,"tags":{"name":"Near Loop","route":"hiking","roundtrip":"yes"},
-        "bounds":{"minlat":47.620,"minlon":12.970,"maxlat":47.628,"maxlon":12.980}},
-        {"type":"relation","id":22,"tags":{"name":"Far Path","route":"hiking"},
-        "bounds":{"minlat":47.700,"minlon":13.050,"maxlat":47.708,"maxlon":13.060}},
-        {"type":"relation","id":33,"tags":{"name":"Continental Way","route":"hiking"},
-        "bounds":{"minlat":45.000,"minlon":10.000,"maxlat":49.000,"maxlon":15.000}}
-    ]}
-    """
-
     /// Both day hikes, each a single two-point way.
     static let geometryBody = """
     {"elements":[
@@ -104,34 +79,10 @@ struct CuratedTrailSourceTests {
     /// How many routes ``CuratedTrailSource`` keeps. Spelled again here,
     /// because an eviction test that followed the constant would pass whatever
     /// it became.
-    static let cacheCapacity = 100
-
-    /// The first `count` routes of ``crowd(of:)`` as a listing pass brings them,
-    /// without their lines.
-    static func listedCrowd(_ count: Int) -> [CuratedTrail] {
-        (0..<count).map { listed(crowdFirstID + Int64($0)) }
-    }
-
-    private static func listed(_ relationID: Int64) -> CuratedTrail {
-        CuratedTrail(
-            relationID: relationID,
-            name: "Listed \(relationID)",
-            tags: [:],
-            box: TrailCellBounds(south: 47, west: 12, north: 47.008, east: 12.01),
-            route: []
-        )
-    }
-
-    /// Enough answers for the lines of `count` routes, which are asked for in
-    /// batches of ``CuratedTrailQuery/geometryBatchLimit``.
-    static func crowdResponses(of count: Int) -> [OverpassHTTPResponse] {
-        let batch = CuratedTrailQuery.geometryBatchLimit
-        return Array(repeating: ok(crowd(of: count)), count: (count + batch - 1) / batch)
-    }
+    private static let cacheCapacity = 100
 
     /// `count` day hikes in one `out geom` answer, for overrunning the cache.
-    /// Internal for `CuratedTrailSourceTests+Cells`.
-    static func crowd(of count: Int) -> String {
+    private static func crowd(of count: Int) -> String {
         let elements = (0..<count).map { index -> String in
             let latitude = 47.0 + Double(index) / 10_000
             return """
@@ -178,65 +129,21 @@ struct CuratedTrailSourceTests {
         return (source, stub)
     }
 
-    /// One area search as ``MergedCommunityTransport`` makes it: the listing,
-    /// then the lines of the rows there is room for.
     static func search(
         _ source: CuratedTrailSource,
-        area: CommunitySearchArea = Self.area,
-        limit: Int = 25,
-        room: Int? = nil
+        area: CommunitySearchArea = Self.visibleArea,
+        limit: Int = 25
     ) async throws -> [CuratedTrail] {
-        try await completion(source, area: area, limit: limit, room: room).trails
-    }
-
-    /// The same search, with what the geometry pass said about itself: a row
-    /// kept without its line is not a row dropped.
-    static func completion(
-        _ source: CuratedTrailSource,
-        area: CommunitySearchArea = Self.area,
-        limit: Int = 25,
-        room: Int? = nil
-    ) async throws -> CuratedListing {
-        let listed = try await source.listings(near: area, limit: limit).trails
-        return try await source.completed(Array(listed.prefix(room ?? limit)))
-    }
-
-    // MARK: - The two passes
-
-    /// The second request names only what survived the filter. Lines asked for
-    /// over the whole box would give the same rows.
-    @Test("a search asks for tags first, then geometry for the survivors only")
-    func twoPasses() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-
-        let trails = try await Self.search(source)
-
-        let bodies = await stub.bodies
-        #expect(bodies.count == 2)
-        #expect(bodies[0].contains("out tags bb"))
-        #expect(bodies[0].contains("\"name\""))
-        #expect(!bodies[0].contains("out geom"))
-        #expect(bodies[1].contains("out geom"))
-        // Relation 33 is the continental path.
-        #expect(bodies[1].contains("11"))
-        #expect(bodies[1].contains("22"))
-        #expect(!bodies[1].contains("33"))
-        #expect(trails.map(\.relationID) == [11, 22])
+        try await source.listings(near: area, limit: limit).trails
     }
 
     @Test("results are nearest first from the search centre")
     func nearestFirst() async throws {
-        let (source, _) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
+        let (source, _) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
 
         let trails = try await Self.search(source)
         let distances = trails.map { trail in
-            RouteGeometry.distanceMeters(from: Self.center, to: trail.coordinate)
+            RouteGeometry.distanceMeters(from: Self.visibleArea.coordinate, to: trail.coordinate)
         }
         #expect(trails.first?.name == "Near Loop")
         #expect(distances == distances.sorted())
@@ -244,9 +151,9 @@ struct CuratedTrailSourceTests {
 
     @Test("an area too wide to ask about answers empty and sends no request")
     func tooWideSendsNothing() async throws {
-        let (source, stub) = Self.makeSource([Self.ok(Self.listingBody)])
+        let (source, stub) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
         let wide = CommunitySearchArea(
-            coordinate: Self.center,
+            coordinate: Self.visibleArea.coordinate,
             radiusMeters: CuratedTrailQuery.maximumRadiusMeters * 2
         )
 
@@ -254,72 +161,7 @@ struct CuratedTrailSourceTests {
         #expect(await stub.requestCount == 0)
     }
 
-    @Test("a route whose geometry never arrives is dropped, not shown blank")
-    func missingGeometryIsDropped() async throws {
-        // Geometry for one of the two day hikes only.
-        let partial = """
-        {"elements":[
-            {"type":"relation","id":11,"tags":{"name":"Near Loop","route":"hiking"},
-                "bounds":{"minlat":47.620,"minlon":12.970,"maxlat":47.628,"maxlon":12.980},
-                "members":[{"type":"way","role":"","geometry":[
-                    {"lat":47.620,"lon":12.970},{"lat":47.628,"lon":12.980}]}]}
-        ]}
-        """
-        let (source, _) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(partial),
-        ])
-
-        let trails = try await Self.search(source)
-        #expect(trails.map(\.relationID) == [11])
-    }
-
-    @Test("the limit bounds how many routes geometry is fetched for")
-    func limitBoundsTheGeometryPass() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-
-        let trails = try await Self.search(source, limit: 1)
-        #expect(trails.count == 1)
-        let bodies = await stub.bodies
-        #expect(bodies[1].contains("11"))
-        #expect(!bodies[1].contains("22"))
-    }
-
-    // MARK: - The cache
-
-    @Test("a repeated search re-asks for tags but not for geometry")
-    func cacheSavesTheGeometryPass() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-            Self.ok(Self.listingBody),
-        ])
-
-        _ = try await Self.search(source)
-        let afterFirst = await stub.requestCount
-        _ = try await Self.search(source)
-
-        #expect(afterFirst == 2)
-        #expect(await stub.requestCount == 3)
-    }
-
-    @Test("opening a route the list already fetched sends no request")
-    func openingACachedRouteIsFree() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-
-        _ = try await Self.search(source)
-        let afterSearch = await stub.requestCount
-        let trail = try await source.trail(of: 11)
-
-        #expect(trail?.name == "Near Loop")
-        #expect(await stub.requestCount == afterSearch)
-    }
+    // MARK: - Opening a route
 
     /// As from a deep link or a stale row.
     @Test("opening a route that was never listed fetches it whole")
@@ -331,17 +173,10 @@ struct CuratedTrailSourceTests {
         #expect(trail?.name == "Far Path")
         #expect(trail?.tags["route"] == "hiking")
         #expect(trail?.route.count == 2)
+        #expect(await stub.bodies.first?.contains("rel(id:22);") == true)
+        #expect(try await source.trail(of: 22) == trail)
         #expect(await stub.requestCount == 1)
     }
-
-}
-
-// MARK: - What the cache keeps
-
-/// An extension only for SwiftLint's limit on a type body.
-extension CuratedTrailSourceTests {
-
-    // MARK: - What the cache remembers about nothing
 
     @Test("a route Overpass has nothing for is not asked about twice")
     func absenceIsRemembered() async throws {
@@ -363,16 +198,17 @@ extension CuratedTrailSourceTests {
     @Test("the route a hiker just looked at is not the first one evicted")
     func readingAnEntryKeepsItOutOfTheEvictionWindow() async throws {
         let flood = Self.cacheCapacity - 1
-        let (source, stub) = Self.makeSource(
-            [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)]
-                + Self.crowdResponses(of: flood)
-                + [Self.ok(Self.geometryBody)]
-        )
+        let (source, stub) = Self.makeSource([
+            Self.ok(Self.areaWithLinesBody),
+            Self.ok(Self.crowd(of: flood)),
+            Self.ok(Self.geometryBody),
+        ])
         _ = try await Self.search(source)
 
         // Read again, so it is no longer the oldest.
         _ = try await source.trail(of: 11)
-        _ = try await source.completed(Self.listedCrowd(flood))
+        let page = try await Self.search(source, limit: flood)
+        #expect(page.count == flood)
         let afterBrowse = await stub.requestCount
 
         #expect(try await source.trail(of: 11)?.name == "Near Loop")
@@ -381,68 +217,27 @@ extension CuratedTrailSourceTests {
         #expect(await stub.requestCount == afterBrowse + 1, "the one that was not did not")
     }
 
-    /// More than the cache holds, so the first answers are evicted before the
-    /// call ends.
-    @Test("one request answers about every relation it was asked, past the cache's size")
-    func anAnswerOutlivesItsOwnEviction() async throws {
-        let asked = Self.cacheCapacity + 20
-        let (source, _) = Self.makeSource(Self.crowdResponses(of: asked))
+    // MARK: - Rate limiting
 
-        let trails = try await source.completed(Self.listedCrowd(asked)).trails
-
-        #expect(trails.count { !$0.route.isEmpty } == asked)
-    }
-
-    /// The refusal arrives at the second batch, after the one check made up
-    /// front.
-    @Test("a refused chunk keeps the lines the chunks before it fetched")
-    func aRefusedChunkKeepsTheOnesBeforeIt() async throws {
-        let batch = CuratedTrailQuery.geometryBatchLimit
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.crowd(of: batch)),
-            OverpassHTTPResponse(
-                data: Data(),
-                statusCode: Self.httpRateLimited,
-                headers: ["retry-after": "120"]
-            ),
-        ])
-
-        let completion = try await source.completed(Self.listedCrowd(batch + 1))
-
-        #expect(completion.trails.count { !$0.route.isEmpty } == batch, "the batch that arrived has its lines")
-        #expect(completion.notice == .outage(.rateLimited(retryAfter: 120)))
-        #expect(await stub.requestCount == 2, "the second chunk was asked for and refused")
-    }
-
-    @Test("a rate limit does not discard the lines already in hand")
-    func aRateLimitKeepsWhatIsAlreadyCached() async throws {
+    @Test("a refused lookup is retried once the deadline expires")
+    func aRefusedRouteIsNotRememberedAsAbsent() async throws {
         let clock = TestClock()
         let (source, stub) = Self.makeSource(
             [
-                Self.ok(Self.listingBody),
+                OverpassHTTPResponse(data: Data(), statusCode: Self.httpRateLimited, headers: ["retry-after": "60"]),
                 Self.ok(Self.geometryBody),
-                OverpassHTTPResponse(
-                    data: Data(),
-                    statusCode: Self.httpRateLimited,
-                    headers: ["retry-after": "120"]
-                ),
             ],
             clock: clock
         )
-        _ = try await Self.search(source)
 
-        // One route is cached and one would need a request, which the limit
-        // now refuses.
         await #expect(throws: TrailGraphProviderError.self) {
-            _ = try await source.trail(of: 99)
+            try await source.trail(of: 22)
         }
-        let completion = try await source.completed([Self.listed(11), Self.listed(99)])
+        clock.advance(by: 120)
 
-        #expect(completion.trails.filter { !$0.route.isEmpty }.map(\.relationID) == [11])
-        #expect(await stub.requestCount == 3, "the refusal costs no further round trip")
+        #expect(try await source.trail(of: 22)?.name == "Far Path")
+        #expect(await stub.requestCount == 2)
     }
-
-    // MARK: - Rate limiting
 
     @Test("a rate limit stops the next request until the clock passes it")
     func rateLimitHoldsAndThenReleases() async throws {
@@ -454,8 +249,7 @@ extension CuratedTrailSourceTests {
                     statusCode: Self.httpRateLimited,
                     headers: ["retry-after": "120"]
                 ),
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
+                Self.ok(Self.areaWithLinesBody),
             ],
             clock: clock
         )

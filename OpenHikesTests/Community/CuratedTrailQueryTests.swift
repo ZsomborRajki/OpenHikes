@@ -25,18 +25,6 @@ struct CuratedTrailQueryTests {
         )
     }
 
-    /// The relation ids a geometry query names, parsed back out of it, so that
-    /// the test does not restate the implementation's `joined(separator:)`.
-    private static func idList(in query: String?) -> [String] {
-        guard let query,
-              let start = query.range(of: "rel(id:"),
-              let end = query.range(of: ")", range: start.upperBound..<query.endIndex)
-        else { return [] }
-        return query[start.upperBound..<end.lowerBound]
-            .split(separator: ",")
-            .map(String.init)
-    }
-
     // MARK: - Which areas are worth asking about
 
     @Test("an area wider than the ceiling is not asked about at all")
@@ -122,27 +110,14 @@ struct CuratedTrailQueryTests {
 
     // MARK: - The two queries
 
-    /// Over this box `out geom` measured 7.0 MB, and `out tags bb` 43.7 KB.
-    @Test("the listing pass asks for tags and a box, never for geometry")
-    func listingQueryIsTheCheapPass() throws {
-        let query = try #require(CuratedTrailQuery.listingQuery(
-            in: [TrailCellBounds(south: 47, west: 12, north: 48, east: 13)]
-        ))
-        #expect(query.contains("out tags bb"))
-        #expect(!query.contains("out geom"))
-        #expect(!query.contains("center"))
-        #expect(query.contains("[\"route\"=\"hiking\"]"))
-        #expect(query.contains("[\"name\"]"))
-    }
-
     /// In any other order Overpass does not fail. It answers about another
     /// part of the world.
     @Test("the bounding box reaches Overpass in south, west, north, east order")
     func listingQuerySpellsTheBoxInOverpassOrder() throws {
-        let query = try #require(CuratedTrailQuery.listingQuery(
-            in: [TrailCellBounds(south: 47, west: 12, north: 48, east: 13)]
+        let query = try #require(CuratedTrailQuery.listingWithLinesQuery(
+            in: [TrailCellBounds(south: 47, west: 12, north: 47.1, east: 12.1)]
         ))
-        #expect(query.contains("(47.0,12.0,48.0,13.0)"))
+        #expect(query.contains("(47.0,12.0,47.1,12.1)"))
     }
 
     // MARK: - The date line
@@ -204,48 +179,23 @@ struct CuratedTrailQueryTests {
     @Test("both sides of the date line go in one query")
     func bothSidesShareOneQuery() throws {
         let boxes = CuratedTrailQuery.searchBoxes(
-            for: Self.area(latitude: 60, longitude: 179.8, radiusMeters: 40_000)
+            for: Self.area(latitude: 60, longitude: 179.99, radiusMeters: 5000)
         )
-        let query = try #require(CuratedTrailQuery.listingQuery(in: boxes))
+        let query = try #require(CuratedTrailQuery.listingWithLinesQuery(in: boxes))
 
-        #expect(query.components(separatedBy: "out tags bb").count == 2, "one output statement")
+        #expect(query.components(separatedBy: "out geom").count == 2, "one output statement")
         #expect(query.components(separatedBy: #"["route"="hiking"]"#).count == 3, "two filters")
         for box in boxes {
             #expect(query.contains(box.overpassLiteral))
         }
     }
 
-    @Test("no box is no query at all")
-    func noBoxesIsNoQuery() {
-        #expect(CuratedTrailQuery.listingQuery(in: []) == nil)
-    }
-
-    @Test("nothing to ask about is no request at all")
-    func emptyGeometryQueryIsNil() {
-        #expect(CuratedTrailQuery.geometryQuery(ids: []) == nil)
-    }
-
-    /// In the order given, because the list arrives nearest first.
-    @Test("the geometry pass names its relations by id, in the order it was given")
-    func geometryQueryJoinsIDs() {
-        guard let query = CuratedTrailQuery.geometryQuery(ids: [12, 7, 9]) else {
-            Issue.record("three relations to fetch is a request")
-            return
-        }
+    @Test("opening a route asks for its own geometry")
+    func geometryQueryNamesOneRoute() {
+        let query = CuratedTrailQuery.geometryQuery(id: 12)
         #expect(query.contains("out geom"))
-        #expect(Self.idList(in: query) == ["12", "7", "9"])
-    }
-
-    @Test("a search with more routes than the batch asks for only the batch")
-    func geometryQueryIsCapped() {
-        let limit = CuratedTrailQuery.geometryBatchLimit
-        let query = CuratedTrailQuery.geometryQuery(ids: (1...(limit + 10)).map(Int64.init))
-        let ids = Self.idList(in: query)
-
-        #expect(ids.count == limit)
-        #expect(ids.first == "1")
-        #expect(ids.last == String(limit))
-        #expect(!ids.contains(String(limit + 1)))
+        #expect(query.contains("rel(id:12);"))
+        #expect(query.contains("[timeout:\(CuratedTrailQuery.geometryTimeoutSeconds)]"))
     }
 
     // MARK: - How the two ceilings relate
@@ -257,15 +207,5 @@ struct CuratedTrailQueryTests {
         #expect(CommunityQueryPolicy.maximumRadiusMeters == CuratedTrailQuery.maximumRadiusMeters)
         // A map zoomed right in is clamped up to this floor.
         #expect(CommunityQueryPolicy.minimumRadiusMeters <= CuratedTrailQuery.maximumRadiusMeters)
-    }
-
-    /// Between the two the squares answer or the search fails: see
-    /// `CuratedTrailSourceTests+Cells`. Above the app's own ceiling Overpass's
-    /// would offer nothing, and below the smallest search it would never be
-    /// asked.
-    @Test("Overpass is asked about less than the app searches, and no less than its smallest search")
-    func overpassCeilingIsInsideTheApps() {
-        #expect(CuratedTrailQuery.maximumOverpassRadiusMeters < CuratedTrailQuery.maximumRadiusMeters)
-        #expect(CommunityQueryPolicy.minimumRadiusMeters <= CuratedTrailQuery.maximumOverpassRadiusMeters)
     }
 }

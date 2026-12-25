@@ -113,19 +113,17 @@ struct CommunityBrowserRouteLinesTests {
         #expect(browser.state == .settled, "the nearby answer succeeded")
     }
 
-    /// Their lines came with their rows. One whose line was refused has none,
-    /// and nobody to ask for it until it is opened.
     @Test("a page of routes draws the lines it brought, and asks for none")
     func routesDrawWhatTheyBrought() async {
         let transport = StubCommunityTransport()
-        transport.listingsResult = .success([.curatedStub(id: "waymarked"), .curatedStub(id: "refused")])
+        transport.listingsResult = .success([.curatedStub(id: "waymarked")])
         transport.broughtOutlines = ["waymarked": Self.outline(), "elsewhere": Self.outline()]
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
 
-        #expect(browser.nearbyListings.map(\.id) == ["waymarked", "refused"])
+        #expect(browser.nearbyListings.map(\.id) == ["waymarked"])
         #expect(browser.routeLines.map(\.id) == ["waymarked"])
         #expect(browser.rowSketch(of: "waymarked") != nil)
         #expect(browser.rowSketch(of: "elsewhere") == nil, "a line for no row on the page")

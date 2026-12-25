@@ -38,11 +38,10 @@
     "path": "OpenHikes/Community/Curated/CuratedTrailQuery.swift",
     "reason": "Overpass query syntax sent over the wire.",
     "literals": [
-      "\"\"\"\n        [out:json][timeout:\\(listingTimeoutSeconds)];\n        (\n        \\(boxes.map(routeFilter(in:)).joined(separator: \"\\n\"))\n        );\n        out tags bb;\n        \"\"\"",
       "\"\"\"\n        [out:json][timeout:\\(geometryTimeoutSeconds)];\n        (\n        \\(boxes.map(routeFilter(in:)).joined(separator: \"\\n\"))\n        );\n        out geom;\n        \"\"\"",
       "\"  rel[\\\"route\\\"=\\\"hiking\\\"][\\\"name\\\"](\\(box.overpassLiteral))\"",
       "\"(if: count_members() < \\(maximumMemberCount));\"",
-      "\"\"\"\n        [out:json][timeout:\\(geometryTimeoutSeconds)];\n        rel(id:\\(list));\n        out geom;\n        \"\"\""
+      "\"\"\"\n        [out:json][timeout:\\(geometryTimeoutSeconds)];\n        rel(id:\\(id));\n        out geom;\n        \"\"\""
     ]
   },
   {

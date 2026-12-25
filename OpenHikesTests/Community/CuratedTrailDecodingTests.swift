@@ -157,7 +157,7 @@ struct CuratedTrailDecodingTests {
         """.utf8)
     }
 
-    /// One `out tags bb` answer: a route to keep, and three wrong in one way
+    /// One `out geom` answer: a route to keep, and three wrong in one way
     /// each. One has no name, one no box, and one a box of 63 km, whose
     /// `distance` tag nothing reads.
     private static let listingResponse = Data("""
@@ -169,23 +169,27 @@ struct CuratedTrailDecodingTests {
             "type": "relation",
                 "id": \(relationID),
                 "bounds": \(alpineBounds),
+                "members": [\(way(from: trailhead, to: summit))],
                 "tags": \(fullTags)
         },
         {
             "type": "relation",
                 "id": \(namelessID),
                 "bounds": \(alpineBounds),
+                "members": [\(way(from: trailhead, to: summit))],
                 "tags": {"route": "hiking", "network": "lwn", "osmc:symbol": "yellow::yellow_diamond"}
         },
         {
             "type": "relation",
                 "id": \(boundlessID),
+                "members": [\(way(from: trailhead, to: summit))],
                 "tags": {"route": "hiking", "name": "Soleleitungsweg", "network": "lwn"}
         },
         {
             "type": "relation",
                 "id": \(longDistanceID),
                 "bounds": {"minlat": 47.4, "minlon": 12.4, "maxlat": 47.8, "maxlon": 13.0},
+                "members": [\(way(from: trailhead, to: summit))],
                 "tags": {"route": "hiking", "name": "Maximiliansweg", "distance": "531 km"}
         }
         ]
@@ -220,6 +224,7 @@ struct CuratedTrailDecodingTests {
             "type": "relation",
                 "id": \#(relationID),
                 "bounds": \#(alpineBounds),
+                "members": [\#(way(from: trailhead, to: summit))],
                 "tags": \#(fullTags)
         }
         ],
@@ -263,32 +268,32 @@ struct CuratedTrailDecodingTests {
         return false
     }
 
-    // MARK: - The listing pass
+    // MARK: - Area searches
 
     @Test("a route with no name is not a row")
     func namelessRouteIsDropped() throws {
-        let trails = try CuratedTrailDecoding.trails(fromListing: Self.listingResponse)
+        let trails = try CuratedTrailDecoding.trails(fromListingWithLines: Self.listingResponse)
 
         #expect(!trails.contains { $0.relationID == Self.namelessID })
     }
 
     @Test("a route with no bounding box is not a row")
     func boundlessRouteIsDropped() throws {
-        let trails = try CuratedTrailDecoding.trails(fromListing: Self.listingResponse)
+        let trails = try CuratedTrailDecoding.trails(fromListingWithLines: Self.listingResponse)
 
         #expect(!trails.contains { $0.relationID == Self.boundlessID })
     }
 
     @Test("a continental path is not a day hike")
     func longDistanceRouteIsDropped() throws {
-        let trails = try CuratedTrailDecoding.trails(fromListing: Self.listingResponse)
+        let trails = try CuratedTrailDecoding.trails(fromListingWithLines: Self.listingResponse)
 
         #expect(!trails.contains { $0.relationID == Self.longDistanceID })
     }
 
     @Test("a day hike decodes with its tags intact")
     func dayHikeDecodesWithItsTags() throws {
-        let trails = try CuratedTrailDecoding.trails(fromListing: Self.listingResponse)
+        let trails = try CuratedTrailDecoding.trails(fromListingWithLines: Self.listingResponse)
         let trail = try #require(trails.first { $0.relationID == Self.relationID })
 
         #expect(trails.count == 1, "one of the four relations in that box is a row")
@@ -299,19 +304,16 @@ struct CuratedTrailDecodingTests {
         #expect(trail.facts.waymark?.reference == "411")
         #expect(trail.box.south == Self.boxSouth)
         #expect(trail.box.east == Self.boxEast)
-        #expect(
-            trail.route.isEmpty,
-            "the listing pass carries no geometry — that is what makes it 43.7 KB rather than 7.0 MB"
-        )
+        #expect(trail.route.count == 3)
     }
 
 }
 
-// MARK: - The geometry pass
+// MARK: - Opening a route
 
 /// An extension only for SwiftLint's limit on a type body.
 extension CuratedTrailDecodingTests {
-    // MARK: - The geometry pass: assembling one line
+    // MARK: - Opening a route: assembling one line
 
     /// The four ways are one walk on the ground, and no two of them are
     /// adjacent in the response.
@@ -412,7 +414,7 @@ extension CuratedTrailDecodingTests {
         )
     }
 
-    // MARK: - The geometry pass: what is drawn and what is refused
+    // MARK: - Opening a route: what is drawn and what is refused
 
     /// 3336 m of 4448, a share of 0.75 and over the floor. The length has to
     /// be that of the line that is drawn.
@@ -486,7 +488,7 @@ extension CuratedTrailDecodingTests {
         #expect(!trail.route.isEmpty)
     }
 
-    // MARK: - The geometry pass: which members are the route
+    // MARK: - Opening a route: which members are the route
 
     /// The `alternative` joins the main path at the meadow, so an assembler
     /// that only matched ends would follow it.
@@ -568,11 +570,10 @@ extension CuratedTrailDecodingTests {
 
     // MARK: - What an overloaded server sends
 
-    /// Both passes, because the server can give up on either request.
     @Test("a query the server gave up on is not an empty area")
     func aTimedOutQueryIsAnAbort() throws {
         let listing = #expect(throws: TrailGraphProviderError.self) {
-            _ = try CuratedTrailDecoding.trails(fromListing: Self.timedOutResponse)
+            _ = try CuratedTrailDecoding.trails(fromListingWithLines: Self.timedOutResponse)
         }
         let geometry = #expect(throws: TrailGraphProviderError.self) {
             _ = try CuratedTrailDecoding.trails(fromGeometry: Self.timedOutResponse)
@@ -587,7 +588,7 @@ extension CuratedTrailDecodingTests {
     @Test("a partial answer is refused rather than passed off as the area's")
     func aPartialAnswerIsRefused() throws {
         let error = #expect(throws: TrailGraphProviderError.self) {
-            _ = try CuratedTrailDecoding.trails(fromListing: Self.partialTimedOutResponse)
+            _ = try CuratedTrailDecoding.trails(fromListingWithLines: Self.partialTimedOutResponse)
         }
 
         #expect(Self.isAborted(try #require(error)))
@@ -595,7 +596,7 @@ extension CuratedTrailDecodingTests {
 
     @Test("an answer with no remark is an answer")
     func anAnswerWithoutARemarkIsAnAnswer() throws {
-        let trails = try CuratedTrailDecoding.trails(fromListing: Self.listingResponse)
+        let trails = try CuratedTrailDecoding.trails(fromListingWithLines: Self.listingResponse)
 
         #expect(!trails.isEmpty)
     }
@@ -603,7 +604,7 @@ extension CuratedTrailDecodingTests {
     @Test("an HTML page from an overloaded server is a malformed graph")
     func anHTMLPageIsAMalformedGraph() throws {
         let listing = #expect(throws: TrailGraphProviderError.self) {
-            _ = try CuratedTrailDecoding.trails(fromListing: Self.overloadedServerPage)
+            _ = try CuratedTrailDecoding.trails(fromListingWithLines: Self.overloadedServerPage)
         }
         let geometry = #expect(throws: TrailGraphProviderError.self) {
             _ = try CuratedTrailDecoding.trails(fromGeometry: Self.overloadedServerPage)

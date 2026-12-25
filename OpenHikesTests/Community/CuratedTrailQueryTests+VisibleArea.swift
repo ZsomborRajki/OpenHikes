@@ -4,14 +4,6 @@
 //
 //  The rectangle the map hands over, and the request a search of it makes.
 //
-//  Beside the suite rather than in it for length, and because the three things
-//  here arrived together and are about one question — what a search costs
-//  Overpass: the box being the map the hiker can see rather than a square
-//  around a circle that was never on screen, the continental paths left out by
-//  their member count, and a small box asking for its lines with its list.
-//  Every one of them is invisible in a list of plausible-looking rows, which
-//  is why they are asserted on the query.
-//
 
 import CoreLocation
 import Foundation
@@ -125,7 +117,7 @@ extension CuratedTrailQueryTests {
         let boxes = CuratedTrailQuery.searchBoxes(for: Self.visibleArea(tooTall))
 
         #expect(boxes.isEmpty)
-        #expect(CuratedTrailQuery.areaRequest(in: boxes) == nil)
+        #expect(CuratedTrailQuery.listingWithLinesQuery(in: boxes) == nil)
     }
 
     // MARK: - Overpass's own ceiling
@@ -148,25 +140,41 @@ extension CuratedTrailQueryTests {
         #expect(CuratedTrailQuery.reachMeters(of: circle) == circle.radiusMeters)
     }
 
-    /// Between the two ceilings there is a box to ask the squares about, and
-    /// nothing to ask Overpass.
-    @Test("a rectangle wider than Overpass's ceiling is still a question, and not one for Overpass")
-    func aRectanglePastOverpassCeilingIsStillAsked() {
-        let ceilingInDegrees = 2 * CuratedTrailQuery.maximumOverpassRadiusMeters
-            / RouteGeometry.metersPerDegreeLatitude
-        let inside = CommunitySearchArea.Span(latitudeDelta: ceilingInDegrees * 0.99, longitudeDelta: 0.1)
-        let outside = CommunitySearchArea.Span(latitudeDelta: ceilingInDegrees * 1.01, longitudeDelta: 0.1)
+    @Test("a rectangle on either side of 300 square kilometers is measured by area")
+    func overpassCeilingUsesArea() {
+        let heightMeters = 20_000.0
+        let widthMeters = 15_000.0
+        let height = heightMeters / RouteGeometry.metersPerDegreeLatitude
+        let width = widthMeters / RouteGeometry.metersPerDegreeLongitude(atLatitude: Figures.latitude)
+        let inside = CommunitySearchArea.Span(latitudeDelta: height, longitudeDelta: width * 0.99)
+        let outside = CommunitySearchArea.Span(latitudeDelta: height, longitudeDelta: width * 1.01)
+        let small = CuratedTrailQuery.searchBoxes(for: Self.visibleArea(inside))
+        let large = CuratedTrailQuery.searchBoxes(for: Self.visibleArea(outside))
 
-        #expect(CuratedTrailQuery.isWithinOverpassCeiling(Self.visibleArea(inside)))
-        #expect(!CuratedTrailQuery.isWithinOverpassCeiling(Self.visibleArea(outside)))
-        #expect(CuratedTrailQuery.searchBoxes(for: Self.visibleArea(outside)).count == 1)
+        #expect(CuratedTrailQuery.isWithinOverpassCeiling(small))
+        #expect(!CuratedTrailQuery.isWithinOverpassCeiling(large))
+        #expect(large.count == 1, "the squares are still asked")
+    }
+
+    @Test("two small halves of a large area crossing the date line are refused together")
+    func bothSidesCountTowardTheCeiling() throws {
+        let area = CommunitySearchArea(
+            coordinate: CLLocationCoordinate2D(latitude: 0, longitude: 180),
+            radiusMeters: 10_000
+        )
+        let boxes = CuratedTrailQuery.searchBoxes(for: area)
+        try #require(boxes.count == 2)
+        for box in boxes {
+            #expect(CuratedTrailQuery.isWithinOverpassCeiling([box]))
+        }
+        #expect(CuratedTrailQuery.listingWithLinesQuery(in: boxes) == nil)
     }
 
     @Test("an area whose reach is not a number is not one for Overpass")
     func anUnmeasuredAreaIsNotForOverpass() {
         let unmeasured = CommunitySearchArea(coordinate: Self.visibleCenter, radiusMeters: .nan)
-
-        #expect(!CuratedTrailQuery.isWithinOverpassCeiling(unmeasured))
+        let boxes = CuratedTrailQuery.searchBoxes(for: unmeasured)
+        #expect(!CuratedTrailQuery.isWithinOverpassCeiling(boxes))
     }
 
     @Test("a rectangle with nothing in it is not a question")
@@ -178,26 +186,16 @@ extension CuratedTrailQueryTests {
 
     // MARK: - The continental paths
 
-    /// In both shapes of search and in every box of one, because a filter that
-    /// one shape forgot would be a search whose cost depended on which side of
-    /// the area threshold the hiker happened to be zoomed.
-    @Test("both shapes of search leave out relations with more members than a day hike has")
-    func bothQueriesFilterOnMemberCount() throws {
+    @Test("each filter leaves out relations with more members than a day hike has")
+    func everyBoxFiltersOnMemberCount() throws {
         let boxes = CuratedTrailQuery.searchBoxes(
             for: Self.visibleArea(center: CLLocationCoordinate2D(latitude: -17.0, longitude: 179.99))
         )
         let filter = "(if: count_members() < \(CuratedTrailQuery.maximumMemberCount))"
-        let queries = [
-            CuratedTrailQuery.listingQuery(in: boxes),
-            CuratedTrailQuery.listingWithLinesQuery(in: boxes),
-        ]
-
-        for query in queries {
-            let text = try #require(query)
-            #expect(text.components(separatedBy: filter).count - 1 == boxes.count)
-            for box in boxes {
-                #expect(text.contains("(\(box.overpassLiteral))\(filter);"))
-            }
+        let text = try #require(CuratedTrailQuery.listingWithLinesQuery(in: boxes))
+        #expect(text.components(separatedBy: filter).count - 1 == boxes.count)
+        for box in boxes {
+            #expect(text.contains("(\(box.overpassLiteral))\(filter);"))
         }
     }
 
@@ -212,41 +210,29 @@ extension CuratedTrailQueryTests {
         #expect(CuratedTrailQuery.maximumMemberCount < smallestContinentalPath)
     }
 
-    // MARK: - One request or two
+    // MARK: - One request
 
-    @Test("a small area asks for its routes and their lines in one request")
+    @Test("a small area asks for named routes and their lines in one request")
     func aSmallAreaIsOneRequest() throws {
-        let request = try #require(
-            CuratedTrailQuery.areaRequest(in: CuratedTrailQuery.searchBoxes(for: Self.visibleArea()))
-        )
+        let boxes = CuratedTrailQuery.searchBoxes(for: Self.visibleArea())
+        let query = try #require(CuratedTrailQuery.listingWithLinesQuery(in: boxes))
 
-        #expect(request.drawsLines)
-        #expect(request.query.contains("out geom;"))
-        #expect(!request.query.contains("out tags bb"))
-        #expect(request.timeoutSeconds == CuratedTrailQuery.geometryTimeoutSeconds)
-        #expect(request.query.contains("[timeout:\(CuratedTrailQuery.geometryTimeoutSeconds)]"))
+        #expect(query.contains("out geom;"))
+        #expect(query.contains("[\"route\"=\"hiking\"]"))
+        #expect(query.contains("[\"name\"]"))
+        #expect(query.contains("[timeout:\(CuratedTrailQuery.geometryTimeoutSeconds)]"))
     }
 
-    @Test("a wide area keeps the listing pass, and leaves the lines to a second")
-    func aWideAreaIsTwoPasses() throws {
+    @Test("a wide map has squares but no Overpass request")
+    func aWideAreaIsSquaresOnly() {
         let boxes = CuratedTrailQuery.searchBoxes(for: Self.visibleArea(Self.countySpan))
-        #expect(
-            boxes.reduce(0) { $0 + CuratedTrailQuery.areaSquareMeters(of: $1) }
-                > CuratedTrailQuery.maximumOneRequestAreaSquareMeters,
-            "precondition: the fixture is wider than one request carries lines for"
-        )
 
-        let request = try #require(CuratedTrailQuery.areaRequest(in: boxes))
-
-        #expect(!request.drawsLines)
-        #expect(request.query.contains("out tags bb;"))
-        #expect(!request.query.contains("out geom"))
-        #expect(request.timeoutSeconds == CuratedTrailQuery.listingTimeoutSeconds)
+        #expect(!boxes.isEmpty)
+        #expect(CuratedTrailQuery.listingWithLinesQuery(in: boxes) == nil)
     }
 
     @Test("no box is no request")
     func noBoxesIsNoRequest() {
-        #expect(CuratedTrailQuery.areaRequest(in: []) == nil)
         #expect(CuratedTrailQuery.listingWithLinesQuery(in: []) == nil)
     }
 

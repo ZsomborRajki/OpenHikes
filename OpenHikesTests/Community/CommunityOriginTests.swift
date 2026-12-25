@@ -183,6 +183,27 @@ struct CommunityOriginTests {
         #expect(listing.curatedFacts?.maintainer == "Alpenverein Berchtesgaden")
     }
 
+    /// VoiceOver reads "km" and "mi" as letters.
+    @Test("a row's distance is drawn short and spoken in words, in the region's unit", arguments: [
+        ("de_DE", "8 km · by Anna · 2 photos", "8 Kilometer, by Anna, 2 photos"),
+        ("en_US", "5 mi · by Anna · 2 photos", "5 miles, by Anna, 2 photos"),
+    ])
+    func theRowSpeaksItsDistanceInWords(identifier: String, drawn: String, spoken: String) {
+        let locale = Locale(identifier: identifier)
+        #expect(CommunityHikeRow.subtitle(of: .stub(), locale: locale) == drawn)
+        #expect(CommunityHikeRow.subtitle(of: .stub(), isSpoken: true, locale: locale) == spoken)
+    }
+
+    @Test("a curated callout leads with the distance and speaks its unit in words")
+    func theCalloutLeadsWithTheDistance() {
+        let listing = CommunityListing(curated: Sample.trail, editedAt: Sample.editedAt)
+        let pin = CommunityMapAnnotation(listing: listing)
+        let shape = TrailShape.pointToPoint.displayName
+
+        #expect(pin.subtitle == "\(HikeFormat.length(listing.distanceMeters)) · \(shape)")
+        #expect(pin.spokenSubtitle == "\(HikeFormat.spokenLength(listing.distanceMeters)), \(shape)")
+    }
+
     /// Many call sites spell a published listing this way, so its two fields
     /// are read back through the origin they were folded into.
     @Test("the longhand initialiser still produces a published origin")

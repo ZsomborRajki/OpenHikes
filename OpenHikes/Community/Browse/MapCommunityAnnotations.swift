@@ -27,7 +27,7 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
     /// The row's line without the photo count, which a callout has no room for.
     @objc let subtitle: String?
     /// ``subtitle`` for VoiceOver, with the length's unit in words.
-    let spokenSubtitle: String?
+    let spokenSubtitle: String
 
     init(listing: CommunityListing) {
         self.listing = listing
@@ -48,40 +48,23 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         return true
     }
 
-    /// "8.0 km · by Anna", or "8.0 km · Loop" for a route nobody published. A
-    /// half with nothing to say is left out.
-    ///
-    /// `nil` rather than `""` when neither has anything, because MapKit draws
-    /// an empty subtitle as a blank second line. The attribution ODbL requires
-    /// is on the screen this opens: see
-    /// ``CommunityHikeView/curatedAttribution``.
-    private static func calloutSubtitle(for listing: CommunityListing) -> String? {
-        // A curated route whose line was refused has no length. See
-        // ``CommunityListing/drawnDistanceMeters``.
-        let distance = listing.drawnDistanceMeters.map { meters in
-            HikeFormat.length(meters)
-        }
+    private static func calloutSubtitle(for listing: CommunityListing) -> String {
+        let distance = HikeFormat.length(listing.distanceMeters)
         if let shape = listing.curatedFacts?.shape {
-            guard let distance else { return shape.displayName }
             return String(localized: "\(distance) · \(shape.displayName)")
         }
         guard !listing.authorName.isEmpty else { return distance }
-        guard let distance else { return String(localized: "by \(listing.authorName)") }
         return String(localized: "\(distance) · by \(listing.authorName)")
     }
 
-    /// The same halves, `nil` where ``calloutSubtitle(for:)`` is.
-    private static func spokenSubtitle(for listing: CommunityListing) -> String? {
-        var parts: [String] = []
-        if let meters = listing.drawnDistanceMeters {
-            parts.append(HikeFormat.spokenLength(meters))
-        }
+    private static func spokenSubtitle(for listing: CommunityListing) -> String {
+        var parts = [HikeFormat.spokenLength(listing.distanceMeters)]
         if let shape = listing.curatedFacts?.shape {
             parts.append(shape.displayName)
         } else if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))
         }
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+        return parts.joined(separator: ", ")
     }
 }
 

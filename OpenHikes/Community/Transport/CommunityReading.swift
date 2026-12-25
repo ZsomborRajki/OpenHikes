@@ -33,8 +33,7 @@ nonisolated protocol CommunityReading: Sendable {
     ///
     /// It is called at most once, and never with nothing: an empty half would
     /// draw *No community hikes here* over an area still being asked about.
-    /// Trails still waiting for their lines do not go up early, and a
-    /// conformance with one source never calls it. After it, only a
+    /// A conformance with one source never calls it. After it, only a
     /// cancellation is thrown. How the OpenStreetMap half went is in the whole
     /// answer alone.
     @concurrent
