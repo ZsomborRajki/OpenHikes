@@ -5,8 +5,8 @@
 //  Every map's name fits its card on Map Modes, in every language the app
 //  is translated into: set in the card's own font at the default text size,
 //  in the weight of the chosen card, which is the wider, within the card's
-//  width and the lines it gives a name (`MapStylePicker.nameLines`). A
-//  name cut short there loses the word that tells it from the card beside
+//  width and the lines it gives a name (`MapModeThumbnailFrame.nameLines`).
+//  A name cut short there loses the word that tells it from the card beside
 //  it, as OpenHikes Terrain Dark's lost its "dark" in Greek.
 //
 
@@ -58,7 +58,7 @@ struct MapStyleCardNameTests {
         let names = try Self.names()
         #expect(Set(names.map(\.language)).count >= 19, "every translation is read")
         for (language, name) in names {
-            #expect(Self.lines(of: name) <= MapStylePicker.nameLines, "\(language): \(name)")
+            #expect(Self.lines(of: name) <= MapModeThumbnailFrame.nameLines, "\(language): \(name)")
             for word in name.split(separator: " ") {
                 let wide = NSAttributedString(string: String(word), attributes: [.font: Self.font]).size().width
                 #expect(wide <= Self.width, "\(language): \(word)")
