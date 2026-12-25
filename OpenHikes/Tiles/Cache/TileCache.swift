@@ -69,8 +69,9 @@ nonisolated final class TileCache: @unchecked Sendable {
     }
 
     /// One tile in memory: the decoded image, and what the tier needs to decide
-    /// whether it may still be served and what it costs.
-    final class MemoryTile {
+    /// whether it may still be served and what it costs. An `NSObject` only so
+    /// that a test can subclass ``MemoryCache``.
+    final class MemoryTile: NSObject {
         let image: TileImage
         let storedAt: Date
         /// When this entry was admitted as stale: saved coverage past its age,
@@ -93,6 +94,7 @@ nonisolated final class TileCache: @unchecked Sendable {
             self.storedAt = storedAt
             self.servedStaleAt = servedStaleAt
             byteCost = TileCache.decodedByteCost(of: image)
+            super.init()
         }
     }
 
@@ -118,8 +120,15 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// ``noteDrawn(_:at:)`` and `TileMemoryBudget.swift`.
     let memoryBudget = Mutex(TileMemoryBudget(headroom: TileCache.memoryByteLimit, ceiling: TileCache.memoryCeiling))
 
-    // swiftlint:disable:next legacy_objc_type
-    let memory = NSCache<NSString, MemoryTile>()
+    typealias MemoryCache = NSCache<NSString, MemoryTile> // swiftlint:disable:this legacy_objc_type
+
+    /// The memory tier, but for the tiles the map is drawing where this lets go
+    /// of them (``drawnTiles``).
+    let memory: MemoryCache
+
+    /// See `DrawnTileHold.swift`.
+    let drawnTiles = Mutex(DrawnTileHold(ceiling: TileCache.memoryCeiling))
+
     let directory: URL
     /// Tiles the hiker chose to keep, through ``AutoSaveTileStore``. Under
     /// Application Support, so unlike `directory` the OS never reclaims it.
@@ -158,6 +167,9 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// after a deletion does not renew the right of one from before it.
     struct MutationToken: Hashable {
         let key: String
+        /// Whether the map is to draw the tile, which is then held as it is
+        /// filed (``DrawnTileHold``).
+        let isForMap: Bool
         let id = UUID()
     }
 
@@ -174,8 +186,8 @@ nonisolated final class TileCache: @unchecked Sendable {
 
     /// For a load of `key`, which hands it back as it ends
     /// (``returnToken(_:)``).
-    func takeToken(forKey key: String) -> MutationToken {
-        let token = MutationToken(key: key)
+    func takeToken(forKey key: String, isForMap: Bool = false) -> MutationToken {
+        let token = MutationToken(key: key, isForMap: isForMap)
         mutationTokens.withLock { _ = $0.insert(token) }
         return token
     }
@@ -217,6 +229,9 @@ nonisolated final class TileCache: @unchecked Sendable {
     ///     before any server is asked. `nil` draws nothing from them.
     ///   - relief: where the heights are read for the providers that shade
     ///     their relief. `nil` draws them without it.
+    ///   - memory: the memory tier's cache. A test hands in one of its own,
+    ///     because an `NSCache` keeps nothing while the machine is short of
+    ///     memory.
     ///   - readPower: whether the device is conserving. Injected because
     ///     ``PowerState/current`` is process-wide, and a suite that set it
     ///     would change every other suite's network decisions.
@@ -227,9 +242,11 @@ nonisolated final class TileCache: @unchecked Sendable {
         vectorArchives: VectorTileArchives? = nil,
         countryArchives: OfflineCountryArchives? = nil,
         relief: ReliefSquares? = nil,
+        memory: MemoryCache = MemoryCache(),
         readPower: @escaping @Sendable () -> PowerState = { .current }
     ) {
         self.readPower = readPower
+        self.memory = memory
         let cacheRoot = storageRoot ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let appSupportURLs = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
@@ -308,12 +325,14 @@ nonisolated extension TileCache {
     /// (``refreshStaleTileResult(forKey:)``).
     ///
     /// Asks ``TileNetworkPolicy`` as `.interactive`.
+    ///
+    /// - Parameter isForMap: See ``MutationToken/isForMap``.
     @concurrent
-    func loadTileResult(forKey key: String) async -> TileLoadResult {
+    func loadTileResult(forKey key: String, isForMap: Bool = false) async -> TileLoadResult {
         assertOffMainThread(
             "loadTileResult(forKey:) stats and reads tile files synchronously — call it off the main thread"
         )
-        let mutationToken = takeToken(forKey: key)
+        let mutationToken = takeToken(forKey: key, isForMap: isForMap)
         defer { returnToken(mutationToken) }
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
@@ -339,7 +358,7 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "loadStoredTileResult(forKey:) stats and reads tile files synchronously — call it off the main thread"
         )
-        let mutationToken = takeToken(forKey: key)
+        let mutationToken = takeToken(forKey: key, isForMap: true)
         defer { returnToken(mutationToken) }
         let stored = lookUpStoredTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
@@ -362,7 +381,7 @@ nonisolated extension TileCache {
         assertOffMainThread(
             "refreshStaleTileResult(forKey:) writes tile files synchronously — call it off the main thread"
         )
-        let mutationToken = takeToken(forKey: key)
+        let mutationToken = takeToken(forKey: key, isForMap: true)
         defer { returnToken(mutationToken) }
         let stored = lookUpDiskTile(forKey: key, token: mutationToken)
         if let answer = stored.answer { return answer }
@@ -503,7 +522,7 @@ nonisolated extension TileCache {
             }
             // Auto-save may have made the tile durable meanwhile.
             discardRedundantCachedCopy(forKey: key)
-            cacheInMemory(fetched.image, storedAt: Date(), forKey: key)
+            cacheInMemory(fetched.image, storedAt: Date(), forKey: key, isForMap: token.isForMap)
             return true
         }
     }

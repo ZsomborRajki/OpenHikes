@@ -459,9 +459,14 @@ private extension MapView.Coordinator {
         scenePhaseObservers = [
             LifecycleObservation(.didEnterBackground, on: center) { [weak self] in
                 self?.isForeground = false
+                self?.tileOverlay?.cache.releaseDrawnTiles()
             },
             LifecycleObservation(.willEnterForeground, on: center) { [weak self] in
                 self?.resumeForegroundDrawing()
+            },
+            LifecycleObservation(.didReceiveMemoryWarning, on: center) { [weak self] in
+                guard let self, let map else { return }
+                tileOverlay?.cache.releaseDrawnTiles(outside: map.visibleMapRect)
             },
         ]
         #endif

@@ -181,7 +181,7 @@ extension TileRendererSavedTileTests {
         await settleRefresh(of: path, on: renderer)
         #expect(renderer.refreshCounts.failed == 1, "precondition: the refresh failed and is backing off")
 
-        stub.cache.memory.removeAllObjects()
+        stub.cache.removeAllFromMemory()
         renderer.loadTileForTesting(at: path)
         await settleDelegateHop(until: "the saved copy to be drawn again") {
             renderer.redrawCount(at: path) == 2
@@ -212,7 +212,7 @@ extension TileRendererSavedTileTests {
         }
         #expect(await gate.testState.waiting == 1, "precondition: the refresh is queued")
 
-        stub.cache.memory.removeAllObjects()
+        stub.cache.removeAllFromMemory()
         renderer.loadTileForTesting(at: stale)
         await settleDelegateHop(until: "the saved copy to be drawn again") {
             renderer.redrawCount(at: stale) == 2

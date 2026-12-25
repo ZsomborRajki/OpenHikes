@@ -8,6 +8,10 @@
 //  on screen, whose redraw missed in turn: the map reloaded without end. The
 //  budget itself is `TileMemoryBudgetTests`.
 //
+//  The tier here is `StubTileMemory`, which goes by the limits it is given.
+//  That Apple's `NSCache` does so too, with memory to spare, is checked
+//  nowhere: on a machine that is short of it, it does not.
+//
 
 import Foundation
 import MapKit
@@ -59,7 +63,8 @@ struct TileRendererWorkingSetTests {
         #expect(sandbox.cache.memoryLimits.bytes == TileCache.memoryByteLimit)
 
         // What the draw's loads would bring back from disk, one tile at a
-        // time, the first of them pricing the tile.
+        // time, the first of them pricing the tile. Not filed as the map's,
+        // or `DrawnTileHold` would have them whatever the limit.
         for key in keys { sandbox.cache.cacheInMemory(tile, storedAt: Date(), forKey: key) }
 
         #expect(sandbox.cache.memoryLimits.bytes == TileCache.memoryByteLimit + keys.count * cost)

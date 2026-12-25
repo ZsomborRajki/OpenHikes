@@ -58,7 +58,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     /// comes back apart from a failed one, for the renderer's backoff.
     func cacheTile(at path: MKTileOverlayPath) async -> TileLoadDisposition {
         let key = cacheKey(for: path)
-        let result = await cache.loadTileResult(forKey: key)
+        let result = await cache.loadTileResult(forKey: key, isForMap: true)
         return offerToAutoSave(result, key: key, path: path)
     }
 
