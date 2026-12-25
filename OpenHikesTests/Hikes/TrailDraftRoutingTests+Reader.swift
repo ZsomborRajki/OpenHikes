@@ -99,10 +99,19 @@ extension TrailDraftRoutingTests {
         maker.setSnapsToPaths(true)
         let legsAsked = isAsking ? 2 : 1
         await Self.untilAsked(legsAsked, by: router)
+        let reader = try #require(maker.routingReader)
+
+        // The cancelled reader's question is the one that has waited longest.
+        if isAsking { await router.releaseOne() }
+        await settleDelegateHop(until: "the cancelled reader to end") {
+            await cancelled.value
+            return true
+        }
+        #expect(maker.routingReader == reader)
+        #expect(maker.draft.legs.map(\.snap) == [.routing], "its answer is not taken")
+
         maker.appendWaypoint(at: Path.spot(2))
         await router.release()
-
-        await cancelled.value
         await Self.untilEveryLegIsRouted(on: maker)
         #expect(await router.askedCount() == legsAsked + 1, "and the leg added after it once")
     }
