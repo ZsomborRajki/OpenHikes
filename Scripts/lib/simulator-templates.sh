@@ -62,16 +62,6 @@ newest_simulator_runtime() {
         | .identifier' <<< "$json" | sort -V | tail -1 || true
 }
 
-# The identifier `simctl` gives the device type with exactly this name, or
-# nothing when it lists none. Read rather than derived: an `iPad Pro 13-inch
-# (M5)` is `…SimDeviceType.iPad-Pro-13-inch-M5-12GB`, and the `iPad Pro 13-inch
-# (M5) (16GB)` listed beside it begins with the same name.
-simulator_device_type_identifier() {
-    local json
-    json="$(xcrun simctl list devicetypes --json 2>/dev/null)" || return 0
-    jq -r --arg name "$1" 'first(.devicetypes[] | select(.name == $name)).identifier // empty' <<< "$json" || true
-}
-
 # `OpenHikes Template (iPhone 18 Pro, iOS 27.0)` for an iPhone 18 Pro on
 # `com.apple.CoreSimulator.SimRuntime.iOS-27-0`.
 simulator_template_name() {

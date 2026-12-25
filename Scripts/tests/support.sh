@@ -36,8 +36,7 @@ mkdir -p "$stub_bin"
 # the machine, though a `rename` fails with STUB_RENAME_FAILS set, a `delete` of
 # the device STUB_DELETE_FAILS names, and every `list devices` after the first
 # STUB_LISTS_BEFORE_FAILING. `list runtimes` answers from STUB_RUNTIMES and
-# `list devicetypes` from STUB_DEVICE_TYPES, and both exit 1 after it with
-# STUB_LISTING_FAILS set. The iOS Simulator SDK's version is
+# exits 1 after it with STUB_LISTING_FAILS set. The iOS Simulator SDK's version is
 # STUB_IOS_SDK_VERSION, and unset there is no such SDK.
 export STUB_REAL_SWIFT="$(xcrun --find swift)"
 export STUB_REAL_MACOS_SDK="$(xcrun --sdk macosx --show-sdk-path)"
@@ -138,9 +137,6 @@ case "${1:-}" in
     list)
         if [[ "${2:-}" == "runtimes" ]]; then
             cat "${STUB_RUNTIMES:-/dev/null}"
-            [[ -z "${STUB_LISTING_FAILS:-}" ]] || exit 1
-        elif [[ "${2:-}" == "devicetypes" ]]; then
-            cat "${STUB_DEVICE_TYPES:-/dev/null}"
             [[ -z "${STUB_LISTING_FAILS:-}" ]] || exit 1
         else
             if [[ -n "${STUB_LISTS_BEFORE_FAILING:-}" ]] \
@@ -554,13 +550,6 @@ cat > "$work/runtimes.json" <<'EOF'
 {"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0"},{"identifier":"com.apple.CoreSimulator.SimRuntime.watchOS-27-0"}]}
 EOF
 export STUB_RUNTIMES="$work/runtimes.json"
-# The device types the scripts name, with the identifier simctl gives each. An
-# iPad's is not its name with dashes, and the 16 GB iPad's name begins with the
-# other's, so a lookup has to match the whole name.
-cat > "$work/device-types.json" <<'EOF'
-{"devicetypes":[{"name":"iPhone 18 Pro","identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"},{"name":"iPhone 18 Pro Max","identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"},{"name":"iPhone Duo","identifier":"com.apple.CoreSimulator.SimDeviceType.iPhone-Duo"},{"name":"iPad Pro 13-inch (M5) (16GB)","identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB"},{"name":"iPad Pro 13-inch (M5)","identifier":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"}]}
-EOF
-export STUB_DEVICE_TYPES="$work/device-types.json"
 
 # Writes the table `mobileassetd` keeps of its download jobs under way, with
 # that many jobs in it, for the device with this UDID.

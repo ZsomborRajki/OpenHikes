@@ -82,118 +82,37 @@ check 2 \
     calls- "simctl" \
     calls- "xcodebuild"
 
-screens_prepared="$work/devices-screens-prepared.txt"
-screens_template_udid="EEEEEEEE-EEEE-EEEE-EEEE-EEEEEEEEEEEE"
-cat > "$screens_prepared" <<EOF
-== Devices ==
--- iOS 27.0 --
-    OpenHikes Pool 1 ($pro_udid) (Booted)
-    OpenHikes Template (iPhone 18 Pro Max, iOS 27.0) ($screens_template_udid) (Shutdown)
-EOF
-mkdir -p "$OPENHIKES_SIM_POOL_DIR" "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid"
-printf 'owner=screenshot-tests\npid=\nstarted=\nclaimed=0\n' > "$OPENHIKES_SIM_POOL_DIR/$pro_udid.claim"
-printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"}' \
-    > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
-export STUB_DEVICES="$screens_prepared"
-
-run_script "screenshots uses an acquired pool device without erasing it" \
-    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
-check 1 \
-    calls+ "simctl bootstatus $pro_udid -b" \
-    calls+ "simctl ui $pro_udid appearance dark" \
-    calls+ "-skipPackagePluginValidation" \
-    calls- "simctl erase" \
-    calls- "simctl shutdown" \
-    calls- "simctl clone"
-
-run_script "screenshots refuses a template as a prepared device" \
-    "$screenshots" --prepared-device "$screens_template_udid" --pool-owner screenshot-tests
-check 2 \
-    output+ "is not a device in the" \
-    calls- "simctl bootstatus"
+run_script "screenshots erases a dedicated device named by UDID before booting it" \
+    "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
+erase_at="$(call_line "simctl erase $pro_udid")"
+boot_at="$(call_line "simctl bootstatus $pro_udid -b")"
+if expect_status 1 && expect_contains "$calls" "-skipPackagePluginValidation" "the recorded calls" \
+    && expect_absent "$calls" "simctl clone" "the recorded calls"; then
+    if (( erase_at > 0 && erase_at < boot_at )); then pass
+    else fail "expected an erase before booting" "$calls"; fi
+fi
 
 # One English set serves the listing in every language, so the locale is pinned.
 run_script "screenshots pins the simulator and the runner to English" \
-    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 check 1 \
     calls+ "AppleLocale -string en_IE" \
     calls+ "AppleLanguages -array en-IE" \
     calls+ "-testLanguage en -testRegion IE"
 
 run_script "screenshots refuses an unknown option before preparing or building" \
-    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --not-a-real-option --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
+    --not-a-real-option --derived-data "$screens_dd" --output "$work/screens-out"
 check 2 \
     output+ "Unknown option: --not-a-real-option" \
     calls- "simctl" \
     calls- "xcodebuild"
 
-run_script "screenshots refuses another owner's prepared device" \
-    "$screenshots" --prepared-device "$pro_udid" --pool-owner another-session
-check 2 \
-    output+ "needs an active pool claim" \
-    calls- "simctl bootstatus"
-
-run_script "screenshots refuses a prepared device with the wrong type" \
-    "$screenshots" --prepared-device "$pro_udid" --device-type 'iPhone Duo' --pool-owner screenshot-tests
-check 2 \
-    output+ "expected iPhone Duo" \
-    calls- "simctl bootstatus"
-
-# A pool iPad's identifier is not its name with dashes: simctl calls an
-# `iPad Pro 13-inch (M5)` `iPad-Pro-13-inch-M5-12GB`.
-printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB"}' \
-    > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
-run_script "screenshots takes a pool iPad, whose type identifier is not its name" \
-    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --device-type 'iPad Pro 13-inch (M5)' --pool-owner screenshot-tests \
-    --derived-data "$screens_dd" --output "$work/screens-out"
-check 1 \
-    output- "expected iPad Pro 13-inch (M5)" \
-    calls+ "simctl bootstatus $pro_udid -b"
-
-printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-16GB"}' \
-    > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
-run_script "screenshots refuses the 16 GB iPad for the one whose name it begins with" \
-    "$screenshots" --prepared-device "$pro_udid" --device-type 'iPad Pro 13-inch (M5)' \
-    --pool-owner screenshot-tests
-check 2 \
-    output+ "expected iPad Pro 13-inch (M5)" \
-    calls- "simctl bootstatus"
-printf '{"deviceType":"com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max"}' \
-    > "$OPENHIKES_SIM_DEVICES_DIR/$pro_udid/device.plist"
-
-STUB_DEVICE_TYPES=/dev/null \
-    run_script "screenshots refuses a prepared device when simctl names no such device type" \
-    "$screenshots" --prepared-device "$pro_udid" --pool-owner screenshot-tests
-check 2 \
-    output+ "no device type named iPhone 18 Pro Max" \
-    calls- "simctl bootstatus"
-
-printf 'owner=screenshot-tests\nreleased=1\n' > "$OPENHIKES_SIM_POOL_DIR/$pro_udid.claim"
-run_script "screenshots refuses a released pool claim" \
-    "$screenshots" --prepared-device "$pro_udid" --pool-owner screenshot-tests
-check 2 \
-    output+ "needs an active pool claim" \
-    calls- "simctl bootstatus"
-printf 'owner=screenshot-tests\npid=\nstarted=\nclaimed=0\n' > "$OPENHIKES_SIM_POOL_DIR/$pro_udid.claim"
-
-run_script "screenshots refuses a prepared device that is not a UDID" \
-    "$screenshots" --prepared-device 'OpenHikes Pool 1'
-check 2 output+ "--prepared-device needs a pool device’s UDID"
-
-run_script "screenshots refuses an unavailable prepared device before changing a simulator" \
-    "$screenshots" --prepared-device FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF
-check 2 \
-    output+ "No available prepared iOS simulator" \
-    calls- "simctl bootstatus" \
-    calls- "simctl erase"
-
 run_script "screenshots selects a repeated frame only once" \
-    "$screenshots" --frame 5 --frame 05 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 5 --frame 05 --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesChoosingTheMap' \
     | wc -l | tr -d ' ')"
 if expect_status 1; then
@@ -202,12 +121,11 @@ fi
 
 STUB_XCODEBUILD_TEST_STATUS=65 \
     run_script "screenshots rejects a failed process even when its summary says passed" \
-    "$screenshots" --frame 5 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 5 --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 check 1 \
     output+ "failed (xcodebuild 65, log 0)" \
     calls- "xcresulttool export attachments"
-export STUB_DEVICES="$work/devices-two-booted.txt"
 
 # A device named rather than given by UDID starts clean as a clone of a settled
 # template instead of an erase. The template does not exist yet, so the run
@@ -512,11 +430,11 @@ cat > "$work/screens-results.json" <<'EOF'
   {"nodeType":"Test Case","nodeIdentifier":"ScreenshotUITests/testCapturesRecordingAHike()","result":"Failed"}
 ]}]}]}
 EOF
-STUB_DEVICES="$screens_prepared" STUB_SCREENSHOT_RESULTS="$work/screens-results.json" \
+STUB_SCREENSHOT_RESULTS="$work/screens-results.json" \
 STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" STUB_XCODEBUILD_TEST_STATUS=65 \
     run_script "screenshots keeps passing frames from a failing group and retries only the failed frame" \
-    "$screenshots" --frame 3 --frame 2 --no-photos --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 3 --frame 2 --no-photos --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 passed_selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesNearbyTrails' \
     | wc -l | tr -d ' ')"
 failed_selections="$(printf '%s\n' "$calls" | grep -o 'only-testing:OpenHikesUITests/ScreenshotUITests/testCapturesRecordingAHike' \
@@ -659,28 +577,26 @@ touch "$preserved_set/03-prior.png"
 preserved_library_set="$work/screens-out/iphone_18_pro_max_en_ie_2026_10_26"
 mkdir -p "$preserved_library_set"
 touch "$preserved_library_set/.openhikes-screenshot-set" "$preserved_library_set/01-prior.png"
-STUB_DEVICES="$screens_prepared" \
 STUB_SCREENSHOT_RESULTS="$work/screens-results.json" STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" \
     run_script "partial screenshot cleanup preserves earlier stamped-library captures" \
-    "$screenshots" --frame 1 --frame 3 --clean --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 1 --frame 3 --clean --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 0 && expect_contains "$output" "Keeping earlier captures" "the cleanup decision"; then
     if [[ -f "$preserved_library_set/01-prior.png" ]]; then pass
     else fail "a partial clean run deleted a skipped library frame"; fi
 fi
 touch "$preserved_set/03-prior.png"
-STUB_DEVICES="$screens_prepared" STUB_XCODEBUILD_STATUS=65 \
+STUB_XCODEBUILD_STATUS=65 \
     run_script "a failed screenshot build preserves earlier captures even with --clean" \
-    "$screenshots" --frame 3 --clean --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 3 --clean --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 1; then
     if [[ -f "$preserved_set/03-prior.png" ]]; then pass
     else fail "the failed build erased an earlier capture"; fi
 fi
-STUB_DEVICES="$screens_prepared" \
-    run_script "a screenshot run with nothing to shoot preserves earlier output" \
-    "$screenshots" --frame 1 --clean --no-photos --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+run_script "a screenshot run with nothing to shoot preserves earlier output" \
+    "$screenshots" --frame 1 --clean --no-photos --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 if expect_status 0 && expect_contains "$output" "nothing left to shoot" "the skip"; then
     if [[ -f "$preserved_set/03-prior.png" ]]; then pass
     else fail "the empty selection erased an earlier capture"; fi
@@ -689,11 +605,11 @@ fi
 # A frame attached before a test fails or crashes is never an upload frame,
 # even if xcodebuild's printed summary is green and its exit status is zero.
 sed 's/"Passed"/"Failed"/g' "$work/screens-results.json" > "$work/screens-crashed.json"
-STUB_DEVICES="$screens_prepared" STUB_SCREENSHOT_RESULTS="$work/screens-crashed.json" \
+STUB_SCREENSHOT_RESULTS="$work/screens-crashed.json" \
 STUB_SCREENSHOT_ATTACHMENTS="$screens_attachments" \
     run_script "screenshots rejects attachments from tests that did not pass despite a green process" \
-    "$screenshots" --frame 3 --no-photos --no-retry --prepared-device "$pro_udid" \
-    --pool-owner screenshot-tests --derived-data "$screens_dd" --output "$work/screens-out"
+    "$screenshots" --frame 3 --no-photos --no-retry --device "$pro_udid" \
+    --derived-data "$screens_dd" --output "$work/screens-out"
 check 1 \
     output+ "FAILED — not shot: 03" \
     calls- "xcresulttool export attachments"
