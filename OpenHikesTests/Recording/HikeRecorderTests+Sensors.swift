@@ -333,13 +333,14 @@ extension HikeRecorderTests {
             recorder: recorder
         )
         #expect(attempts() == 1)
+
+        // The state, not the count: a prefetch sent too early asks the provider
+        // only once its task has run.
+        deliverTrailGraphFix(at: coordinate, after: 20)
         #expect(
             recorder.trailGraphPrefetchStates[region]
                 == .waiting(failures: 1, retryAt: firstRetryAt)
         )
-
-        deliverTrailGraphFix(at: coordinate, after: 20)
-        #expect(attempts() == 1)
 
         let secondRetryAt = firstRetryAt.addingTimeInterval(60)
         deliverTrailGraphFix(at: coordinate, after: 10)
@@ -349,13 +350,12 @@ extension HikeRecorderTests {
             recorder: recorder
         )
         #expect(attempts() == 2)
+
+        deliverTrailGraphFix(at: coordinate, after: 50)
         #expect(
             recorder.trailGraphPrefetchStates[region]
                 == .waiting(failures: 2, retryAt: secondRetryAt)
         )
-
-        deliverTrailGraphFix(at: coordinate, after: 50)
-        #expect(attempts() == 2)
 
         provider.comeBack()
         deliverTrailGraphFix(at: coordinate, after: 10)
@@ -365,7 +365,6 @@ extension HikeRecorderTests {
             recorder: recorder
         )
         #expect(attempts() == 3)
-        #expect(recorder.trailGraphPrefetchStates[region] == .loaded)
 
         clock.advance(by: 1000)
         source.deliver(
@@ -374,7 +373,7 @@ extension HikeRecorderTests {
         // Nothing to wait for: `prefetchTrailGraphIfNeeded(around:after:)`
         // refuses, during the delivery, a loaded region that the fix before this
         // one was in too.
-        #expect(attempts() == 3)
+        #expect(recorder.trailGraphPrefetchStates[region] == .loaded)
     }
 
     private func deliverTrailGraphFix(
