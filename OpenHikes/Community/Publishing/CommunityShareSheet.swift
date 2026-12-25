@@ -370,6 +370,9 @@ private extension CommunityShareSheet {
 
 private extension CommunityShareSheet {
     func share() {
+        // The tap can come just as the line turns out to be owed, and without
+        // one the hike's own would be sent.
+        guard let sent = line.lineToHandOn else { return }
         // Before the upload, which reads both off the hike. Both, changed or
         // not: what goes up is what the form shows.
         commitNotes()
@@ -382,7 +385,7 @@ private extension CommunityShareSheet {
                 transport: transport,
                 excludingPhotos: excludedPhotoIDs,
                 store: store,
-                line: line.lineToHandOn
+                line: sent
             )
             phase = CommunitySendPhase(outcome)
         }

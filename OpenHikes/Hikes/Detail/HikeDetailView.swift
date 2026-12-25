@@ -133,7 +133,9 @@ struct HikeDetailView: View {
         // In the bar, which still shows at the smallest detent. This closure
         // is inlined into the body, so the session goes in as a reference.
         .toolbar {
-            WalkBar(hike: hike, line: current?.walkableLine, session: walkSession)
+            // No walk begins on a line that is owed: it would end as the edited
+            // one lands.
+            WalkBar(hike: hike, line: current.flatMap { line.isOwed ? nil : $0.walkableLine }, session: walkSession)
         }
         // On the container, so *History* neither restarts the build nor stops
         // the follow loop. Keyed on the line, so an edit made here or on
@@ -187,7 +189,7 @@ struct HikeDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Self.sectionSpacing) {
                     // First, where a hiker lands after Stop.
-                    HikeRouteCheckNotice(hike: hike)
+                    HikeRouteCheckNotice(hike: hike, line: line)
                     // No spacing here: ``HikeProgressCard`` brings its own,
                     // and leaves no gap while it is down.
                     VStack(alignment: .leading, spacing: 0) {
@@ -303,10 +305,9 @@ private extension HikeDetailView {
                     session: interaction.community
                 )
             }
-            // A drawn trail is edited here too: see ``TrailDraftSave``. Nothing
-            // is saved over a line that is owed.
-            if line.pointCount > 1, !line.isOwed {
-                HikeRouteTrimLink(hike: hike)
+            // A drawn trail is edited here too: see ``TrailDraftSave``.
+            if line.pointCount > 1 {
+                HikeRouteTrimLink(hike: hike, line: line)
             }
             renameButton(scroller)
         }
@@ -652,8 +653,10 @@ private extension HikeDetailView {
             return
         }
         // The first match proposes a walk, and later ones start it and extend
-        // it. Selecting a hike starts nothing.
-        let completedWalk = walkSession.recordForegroundMatch(
+        // it. Selecting a hike starts nothing, and neither does a match on a
+        // line that is owed.
+        let recordsWalk = walkSession.isWalking(hike.id) || !line.isOwed
+        let completedWalk = recordsWalk && walkSession.recordForegroundMatch(
             hike: hike,
             profile: content.profile,
             distance: match.distanceAlongRoute,

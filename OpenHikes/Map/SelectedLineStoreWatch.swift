@@ -68,6 +68,8 @@ final class SelectedLineStoreWatch {
 
     private let making: StoreHistoryCheck.Making
     private let fetch: StoredHikeRow.Fetching
+    /// How a saved row is brought into the hike's own copy. A seam.
+    private let bringIn: StoredHikeRow.Fetching
     /// What a deletion is told to, for ``ShownLine`` to hand to a watch of its
     /// own.
     let hikeIsGone: (UUID) -> Void
@@ -81,6 +83,9 @@ final class SelectedLineStoreWatch {
     /// A save arrived while a check was in flight: one more runs when it lands,
     /// however many arrived.
     private var checksAgain = false
+    /// Whether a saved row could not be brought into the hike, whose line and
+    /// edit record can then be older than the store's. Every check tries again.
+    private(set) var owesRow = false
 
     /// The check in flight, if any.
     private(set) var check: Task<Void, Never>?
@@ -99,16 +104,19 @@ final class SelectedLineStoreWatch {
     /// - Parameters:
     ///   - hikeIsGone: Called with the followed hike's id once the store was
     ///     found without its row. Nothing is followed by then.
-    ///   - lineMayHaveChanged: Called once the followed hike's own copy holds
-    ///     what the store does, after a save of its row.
+    ///   - lineMayHaveChanged: Called after a save of the followed hike's row,
+    ///     once the hike's own copy holds what the store does, or could not be
+    ///     given it.
     init(
         making: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer,
         fetching: @escaping StoredHikeRow.Fetching = SelectedLine.fetchHike,
+        bringingIn: @escaping StoredHikeRow.Fetching = SelectedLine.fetchHike,
         hikeIsGone: @escaping (UUID) -> Void = { _ in /* a line's reader has nothing to take down */ },
         lineMayHaveChanged: @escaping () -> Void
     ) {
         self.making = making
         fetch = fetching
+        bringIn = bringingIn
         self.hikeIsGone = hikeIsGone
         self.lineMayHaveChanged = lineMayHaveChanged
     }
@@ -124,6 +132,7 @@ final class SelectedLineStoreWatch {
             return
         }
         generation &+= 1
+        owesRow = false
         followed = Followed(
             hike: hike, container: container, storeID: storeID, since: since, generation: generation, hikeID: hike.id
         )
@@ -135,6 +144,7 @@ final class SelectedLineStoreWatch {
     /// Follows nothing, until the next ``follow(_:since:)``.
     func stopFollowing() {
         generation &+= 1
+        owesRow = false
         followed = nil
         filter.admit(nil)
     }
@@ -216,7 +226,7 @@ final class SelectedLineStoreWatch {
                 stopFollowing()
                 current.hike.noteDeletedElsewhere()
                 hikeIsGone(current.hikeID)
-            } else if !answer.savedRows.isEmpty {
+            } else if owesRow || !answer.savedRows.isEmpty {
                 refresh(current.hike)
             }
         }
@@ -233,13 +243,15 @@ final class SelectedLineStoreWatch {
         guard !hike.hasChanges, let context = hike.modelContext else { return }
         do {
             // One that has gone since is for the check its deletion asks for.
-            guard try SelectedLine.fetchHike(context, hike.persistentModelID) != nil else { return }
+            guard try bringIn(context, hike.persistentModelID) != nil else { return }
+            owesRow = false
         } catch {
+            owesRow = true
             Self.logger.error(
                 "Could not refresh the selected hike: \(error.localizedDescription, privacy: .public)"
             )
-            return
         }
+        // After a failure as well: the line is read in a context of its own.
         lineMayHaveChanged()
     }
 }

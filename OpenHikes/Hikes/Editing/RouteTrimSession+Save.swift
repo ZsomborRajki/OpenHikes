@@ -70,7 +70,10 @@ extension RouteTrimSession {
         guard !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
-        let shown = destination.settledLine()
+        // None while the line is owed, and then the screen shows the one the
+        // visit was opened on.
+        let settled = destination.settledLine()
+        let shown = settled.isEmpty ? sources?.current ?? [] : settled
         guard await isStillThere(destination) else { return false }
         let base = destination.settledLine()
         guard base.count > 1, base == shown else {

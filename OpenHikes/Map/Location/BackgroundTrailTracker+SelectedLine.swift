@@ -16,6 +16,9 @@ extension BackgroundTrailTracker {
         weak var hike: Hike?
         let read: SelectedLine.Read
         let write: SelectedLine.Write
+        /// Whether the last read of the line failed, so that the trail the widget
+        /// keeps can be older than the line a fix is matched on.
+        var isOwed = false
         /// The comparison a write to the line started, if any. Readable for the
         /// suites.
         var check: Task<Void, Never>?
@@ -39,6 +42,15 @@ extension BackgroundTrailTracker {
         return columns.replacingRoute(with: route, distanceMeters: await line.distanceMeters)
     }
 
+    /// Whether the widget goes on showing the trail it has: this hike's, whose
+    /// line could not be read as it was selected.
+    func keepsTrail(of columns: HikeRouteInput?, after read: SelectedLine.Read?, revision: UInt64) async -> Bool {
+        guard let columns, let read, await read.failed, await snapshotWriter.ownsTrail(columns.hikeID),
+              selectionGeneration.matches(revision) else { return false }
+        followedLine?.isOwed = true
+        return true
+    }
+
     /// What a live fix is published with: the line its screen read off the main
     /// actor. Without one, as in a suite, the hike's own, which decodes the
     /// whole route here.
@@ -57,14 +69,20 @@ extension BackgroundTrailTracker {
         // Followed again before the comparison, so a write during it is
         // heard too; the widget's line stays the one compared against.
         let next = followLine(of: hike)
-        var following = FollowedLine(hike: hike, read: followed.read, write: next.write)
+        var following = FollowedLine(hike: hike, read: followed.read, write: next.write, isOwed: followed.isOwed)
         following.check = Task { [weak self] in
             let differs = await SelectedLine.differ(followed.read, next.read)
+            let hasFailed = await next.read.failed
+            guard let self, followedLine?.write === next.write else { return }
             // The widget keeps its line until the one that is owed has been read,
             // which the watch just armed hears.
-            guard await !next.read.failed else { return }
-            guard let self, followedLine?.write === next.write else { return }
-            guard differs else {
+            guard !hasFailed else {
+                followedLine?.isOwed = true
+                return
+            }
+            // A line that was owed is published whatever it is: a fix can have
+            // rebuilt the widget's trail meanwhile.
+            guard differs || followed.isOwed else {
                 // The same line, read again. The new read is followed, so that
                 // the old copy is let go.
                 followedLine = next

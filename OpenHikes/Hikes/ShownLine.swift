@@ -47,7 +47,7 @@ final class ShownLine {
     private(set) var revision = 0
     /// Whether the read in force failed. ``current`` is then the line from
     /// before it, or one with no points where there was none.
-    private(set) var isOwed = false
+    private var hasFailedRead = false
 
     /// The read ``current`` came from, or the one it is waiting for.
     @ObservationIgnored private(set) var read: SelectedLine.Read?
@@ -62,8 +62,9 @@ final class ShownLine {
     @ObservationIgnored private var own: OwnLines?
     /// The reader the watch on the line is armed on. An observation can be
     /// ignored but never cancelled, so arming it on every save would pile them
-    /// up.
-    @ObservationIgnored private var watchedLines: SelectedLine?
+    /// up. Observed, so ``isOwed`` follows a change of reader, and written only
+    /// for one, because every write of it is a change.
+    private var watchedLines: SelectedLine?
     @ObservationIgnored private var lineWrite = SelectedLine.Write()
     @ObservationIgnored private var saveWrite = SelectedLine.Write()
     /// How the screen's own reader fetches a saved row. A seam.
@@ -77,19 +78,28 @@ final class ShownLine {
 
     var pointCount: Int { current?.route.count ?? 0 }
 
+    /// Whether the last try to read the line failed, so that ``current`` can be
+    /// older than the store's. A body asks once there is a line, or it is drawn
+    /// again as the first read begins.
+    var isOwed: Bool { hasFailedRead || watchedLines?.owesLine == true }
+
     /// ``current`` for what hands the line on, to a file, a link, a picture or
     /// the community: none while it is owed. An edit can have cut off where the
     /// walk began, and the line kept on screen still has it.
-    var lineToHandOn: SelectedLine.Line? { isOwed ? nil : current }
+    var lineToHandOn: SelectedLine.Line? {
+        guard let current, !isOwed else { return nil }
+        return current
+    }
 
     /// Whether ``current`` is the line the read in force holds, nothing has
-    /// replaced it, and no look for a newer one has failed.
+    /// replaced it, and no look for a newer one, or for the hike's own copy of
+    /// the row, has failed.
     ///
     /// For work about to act on the line, not for a body: nothing observed
     /// moves when it turns true again and the same line landed.
     var isSettled: Bool {
         guard let read else { return false }
-        return landedRead === read && !read.isReplaced && watchedLines?.owesLine != true
+        return landedRead === read && !read.isReplaced && !isOwed && followingWatch?.owesRow != true
     }
 
     /// Waits until ``isSettled`` answers for every save of the hike's row the
@@ -102,7 +112,7 @@ final class ShownLine {
     /// on, and a line still owed is asked for again.
     func settle() async {
         followingWatch?.checkNow()
-        if let watchedLines, watchedLines.owesLine { watchedLines.refresh() }
+        askAgainIfOwed()
         while true {
             if let check = followingWatch?.check {
                 await check.value
@@ -116,12 +126,18 @@ final class ShownLine {
 
     /// ``lineToHandOn`` once there is one, or `nil` when the waiting task is
     /// cancelled first. For work that can be asked for before the line has been
-    /// read, such as the share card of a walk ended from the map.
+    /// read, such as the share card of a walk ended from the map. A line that is
+    /// owed is asked for again, once.
     func landedLine() async -> SelectedLine.Line? {
+        askAgainIfOwed()
         for await hasLanded in observedValues({ [self] in lineToHandOn != nil }) where hasLanded {
             return lineToHandOn
         }
         return nil
+    }
+
+    private func askAgainIfOwed() {
+        if isOwed { watchedLines?.refresh() }
     }
 
     /// The store watch behind the reader the line's watch is armed on.
@@ -144,11 +160,11 @@ final class ShownLine {
             self.selection = selection
             selectionWatch = watch
             stopOwnLines()
-            watchedLines = nil
+            if watchedLines != nil { watchedLines = nil }
             read = nil
             landedRead = nil
             landing = nil
-            isOwed = false
+            hasFailedRead = false
             if current != nil { current = nil }
             watchSaves(of: hike)
         }
@@ -165,12 +181,12 @@ final class ShownLine {
     func land(_ line: SelectedLine.Line?, from read: SelectedLine.Read) {
         guard read === self.read, landedRead !== read else { return }
         guard let line else {
-            isOwed = true
+            hasFailedRead = true
             if current == nil { current = .nothing }
             return
         }
         landedRead = read
-        isOwed = false
+        hasFailedRead = false
         current = line
     }
 
@@ -179,7 +195,7 @@ final class ShownLine {
     @discardableResult private func follow(_ hike: Hike, rearming: Bool) -> SelectedLine.Read {
         let lines = lines(for: hike)
         if rearming || watchedLines !== lines {
-            watchedLines = lines
+            if watchedLines !== lines { watchedLines = lines }
             lineWrite = lines.watch(hike) { [weak self] write in self?.lineDidChange(write) }
         }
         let next = lines.read(of: hike)
@@ -260,7 +276,7 @@ final class ShownLine {
             guard let self, read === next else { return }
             if landedRead !== next {
                 landedRead = next
-                isOwed = false
+                hasFailedRead = false
                 if isNew { current = line }
             }
             if replacing, isNew { revision &+= 1 }

@@ -19,6 +19,7 @@ import SwiftUI
 
 struct HikeRouteCheckNotice: View {
     let hike: Hike
+    let line: ShownLine
 
     var body: some View {
         if let edit = hike.routeEdit, edit.isOwedALook {
@@ -51,6 +52,8 @@ struct HikeRouteCheckNotice: View {
                 .placeCardGroup()
             }
             .buttonStyle(.plain)
+            // Nothing is saved over a line that is owed.
+            .disabled(line.isOwed)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hike-route-check")
         }

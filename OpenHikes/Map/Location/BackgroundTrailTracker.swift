@@ -89,7 +89,7 @@ final class BackgroundTrailTracker: NSObject {
     /// holds this tracker.
     weak var walkSession: TrailWalkSession?
     private var selectionPublishTask: Task<Void, Never>?
-    private let selectionGeneration: SelectionGeneration
+    let selectionGeneration: SelectionGeneration
     /// Shared with the launch sweep, so that a pinned trail's write is ordered
     /// with this feed's.
     let snapshotWriter: SnapshotWriter
@@ -214,6 +214,7 @@ final class BackgroundTrailTracker: NSObject {
         selectionPublishTask = Task { [weak self] in
             defer { self?.finishSelectionPublish(revision: revision) }
             guard let input = await Self.selectionInput(columns, reading: line) else {
+                guard await self?.keepsTrail(of: columns, after: line, revision: revision) == false else { return }
                 await self?.clearSelection(revision: revision)
                 return
             }
@@ -611,7 +612,8 @@ extension BackgroundTrailTracker {
                 input: input,
                 elevation: elevation,
                 walk: walk,
-                ifCurrent: revision
+                ifCurrent: revision,
+                rebuilding: tracker.followedLine?.isOwed == true
             ),
                 tracker.selectionGeneration.matches(revision)
             else { return }

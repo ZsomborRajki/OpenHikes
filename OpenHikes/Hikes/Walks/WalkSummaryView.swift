@@ -110,7 +110,7 @@ struct WalkSummaryView: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                showOnMapButton(canDraw: matches && !stretches.ranges.isEmpty)
+                showOnMapButton(canDraw: stretches.canDraw)
             }
             // Its own glass: one capsule round both would say they were a pair.
             GlassToolbarSpacer(placement: .topBarTrailing)

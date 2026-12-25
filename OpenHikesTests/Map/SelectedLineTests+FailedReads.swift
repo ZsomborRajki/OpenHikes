@@ -180,6 +180,48 @@ extension WidgetFeedSuites.SelectedLineTests {
         #expect(fetch.count == 4)
     }
 
+    /// A fix is matched on the line the store has, which its own fetch can read.
+    @Test("a fix that comes while an edited line is owed puts that line under it on the widget")
+    func aFixRebuildsAnOwedTrail() async throws {
+        let fetch = FailingLineFetch(failing: [2, 3])
+        let selected = try await selection(fetching: fetch)
+        let (hike, lines, tracker) = (selected.hike, selected.lines, selected.readers.tracker)
+        hike.replaceRoute(with: Self.movedRoute)
+        try context.save()
+        await settleDelegateHop(until: "the edit's read and the one it asked for have both failed") {
+            fetch.count == 3 && lines.refreshing == nil
+        }
+        await tracker.followedLine?.check?.value
+        try #require(!Self.isOnMovedRoute(Self.start(of: SharedStore.load())))
+
+        let spot = Self.movedRoute[3]
+        tracker.handleBackgroundFix(CLLocation(latitude: spot.latitude, longitude: spot.longitude))
+        await tracker.waitForLiveFixPublish()
+
+        let snapshot = try #require(SharedStore.load())
+        #expect(snapshot.liveFix != nil)
+        #expect(Self.isOnMovedRoute(Self.start(of: snapshot)), "the fix's distance is along this line")
+    }
+
+    @Test("a hike selected again whose line cannot be read keeps its trail on the widget, and another's is taken off")
+    func aFailedFirstReadKeepsTheWidgetsOwnTrail() async throws {
+        let hike = try await selection(fetching: FailingLineFetch(failing: [])).hike
+        let next = Fixture.hike(in: context, title: "Next", route: Fixture.loopRoute)
+        try context.save()
+        try #require(SharedStore.load()?.hikeID == hike.id)
+
+        // As a launch does.
+        let fetch = FailingLineFetch(failing: [])
+        fetch.fail(true)
+        let lines = SelectedLine(fetch: fetch.fetch)
+        let relaunched = readers(reading: lines)
+        await select(hike, into: relaunched, from: lines)
+        #expect(SharedStore.load()?.hikeID == hike.id)
+
+        await select(next, into: relaunched, from: lines)
+        #expect(SharedStore.load() == nil, "the trail on it is not the one selected")
+    }
+
     @Test("a hike the store no longer holds is owed nothing")
     func aDeletedRowIsOwedNothing() async throws {
         let hike = Fixture.hike(in: context)
