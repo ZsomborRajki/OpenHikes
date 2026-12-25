@@ -91,8 +91,14 @@ final class WalkEndQuestion {
         }
     }
 
+    /// To the whole foot, yard or meter. ``HikeFormat/length(_:locale:)`` rounds
+    /// this limit to 350 ft or 100 yd, and a walk of 105 yd is not kept.
     static func message(locale: Locale = .autoupdatingCurrent) -> String {
-        let shortest = HikeFormat.length(TrailWalkPolicy.minimumCoverageMeters, locale: locale)
+        let limit = Measurement(value: TrailWalkPolicy.minimumCoverageMeters, unit: UnitLength.meters)
+        let shortest = limit.formatted(
+            .measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0)))
+                .locale(locale)
+        )
         return String(localized: "What it covered so far is kept as a record. A hike under \(shortest) is not.")
     }
 
