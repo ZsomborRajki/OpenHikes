@@ -2,17 +2,11 @@
 //  MovementReminderPolicyTests.swift
 //  OpenHikesTests
 //
-//  The two cases the policy tells apart, written as tests: a hiker who steps out of a
-//  restaurant to find the toilets is not hiking, and a hiker who covers half
-//  a kilometre — or a quarter of one at cycling pace — is.
+//  ``MovementReminderPolicy``'s rules, fed by hand.
 //
-//  Everything here is a value type fed by hand, which is the point of the
-//  policy being one: a suite that had to wait out the quarter of an hour
-//  between reminders would be measuring `Task.sleep`.
-//
-//  Every observation is taken into a `let` before it is asserted on, and has
-//  to be: `#expect` captures its expression in an escaping closure, so a
-//  `mutating` call inside one does not compile.
+//  Every observation is taken into a `let` before it is asserted on: `#expect`
+//  captures its expression in an escaping closure, where a `mutating` call
+//  does not compile.
 //
 
 import Foundation
@@ -24,8 +18,6 @@ import Testing
 struct MovementReminderPolicyTests {
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    /// The case the whole design is bent around: a stop that includes some
-    /// walking is still a stop.
     @Test("a short walk around the same place is not a resumed hike")
     func toiletTripIsNotAHike() {
         var watch = MovementWatch()
@@ -57,9 +49,6 @@ struct MovementReminderPolicyTests {
         #expect(crossing)
     }
 
-    /// The bicycle clause. The same distance, arriving inside two minutes
-    /// rather than over half an hour, is what makes the reminder land while the
-    /// hiker is still near the trailhead.
     @Test("cycling pace reminds before the distance rule would")
     func paceCrossingReminds() {
         var watch = MovementWatch()
@@ -74,8 +63,6 @@ struct MovementReminderPolicyTests {
         #expect(burst, "two hundred and fifty metres in under two minutes is a bike or a bus")
     }
 
-    /// The same ground covered slowly is not the pace rule — it is a walk
-    /// around a car park, and only the distance rule may speak for it.
     @Test("the pace rule ignores what arrives outside its window")
     func slowerThanTheWindowDoesNotRemind() {
         var watch = MovementWatch()
@@ -90,9 +77,8 @@ struct MovementReminderPolicyTests {
         #expect(!slow)
     }
 
-    /// Both bounds apply to a second reminder, and this is the one that is easy
-    /// to lose: without re-anchoring, the same five hundred metres would argue
-    /// for every reminder after the quiet period.
+    /// Without re-anchoring, the same ground would argue for every reminder
+    /// after the quiet period.
     @Test("a second reminder needs another crossing as well as the quiet period")
     func repeatsNeedNewGroundAndTime() {
         var watch = MovementWatch()
@@ -123,7 +109,6 @@ struct MovementReminderPolicyTests {
         #expect(!tooSoon)
     }
 
-    /// A hiker who ignored three banners is not going to read a fourth.
     @Test("one pause is worth three reminders at most")
     func remindersAreCapped() {
         var watch = MovementWatch()
@@ -144,8 +129,6 @@ struct MovementReminderPolicyTests {
 
     // MARK: Earning and spending
 
-    /// Permission sits between the two, so a reminder that has only been
-    /// earned has cost the pause nothing yet.
     @Test("an attempt spends nothing until its reminder goes out")
     func anAttemptSpendsNothing() {
         var watch = MovementWatch()
@@ -157,8 +140,6 @@ struct MovementReminderPolicyTests {
         #expect(600.0.isApproximatelyEqual(to: watch.owedMeters ?? .nan, absoluteTolerance: 0.001))
     }
 
-    /// The baseline did not move, because nothing has told the hiker about
-    /// the first six hundred metres.
     @Test("a refused attempt keeps its ground for the next one")
     func aRefusedAttemptKeepsItsGround() {
         var watch = MovementWatch()
@@ -172,8 +153,6 @@ struct MovementReminderPolicyTests {
         #expect(again, "fifty metres further on, and all six hundred are still unreported")
     }
 
-    /// What stops a refusal being asked about again on every fix: past the
-    /// distance rule, each one earns the same reminder.
     @Test("a refused attempt holds the next one off for the quiet period")
     func aRefusedAttemptStartsTheQuietPeriod() {
         var watch = MovementWatch()
@@ -219,8 +198,8 @@ struct MovementReminderPolicyTests {
         #expect(watch.remindersSent == 0)
     }
 
-    /// The other way a quiet period can hold a reading back, and the one that
-    /// must not leave anything behind: a return to the app would post it.
+    /// What the quiet period holds back here must leave nothing for a return
+    /// to the app to post.
     @Test("a reminder that went out leaves nothing owed through its quiet period")
     func aSentReminderLeavesNothingOwed() {
         var watch = MovementWatch()
@@ -233,8 +212,7 @@ struct MovementReminderPolicyTests {
         #expect(watch.owedMeters == nil)
     }
 
-    /// Overlapping attempts are what this answers: the second finds nothing
-    /// left to post.
+    /// Overlapping attempts: the second finds nothing left to post.
     @Test("a reminder is spent once")
     func aReminderIsSpentOnce() {
         var watch = MovementWatch()
@@ -248,8 +226,6 @@ struct MovementReminderPolicyTests {
         #expect(watch.remindersSent == 1)
     }
 
-    /// A reminder held back by a refusal goes out long after the fix that
-    /// earned it, and the quiet period separates banners, not fixes.
     @Test("the quiet period runs from a reminder that went out late")
     func aLateReminderRestartsTheQuietPeriod() {
         var watch = MovementWatch()
@@ -267,8 +243,6 @@ struct MovementReminderPolicyTests {
         #expect(afterQuiet)
     }
 
-    /// Fixes are stamped when they were taken and a post by the wall clock, so
-    /// neither can be assumed to be the later of the two.
     @Test("a reminder never moves the quiet period back")
     func aReminderNeverShortensTheQuietPeriod() {
         var watch = MovementWatch()
@@ -301,9 +275,6 @@ struct MovementReminderPolicyTests {
         #expect(atTheThreshold)
     }
 
-    /// Once per stop. The recorder feeds this on every accepted fix, so a watch
-    /// that kept saying yes would be a banner per fix for the rest of the
-    /// lunch.
     @Test("the pause suggestion is made once per stop and rearmed by moving")
     func stillnessRemindsOncePerStop() {
         var watch = StillnessWatch()

@@ -2,18 +2,9 @@
 //  TrailWalkSessionTests+Milestones.swift
 //  OpenHikesTests
 //
-//  What a phase has to be before it is shown as one.
-//
-//  Split from `TrailWalkSessionTests` for the reason `+Ends` was: that suite
-//  asks what a walk does, and these ask whether a milestone happened. Pause
-//  and Resume are commits like an end — the screens, the widget and the Lock
-//  Screen may only say Paused once the sidecar does, because a paused walk
-//  accrues nothing of its own to write later, so a refusal the app reported
-//  as a pause would outlive it and come back at the next launch as a walk
-//  that was following the whole time.
-//
-//  Every session here goes through a save seam the test can close, the same
-//  one `refusedCommitKeepsTheWalk` uses for an end.
+//  Pause and Resume are commits, as an end is, and neither is shown before the
+//  store has it: ``TrailWalkSession/pause()`` says why. Every session here
+//  saves through a seam the test can close.
 //
 
 import Foundation
@@ -23,10 +14,6 @@ import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
-    /// A Pause the store refuses is not a Pause. The record, the phase the
-    /// screens read and the sidecar all stay following, and a relaunch that
-    /// reads only what was committed finds the same walk still under way —
-    /// rather than one the app called paused and the disk calls active.
     @Test("a refused pause leaves the walk following, on screen and on disk")
     func refusedPauseIsNotAPause() throws {
         var refusing = false
@@ -58,8 +45,6 @@ extension TrailWalkSessionTests {
         #expect(relaunched.phase == .following, "the walk comes back as what it never stopped being")
     }
 
-    /// A refused Resume leaves the walk paused on screen and on disk, and
-    /// preserves the independent Follow This Trail preference.
     @Test("a refused resume leaves the walk paused, and following off")
     func refusedResumeIsNotAResume() throws {
         var refusing = false
@@ -92,8 +77,6 @@ extension TrailWalkSessionTests {
         #expect(relaunched.phase == .paused)
     }
 
-    /// A write nothing committed leaves the next one due, rather than waiting
-    /// out a cadence that measures a commit that never happened.
     @Test("a refused write does not advance the cadence and is retried at once")
     func refusedWriteIsRetriedOnTheNextFix() throws {
         var refusing = false
@@ -126,10 +109,6 @@ extension TrailWalkSessionTests {
         )
     }
 
-    /// The retry has to reach a *paused* walk too. Fixes keep arriving while
-    /// the hiker stands still, and until this they returned before any
-    /// persistence at all — which is what made "written again at the next
-    /// milestone" untrue for the one phase with no next milestone of its own.
     @Test("a fix arriving while paused still reaches the sidecar")
     func pausedFixesStillPersist() throws {
         let session = session()

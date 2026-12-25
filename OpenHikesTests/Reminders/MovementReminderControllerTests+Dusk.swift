@@ -43,8 +43,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// A recording has no route to measure "left" against, and outranks a
-    /// followed trail on every surface.
     @Test("a recording in progress silences it")
     func aRecordingOutranksIt() async {
         let harness = MovementReminderHarness.harness()

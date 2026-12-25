@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  The end of the trail the walk under way is timing, as the session hands it
-//  on: the readout and the payload, the after-dark reminder, and a relaunch,
-//  which finds the way the walk was going where the last write left it
-//  (#1195). The distance as well as the climb is the way to that end (#1304).
+//  on: to the readout and the payload, to the after-dark reminder, and to a
+//  relaunch, which finds the way the walk was going where the last write left
+//  it.
 //
 
 import Foundation
@@ -47,8 +47,8 @@ extension TrailWalkSessionTests {
             coverage: record.coverage,
             activeSeconds: record.activeSeconds(at: clock.read())
         ))
-        // The 6.5 km back to the start, not the 2 km beyond the turn the
-        // walk never covered (#1304).
+        // The 6.5 km back to the start, not the 2 km beyond the turn that the
+        // walk never covered.
         let signposts = WalkingTimeEstimate.seconds(
             distanceMeters: profile.distances[65],
             ascentMeters: stretch.lossMeters,
@@ -58,15 +58,14 @@ extension TrailWalkSessionTests {
         let left = try #require(session.secondsLeft())
         #expect(left.isApproximatelyEqual(to: signposts * pace, absoluteTolerance: 0.001))
         #expect(session.payload(for: walked.id)?.secondsLeft == left)
-        // And the readout beside it, on the detail and on the Lock Screen,
-        // says the distance it times.
+        // And the readout beside it says the distance it times.
         #expect(session.metersLeft.isApproximatelyEqual(to: profile.distances[65], absoluteTolerance: 0.001))
         #expect(session.payload(for: walked.id)?.metersLeft == session.metersLeft)
     }
 
-    /// The issue's walk, against a dusk between the two answers: the 2 km
-    /// the walk never covered end in daylight, and the 6.5 km back to the
-    /// start do not, so only the way back can say so (#1304).
+    /// The dusk is between the two answers: the 2 km the walk never covered
+    /// end in daylight and the 6.5 km back do not, so only the way back can
+    /// warn.
     @Test("a walk that turned back is warned of a dusk it meets on the way back")
     func aTurnedWalkIsWarnedOfTheWayBack() async throws {
         let harness = MovementReminderHarness.harness(clock: clock)
@@ -107,8 +106,7 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.postedKinds == [.afterDark])
     }
 
-    /// A walk confirmed by movement has moved further than a turn, so the
-    /// first estimate it ever makes already knows which way it is going.
+    /// A walk confirmed by movement has moved further than a turn.
     @Test("a walk that starts by moving starts knowing which way")
     func aConfirmedWalkKnowsItsWay() throws {
         let session = session()
@@ -119,10 +117,9 @@ extension TrailWalkSessionTests {
         #expect(try #require(session.record).coverage.direction == .towardsStart)
     }
 
-    /// The miss that matters. Down from the 3 km point to the 1.5 km point
-    /// the walk ends in daylight. Then the hiker turns for the summit, and
-    /// 300 m on the coverage still put them on the way down, so nothing
-    /// warned of the 1000 m ahead of them. Dusk sits between the two finishes.
+    /// Down from the 3 km point to the 1.5 km point the walk ends in daylight.
+    /// Then the hiker turns for the summit, with 1000 m still to climb. Dusk
+    /// sits between the two finishes.
     @Test("a turn towards the climb that ends after dusk is warned of")
     func aTurnTowardsTheClimbIsWarned() async {
         let harness = MovementReminderHarness.harness(clock: clock)
@@ -146,8 +143,8 @@ extension TrailWalkSessionTests {
     }
 
     /// A minute between fixes is past the write cadence, so the sidecar is up
-    /// to date. The first fix after the relaunch is a backstep, which is not
-    /// enough to turn a walk the sidecar says is going down.
+    /// to date. The first fix after the relaunch is a backstep, too short to
+    /// turn a walk the sidecar says is going down.
     @Test("a relaunch finds the way the walk was going in the sidecar")
     func aRelaunchKeepsTheWay() throws {
         let walked = climbingHike()
@@ -173,9 +170,8 @@ extension TrailWalkSessionTests {
     }
 
     /// The write is at the cadence, so a relaunch can lose the last of it.
-    /// What a turn counts from is written with the way, so a hiker who turned
-    /// in the fixes it lost is caught by the first fix after it, rather than
-    /// after another turn's length.
+    /// What a turn counts from is written with the way, so the first fix after
+    /// the relaunch is enough.
     @Test("a turn the last write missed is caught by the first fix after a relaunch")
     func aRelaunchCatchesAnUnwrittenTurn() throws {
         let walked = climbingHike()
@@ -199,8 +195,8 @@ extension TrailWalkSessionTests {
         #expect(try #require(relaunched.record).coverage.direction == .towardsStart)
     }
 
-    /// The hiker turned on the way to the pause and is still going down
-    /// after it, and a fix behind the pause spot does not change that either.
+    /// The hiker turned on the way to the pause, and a fix behind the pause
+    /// spot does not change the way either.
     @Test("a pause keeps the way the walk was going")
     func aPauseKeepsTheWay() throws {
         let session = session()
@@ -221,13 +217,13 @@ extension TrailWalkSessionTests {
         #expect(try #require(session.record).coverage.direction == .towardsEnd)
     }
 
-    /// #1307's early warning. On the way down, the hiker stands at the 1.5 km
-    /// point while fixes good to 60 m swing 55 m either side of them. Each
-    /// swing back up was a turn's length behind the last swing down, and
-    /// turned the walk towards the summit, whose climb ends after dusk: the
-    /// once-a-walk warning went off for a hiker going nowhere, and was spent.
-    /// Settled after every fix, as the seconds between real ones would: the
-    /// next swing down otherwise withdraws the warning before it is posted.
+    /// On the way down, the hiker stands at the 1.5 km point while fixes good
+    /// to 60 m swing 55 m either side of them. Read as a turn towards the
+    /// summit, whose climb ends after dusk, a swing would spend the
+    /// once-a-walk warning on a hiker going nowhere.
+    ///
+    /// Settled after every fix, because the next swing down withdraws the
+    /// warning before it is posted.
     @Test("fixes wandering at a standstill on the way down do not warn of dusk")
     func aStandstillIsNotWarned() async throws {
         let harness = MovementReminderHarness.harness(clock: clock)
@@ -256,12 +252,9 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// A proposal starts a walk once matches have worked outwards from where
-    /// it found the hiker, and that run is the way they are going, however
-    /// good its fixes. From the fix that starts it, a turn is weighed like
-    /// any other: 100 m back on fixes good to 60 m is not one yet. Either
-    /// way along the route, since the fix that starts a walk lands where the
-    /// walk already is, which is no step either way.
+    /// The run that starts a walk is the way it is going, however good its
+    /// fixes. From the fix that starts it, a turn is weighed like any other:
+    /// 100 m back on fixes good to 60 m is not one yet.
     @Test(
         "a walk started on uncertain fixes knows its way, and weighs its first turn against them",
         arguments: [1.0, -1.0]
@@ -287,10 +280,8 @@ extension TrailWalkSessionTests {
         #expect(try #require(session.record).coverage.direction == back)
     }
 
-    /// The widget draws the line behind the hiker apart from the line ahead,
-    /// and only the walk knows which side that is. The payload says it by
-    /// the rule that measures its distance left, so the widget's wide line
-    /// and its distance left cannot name two different ends.
+    /// By the rule that measures the distance left, so that the widget's wide
+    /// line and that figure cannot name two different ends.
     @Test("the payload says which way the walk is going, and its distance left is to that end")
     func thePayloadSaysTheWay() throws {
         let session = session()

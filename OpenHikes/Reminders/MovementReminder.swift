@@ -34,9 +34,10 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
     /// The walk along a followed trail is paused, and the trail is being
     /// covered anyway.
     case resumeWalk = "resumeWalk"
-    /// A severe-weather alert at the place the hiker is looking at. Decided by
-    /// ``WeatherAlertWatch`` and not by ``MovementReminderController``, because
-    /// the weather poll drives it.
+    /// A severe-weather alert where the hiker is, while a walk or a recording
+    /// runs (``WeatherAlertSession``). Decided by ``WeatherAlertWatch`` and
+    /// not by ``MovementReminderController``, because the weather poll drives
+    /// it.
     case severeWeather = "severeWeather"
 
     var notificationIdentifier: String { "openhikes.reminder.\(rawValue)" }

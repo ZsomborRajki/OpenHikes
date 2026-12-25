@@ -2,15 +2,12 @@
 //  SystemMovementReminderNotifierTests.swift
 //  OpenHikesTests
 //
-//  The one thing the notifier has to get right on its own: which of iOS's
-//  answers lets a reminder reach the hiker. A reminder held back for permission is posted on the
-//  strength of that answer, and its pause counts it as heard, so an answer
-//  that lets through a banner iOS will never show spends the reminder on
-//  nobody.
+//  Which of iOS's answers lets a reminder out. A pause counts a posted
+//  reminder as heard, so an answer that lets through a banner iOS will never
+//  show spends the reminder on nobody.
 //
-//  The real notifier over a centre the suite controls, because the answer
-//  that matters is the one a failed request leaves behind, and the test host's
-//  own centre cannot be made to fail one.
+//  The real notifier over a centre the suite controls, because the test host's
+//  own cannot be made to fail a request.
 //
 
 import Foundation
@@ -21,14 +18,12 @@ import UserNotifications
 @MainActor
 @Suite("The system notifier's permission answers")
 struct SystemMovementReminderNotifierTests {
-    /// A notification centre that remembers what it was asked, and whose
-    /// request for permission always fails.
+    /// A notification centre whose request for permission always fails.
     final class StubCenter: ReminderNotificationCenter {
         struct RequestFailed: Error {}
 
         var status = UNAuthorizationStatus.notDetermined
-        /// Makes the next `add` throw, as the real centre can after
-        /// permission was given.
+        /// As the real centre's can after permission was given.
         var failsNextAdd = false
         private(set) var authorizationRequests = 0
         private(set) var categoryRegistrations = 0
@@ -36,8 +31,8 @@ struct SystemMovementReminderNotifierTests {
 
         func authorizationStatus() -> UNAuthorizationStatus { status }
 
-        /// Fails and leaves the question undecided, which is what a request
-        /// that throws does to the real centre.
+        /// Leaves the question undecided, as a request that throws does at the
+        /// real centre.
         func requestAuthorization(options: UNAuthorizationOptions) throws -> Bool {
             authorizationRequests += 1
             throw RequestFailed()
@@ -89,8 +84,8 @@ struct SystemMovementReminderNotifierTests {
         #expect(center.authorizationRequests == 0, "an answered question is not asked again")
     }
 
-    /// Every return to the foreground runs this, so it may not put anything in
-    /// front of the hiker or spend a cross-process call it has no use for.
+    /// Every return to the foreground runs this, so it may neither prompt nor
+    /// spend a cross-process call it has no use for.
     @Test(
         "the silent check asks nobody and registers nothing",
         arguments: [UNAuthorizationStatus.notDetermined] + decided
@@ -121,10 +116,8 @@ struct SystemMovementReminderNotifierTests {
         #expect(center.added == [MovementReminderKind.severeWeather.notificationIdentifier])
     }
 
-    /// A walk keeps its pause through a refusal, so it is the subject a
-    /// reminder can be held back for while the question is still open. The
-    /// return to the app must leave that reminder owed, and the one after
-    /// permission is given must deliver it.
+    /// A walk keeps its pause through a refusal, so a reminder can be held
+    /// back for it while the question is still open.
     @Test("a reminder held back behind a failed request is not spent")
     func aHeldBackReminderIsNotSpent() async {
         let center = StubCenter()

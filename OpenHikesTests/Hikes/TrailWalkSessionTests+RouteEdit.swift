@@ -2,18 +2,11 @@
 //  TrailWalkSessionTests+RouteEdit.swift
 //  OpenHikesTests
 //
-//  What happens to a walk when its hike's route is edited under it — issue
-//  #722.
-//
-//  A walk's coverage is intervals along the line it started on, and its
-//  completion rule measures new matches against that line's length. Feeding
-//  it matches measured along an edited line mixes two routes: extend a trail
-//  to twice its length mid-walk and the walk "completes" at the old end,
-//  halfway along the new one. So a walk is bound to its line, and a route
-//  that is no longer that line ends it — on the next fix from either feed,
-//  at launch for an edit mirrored while the app was not running, and on the
-//  maker's own save. Split from `TrailWalkSessionTests` like `+Deletion`,
-//  because it asks the same kind of question about a different edit.
+//  What happens to a walk when its hike's route is edited under it. Its
+//  coverage and its completion are measured along the line it started on, so
+//  matches along another would mix two routes: a trail extended to twice its
+//  length would complete at the old end. `TrailWalkSession+RouteEdits.swift`
+//  ends it instead.
 //
 
 import Foundation
@@ -40,8 +33,6 @@ extension TrailWalkSessionTests {
         }
     }
 
-    /// The issue's reproduction: walk half a trail, extend it to twice its
-    /// length, and keep walking to where the old end was.
     @Test("an extended route does not complete the walk at the old end")
     func extendedRouteDoesNotCompleteAtTheOldEnd() throws {
         let session = session()
@@ -49,8 +40,7 @@ extension TrailWalkSessionTests {
         walk(session, hike: hike, profile: RouteProfile(route: hike.route), from: 0, through: 4)
         #expect(session.phase == .following)
 
-        // What *Edit Route*'s save and a mirrored edit both come to: the
-        // same hike, a new line.
+        // What *Edit Route*'s save and a mirrored edit both come to.
         hike.replaceRoute(with: Self.straightRoute(through: 20))
         let extended = RouteProfile(route: hike.route)
         hike.distanceMeters = extended.totalDistanceMeters
@@ -66,8 +56,6 @@ extension TrailWalkSessionTests {
         #expect(session.hasEndedWalk(hikeID: hike.id), "the next one waits for what an End waits for")
     }
 
-    /// The hiker still on the trail who wants the new line walked taps Start,
-    /// and that walk is measured along the new line from the beginning.
     @Test("Start after an edit walks the new line")
     func startAfterAnEditWalksTheNewLine() throws {
         let session = session()
@@ -86,8 +74,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// Moving a stop can leave the length exactly where it was and still move
-    /// every metre after it, so the length is not what is compared.
     @Test("a moved point ends the walk even at the same length")
     func movedPointEndsTheWalk() throws {
         let session = session()
@@ -106,8 +92,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// A height filled in, or any other change that leaves every position
-    /// where it was, moves no distance along the route and ends nothing.
     @Test("a change that leaves the line where it was keeps the walk")
     func unchangedLineKeepsTheWalk() {
         let session = session()
@@ -129,8 +113,7 @@ extension TrailWalkSessionTests {
         #expect(session.lastEndedWalk == nil)
     }
 
-    /// A paused walk has no fix to notice the edit by if the hiker is not
-    /// moving; the maker's save and the return to the foreground ask anyway.
+    /// A hiker who is resting sends no fix to notice the edit by.
     @Test("a paused walk is ended by the explicit check")
     func pausedWalkEndsOnTheExplicitCheck() throws {
         let session = session()
@@ -145,8 +128,7 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// An edit mirrored from the hiker's other device while this one was not
-    /// running is already in the store when the walk is found open.
+    /// Edited on the hiker's other device while the app was not running.
     @Test("a walk found open along an edited route is ended at launch")
     func editedRouteEndsTheWalkAtLaunch() async throws {
         let hike = hike()
@@ -164,11 +146,8 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// The hike's screen hands each match the line it read off the main
-    /// actor, as a walk names it, so nothing reads the hike's own line on the
-    /// main actor for it (#1252). Handed one, the session answers from it,
-    /// not from the hike: here the hike's line has moved and the screen's has
-    /// not yet, so the walk goes on until the screen hands the new one.
+    /// The hike's line has moved here and the screen's has not yet, so the
+    /// walk goes on until the screen hands over the new one.
     @Test("a match handed the screen's line checks the walk against that line, not the hike's")
     func aMatchWithTheScreensLineReadsNothingOfTheHikes() throws {
         let session = session()
@@ -189,9 +168,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// The background feed reads the line to match the fix, off the main
-    /// actor, and hands it on the way the screen hands its own. Handed one,
-    /// the session answers from it, not from the hike.
     @Test("a background match checks the walk against the line the feed read")
     func aBackgroundMatchChecksTheFeedsLine() throws {
         let session = session()
@@ -218,8 +194,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// A proposal the background feed confirms is checked against the line
-    /// the feed read, as a walk under way is, and starts along it.
     @Test("a background match confirms a proposed walk only along the line the feed read", arguments: [true, false])
     func aBackgroundMatchConfirmsAlongTheFeedsLine(sameLine: Bool) {
         let session = session()
@@ -239,9 +213,8 @@ extension TrailWalkSessionTests {
         #expect((session.walkedHikeID == hike.id) == sameLine)
     }
 
-    /// The moments with no line in hand: a return to the foreground, a
-    /// launch, a fix matched on another hike's screen. Each reads the walked
-    /// line off the main actor, and the walk ends once that lands.
+    /// The moments with no line in hand: a return to the foreground, a launch,
+    /// a fix matched on another hike's screen.
     @Test("a look at the walked line ends a walk along a line that has changed")
     func aLookEndsAWalkAlongAnEditedLine() async throws {
         let session = session()
@@ -273,9 +246,8 @@ extension TrailWalkSessionTests {
         #expect(session.lastEndedWalk == nil)
     }
 
-    /// The store's line is what is read, so one saved by another context,
-    /// which is what an edit mirrored in from another device comes to, is
-    /// found though the hike's own copy has not been told of it.
+    /// Saved by another context, which is what an edit mirrored in from
+    /// another device comes to.
     @Test("a look finds a line saved elsewhere that the hike's own copy has not heard of")
     func aLookFindsALineSavedElsewhere() async throws {
         let session = session()
@@ -294,9 +266,6 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
     }
 
-    /// A fix matched on another hike's screen comes with that hike's line,
-    /// which says nothing about the walked one, so it is looked at instead
-    /// of being read on the main actor.
     @Test("a match on another hike's screen looks at the walked line, and reads none of it on the spot")
     func aMatchOnAnotherHikesScreenLooksAtTheWalkedLine() async throws {
         let session = session()
@@ -316,10 +285,8 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: walked).first?.endReason == .routeChanged)
     }
 
-    /// A fix on another hike's screen can come every second, and each look
-    /// reads the whole walked line in a context of its own and leaves a watch
-    /// on it that only its next write releases. So the line that look read
-    /// stands until the interval has passed, or a write has replaced it.
+    /// Each look reads the whole walked line in a context of its own, and
+    /// leaves a watch on it that only the line's next write releases.
     @Test("fixes on another hike's screen share one look at the walked line until it is due or edited")
     func fixesOnAnotherHikesScreenShareALook() async throws {
         let session = session()
@@ -360,8 +327,7 @@ extension TrailWalkSessionTests {
     }
 
     /// Everything here runs on the main actor, so the look cannot land until
-    /// the test awaits it: by then the walk it was about has gone, and the
-    /// line it read is not the one the next walk is along.
+    /// the test awaits it, and by then the walk it was about has gone.
     @Test("a look that lands after its walk has ended says nothing about the next")
     func aLateLookLeavesTheNextWalkAlone() async throws {
         let session = session()
@@ -380,8 +346,7 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == hike.id, "the next walk goes on")
     }
 
-    /// A write while the read is out is a line that read does not hold, and
-    /// a walk that stood still would hear of it from nothing else.
+    /// A walk that stood still would hear of that write from nothing else.
     @Test("a write that overtakes a look has the line looked at again")
     func aWriteOvertakingALookLooksAgain() async throws {
         let session = session()
@@ -397,8 +362,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).first?.endReason == .routeChanged)
     }
 
-    /// The same for the two ways a walk begins: the line it is named for is
-    /// the one the screen handed in.
     @Test("a walk begun from the screen is named for the screen's line")
     func aWalkBegunFromTheScreenIsAlongItsLine() {
         let tapped = hike()
@@ -417,9 +380,6 @@ extension TrailWalkSessionTests {
         #expect(proposed.record?.routeRevision == shown, "a start the matches confirmed")
     }
 
-    /// A record written before revisions were kept has nothing to compare, so
-    /// it is taken to be along the line it is found with — and an edit after
-    /// that is noticed like any other.
     @Test("a walk from before revisions is adopted along the route it finds")
     func legacyWalkIsStampedAtLaunch() throws {
         let hike = hike()

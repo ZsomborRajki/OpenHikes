@@ -2,21 +2,15 @@
 //  ForegroundOffTrailFeedTests.swift
 //  OpenHikesTests
 //
-//  That the foreground feed carries a departure all the way to the reminder.
-//
-//  `MovementReminderControllerTests+OffTrail` pins when the reminder speaks,
-//  given distances. This pins that the distances arrive: from the match
-//  `HikeDetailView`'s follow loop makes, through `publishLiveFix` and the walk
-//  session, to the controller. Both halves of that used to drop it. The view
-//  handed the tracker `nil` for any match further out than it would draw, so
-//  the controller only ever heard of distances inside the follow threshold —
-//  half the off-trail one — and the tracker reported whatever did reach it
-//  only when the widget's 45-second throttle let a write through, so the
-//  dwell was timed from whichever fix happened to publish.
+//  That a departure the hike screen's follow loop matches reaches the
+//  reminder: through `publishLiveFix` and the walk session, to
+//  ``MovementReminderController``. Every fix has to arrive, and not only the
+//  ones the widget's throttle lets through, or the dwell is timed from
+//  whichever fix was published. When the reminder speaks, given the distances,
+//  is `MovementReminderControllerTests+OffTrail`'s.
 //
 //  Hosted by the widget-feed parent because `publishLiveFix` writes the App
-//  Group snapshot, and with a clock of its own because the throttle it has to
-//  get past reads one.
+//  Group snapshot.
 //
 
 import Foundation
@@ -29,15 +23,13 @@ import Testing
 extension WidgetFeedSuites {
 @Suite("Foreground off-trail feed", .serialized)
 final class ForegroundOffTrailFeedTests {
-    /// Ten seconds between fixes: well inside the foreground feed's 45-second
-    /// throttle, which is what makes the dwell below a test of reporting every
-    /// fix rather than every publish.
+    /// Well inside the foreground feed's 45-second throttle, so that the dwell
+    /// counts every fix and not every publish.
     private static let fixInterval: TimeInterval = 10
-    /// A minute between the matches that start the walk, so each one clears
-    /// the throttle the way `TrailWalkEndBoundaryTests` spaces them.
+    /// So that each match clears the throttle.
     private static let walkStartInterval: TimeInterval = 60
-    /// Comfortably past ``MovementReminderPolicy/offTrailMeters``, and far
-    /// past the follow threshold the detail view draws within.
+    /// Past ``MovementReminderPolicy/offTrailMeters``, and past the follow
+    /// threshold the screen draws within.
     private static let wellOff = 400.0
     private static let fixesPerDwell = Int(MovementReminderPolicy.offTrailDwell / fixInterval)
 
@@ -73,7 +65,6 @@ final class ForegroundOffTrailFeedTests {
         SharedStore.clear()
     }
 
-    /// A selected trail with a walk under way along it.
     private func walkingHike() async throws -> (Hike, RouteProfile) {
         let hike = Fixture.hike(in: context)
         try context.save()
@@ -88,8 +79,8 @@ final class ForegroundOffTrailFeedTests {
         return (hike, profile)
     }
 
-    /// A fix on the line, along the path `HikeDetailView.updateLiveFollow`
-    /// takes for one: extend the walk, then publish the match.
+    /// The path `HikeDetailView.updateLiveFollow` takes for a fix on the line:
+    /// extend the walk, then publish the match.
     private func follow(_ hike: Hike, profile: RouteProfile, onRouteAt index: Int) throws {
         let match = try #require(profile.nearestPoint(to: profile.coordinates[index]))
         let completed = session.recordForegroundMatch(
@@ -101,9 +92,8 @@ final class ForegroundOffTrailFeedTests {
         tracker.publishLiveFix(hike: hike, profile: profile, match: match, walk: session.payload(for: hike.id))
     }
 
-    /// A fix the matcher placed ``wellOff`` from the line, along the path the
-    /// view takes for one: the walk hears it left, and the tracker is handed
-    /// the match itself rather than `nil`.
+    /// The path it takes for a fix ``wellOff`` from the line: the tracker is
+    /// handed the match itself, however far off.
     private func follow(_ hike: Hike, profile: RouteProfile, offRouteAfter seconds: TimeInterval) {
         clock.advance(by: seconds)
         let match = (
@@ -116,8 +106,8 @@ final class ForegroundOffTrailFeedTests {
         tracker.publishLiveFix(hike: hike, profile: profile, match: match, walk: session.payload(for: hike.id))
     }
 
-    /// Walks off the line and stays there for one dwell, a fix every
-    /// ``fixInterval``, and answers what the hiker was told just short of it.
+    /// Stays off the line for one dwell, a fix every ``fixInterval``, and
+    /// answers what the hiker was told just short of it.
     private func leaveForADwell(_ hike: Hike, profile: RouteProfile) async -> [MovementReminderKind] {
         follow(hike, profile: profile, offRouteAfter: Self.fixInterval)
         for _ in 1..<Self.fixesPerDwell {

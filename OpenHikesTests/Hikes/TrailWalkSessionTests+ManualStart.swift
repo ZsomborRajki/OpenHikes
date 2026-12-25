@@ -2,12 +2,9 @@
 //  TrailWalkSessionTests+ManualStart.swift
 //  OpenHikesTests
 //
-//  The detail's Start: a walk begun by a tap rather than by a matched fix.
-//
-//  It is looser than the automatic start where a tap says what a fix cannot —
-//  following off, an End just taken — and exactly as strict where nothing a
-//  hiker says changes the answer: one walk at a time, and never on a
-//  recording's own draft.
+//  The hike screen's Start. Looser than the automatic start where a tap says
+//  what a fix cannot, with following off or right after an End, and as strict
+//  everywhere else.
 //
 
 import Foundation

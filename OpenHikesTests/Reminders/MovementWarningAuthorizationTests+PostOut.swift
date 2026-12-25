@@ -51,8 +51,7 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind])
     }
 
-    /// A pause by hand ends the stop the suggestion was about, so the stop
-    /// after it has a suggestion of its own whatever became of this one.
+    /// A pause by hand ends the stop the suggestion was about.
     @Test("a pause suggestion answered by a pause leaves the next stop its own", arguments: [true, false])
     func aPauseSuggestionLandsAfterThePause(taken: Bool) async {
         let harness = MovementReminderHarness.harness()
@@ -113,8 +112,7 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.afterDark], "once per walk, and once is owed")
     }
 
-    /// Nothing in the band says the hiker is far enough off to be told, so
-    /// it takes a fix past the band to say a warning a pause cancelled.
+    /// Nothing in the band says the hiker is far enough off to be told.
     @Test("a fix in the band does not bring back a cancelled warning", arguments: [true, false])
     func aBandFixAfterACancel(beforeTheAnswer: Bool) async {
         let harness = MovementReminderHarness.harness()

@@ -3,22 +3,14 @@
 //  OpenHikes
 //
 //  The one question an End asks, whichever End was tapped, and the alert that
-//  says so when the store would not let the walk go.
+//  says so when the store would not let the walk go. It is on the model
+//  because End is in two places: the bar of the walked trail's own screen, and
+//  the map's capsule (``MapActivityCapsule``).
 //
-//  End is in two places, as a recording's Stop is — see
-//  ``RecordingStopQuestion``: the bar of the walked trail's own screen, and
-//  the capsule on the map that stands in for that bar on every other screen
-//  — see ``MapActivityCapsule``. So the question is this object's, on the
-//  model, and it is put up with what the map's controls open — see
-//  ``MapControlModals``.
-//
-//  An alert rather than the dialog it was while End was a button in the
-//  screen's scroll view: the capsule is on the map, and a dialog presented
-//  from the map sheet's contents has nothing on screen to stand against. The
-//  refusal follows it as an alert too, which an alert's button can raise.
-//
-//  A walk that was kept goes out as an ``ActivityEnding``, so its summary
-//  opens wherever the End was tapped.
+//  An alert and not a dialog: the capsule is on the map, and a dialog
+//  presented from the map sheet's contents has nothing on screen to stand
+//  against. The refusal follows it as an alert too, which an alert's button
+//  can raise.
 //
 
 import Foundation
@@ -36,7 +28,6 @@ struct WalkIdentity: Equatable {
 }
 
 extension TrailWalkSession {
-    /// The walk under way.
     var walkIdentity: WalkIdentity? {
         record.map { WalkIdentity(hikeID: $0.hikeID, startedAt: $0.startedAt) }
     }
@@ -47,25 +38,19 @@ extension TrailWalkSession {
 final class WalkEndQuestion {
     private let session: TrailWalkSession
     private let endings: EventFeed<ActivityEnding>
-    /// Asked for the App Store's rating prompt after an End that finished
-    /// the trail, or `nil` for a launch that asks for none — see
-    /// ``AppReviewPrompt``.
+    /// `nil` for a launch that asks for no rating: see ``AppReviewPrompt``.
     private let review: AppReviewPrompt?
 
-    /// Whether the question is up.
     var isAsking = false
-    /// Whether the store refused the last End. The walk is still under way
-    /// and its controls still on screen — this is what says so, rather than
-    /// letting a refusal read as a walk too short to keep.
+    /// Whether the store refused the last End, which leaves the walk under
+    /// way. Without it a refusal would read as a walk too short to keep.
     var isRefused = false
-    /// The phase a Pause or Resume asked for, in the bar or on the capsule,
-    /// and the store refused — see ``TrailWalkSession/togglePhase(from:)``.
+    /// The phase a Pause or Resume asked for, and the store refused: see
+    /// ``TrailWalkSession/togglePhase(from:)``.
     var refusedPhase: TrailWalkPhase?
-    /// The walk the question was asked about.
-    /// The capsule can ask on another hike's screen, and while the alert is
-    /// up a matched fix can end that walk and start one along the trail on
-    /// screen. *End* given for the first must not end the second, which would
-    /// be dropped as too short.
+    /// The walk the question was asked about. The capsule can ask on another
+    /// hike's screen, and while the alert is up a matched fix can end that
+    /// walk and start one along the trail on screen, which *End* must not end.
     @ObservationIgnored private var askedWalk: WalkIdentity?
 
     init(session: TrailWalkSession, endings: EventFeed<ActivityEnding>, review: AppReviewPrompt? = nil) {
@@ -74,36 +59,28 @@ final class WalkEndQuestion {
         self.review = review
     }
 
-    /// What End does: asks first.
     func ask() {
         guard session.phase != nil else { return }
         askedWalk = session.walkIdentity
         isAsking = true
     }
 
-    /// What Pause and Resume do, in the bar and on the capsule.
     func togglePhase() {
         guard let phase = session.phase else { return }
         refusedPhase = session.togglePhase(from: phase)
     }
 
-    /// The hiker said yes: ends the walk, kept as a record when it covered
-    /// enough.
-    ///
     /// The one End that can finish a trail short of its last metres, and so
-    /// the one that asks for the rating prompt when it covered the trail —
-    /// see ``AppReviewPolicy``. *End Hike and Record* and *Record Instead*
-    /// end the walk too, but for a recording that is starting.
+    /// the one that asks for the rating prompt when it covered the trail: see
+    /// ``AppReviewPolicy``.
     func end() {
         guard askedWalk != nil, session.walkIdentity == askedWalk else {
-            // What it was about has ended without it.
             Self.logger.notice("End's answer came after its walk ended; dropped")
             return
         }
         let end = session.end()
-        // From the outcome rather than from the phase going absent: kept,
-        // dropped and refused are three different pieces of news and the
-        // phase carries none of them. See `WalkHaptics.swift`.
+        // From the outcome, because the phase goes absent without saying how
+        // the walk ended: see `WalkHaptics.swift`.
         end.hapticMoment.play()
         switch end {
         case let .kept(walk):
@@ -119,7 +96,7 @@ final class WalkEndQuestion {
 
 extension View {
     /// Presents the End question, and the refusal that can follow it, from
-    /// `presenter` — the map sheet's contents, or a place card over them.
+    /// `presenter`.
     func walkEndAlerts(
         _ modals: MapControlModals,
         from presenter: MapControlModals.Presenter,
@@ -129,9 +106,8 @@ extension View {
     }
 }
 
-/// A modifier so that its own body, and nothing above it, reads the question
-/// and builds the bindings that read it again — see
-/// ``MapControlModals/binding(_:for:)``.
+/// A modifier so that its own body, and nothing above it, reads the question:
+/// see ``MapControlModals/binding(_:for:)``.
 private struct WalkEndAlerts: ViewModifier {
     let modals: MapControlModals
     let presenter: MapControlModals.Presenter
@@ -154,8 +130,8 @@ private struct WalkEndAlerts: ViewModifier {
             .walkPhaseRefusalAlert(refusedPhase)
     }
 
-    /// The refused Pause or Resume, while `presenter` is the one to put it
-    /// up — as ``MapControlModals/binding(_:for:)`` gates a flag.
+    /// Up only while `presenter` is the one to put it up, as
+    /// ``MapControlModals/binding(_:for:)`` gates a flag.
     private var refusedPhase: Binding<TrailWalkPhase?> {
         Binding(
             get: { modals.isPresenter(presenter) ? question.refusedPhase : nil },

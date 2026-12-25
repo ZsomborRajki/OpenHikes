@@ -2,14 +2,9 @@
 //  MovementReminderControllerTests+Walk.swift
 //  OpenHikesTests
 //
-//  The controller's half of a paused walk: which subject the reminder belongs
-//  to when a recording is running too, which direction along the route counts
-//  as movement, and — the whole of what a walk's evidence is worth — which
-//  fixes are about the pause at all.
-//
-//  A walk is watched by feeds it does not own, so its fixes arrive out of
-//  order and some of them predate the Pause they are offered against. Neither
-//  is a hiker who has set off again.
+//  What ``MovementReminderController`` makes of a paused walk's fixes. They
+//  come from feeds the walk does not own, so they arrive out of order, and
+//  some were taken before the Pause.
 //
 
 import Foundation
@@ -33,10 +28,8 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.first?.body.contains("Ridge Loop") == true)
     }
 
-    /// The same precedence the widget and the Lock Screen apply. No walk
-    /// starts beside a recording, but a launch can bring back a paused one
-    /// beside a recording it recovers, and the recording is the half that
-    /// would be lost.
+    /// No walk starts beside a recording, but a launch can bring back a paused
+    /// one beside a recording it recovers.
     @Test("a recording suppresses the walk's reminder")
     func recordingOutranksTheWalk() async {
         let harness = MovementReminderHarness.harness()
@@ -49,8 +42,7 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// Backwards along the route is movement too — a hiker who turned round
-    /// at the summit with the walk paused is covering ground either way.
+    /// A hiker who turned round at the summit is covering ground too.
     @Test("the walk's displacement is measured in both directions")
     func walkingBackDownAlsoReminds() async {
         let harness = MovementReminderHarness.harness()
@@ -75,10 +67,8 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// The walk's half of the rule the recording learned in #189, and the
-    /// case the watch cannot catch on its own: a fresh watch has no earlier
-    /// reading to reject the first one against, so the pause is the only
-    /// thing that says this fix is about the walk that led up to it.
+    /// A fresh watch has no earlier reading to reject this one against, so
+    /// only the time of the pause can.
     @Test("a fix taken before the walk was paused is not evidence about the pause")
     func prePauseWalkFixIsDropped() async {
         let harness = MovementReminderHarness.harness()
@@ -95,10 +85,8 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// Fixes reach a paused walk from two feeds, and the background one
-    /// matches behind an await — so they arrive out of order. An older
-    /// reading says where the hiker was, and the watch has already been told
-    /// where they were later than that.
+    /// The background feed matches behind an await, so an older reading can
+    /// come last.
     @Test("a walk reading older than one already taken is dropped")
     func outOfOrderWalkFixIsDropped() async {
         let harness = MovementReminderHarness.harness()
@@ -117,8 +105,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// And the guards above are a boundary, not a mute: a hiker who really
-    /// does set off again after pausing still hears about it.
     @Test("movement after the pause still reminds")
     func postPauseWalkFixStillReminds() async {
         let harness = MovementReminderHarness.harness()

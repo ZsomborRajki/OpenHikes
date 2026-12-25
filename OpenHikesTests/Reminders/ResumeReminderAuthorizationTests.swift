@@ -3,15 +3,12 @@
 //  OpenHikesTests
 //
 //  A Resume reminder is earned by one pause and posted after a permission
-//  answer, and that answer takes as long as the hiker takes to read the
-//  prompt. By then the pause can be over, replaced, silenced or outranked, and
-//  a banner asking them to resume something already running is the app
-//  disagreeing with itself about a walk it can see the state of.
+//  answer. That takes as long as the hiker does, and by then the pause can be
+//  over, replaced, silenced or outranked.
 //
-//  ``MovementWarningAuthorizationTests`` asks the same question of the
-//  once-only warnings, which belong to a condition rather than to a pause.
-//  What a reminder that did not go out costs its pause is in
-//  `ResumeReminderAuthorizationTests+Allowance.swift`.
+//  ``MovementWarningAuthorizationTests`` asks the same of the once-only
+//  warnings, and `ResumeReminderAuthorizationTests+Allowance.swift` what a
+//  reminder that did not go out costs its pause.
 //
 
 import Foundation
@@ -38,8 +35,8 @@ struct ResumeReminderAuthorizationTests {
 
     let start = MovementReminderHarness.start
 
-    /// The boundary rather than a mute: everything below stops a post, and
-    /// each would pass against a controller that never posted at all.
+    /// The control: everything below stops a post, and would pass against a
+    /// controller that never posted at all.
     @Test("a pause that is still current posts once permission arrives", arguments: Subject.allCases)
     func aCurrentPausePosts(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -79,8 +76,6 @@ struct ResumeReminderAuthorizationTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// "Is something paused" is not the question, *this* pause is. The new one
-    /// has moved nowhere yet, and the old one's reminder would say it had.
     @Test("a replacement pause inherits no reminder and earns its own", arguments: Subject.allCases)
     func aReplacementPauseEarnsItsOwnReminder(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -114,9 +109,8 @@ struct ResumeReminderAuthorizationTests {
     }
 
     /// The observer is scoped to the controller's own `UserDefaults` object,
-    /// so a write through another instance of the suite is a switch that has
-    /// moved with nobody told yet: the pause is still armed, and only reading
-    /// the switch again can stop the post.
+    /// so after a write through another over the same suite only reading the
+    /// switch again can stop the post.
     @Test("the switch is read after the answer, ahead of its observer", arguments: Subject.allCases)
     func theSwitchIsReadAfterTheAnswer(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -144,7 +138,7 @@ struct ResumeReminderAuthorizationTests {
     }
 
     /// A paused recording is an active one, so the precedence above must stay
-    /// the walk's alone or the recording would silence its own reminder.
+    /// the walk's alone.
     @Test("a recording does not outrank its own reminder")
     func aRecordingDoesNotSilenceItself() async {
         let harness = MovementReminderHarness.harness()
@@ -157,8 +151,6 @@ struct ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeRecording])
     }
 
-    /// Queued behind the pause's own prompt rather than waiting on one of its
-    /// own. A second prompt here would be a question about a finished pause.
     @Test("a reminder queued behind a prompt asks nothing once its pause is over", arguments: Subject.allCases)
     func aQueuedReminderForAnEndedPauseAsksNothing(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -177,8 +169,6 @@ struct ResumeReminderAuthorizationTests {
 
     /// Pauses, lets that pause's own prompt go by, then earns a reminder and
     /// leaves *its* prompt on screen.
-    ///
-    /// - Returns: whether the prompt arrived; a `false` is already a failure.
     private func holdEarnedReminder(
         _ subject: Subject,
         in harness: MovementReminderHarness.Harness

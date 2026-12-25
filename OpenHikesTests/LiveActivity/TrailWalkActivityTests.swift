@@ -2,15 +2,9 @@
 //  TrailWalkActivityTests.swift
 //  OpenHikesTests
 //
-//  That a walk along a followed trail reaches the Lock Screen and the
-//  widget, and leaves them: its coverage and clock ride the same snapshot
-//  the widget reads, a pause takes the run-state bypass, an end lingers with
-//  the closing figures, an abandonment leaves nothing, and a recording still
-//  outranks all of it.
-//
-//  The counterpart to `TrailFollowActivityTests`, with the same fixtures and
-//  the same App Group precondition, split out only because that class had
-//  reached its length.
+//  That a walk along a followed trail reaches the Lock Screen and the widget,
+//  which read one snapshot, and leaves them. `TrailFollowActivityTests` holds
+//  the same for a follow with no walk.
 //
 
 import CoreLocation
@@ -81,8 +75,6 @@ final class TrailWalkActivityTests {
         await controller.settle()
     }
 
-    /// The activity carries the walk's coverage, run state and clock — the
-    /// same bytes the widget just received.
     @Test("a walk's coverage and clock reach the Lock Screen")
     func walkReachesTheLockScreen() async throws {
         let clock = TestClock()
@@ -98,8 +90,7 @@ final class TrailWalkActivityTests {
         let state = try #require(presenter.startedStates.first)
         #expect(state.coveredFractionComplete == session.coveredFraction)
         #expect(state.runState == .running)
-        // The walk began on the first match, a minute in; two more minutes
-        // of matches followed.
+        // The walk began on the first match, a minute in.
         #expect(state.elapsedSeconds.isApproximatelyEqual(to: 120, absoluteTolerance: 1))
         let stored = try #require(SharedStore.load())
         let storedWalk = try #require(stored.walk)
@@ -108,8 +99,7 @@ final class TrailWalkActivityTests {
         #expect(storedWalk.activeSeconds.isApproximatelyEqual(to: state.elapsedSeconds, absoluteTolerance: 1))
     }
 
-    /// Pausing reaches the panel at once, through the run-state bypass —
-    /// not on the next fix, which a paused walk no longer publishes.
+    /// A paused walk publishes no next fix to carry it.
     @Test("pausing reaches the Lock Screen through the status bypass")
     func pauseReachesTheLockScreen() async throws {
         let clock = TestClock()
@@ -132,9 +122,7 @@ final class TrailWalkActivityTests {
         #expect(storedWalk.activeSeconds.isApproximatelyEqual(to: paused.elapsedSeconds, absoluteTolerance: 1))
     }
 
-    /// End leaves the closing figures on the Lock Screen for a while, the
-    /// way a finished recording does — and takes the walk off the widget at
-    /// once.
+    /// And is off the widget at once.
     @Test("ending a walk lingers with its final coverage")
     func endLingersWithTheFinalState() async throws {
         let clock = TestClock()
@@ -164,8 +152,6 @@ final class TrailWalkActivityTests {
         #expect(tracker.walkedHikeID == nil)
     }
 
-    /// Applied before the walk's last write, the waiting selection would take
-    /// the panel down with nothing on it, as an abandoned walk's is.
     @Test("a walk that ends with another trail waiting still lingers with its result")
     func endLingersWithASelectionWaiting() async throws {
         let clock = TestClock()
@@ -232,8 +218,6 @@ final class TrailWalkActivityTests {
         #expect(SharedStore.load()?.hikeID == next.id, "the selection was still waiting")
     }
 
-    /// An abandoned walk has no result the hiker was waiting for: the panel
-    /// comes down with nothing on it.
     @Test("an abandoned walk ends with nothing")
     func abandonedEndsWithNothing() async throws {
         let clock = TestClock()
@@ -275,9 +259,7 @@ final class TrailWalkActivityTests {
         #expect(tracker.walkedHikeID == nil)
     }
 
-    /// Opening another trail to compare it is not leaving the walk: the
-    /// tracked hike, the widget and the Lock Screen stay the walk's until it
-    /// ends, and the new selection is applied then.
+    /// Opening another trail to compare it is not leaving the walk.
     @Test("a selection change during a walk changes nothing until the walk ends")
     func selectionIsDeferredDuringAWalk() async throws {
         let clock = TestClock()
@@ -307,8 +289,7 @@ final class TrailWalkActivityTests {
         #expect(SharedStore.load()?.hikeID == other.id)
     }
 
-    /// A recording takes the screen from a walk exactly as it takes it from
-    /// a follow; the walk keeps accruing silently and gets it back later.
+    /// The walk goes on accruing, and gets the screen back.
     @Test("a recording still outranks a walk")
     func recordingOutranksAWalk() async throws {
         let clock = TestClock()

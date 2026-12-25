@@ -2,26 +2,14 @@
 //  TrailWalkEndBoundaryTests.swift
 //  OpenHikesTests
 //
-//  That an ended walk's result keeps the Lock Screen to itself.
+//  That an ended walk's result keeps the Lock Screen to itself. The fixes do
+//  not stop when the walk does, and each carries no walk, as a plain follow's
+//  does. Without the session's boundary
+//  (``TrailWalkSession/hasEndedWalk(hikeID:)``) the next one puts a second
+//  panel beside the result. Leaving the route, or asking to follow the trail
+//  again, clears it.
 //
-//  `TrailWalkActivityTests` asserts that ending a walk leaves its closing
-//  figures up for `finishedDismissAfter`. This asserts the other half of that
-//  promise: for as long as the boundary stands, nothing the hiker's own
-//  receiver keeps producing may put a second panel beside that result or
-//  replace it. The fixes do not stop when the walk does — a hiker who taps
-//  End is still standing on the route, and a background match may already have
-//  been in flight when the terminal write landed — and every one of them
-//  carries no walk, which is exactly what an ordinary plain follow looks like.
-//
-//  The boundary is the session's, not this file's: it is cleared by leaving
-//  the route or by asking to follow the trail again, and the last test here is
-//  what keeps this from being a rule that never lets go.
-//
-//  Hosted by the same App Group probe the other feed suites are, and its own
-//  class rather than an extension of `TrailWalkActivityTests` because these
-//  need a clock the tracker reads too — the foreground feed's 45-second
-//  throttle is what a second fix has to clear — and a significant-change
-//  monitor the walk suite has no use for.
+//  Hosted by the same App Group probe the other feed suites are.
 //
 
 import CoreLocation
@@ -35,16 +23,12 @@ import Testing
 extension WidgetFeedSuites {
 @Suite("Trail walk end boundary", .serialized)
 final class TrailWalkEndBoundaryTests {
-    /// A minute between matched fixes: past the foreground feed's 45-second
-    /// throttle, so every fix a test hands over is one that really publishes.
-    /// Named because `no_magic_numbers` skips a `@Test` body and these are
-    /// helpers.
+    /// Past the foreground feed's 45-second throttle, so that every fix a test
+    /// hands over is one that publishes.
     private static let fixInterval: TimeInterval = 60
-    /// The pause between the last match and the End, so the two are not the
-    /// same instant on a clock that only moves when a test says so.
+    /// So that the last match and the End are not the same instant.
     private static let endDelay: TimeInterval = 1
-    /// A receiver good enough to match against the route, the way
-    /// `BackgroundDeliveryTests` states one.
+    /// Good enough to match against the route.
     private static let fixAccuracy: CLLocationAccuracy = 10
 
     private let container: ModelContainer
@@ -85,9 +69,7 @@ final class TrailWalkEndBoundaryTests {
         SharedStore.clear()
     }
 
-    /// A trail selected and published, which is where following one begins.
-    /// Saved as well, because the background feed matches against the store
-    /// rather than against anything held in memory.
+    /// Saved as well, because the background feed matches against the store.
     private func selectedHike() async throws -> Hike {
         let hike = Fixture.hike(in: context)
         try context.save()
@@ -96,9 +78,9 @@ final class TrailWalkEndBoundaryTests {
         return hike
     }
 
-    /// One matched fix, along the path `HikeDetailView`'s follow loop takes:
-    /// feed the session, then publish the fix unless it was the one that
-    /// closed the walk.
+    /// One matched fix, by the path `HikeDetailView`'s follow loop takes: feed
+    /// the session, then publish the fix unless it was the one that closed the
+    /// walk.
     ///
     /// - Returns: whether this fix completed the walk.
     @discardableResult private func match(_ hike: Hike, profile: RouteProfile, at index: Int) async throws -> Bool {
@@ -129,8 +111,8 @@ final class TrailWalkEndBoundaryTests {
         }
     }
 
-    /// A significant-change fix, delivered through the delegate the way
-    /// CoreLocation delivers one, and waited out.
+    /// A significant-change fix, delivered as CoreLocation delivers one, and
+    /// waited out.
     private func deliverBackgroundFix(at coordinate: CLLocationCoordinate2D) async {
         monitor.deliver(
             CLLocation(
@@ -147,11 +129,6 @@ final class TrailWalkEndBoundaryTests {
         await controller.settle()
     }
 
-    /// End is not the last fix. The hiker who taps it is still standing on
-    /// the trail, and the next accepted fix along it carries no walk — so
-    /// without the boundary it reads as a plain follow and ActivityKit is
-    /// asked for a second panel while the finished one is still deliberately
-    /// on screen.
     @Test("a fix after End starts no second activity")
     func fixAfterEndStartsNothing() async throws {
         let hike = try await selectedHike()
@@ -173,10 +150,8 @@ final class TrailWalkEndBoundaryTests {
         #expect(SharedStore.load()?.walk == nil, "as an ordinary follow, which is what it is")
     }
 
-    /// The same boundary, reached the other way. A walk that completes at the
-    /// route's end has no End tap behind it, and the hiker stands at the
-    /// finish for as long as it takes to read the result — which is a run of
-    /// on-route fixes, not one.
+    /// No End tap is behind this one, and the hiker stands at the finish for a
+    /// run of on-route fixes.
     @Test("the fixes after a completed walk start no second activity")
     func fixesAfterCompletionStartNothing() async throws {
         let hike = try await selectedHike()
@@ -200,10 +175,8 @@ final class TrailWalkEndBoundaryTests {
         #expect(controller.activeSubject == nil)
     }
 
-    /// A background match already under way when End lands is the one that
-    /// cannot be suppressed at its source: it was started before there was
-    /// anything to suppress, and it finishes against a session whose walk is
-    /// already gone.
+    /// A match under way before there was anything to suppress cannot be
+    /// suppressed at its source.
     @Test("a background fix arriving after End starts no second activity")
     func backgroundFixAfterEndStartsNothing() async throws {
         let hike = try await selectedHike()
@@ -224,10 +197,6 @@ final class TrailWalkEndBoundaryTests {
         #expect(SharedStore.load()?.liveFix != nil, "precondition: the fix was matched and published")
     }
 
-    /// And the boundary lets go. Leaving the route is the hiker saying they
-    /// are done with this trail, so coming back to it is a walk of its own —
-    /// with an activity of its own, which is the whole point of not suppressing
-    /// these for good.
     @Test("a rearmed hike starts a new activity")
     func rearmedHikeStartsANewActivity() async throws {
         let hike = try await selectedHike()
@@ -239,8 +208,7 @@ final class TrailWalkEndBoundaryTests {
         await tracker.waitForLiveFixPublish()
         await controller.settle()
 
-        // Off the trail, the way the follow loop reports it: the session is
-        // rearmed and the widget told there is no fix to show.
+        // Off the trail, the way the follow loop reports it.
         clock.advance(by: Self.fixInterval)
         session.recordOffRoute(hikeID: hike.id)
         tracker.publishLiveFix(hike: hike, profile: profile, match: nil, walk: nil)
@@ -248,8 +216,7 @@ final class TrailWalkEndBoundaryTests {
         await controller.settle()
         #expect(controller.activeSubject == nil, "and leaving alone starts nothing")
 
-        // Three points working along the route, which is walking it rather
-        // than standing on it.
+        // Working along the route, which is walking it and not standing on it.
         try await match(hike, profile: profile, at: 3)
         try await match(hike, profile: profile, at: 4)
         try await match(hike, profile: profile, at: 5)

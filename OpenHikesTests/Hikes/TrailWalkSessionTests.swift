@@ -3,9 +3,8 @@
 //  OpenHikesTests
 //
 //  The walk's lifecycle: when one starts, what pauses it, what ends it, and
-//  what it leaves behind. Driven with a clock the test moves by hand, against
-//  the in-memory store, with no tracker — the Lock Screen and widget halves
-//  are `TrailFollowActivityTests`' subject.
+//  what it leaves behind. With no tracker: the Lock Screen and widget halves
+//  are `TrailWalkActivityTests`' subject.
 //
 
 import Foundation
@@ -34,9 +33,9 @@ struct TrailWalkSessionTests {
         Fixture.hike(in: context, title: title, route: Fixture.outAndBackRoute, configure: configure)
     }
 
-    /// Feeds the session one match per route point from `start` to `end`,
-    /// a minute apart — a hiker, not a teleport. `end` before `start` walks
-    /// the route the way it is not stored, which is a walk like any other.
+    /// Feeds the session one match per route point from `start` to `end`, a
+    /// minute apart. `end` before `start` walks the route the way it is not
+    /// stored.
     func walk(
         _ session: TrailWalkSession,
         hike: Hike,
@@ -50,11 +49,10 @@ struct TrailWalkSessionTests {
         }
     }
 
-    /// Starts the automatic walk the way a hiker does: a match where they
-    /// stand at `index`, then the two route points after it, which on
-    /// `Fixture.outAndBackRoute` is ~112 m — past
-    /// ``PendingWalkStart/confirmingMeters``. All at the clock's current
-    /// time, so the walk is dated exactly as a first-fix start used to be.
+    /// Starts the automatic walk: a match at `index`, then the two route
+    /// points after it, which on `Fixture.outAndBackRoute` is about 112 m,
+    /// past ``PendingWalkStart/confirmingMeters``. All at the clock's current
+    /// time.
     func startWalk(_ session: TrailWalkSession, hike: Hike, profile: RouteProfile, at index: Int = 0) {
         for point in index...(index + 2) {
             session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[point])
@@ -68,9 +66,6 @@ struct TrailWalkSessionTests {
 
     // MARK: Start
 
-    /// Selection alone starts nothing, and neither does one matched fix: a
-    /// fix says where the hiker is, not that they are walking. Moving along
-    /// the route does — see ``PendingWalkStart``.
     @Test("a walk starts once matched fixes show the hiker moving along the route")
     func startsOnceTheHikerMoves() {
         let session = session()
@@ -106,8 +101,8 @@ struct TrailWalkSessionTests {
         #expect(hike.walkInProgress == nil)
     }
 
-    /// A recording's own draft never gets a walk — by the persisted flag, and
-    /// by the recorder's bridge across the save window.
+    /// By the persisted flag, and by the recorder's bridge across the save
+    /// window.
     @Test("a recording's draft cannot host a walk, a saved recording can")
     func recordingDraftCannotHostAWalk() {
         let draft = hike(title: "Draft") { $0.isRecording = true }
@@ -121,7 +116,6 @@ struct TrailWalkSessionTests {
         bridgedSession.recordForegroundMatch(hike: bridged, profile: profile, distance: profile.distances[0])
         #expect(bridgedSession.walkedHikeID == nil, "the recorder still owns it")
 
-        // Once released, it is a trail like any other.
         let saved = hike(title: "Saved recording")
         let savedSession = self.session()
         startWalk(savedSession, hike: saved, profile: profile)
@@ -159,11 +153,10 @@ struct TrailWalkSessionTests {
         #expect(hike.walkInProgress?.phase == .paused, "a milestone is written at once")
         clock.advance(by: 1800)
         #expect(session.activeSeconds() == beforePause, "a paused clock does not move")
-        // Fixes still arrive while paused and neither extend the union…
+        // Fixes still arrive while paused.
         let covered = session.coveredFraction
         session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[10])
         #expect(session.coveredFraction == covered)
-        // …nor publish.
         #expect(!session.publishes(hikeID: hike.id))
 
         session.resume()
@@ -218,11 +211,7 @@ struct TrailWalkSessionTests {
         #expect(try walks(of: hike).count == 1)
     }
 
-    /// A pause says the walk continues, and a paused hiker produces nothing
-    /// that could advance the clock abandonment is measured from: they are not
-    /// moving, so no significant change wakes the background feed either.
-    /// Measured against the six-hour rule, a hut evening closes the walk with
-    /// the hiker looking at it.
+    /// See ``TrailWalkPolicy/abandonAfter``.
     @Test("a pause outlasts the abandonment bound")
     func pauseOutlastsTheAbandonmentBound() {
         let session = session()
@@ -240,9 +229,6 @@ struct TrailWalkSessionTests {
         #expect(session.phase == .following, "and it is still the walk that resumes")
     }
 
-    /// The gap bound bridges a lost signal, on the reasoning that the hiker
-    /// probably did walk the stretch in between. A pause is the opposite
-    /// statement, and the one case where the bridge is known to be wrong.
     @Test("the stretch walked while paused is not counted on resume")
     func resumeDoesNotBridgeThePause() throws {
         let session = session()
@@ -277,8 +263,7 @@ struct TrailWalkSessionTests {
         clock.advance(by: TrailWalkPolicy.abandonAfter - 60)
         session.endIfAbandoned()
         #expect(session.walkedHikeID == hike.id, "not yet")
-        // What the walk came to while it was still a walk, read before the
-        // hours that end it are on the clock.
+        // Read before the hours that end the walk are on the clock.
         let lastKnown = try #require(session.record).lastActivityAt
         let walked = try #require(session.record).activeSeconds(at: lastKnown)
 
@@ -287,16 +272,13 @@ struct TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
         let kept = try #require(try walks(of: hike).first)
         #expect(kept.endReason == .abandoned)
-        // The six idle hours are not walking. The row closes where the walk
-        // did — at its last match — rather than where the sweep noticed.
+        // At the walk's last match, and not where the sweep noticed.
         #expect(kept.endedAt == lastKnown)
         #expect(kept.activeSeconds == walked)
         #expect(kept.activeSeconds < TrailWalkPolicy.abandonAfter, "the bound is not the walk")
         #expect(session.lastEndedWalk == nil, "nothing to push and nothing to linger")
     }
 
-    /// A paused walk that is still being matched — a lunch stop with the app
-    /// open — is not abandoned, however long the lunch.
     @Test("a paused walk still being matched is not abandoned")
     func pausedButSeenIsNotAbandoned() {
         let session = session()
@@ -335,8 +317,7 @@ struct TrailWalkSessionTests {
 
     // MARK: Persistence cadence
 
-    /// The sidecar is written at milestones and at the feed's cadence, never
-    /// per fix — a `@Query` over the sidecar must not tick at fix rate.
+    /// A `@Query` over the sidecar must not tick at fix rate.
     @Test("coverage reaches the sidecar at the publish cadence, not per fix")
     func persistsAtTheCadence() throws {
         let session = session()

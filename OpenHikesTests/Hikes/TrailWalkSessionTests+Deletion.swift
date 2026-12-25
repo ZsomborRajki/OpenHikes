@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  What happens to a walk when its hike goes away. Deleted here, *Delete Hike*
-//  tells the session. Deleted on the hiker's other device, the row goes and
-//  nothing is told: the walk has to find out while it runs, and the next launch
-//  from the sidecar column it left behind.
+//  tells the session. Deleted on the hiker's other device, nothing does: the
+//  walk has to find out while it runs, and the next launch from the sidecar
+//  column it left behind.
 //
 
 import Foundation
@@ -133,16 +133,11 @@ extension TrailWalkSessionTests {
         #expect(session.canStartByHand(other))
     }
 
-    /// The `.resume` branch's own version of what the `.abandon` branch above
-    /// it already did — and the launch this is about is not the first one.
-    /// `openWalkAtLaunch` returns exactly one open walk, the newest, and an
-    /// orphan is never overtaken: left set, the column is chosen at every
-    /// launch, returns early, and the walk that is really under way on
-    /// another trail is never adopted again.
+    /// Left set, the column would be chosen at every launch, as the newest open
+    /// walk, and the one that is really under way never adopted.
     @Test("a walk left open on a hike that is gone is cleared, not adopted")
     func orphanedOpenWalkIsClearedAtLaunch() throws {
-        // The genuine walk first, so the orphan is the newer of the two and
-        // wins every launch until something clears it.
+        // The genuine walk first, so that the orphan is the newer of the two.
         let stillWalked = hike(title: "Walked today")
         let liveProfile = RouteProfile(route: stillWalked.route)
         walk(session(), hike: stillWalked, profile: liveProfile, from: 0, through: 5)
@@ -151,8 +146,8 @@ extension TrailWalkSessionTests {
         let orphaned = hike()
         let orphanedID = orphaned.id
         walk(session(), hike: orphaned, profile: RouteProfile(route: orphaned.route), from: 0, through: 5)
-        // The row and nothing else: `deleteLocalState()` is on the local
-        // deletion path, which a mirrored deletion never reaches.
+        // The row and nothing else, because a mirrored deletion never reaches
+        // `deleteLocalState()`.
         context.delete(orphaned)
         try context.save()
 
@@ -166,8 +161,7 @@ extension TrailWalkSessionTests {
         )
         #expect(sidecar.walkInProgress == nil, "and the column it left behind is cleared")
 
-        // The launch after: with the orphan out of the way, the walk that is
-        // really under way is adopted again.
+        // The launch after, with the orphan out of the way.
         let after = session()
         after.restoreAtLaunch()
         #expect(after.walkedHikeID == stillWalked.id)

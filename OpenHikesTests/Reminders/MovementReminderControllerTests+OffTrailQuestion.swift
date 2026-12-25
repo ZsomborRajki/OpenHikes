@@ -2,14 +2,10 @@
 //  MovementReminderControllerTests+OffTrailQuestion.swift
 //  OpenHikesTests
 //
-//  The app's half of leaving the trail: when the walk session is told to ask
-//  the hiker about it, and when it is told the question is over.
-//
-//  The banner and the question are one event, decided by one rule, and that
-//  is what these hold: asked on the fix the banner is tried on, once per
-//  departure, and again only after the hiker has been back on the trail. The
-//  one place they part is permission. A banner needs iOS to let it through,
-//  and the app's own screen does not.
+//  When the walk session is told to ask the hiker about leaving the trail, and
+//  when it is told the question is over. One rule decides the banner and the
+//  question. They part over permission, which a question on the app's own
+//  screen does not need.
 //
 
 import Foundation
@@ -85,9 +81,8 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.postedKinds == [.leftTheTrail, .leftTheTrail], "as the banner is said again")
     }
 
-    /// A banner needs iOS to let it through. A question on the app's own
-    /// screen needs nobody's leave, and the refusal that holds the banner
-    /// back for every later fix must not ask the question over again.
+    /// The refusal holds the banner back for every later fix, and must not ask
+    /// the question over again.
     @Test("a hiker who refused notifications is still asked, and still once")
     func askedWithoutPermission() async {
         let harness = MovementReminderHarness.harness()
@@ -104,9 +99,8 @@ extension MovementReminderControllerTests {
         #expect(told.events == [true])
     }
 
-    /// A pause puts the banner's proposal away without ending the departure,
-    /// and a refused banner is then proposed afresh on the first fix after
-    /// the resume. The question was already asked about this departure.
+    /// The refused banner is proposed afresh on the first fix after the
+    /// resume, and the question was already asked about this departure.
     @Test("a pause and a resume off the trail do not ask about the same departure twice")
     func aPauseDoesNotReAsk() async {
         let harness = MovementReminderHarness.harness()

@@ -2,17 +2,13 @@
 //  ResumeReminderAuthorizationTests+Allowance.swift
 //  OpenHikesTests
 //
-//  A pause may say three things, and only something the hiker could have heard
-//  counts as one of them. A refused attempt leaves all of it where it was: the
-//  allowance, the ground still unreported, and a reminder that can go out the
-//  moment permission is given. So does one dropped after its answer, which
-//  the suite's own file shows posting nothing.
+//  What a reminder that did not go out costs its pause, which is nothing:
+//  ``MovementWatch`` says why.
 //
-//  Both subjects, because they share the post path. Each pauses while allowed
-//  and then loses permission behind the app's back: a recording paused under
-//  a refusal gives its watch back, so taking permission away in Settings is
-//  the only way a recording ever meets one. A walk keeps its pause through a
-//  refusal, which ``walkPausedUnderARefusalCanStillRemind()`` pins by itself.
+//  Each pause is made while reminders are allowed, and loses permission behind
+//  the app's back. A recording paused under a refusal gives its watch back, so
+//  it could earn nothing here. A walk keeps its pause through one, which
+//  ``walkPausedUnderARefusalCanStillRemind()`` holds.
 //
 
 import Foundation
@@ -47,9 +43,6 @@ extension ResumeReminderAuthorizationTests {
         )
     }
 
-    /// The issue's reproduction. A paused walk keeps its pause through a
-    /// refusal, because there is no sensor to give back, so this is the case
-    /// that could always run out of reminders nobody heard.
     @Test("a walk paused under a refusal can still remind")
     func walkPausedUnderARefusalCanStillRemind() async {
         let harness = MovementReminderHarness.harness()
@@ -63,8 +56,8 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeWalk, .resumeWalk])
     }
 
-    /// Permission given in Settings by a hiker who then locks the phone. The
-    /// app never comes to the front, so only the next fix can notice.
+    /// Allowed in Settings by a hiker who then locks the phone, so only the
+    /// next fix can notice.
     @Test("the next attempt notices a permission the app never came back for", arguments: Subject.allCases)
     func aLaterAttemptPostsWithoutTheForeground(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -78,8 +71,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// No prompt loop. A refusal is an answer, and the fixes that keep arriving
-    /// are not a reason to ask again; only the quiet period running out is.
     @Test("a refusal is asked about once per quiet period, not once per fix", arguments: Subject.allCases)
     func aRefusalIsNotAskedAboutPerFix(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -98,8 +89,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.authorizationRequests == asked + 2)
     }
 
-    /// Coming back to the app is never a moment to put a prompt in front of
-    /// anybody, and a walk that still cannot notify keeps what it is owed.
     @Test("returning while still refused checks silently and keeps the walk's reminder")
     func aSilentCheckKeepsTheWalkReminder() async {
         let harness = MovementReminderHarness.harness()
@@ -117,9 +106,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeWalk])
     }
 
-    /// The recording's half differs, and on purpose: a feed spent on a question
-    /// with no audience is the one thing a refusal is not allowed to keep. See
-    /// ``MovementReminderController/reconcileWithAuthorization(prompting:)``.
     @Test("returning while still refused gives the recording's watch back, reminder and all")
     func aSilentCheckStillEndsTheRecordingWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -137,9 +123,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// A held-back reminder can go out long after the fix that earned it, with
-    /// nothing heard from the feeds in between, so the quiet period has to run
-    /// from the banner. From the fix, the very next one could post a second.
     @Test("a reminder held back by a refusal starts the quiet period when it goes out", arguments: Subject.allCases)
     func aHeldBackReminderStartsTheQuietPeriod(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -159,8 +142,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.posted.count == 2)
     }
 
-    /// What is on the banner is what the watch knows when it goes out, not what
-    /// it knew at the first refused attempt.
     @Test("a held-back reminder says how far the hiker has come by now", arguments: Subject.allCases)
     func aHeldBackReminderUsesTheLatestReading(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -175,8 +156,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
-    /// The recording's banner gives a time as well as a distance, and that is
-    /// read when it goes out for the same reason.
     @Test("a held-back recording reminder says how long it has been paused by now")
     func aHeldBackReminderUsesTheCurrentPause() async {
         let harness = MovementReminderHarness.harness()
@@ -191,9 +170,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(body.contains(HikeFormat.duration(7200)), "\(body)")
     }
 
-    /// A slow prompt rather than a refused one. The fix that arrives while it
-    /// is up joins the attempt already waiting, and neither posts twice nor
-    /// spends twice.
     @Test("fixes during a slow prompt join the attempt that is waiting", arguments: Subject.allCases)
     func fixesDuringAPromptPostOnce(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -211,9 +187,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
-    /// The hiker went for the toilets after all. A reading that no longer
-    /// earns a reminder takes the waiting one down, and nothing was spent, so
-    /// the allowance is there for a departure that does hold.
     @Test("a hiker who came back is owed nothing, and nothing was spent", arguments: Subject.allCases)
     func comingBackDropsTheReminder(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -229,9 +202,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// The same precedence as everywhere else, across the wait. The walk's
-    /// reminder is held back rather than lost: the recording outranks it only
-    /// for as long as there is a recording.
     @Test("a recording holds back the walk's reminder without spending it")
     func aRecordingHoldsBackTheWalkReminder() async {
         let harness = MovementReminderHarness.harness()
@@ -250,10 +220,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeWalk])
     }
 
-    /// Held back, and blind while it is: the recording also keeps the walk's
-    /// fixes from its watch. Here the hiker walked back to where they paused
-    /// while recording, so the six hundred metres stopped being true before
-    /// anything could post them. Nothing was heard, so nothing is spent.
     @Test("a fix the recording kept from the walk takes its held-back reminder away")
     func aFixDuringARecordingDropsTheWalkReminder() async {
         let harness = MovementReminderHarness.harness()
@@ -273,8 +239,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeWalk], "and the walk still has its reminders")
     }
 
-    /// An answer that arrives after a recording took over posts nothing, and
-    /// nobody heard it, so it must cost the walk as little as a refusal does.
     @Test("a walk reminder silenced after its answer spends none of the walk's allowance")
     func aSilencedAttemptSpendsNothing() async {
         let harness = MovementReminderHarness.harness()
@@ -310,8 +274,7 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// Turning the switch off is an answer too, and it lasts: turning it back
-    /// on does not bring back a reminder from the pause it ended.
+    /// Nor does turning it back on bring the reminder back.
     @Test("the hiker's switch takes a held-back reminder down", arguments: Subject.allCases)
     func theSwitchClearsTheReminder(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -327,8 +290,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// One reminder owed is one reminder, however many times the hiker comes
-    /// back to the app.
     @Test("returning twice posts a held-back reminder once", arguments: Subject.allCases)
     func returningTwicePostsOnce(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -342,9 +303,8 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// The other half of ``MovementReminderControllerTests/foregroundWithNothingWatchedAsksNothing()``.
-    /// A paused walk is the usual state of a hiker at lunch, and with nothing
-    /// owed there is no reason for an activation to cost a cross-process call.
+    /// The other half of
+    /// ``MovementReminderControllerTests/foregroundWithNothingWatchedAsksNothing()``.
     @Test("a paused walk with nothing held back asks nothing on the way back")
     func foregroundWithNothingOwedAsksNothing() async {
         let harness = MovementReminderHarness.harness()
@@ -363,8 +323,8 @@ extension ResumeReminderAuthorizationTests {
         await harness.controller.settle()
     }
 
-    /// The issue's three eligible attempts, each new ground and each past the
-    /// quiet period, and each settled so its refusal has landed.
+    /// Each step is new ground past the quiet period, settled so that its
+    /// refusal has landed.
     private func refusedSteps(_ subject: Subject, in harness: Harness) async {
         for step in 1...MovementReminderPolicy.maximumReminders {
             await move(subject, meters: leg * Double(step), after: apart * Double(step), in: harness)
