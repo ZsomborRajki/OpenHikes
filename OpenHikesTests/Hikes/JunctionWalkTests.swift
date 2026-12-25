@@ -22,6 +22,9 @@ final class JunctionWalkTests {
     private let container: ModelContainer
     private let hike: Hike
     private let tracker: BackgroundTrailTracker
+    private let presenter = StubHikeActivityPresenter()
+    private let activity: HikeLiveActivityController
+    private let defaults = Scratch.defaults()
     private let session: TrailWalkSession
     private let monitor = StubLocationMonitor()
     private let reminders: MovementReminderHarness.Harness
@@ -34,15 +37,21 @@ final class JunctionWalkTests {
         let context = container.mainContext
         hike = Fixture.hike(in: context, title: "Fork Trail", route: JunctionFixture.route)
         try context.save()
-        let defaults = Scratch.defaults()
-        try #require(!defaults.isOn(.backgroundTracking))
+        let settings = defaults
+        try #require(!settings.isOn(.backgroundTracking))
+        settings.set(true, forKey: SettingsSwitch.liveActivities.key)
+        activity = HikeLiveActivityController(
+            presenter: presenter, defaults: settings, clock: clock.read, lifecycleCenter: NotificationCenter()
+        )
         tracker = BackgroundTrailTracker(
             container: container,
             monitor: monitor,
             regionMonitor: FakeTrailRegionMonitor(),
             defaults: defaults,
+            liveActivityController: activity,
             clock: clock.read,
-            widgetReload: TrailWidgetReload(reload: { /* no redraw */ })
+            widgetReload: TrailWidgetReload(reload: { /* no redraw */ }),
+            basemaps: TrailBasemapRenderer()
         )
         reminders = MovementReminderHarness.harness(clock: clock)
         session = TrailWalkSession(
@@ -107,6 +116,8 @@ final class JunctionWalkTests {
         #expect(session.coveredFraction > 0)
         #expect(session.metersLeft.isApproximatelyEqual(to: left - 110, absoluteTolerance: 5))
         #expect(SharedStore.load()?.walk?.coveredFraction == session.coveredFraction)
+        await activity.settle()
+        #expect(presenter.updatedStates.last?.coveredFractionComplete == session.coveredFraction)
         #expect(monitor.alwaysAccessRequests == 0)
         #expect(!monitor.isMonitoring)
     }
@@ -187,5 +198,57 @@ final class JunctionWalkTests {
         await tracker.waitForLiveFixPublish()
         #expect(session.record?.lastMatchedAt == before)
         #expect(SharedStore.load()?.walk?.state == .paused)
+    }
+
+    @Test("An overlapping return can finish even when the guide still sees the outbound leg")
+    func finishOnReturn() async throws {
+        let end = JunctionFixture.at(0, -200)
+        let route = JunctionFixture.route + [JunctionFixture.at(0, 0), end].map(RouteCoordinate.init)
+        let profile = RouteProfile(route: route)
+        hike.replaceRoute(with: route)
+        hike.distanceMeters = profile.totalDistanceMeters
+        try container.mainContext.save()
+        try await start()
+        // The guide last saw the foot of the stem. The walk followed the
+        // entire left arm out and back while the hike screen was up.
+        for distance in profile.distances.dropFirst().dropLast() {
+            clock.advance(by: 120)
+            session.recordForegroundMatch(hike: hike, profile: profile, distance: distance, at: clock.now)
+        }
+        for north in [-140.0, -200.0] {
+            clock.advance(by: 60)
+            feed.send(CLLocation(
+                coordinate: JunctionFixture.at(0, north),
+                altitude: 600,
+                horizontalAccuracy: 10,
+                verticalAccuracy: -1,
+                course: 180,
+                speed: 1,
+                timestamp: clock.now
+            ))
+            await tracker.waitForLiveFixPublish()
+            if north == -140 {
+                try #require(session.metersLeft.isApproximatelyEqual(to: 60, absoluteTolerance: 5))
+            }
+        }
+        #expect(session.lastEndedWalk?.endReason == .reachedEnd)
+    }
+
+    @Test("A pre-pause fix drained after Resume cannot move the widget or suppress the next fix")
+    func resumeBeforeMatching() async throws {
+        try await start()
+        let before = try #require(SharedStore.load()?.liveFix)
+        let reference = defaults.double(forKey: SettingsKey.lastMatchedDistance)
+        clock.advance(by: 120)
+        feed.send(fix(0, -250))
+        try #require(session.pause())
+        clock.advance(by: 10)
+        try #require(session.resume())
+        await tracker.waitForLiveFixPublish()
+        #expect(SharedStore.load()?.liveFix == before)
+        #expect(defaults.double(forKey: SettingsKey.lastMatchedDistance) == reference)
+        await settleDelegateHop(until: "the guide listens again") { self.feed.isRunning }
+        await move(0, -240)
+        #expect(session.record?.lastMatchedAt == clock.now)
     }
 }
