@@ -84,7 +84,8 @@ extension TrailWalkSession {
     ///
     /// Left uncleared it would be picked again at every launch, as the newest
     /// open walk, and a genuine one on another hike never adopted. The row is
-    /// not deleted here: ``OpenHikesModel/runLaunchSweeps(in:files:)``
+    /// not deleted here: the sweep that
+    /// ``OpenHikesModel/runLaunchSweeps(in:files:)`` sets going at each import
     /// owns that.
     func clearOrphanedWalk(on state: HikeLocalState) {
         state.walkInProgress = nil

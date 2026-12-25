@@ -20,29 +20,22 @@ struct LocalStateSweepRunTests {
     private let container: ModelContainer
     private let tiles = TileSandbox()
     private let photos = HikePhotoStore(storageRoot: Scratch.path())
+    private let wait: UnclaimedWait
 
     private var context: ModelContext { container.mainContext }
 
     init() throws {
         container = try Fixture.modelContainer()
+        wait = try UnclaimedWait.scratch()
         try tiles.save(key: Self.tileKey)
     }
 
-    /// A launch with no map yet, as one in the background is.
-    private func launchInTheBackground() throws -> OpenHikesModel {
-        try StartupModelProbe(startupIssue: nil, over: container).model
-    }
-
-    /// Has the map appear, and its tile trim finish.
-    private func showMap(of model: OpenHikesModel) async {
-        let files = LaunchSweepFiles(tiles: tiles.cache, photos: photos, tileLimit: 1)
+    /// A launch whose map has appeared, with its tile trim finished.
+    private func launch() async throws -> OpenHikesModel {
+        let model = try StartupModelProbe(startupIssue: nil, over: container).model
+        let files = LaunchSweepFiles(tiles: tiles.cache, photos: photos, localStates: wait, tileLimit: 1)
         await model.runLaunchSweeps(in: context, files: files)?.value
         await TileCache.performMaintenance { /* Behind the trim. */ }
-    }
-
-    private func launch() async throws -> OpenHikesModel {
-        let model = try launchInTheBackground()
-        await showMap(of: model)
         return model
     }
 
@@ -77,52 +70,37 @@ struct LocalStateSweepRunTests {
         #expect(row(of: hikeID) != nil)
         #expect(tiles.isSaved(Self.tileKey), "the row still claims it")
 
-        // Signed in: the launch begins with no hike, and its first import has
-        // brought only another one.
+        // Signed in. The first import has brought only another hike when the app
+        // ends, and the next launch begins with that one.
         let returning = try await launch()
         _ = Fixture.hike(in: context, title: "Back first")
         try context.save()
         finishImport(on: returning)
+        finishImport(on: try await launch())
         try #require(row(of: hikeID) != nil)
+        #expect(tiles.isSaved(Self.tileKey))
         let back = Fixture.hike(in: context, title: "Back")
         back.id = hikeID
         try context.save()
-        finishImport(on: returning)
+        finishImport(on: try await launch())
 
         #expect(back.autoSavedTileKeys == [Self.tileKey])
         #expect(back.listOrder == 3)
     }
 
-    /// iCloud wakes the app for an import, and the hiker opens it later, by when
-    /// some of the hikes are back.
-    @Test("hikes that began to come back before the map was there keep their rows too")
-    func returningInTheBackgroundKeepsTheRow() async throws {
-        let hikeID = try missingHike()
-
-        let returning = try launchInTheBackground()
-        _ = Fixture.hike(in: context, title: "Back first")
-        try context.save()
-        finishImport(on: returning)
-        await showMap(of: returning)
-        finishImport(on: returning)
-
-        #expect(row(of: hikeID) != nil)
-        #expect(tiles.isSaved(Self.tileKey))
-    }
-
-    @Test("a hike deleted on another device gives up its row at the import, and its tiles at the next launch")
+    @Test("a hike deleted on another device gives up its row once it has been missing for long enough")
     func deletedElsewhereIsSwept() async throws {
         _ = Fixture.hike(in: context, title: "Still here")
         let hikeID = try missingHike()
 
         let importing = try await launch()
-        #expect(row(of: hikeID) != nil, "until iCloud has answered, it could be on its way back")
+        finishImport(on: importing)
+        #expect(row(of: hikeID) != nil, "it could be on its way back")
+
+        wait.passAlmost(for: hikeID)
+        #expect(row(of: hikeID) != nil, "until iCloud has answered again")
         finishImport(on: importing)
         #expect(row(of: hikeID) == nil)
-
-        let another = try missingHike()
-        finishImport(on: importing)
-        #expect(row(of: another) == nil, "deleted there while the app was open here")
         #expect(tiles.isSaved(Self.tileKey))
 
         _ = try await launch()

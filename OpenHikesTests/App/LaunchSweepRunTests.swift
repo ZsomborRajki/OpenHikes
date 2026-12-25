@@ -23,7 +23,10 @@ struct LaunchSweepRunTests {
         let photos = HikePhotoStore(storageRoot: Scratch.path())
         private let photo = "\(UUID().uuidString).jpg"
 
-        var swept: LaunchSweepFiles { LaunchSweepFiles(tiles: tiles.cache, photos: photos, tileLimit: 1) }
+        var swept: LaunchSweepFiles {
+            let localStates = UnclaimedWait(file: Scratch.path())
+            return LaunchSweepFiles(tiles: tiles.cache, photos: photos, localStates: localStates, tileLimit: 1)
+        }
         var tileIsThere: Bool { tiles.isSaved(LaunchSweepRunTests.tileKey) }
         var photoIsThere: Bool { FileManager.default.fileExists(atPath: photoFile.path) }
         private var photoFile: URL { photos.directory.appending(path: photo) }

@@ -78,8 +78,10 @@ final class CloudSyncCoordinator {
     /// Only a usable account syncs, so the row may not end on `.notReady` over
     /// one, however often the read itself fails.
     @ObservationIgnored private var hasSyncedSinceAsking = false
-    /// What ``afterImports(_:)`` was handed, while this launch may run it.
-    @ObservationIgnored private var importAction: (() -> Void)?
+    /// Called each time an import has gone through: only then is a hike that is
+    /// missing here one that iCloud may not have either. Never with sync off,
+    /// nobody signed in or no network.
+    @ObservationIgnored var importDidFinish: (() -> Void)?
 
     /// How long to wait before each new question about an `.unknown` account.
     /// After the last, only a foregrounding or an account change asks again.
@@ -208,7 +210,7 @@ final class CloudSyncCoordinator {
                 stopAsking()
                 status.account = .available
             }
-            if event.outcome == .imported { importWentThrough() }
+            if event.outcome == .imported { importDidFinish?() }
         case .transientFailure(let reason):
             Self.logger.error(
                 "Transient iCloud mirroring error: \(reason, privacy: .public)"
@@ -221,28 +223,6 @@ final class CloudSyncCoordinator {
             Self.logger.error("iCloud mirroring failed: \(reason, privacy: .public)")
             status.failed(event.pass, reason: reason)
         }
-    }
-
-    /// Runs `work` each time an import has gone through: only then is a hike
-    /// that is missing one that iCloud does not have either.
-    ///
-    /// Never on a launch with no such import, as with sync off, nobody signed
-    /// in or no network. Nor any more on a launch with the first import since
-    /// there was no account: that takes the synced hikes off the device, and
-    /// nothing says that one import brings them all back.
-    ///
-    /// To be asked as the launch begins: once that first import has been, a
-    /// launch looks like any other.
-    func afterImports(_ work: @escaping () -> Void) {
-        importAction = work
-    }
-
-    private func importWentThrough() {
-        if defaults.bool(forKey: SettingsKey.cloudAccountWasMissing) {
-            defaults.removeObject(forKey: SettingsKey.cloudAccountWasMissing)
-            importAction = nil
-        }
-        importAction?()
     }
 
     private func observeAccountChanges() {
@@ -297,10 +277,7 @@ final class CloudSyncCoordinator {
             guard let self else { return }
             guard account == .unknown else {
                 status.account = account
-                if !account.isUsable {
-                    status.accountLost()
-                    defaults.set(true, forKey: SettingsKey.cloudAccountWasMissing)
-                }
+                if !account.isUsable { status.accountLost() }
                 return
             }
             // `.unknown` is not a missing account: a round under way, or a

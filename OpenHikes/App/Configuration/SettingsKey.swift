@@ -43,9 +43,6 @@ nonisolated enum SettingsKey {
     /// discoverability prompt and hands back a name they never chose to attach
     /// to a trail.
     static let communityAuthorName = "community.authorName"
-    /// Whether there has been no iCloud account since the last import: see
-    /// ``CloudSyncCoordinator/afterImports(_:)``.
-    static let cloudAccountWasMissing = "cloudSync.accountWasMissing"
     /// The people this device has blocked, JSON-encoded: see
     /// ``CommunityBlockList``. Never synced, by decision: browsing needs no
     /// account, so a block has to work on a signed-out phone.

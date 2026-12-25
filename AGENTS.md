@@ -762,9 +762,9 @@ is promoted, and stamps the version at build time: the tags, not
   its own (*The offline countries*).
 - **A hike that is missing was not always deleted.** Signing out of iCloud takes
   the synced hikes off the device, and signing in brings them back. So a
-  `HikeLocalState` row is swept only after an import has gone through
-  (`CloudSyncCoordinator.afterImports(_:)`), and can outlive its hike for as
-  long as the hiker stays signed out. A tile is claimed by the row
+  `HikeLocalState` row is swept only at an import, once its `UnclaimedWait` is
+  over (`OpenHikesModel.reclaimOrphanedLocalStates`), and can outlive its hike
+  for as long as the hiker stays signed out. A tile is claimed by the row
   (`OpenHikesModel.tileClaims(fetchingLocalStates:)`), and what acts on a row
   looks its hike up first.
 - **A hike's Health workout is owed from the save that keeps the hike**
