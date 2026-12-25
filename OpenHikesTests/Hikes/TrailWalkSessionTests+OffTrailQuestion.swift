@@ -15,6 +15,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import RealModule
 import SwiftData
 import Testing
@@ -313,7 +314,7 @@ extension TrailWalkSessionTests {
 
     /// Nothing may record beside a walk the store would not end.
     @Test("a walk the store will not end hands nothing over, and is still under way")
-    func aRefusedEndHandsNothingOver() async throws {
+    func aRefusedEndHandsNothingOver() async {
         var refusing = false
         let session = TrailWalkSession(
             context: context,
@@ -329,13 +330,13 @@ extension TrailWalkSessionTests {
         walk(session, hike: walked, profile: profile, from: 0, through: 6)
         refusing = true
 
-        let handOff = try #require(await session.handOffToRecording().ended)
+        let handOff = await session.handOffToRecording()
 
-        guard case .refused = handOff.end else {
+        guard case .refused = handOff else {
             Issue.record("a store that refuses the commit must refuse the hand-off")
             return
         }
-        #expect(handOff.seed == nil)
+        #expect(handOff.hapticMoment == .walkFailed)
         #expect(session.walkedHikeID == walked.id)
         #expect(session.offTrailQuestion?.handOffFailed == true, "and the question is asked again, saying so")
     }
