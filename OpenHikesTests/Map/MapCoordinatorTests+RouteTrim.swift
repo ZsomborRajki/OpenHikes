@@ -159,6 +159,7 @@ extension MapCoordinatorTests {
         press.drag(to: map.convert(Fixture.ridgeRoute[3].clCoordinate, toPointTo: map))
         await settle(until: "the handle to follow the finger") { session.isTrimmed }
         let cut = session.endMeters
+        #expect(!map.isScrollEnabled)
 
         press.takeAway()
 

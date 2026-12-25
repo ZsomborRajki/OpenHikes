@@ -22,6 +22,7 @@ struct MapPressDragTests {
     private final class Told {
         var steps: [String] = []
         weak var map: MKMapView?
+        weak var press: MapPressDrag?
     }
 
     /// A press on `map` that keeps it still from its first step to its last.
@@ -29,13 +30,20 @@ struct MapPressDragTests {
         let press = MapPressDrag(after: 0, delegate: coordinator) { _, _ in true } onStep: { step, map in
             told.map = map
             switch step {
-            case .began(let point): told.steps.append("began \(Int(point.x))")
+            case .began(let point):
+                told.steps.append("began \(Int(point.x))")
+                told.press?.holdStill(map)
             case .moved(let point): told.steps.append("moved \(Int(point.x))")
-            case .ended(let point): told.steps.append("ended \(Int(point.x))")
-            case .cancelled: told.steps.append("cancelled")
+            case .ended(let point):
+                told.steps.append("ended \(Int(point.x))")
+                told.press?.letScroll(map)
+            case .cancelled:
+                told.steps.append("cancelled")
+                told.press?.letScroll(map)
             }
         }
         let placed = PlacedPress(inPlaceOf: press, of: coordinator)
+        told.press = placed
         map.addGestureRecognizer(placed)
         return placed
     }
@@ -54,19 +62,21 @@ struct MapPressDragTests {
         await settleDelegateHop(until: "the finger to lift") { told.steps == ["began 1", "moved 2", "ended 3"] }
     }
 
-    @Test("a press whose recognizer is taken off the map is cancelled, and told with the map it was on")
+    @Test("a press whose recognizer is taken off the map is cancelled, and the map scrolls again")
     func aPressTakenOffItsMap() async {
         let map = MKMapView()
         let told = Told()
         let press = press(on: map, telling: told)
         press.hold(at: .zero)
         await settleDelegateHop(until: "the press to begin") { told.steps == ["began 0"] }
+        #expect(!map.isScrollEnabled)
         told.map = nil
 
         map.removeGestureRecognizer(press)
 
         await settleDelegateHop(until: "the press to be cancelled") { told.steps == ["began 0", "cancelled"] }
         #expect(told.map === map)
+        #expect(map.isScrollEnabled)
     }
 
     @Test("the map scrolls again once let go, and one that was still before is left still", arguments: [true, false])

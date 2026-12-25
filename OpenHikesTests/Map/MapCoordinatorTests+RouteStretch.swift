@@ -146,7 +146,10 @@ extension MapCoordinatorTests {
         await settle(until: "the press to take hold of the line") { coordinator.routeTrimMap.stretch.pulled != nil }
         let band = coordinator.routeTrimMap.stretch.pullBand
         press.drag(to: CGPoint(x: held.x + 60, y: held.y))
-        await settle(until: "the band to follow the finger") { coordinator.routeTrimMap.stretch.pullBand !== band }
+        await settle(until: "the band to follow the finger") {
+            coordinator.routeTrimMap.stretch.pullBand.map { $0 !== band } ?? false
+        }
+        #expect(!map.isScrollEnabled)
 
         press.takeAway()
 
