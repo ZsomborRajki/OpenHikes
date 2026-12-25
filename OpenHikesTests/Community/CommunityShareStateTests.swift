@@ -208,14 +208,14 @@ struct CommunityShareStateTests {
 
     /// - Parameter points: How many the line has, or `nil` before it is read.
     @Test("a tap is held back only for a line it sends", arguments: [nil, 0, 1, 2])
-    func onlyTheShareFormWaitsForTheLine(points: Int?) async throws {
+    func onlyTheShareFormWaitsForTheLine(points: Int?) throws {
         let line = ShownLine()
         if let points {
-            let route = Array(Fixture.ridgeRoute.prefix(points))
-            let hike = Fixture.hike(in: try Fixture.modelContext(), route: route)
+            let hike = Fixture.hike(in: try Fixture.modelContext())
             let selection = ShownLineTests.selection()
-            line.show(hike, selection: selection.lines, followedBy: selection.watch)
-            await line.landing?.value
+            let read = line.show(hike, selection: selection.lines, followedBy: selection.watch)
+            let route = Array(Fixture.ridgeRoute.prefix(points))
+            line.land(SelectedLine.Line(route: route, distanceMeters: 0), from: read)
         }
         try #require(line.current?.route.count == points)
 
