@@ -137,21 +137,7 @@ struct RecordingIsolationTests {
         let container = try Fixture.modelContainer()
         let source = IsolationRecordingSource()
         let clock = TestClock()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "recording-isolation-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let recorder = HikeRecorder(
-            container: container,
-            source: source,
-            journalDirectory: directory,
-            clock: clock.read,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let recorder = Fixture.recorder(in: container, source: source, clock: clock)
         await recorder.start()
 
         let phaseCounter = ObservationCounter { _ = recorder.phase }

@@ -296,7 +296,7 @@ final class HikeRecorderTests {
         saveModelContext: @escaping (ModelContext) throws -> Void = { context in
             try context.save()
         },
-        photoStore: HikePhotoStore = .shared,
+        photoStore: HikePhotoStore = PhotoStoreSandbox().store,
         storageIsDurable: Bool = true,
         openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
             try FileHandle(forWritingTo: url)
@@ -327,15 +327,7 @@ final class HikeRecorderTests {
             distanceEvidenceSource: distanceEvidenceSource,
             trailGraphNetworkDecision: trailGraphNetworkDecision,
             defaults: defaults,
-            powerMonitor: powerMonitor
-                // Never the default one in a test: it registers for
-                // process-wide notifications, and a suite that ran on a laptop
-                // in Low Power Mode would otherwise assert against the
-                // machine's battery rather than against the policy.
-                ?? PowerStateMonitor(
-                    read: { PowerState() },
-                    observesNotifications: false
-                ),
+            powerMonitor: powerMonitor ?? .steady,
             sharedStateStore: sharedStateStore,
             liveActivityController: liveActivityController,
             movementReminders: movementReminders,

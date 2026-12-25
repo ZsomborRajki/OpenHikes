@@ -82,22 +82,7 @@ final class HikeDetailLineTests {
     init() throws {
         container = try Scratch.container()
         let lines = SelectedLine(fetch: lineFetches.fetch)
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults(),
-                lines: lines
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil, lines: lines),
-            hikeRecorder: HikeRecorder(container: container),
-            locationManager: LocationManager(manager: DormantLocationSource()),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            selectedLine: lines,
-            defaults: Scratch.defaults()
-        )
+        model = Fixture.appModel(in: container, tiles: sandbox, lines: lines)
     }
 
     /// Puts the pin at the line's start once the screen has built its profile,

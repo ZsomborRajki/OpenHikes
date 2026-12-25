@@ -94,7 +94,7 @@ struct MapSheetHikesOrderTests {
             isSearchFocused: false,
             isCompact: false,
             completer: SearchCompleter(),
-            recorder: HikeRecorder(container: container, automaticallyRecovers: false),
+            recorder: Fixture.recorder(in: container),
             walkSession: TrailWalkSession(context: ModelContext(container)),
             community: CommunityBrowser(transport: nil, blockList: .scratch()),
             review: CommunityReviewQueue(transport: nil),

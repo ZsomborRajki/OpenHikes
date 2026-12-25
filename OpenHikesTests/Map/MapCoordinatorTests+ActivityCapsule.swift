@@ -30,7 +30,7 @@ extension MapCoordinatorTests {
             container = try Fixture.modelContainer()
             let context = container.mainContext
             walk = TrailWalkSession(context: context, clock: clock.read)
-            let recorder = HikeRecorder(container: container, automaticallyRecovers: false)
+            let recorder = Fixture.recorder(in: container)
             capsule = MapActivityCapsule(
                 recorder: recorder,
                 walk: walk,

@@ -133,7 +133,7 @@ final class HikeIntentCoordinatorTests {
     func pausingReportsProgress() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         let report = try await coordinator.pauseRecording()
 
@@ -155,7 +155,7 @@ final class HikeIntentCoordinatorTests {
     func resumingRestartsTheSensors() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         _ = try await coordinator.pauseRecording()
         await settleJournal()
 
@@ -186,7 +186,7 @@ final class HikeIntentCoordinatorTests {
         )
         #expect(startOutcome == .completed)
         #expect(source.startCount == 1)
-        walk()
+        source.walk(clock)
 
         let stopOutcome = try await coordinator.toggleHikeRecording(
             canPromptForLocation: false
@@ -287,18 +287,12 @@ final class HikeIntentCoordinatorTests {
         walkUnderWay: String? = nil,
         sharedStateStore: (any RecordingSharedStateStoring)? = nil
     ) -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
+        let instance = Fixture.recorder(
+            in: container,
             source: source,
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
+            clock: clock,
+            journal: directory,
             sharedStateStore: sharedStateStore,
-            journalDirectory: directory,
-            clock: clock.read,
-            journalFlushDelay: .zero,
             automaticallyRecovers: automaticallyRecovers
         )
         recorder = instance
@@ -308,27 +302,6 @@ final class HikeIntentCoordinatorTests {
             calendar: calendar,
             clock: clock.read,
             walkUnderWay: { walkUnderWay }
-        )
-    }
-
-    /// Two fixes a minute and 200-odd meters apart, which the distance accumulator
-    /// takes for walking and not for standing still.
-    func walk() {
-        source.deliver(fix(latitude: 47.6300))
-        clock.advance(by: 60)
-        source.deliver(fix(latitude: 47.6320))
-    }
-
-    func fix(latitude: Double) -> CLLocation {
-        CLLocation(
-            coordinate: CLLocationCoordinate2D(
-                latitude: latitude,
-                longitude: 12.8600
-            ),
-            altitude: 600,
-            horizontalAccuracy: 5,
-            verticalAccuracy: 5,
-            timestamp: clock.now
         )
     }
 

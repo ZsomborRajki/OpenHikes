@@ -41,8 +41,6 @@ final class LaunchLibraryPublishTests {
 
     private let container: ModelContainer
     private let context: ModelContext
-    // periphery:ignore - as in `HikeIntentCoordinatorTests`.
-    private var recorder: HikeRecorder?
     private let now = Date(timeIntervalSince1970: 1_757_000_000)
 
     init() throws {
@@ -199,20 +197,8 @@ final class LaunchLibraryPublishTests {
         reading reads: LibraryTotalsSweep.Reads,
         storageIsDurable: Bool = true
     ) -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
-            source: StubRecordingLocationSource(),
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: nil,
-            automaticallyRecovers: false
-        )
-        recorder = instance
-        return HikeIntentCoordinator(
-            recorder: instance,
+        HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
             container: container,
             clock: { [now] in now },
             libraryReads: reads,

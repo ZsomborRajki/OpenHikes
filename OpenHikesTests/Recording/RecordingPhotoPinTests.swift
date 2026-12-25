@@ -172,7 +172,7 @@ struct RecordingPhotoPinTests {
             hike = Fixture.hike(in: container.mainContext) { draft in
                 draft.isRecording = true
             }
-            recorder = HikeRecorder(container: container, automaticallyRecovers: false)
+            recorder = Fixture.recorder(in: container)
         }
 
         func host() throws -> HostedWindow {

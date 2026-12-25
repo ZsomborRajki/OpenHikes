@@ -36,36 +36,18 @@ final class WalkOrRecordTests {
     private let container: ModelContainer
     private let source = StubRecordingLocationSource()
     private let clock = TestClock()
-    private let journalDirectory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("walk-or-record-\(UUID().uuidString)", isDirectory: true)
     // periphery:ignore - the strong reference that keeps the recorder alive
     // for the length of the test; never read back.
     private var recorder: HikeRecorder?
 
     init() throws {
         container = try Fixture.modelContainer()
-        try FileManager.default.createDirectory(at: journalDirectory, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: journalDirectory)
     }
 
     private var context: ModelContext { container.mainContext }
 
     private func makeRecorder() -> HikeRecorder {
-        let instance = HikeRecorder(
-            container: container,
-            source: source,
-            defaults: Scratch.defaults(),
-            // Never the process-wide monitor in a test: it would assert
-            // against the machine's battery rather than against the policy.
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-            journalDirectory: journalDirectory,
-            clock: clock.read,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let instance = Fixture.recorder(in: container, source: source, clock: clock)
         recorder = instance
         return instance
     }
@@ -428,20 +410,7 @@ extension WalkOrRecordTests {
     func theModelLetsAFailedHandoffGoWhenAWalkStarts() async throws {
         let hikeRecorder = makeRecorder()
         let tiles = TileSandbox()
-        let model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults()
-            ),
-            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-            hikeRecorder: hikeRecorder,
-            locationManager: LocationManager(),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: Scratch.defaults()
-        )
+        let model = Fixture.appModel(in: container, tiles: tiles, recorder: hikeRecorder)
         let point = RecordingPoint(
             latitude: 47.63,
             longitude: 12.86,

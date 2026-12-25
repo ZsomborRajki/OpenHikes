@@ -43,15 +43,7 @@ struct FailureAlertTests {
     ])
     func aFailedRecording(failure: RecordingFailure) async throws {
         let container = try Fixture.modelContainer()
-        let recorder = HikeRecorder(
-            container: container,
-            photoStore: PhotoStoreSandbox().store,
-            source: StubRecordingLocationSource(),
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-            journalDirectory: Scratch.path(),
-            automaticallyRecovers: false
-        )
+        let recorder = Fixture.recorder(in: container)
         recorder.fail(failure)
         let screen = RecordingView(
             recorder: recorder,

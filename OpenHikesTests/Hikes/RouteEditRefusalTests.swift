@@ -37,28 +37,7 @@ struct RouteEditRefusalTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults()
-            ),
-            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(
-                container: container,
-                photoStore: photos.store,
-                source: StubRecordingLocationSource(),
-                defaults: Scratch.defaults(),
-                powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-                journalDirectory: Scratch.path(),
-                automaticallyRecovers: false
-            ),
-            locationManager: LocationManager(manager: DormantLocationSource()),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: Scratch.defaults()
-        )
+        model = Fixture.appModel(in: container, tiles: tiles)
         hike = Fixture.hike(in: container.mainContext, route: RouteEditChecksTests.saved)
         try container.mainContext.save()
     }

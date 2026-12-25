@@ -14,7 +14,6 @@
 //
 
 import CoreLocation
-import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
@@ -24,28 +23,14 @@ import Testing
 @Suite("Hike row activity")
 struct HikeRowActivityTests {
     private let container: ModelContainer
-    private let directory: URL
 
     init() throws {
         container = try Fixture.modelContainer()
-        directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("hike-row-activity-\(UUID().uuidString)", isDirectory: true)
-    }
-
-    private func recorder() -> HikeRecorder {
-        HikeRecorder(
-            container: container,
-            source: StubRecordingLocationSource(),
-            journalDirectory: directory,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
     }
 
     @Test("a recording's pause re-badges its row and leaves the list's choice alone")
     func recordingPauseWakesOnlyTheRow() async throws {
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let recorder = recorder()
+        let recorder = Fixture.recorder(in: container)
         let walk = TrailWalkSession(context: ModelContext(container))
         await recorder.start()
         let hike = try #require(recorder.currentHike)
@@ -68,7 +53,7 @@ struct HikeRowActivityTests {
     func walkPauseWakesOnlyTheRow() async throws {
         let context = ModelContext(container)
         let walk = TrailWalkSession(context: context)
-        let recorder = recorder()
+        let recorder = Fixture.recorder(in: container)
         let hike = Fixture.hike(in: context)
         let profile = RouteProfile(route: hike.route)
         // Far enough along, in enough fixes, to start the walk.
@@ -94,6 +79,7 @@ struct HikeRowActivityTests {
     func idleHikeHasNone() {
         let context = ModelContext(container)
         let hike = Fixture.hike(in: context)
-        #expect(HikeRowActivity(hike, recorder: recorder(), walk: TrailWalkSession(context: context)) == nil)
+        let recorder = Fixture.recorder(in: container)
+        #expect(HikeRowActivity(hike, recorder: recorder, walk: TrailWalkSession(context: context)) == nil)
     }
 }

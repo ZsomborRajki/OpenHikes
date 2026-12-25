@@ -15,15 +15,13 @@ import SwiftData
 import Testing
 
 @Suite("Hike intent queries")
-final class HikeIntentQueryTests {
+final class HikeIntentQueryTests: OutingLibrarySuite {
     private struct ReadFailure: Error {}
 
     private let container: ModelContainer
-    private let context: ModelContext
+    let context: ModelContext
     private let clock = TestClock()
     private let calendar = Calendar(identifier: .gregorian)
-    // periphery:ignore - as in `HikeIntentCoordinatorTests`.
-    private var recorder: HikeRecorder?
 
     init() throws {
         container = try Fixture.modelContainer()
@@ -250,7 +248,7 @@ final class HikeIntentQueryTests {
 
     // MARK: - Harness
 
-    private lazy var now: Date = calendar.startOfDay(for: clock.now)
+    private(set) lazy var now: Date = calendar.startOfDay(for: clock.now)
         .addingTimeInterval(12 * 3600)
 
     private func daysAgo(_ days: Double) -> Date {
@@ -261,77 +259,13 @@ final class HikeIntentQueryTests {
         reading reads: LibraryTotalsSweep.Reads = .store,
         storageIsDurable: Bool = true
     ) -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
-            source: StubRecordingLocationSource(),
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: nil,
-            automaticallyRecovers: false
-        )
-        recorder = instance
-        return HikeIntentCoordinator(
-            recorder: instance,
+        HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
             container: container,
             calendar: calendar,
             clock: { [now] in now },
             libraryReads: reads,
             storageIsDurable: storageIsDurable
         )
-    }
-
-    /// A hike whose route carries `clock` as its first and last stamps, or
-    /// no stamps at all — a drawn or planned line — when it is `nil`. Dated
-    /// as the app dates it: by its first stamp, else by `date`.
-    ///
-    /// Saved rather than merely inserted, and that is the point rather than
-    /// bookkeeping: the coordinator answers every query through a *fresh*
-    /// `ModelContext`, so a row left pending in this one is a row no intent can
-    /// see. A test that skipped the save would be asserting against a store the
-    /// app never has.
-    @discardableResult private func insertHike(
-        title: String,
-        distanceMeters: Double,
-        clock: (start: Date, end: Date)?,
-        date: Date? = nil,
-        configure: (Hike) -> Void = { _ in /* no-op */ }
-    ) throws -> Hike {
-        let route = [
-            RouteCoordinate(latitude: 47.63, longitude: 12.86, timestamp: clock?.start),
-            RouteCoordinate(latitude: 47.64, longitude: 12.86, timestamp: clock?.end),
-        ]
-        let hike = Hike(
-            title: title,
-            distanceMeters: distanceMeters,
-            date: clock?.start ?? date ?? now,
-            route: route
-        )
-        context.insert(hike)
-        configure(hike)
-        try context.save()
-        return hike
-    }
-
-    /// A walk along `trail`, active for the whole of it unless told
-    /// otherwise.
-    private func insertWalk(
-        on trail: Hike,
-        from start: Date,
-        to end: Date,
-        coveredMeters: Double,
-        activeSeconds: TimeInterval? = nil
-    ) throws {
-        let walk = Fixture.walk(
-            of: trail,
-            from: start,
-            seconds: end.timeIntervalSince(start),
-            covering: coveredMeters,
-            endReason: .reachedEnd
-        )
-        if let activeSeconds { walk.activeSeconds = activeSeconds }
-        try context.save()
     }
 }

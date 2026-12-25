@@ -14,16 +14,14 @@ import SwiftData
 import Testing
 
 @Suite("Hike intent totals")
-final class HikeIntentTotalsTests {
+final class HikeIntentTotalsTests: OutingLibrarySuite {
     private let container: ModelContainer
-    private let context: ModelContext
+    let context: ModelContext
     private let calendar = Calendar(identifier: .gregorian)
-    // periphery:ignore - as in `HikeIntentCoordinatorTests`.
-    private var recorder: HikeRecorder?
 
     /// Noon, so an hour either side of "now" stays inside today.
     private lazy var midnight: Date = calendar.startOfDay(for: .now)
-    private lazy var now: Date = midnight.addingTimeInterval(12 * 3600)
+    private(set) lazy var now: Date = midnight.addingTimeInterval(12 * 3600)
 
     init() throws {
         container = try Fixture.modelContainer()
@@ -188,61 +186,11 @@ final class HikeIntentTotalsTests {
     // MARK: - Harness
 
     private func coordinator() -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
-            source: StubRecordingLocationSource(),
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: nil,
-            automaticallyRecovers: false
-        )
-        recorder = instance
-        return HikeIntentCoordinator(
-            recorder: instance,
+        HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
             container: container,
             calendar: calendar,
             clock: { [now] in now }
         )
-    }
-
-    /// A hike whose route carries `clock` as its first and last stamps, or
-    /// no stamps at all — a drawn or planned line — when it is `nil`. Dated
-    /// as the app dates it: by its first stamp, else by `date`.
-    ///
-    /// Saved, because the coordinator reads through a context of its own.
-    @discardableResult private func insertHike(
-        distanceMeters: Double,
-        clock: (start: Date, end: Date)?,
-        date: Date? = nil,
-        configure: (Hike) -> Void = { _ in /* no-op */ }
-    ) throws -> Hike {
-        let route = [
-            RouteCoordinate(latitude: 47.63, longitude: 12.86, timestamp: clock?.start),
-            RouteCoordinate(latitude: 47.64, longitude: 12.86, timestamp: clock?.end),
-        ]
-        let hike = Hike(
-            title: "Hike",
-            distanceMeters: distanceMeters,
-            date: clock?.start ?? date ?? now,
-            route: route
-        )
-        context.insert(hike)
-        configure(hike)
-        try context.save()
-        return hike
-    }
-
-    private func insertWalk(on trail: Hike, from start: Date, to end: Date, coveredMeters: Double) throws {
-        Fixture.walk(
-            of: trail,
-            from: start,
-            seconds: end.timeIntervalSince(start),
-            covering: coveredMeters,
-            endReason: .reachedEnd
-        )
-        try context.save()
     }
 }

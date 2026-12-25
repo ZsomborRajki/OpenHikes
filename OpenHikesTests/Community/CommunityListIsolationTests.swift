@@ -53,7 +53,7 @@ struct CommunityListIsolationTests {
             isSearchFocused: false,
             isCompact: false,
             completer: SearchCompleter(),
-            recorder: HikeRecorder(container: container, automaticallyRecovers: false),
+            recorder: Fixture.recorder(in: container),
             walkSession: TrailWalkSession(context: ModelContext(container)),
             community: browser,
             review: queue,

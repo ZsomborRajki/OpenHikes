@@ -20,7 +20,6 @@ struct RecordingFailureAlertTests {
     private static let preciseLocationNeeded = "Precise Location is needed to record a hike."
 
     private let container: ModelContainer
-    private let photos = PhotoStoreSandbox()
     private let source = StubRecordingLocationSource()
     private let recorder: HikeRecorder
     private let question: RecordingStopQuestion
@@ -28,15 +27,7 @@ struct RecordingFailureAlertTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        recorder = HikeRecorder(
-            container: container,
-            photoStore: photos.store,
-            source: source,
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-            journalDirectory: Scratch.path(),
-            automaticallyRecovers: false
-        )
+        recorder = Fixture.recorder(in: container, source: source)
         question = RecordingStopQuestion(recorder: recorder, endings: EventFeed())
     }
 

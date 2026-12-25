@@ -19,7 +19,7 @@ extension HikeIntentCoordinatorTests {
     func stoppingSavesTheHike() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         let stopped = try await coordinator.stopRecording()
 
@@ -61,7 +61,7 @@ extension HikeIntentCoordinatorTests {
     func stoppingAOnePointRecordingEndsIt() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        source.deliver(fix(latitude: 47.63))
+        source.deliver(Fixture.fix(latitude: 47.63, at: clock.now))
         #expect(recorder?.currentHike != nil, "the draft a failed save left behind")
 
         let stopped = try await coordinator.stopRecording()
@@ -78,7 +78,7 @@ extension HikeIntentCoordinatorTests {
     func controlEndsAnEmptyRecording() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.toggleHikeRecording(canPromptForLocation: false)
-        source.deliver(fix(latitude: 47.63))
+        source.deliver(Fixture.fix(latitude: 47.63, at: clock.now))
 
         let outcome = try await coordinator.toggleHikeRecording(canPromptForLocation: false)
 
@@ -91,7 +91,7 @@ extension HikeIntentCoordinatorTests {
     func stoppingKeepsARecordingHoldingAPlace() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        source.deliver(fix(latitude: 47.63))
+        source.deliver(Fixture.fix(latitude: 47.63, at: clock.now))
         let draft = try #require(recorder?.currentHike)
         try HikePlaceChange.add(
             TrailPlace(latitude: 47.63, longitude: 12.86, symbol: .viewpoint),
@@ -112,7 +112,7 @@ extension HikeIntentCoordinatorTests {
     func stoppingWhileAnotherStopCountsIsRefused() async throws {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        source.deliver(fix(latitude: 47.63))
+        source.deliver(Fixture.fix(latitude: 47.63, at: clock.now))
         let counting = try #require(recorder)
         counting.isSettlingStop = true
 

@@ -22,29 +22,7 @@ struct MapControlModalsIsolationTests {
     private let passes = BodyCounter()
 
     init() throws {
-        let container = try Fixture.modelContainer()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults()
-            ),
-            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(
-                container: container,
-                photoStore: PhotoStoreSandbox().store,
-                source: StubRecordingLocationSource(),
-                defaults: Scratch.defaults(),
-                powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-                journalDirectory: Scratch.path(),
-                automaticallyRecovers: false
-            ),
-            locationManager: LocationManager(manager: DormantLocationSource()),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: Scratch.defaults()
-        )
+        model = Fixture.appModel(in: try Fixture.modelContainer(), tiles: tiles)
     }
 
     /// Each is raised with a card counted in front, so that nothing goes up:
