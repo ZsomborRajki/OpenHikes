@@ -27,9 +27,6 @@ struct MapStylePicker: View {
     private static let cardSpacing: CGFloat = 10
     private static let horizontalMargin: CGFloat = 16
     private static let summaryLines = 2
-    /// Three lines for a map's name, because a dark terrain map's is three words in
-    /// Greek, Polish and Russian, each too wide to share a line.
-    static let nameLines = 3
 
     var body: some View {
         VStack(spacing: 10) {
@@ -85,7 +82,7 @@ private struct MapStyleCard: View {
     let action: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    /// Grows with Dynamic Type, so the name under it never outgrows the card.
+    /// The card's own side, which the preview is drawn at.
     @ScaledMetric(relativeTo: .caption) private var side = MapModeThumbnailFrame.side
     @State private var preview: UIImage?
     /// Whether the last request has answered, so a card that cannot be drawn
@@ -99,24 +96,14 @@ private struct MapStyleCard: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                thumbnail
-                    .frame(width: side, height: side)
-                    .modifier(MapModeThumbnailFrame(isSelected: isSelected))
-
-                Text(provider.name)
-                    .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(MapStylePicker.nameLines)
-            }
-            .frame(width: MapModeThumbnailFrame.width(around: side))
-            .contentShape(.rect)
+        MapModeCard(
+            title: Text(provider.name),
+            isSelected: isSelected,
+            identifier: "provider-row-\(provider.id)",
+            action: action
+        ) {
+            thumbnail
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(provider.name)
-        .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
-        .accessibilityIdentifier("provider-row-\(provider.id)")
         .task(id: Request(frame: frame, isDark: colorScheme == .dark)) {
             await load()
         }

@@ -47,51 +47,24 @@ struct HikingRoutesPicker: View {
     }
 
     @ViewBuilder private var options: some View {
-        HikingRoutesOption(
-            title: Text("Clean Map"),
-            image: .mapModesCleanMap,
-            isSelected: !showsHikingRoutes,
-            identifier: "hiking-routes-off"
-        ) { showsHikingRoutes = false }
-        HikingRoutesOption(
-            title: Text("Hiking Routes"),
-            image: .mapModesHikingRoutes,
-            isSelected: showsHikingRoutes,
-            identifier: "hiking-routes-on"
-        ) { showsHikingRoutes = true }
+        option(Text("Clean Map"), image: .mapModesCleanMap, showsRoutes: false, identifier: "hiking-routes-off")
+        option(Text("Hiking Routes"), image: .mapModesHikingRoutes, showsRoutes: true, identifier: "hiking-routes-on")
     }
-}
 
-private struct HikingRoutesOption: View {
-    let title: Text
-    let image: ImageResource
-    let isSelected: Bool
-    let identifier: String
-    let action: () -> Void
-
-    /// The map cards' side, so the two rows stand at one size.
-    @ScaledMetric(relativeTo: .caption) private var side = MapModeThumbnailFrame.side
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                Image(image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: side, height: side)
-                    .accessibilityHidden(true)
-                    .modifier(MapModeThumbnailFrame(isSelected: isSelected))
-                title
-                    .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-            }
-            .frame(width: MapModeThumbnailFrame.width(around: side))
-            .contentShape(.rect)
+    private func option(
+        _ title: Text,
+        image: ImageResource,
+        showsRoutes: Bool,
+        identifier: String
+    ) -> some View {
+        MapModeCard(title: title, isSelected: showsHikingRoutes == showsRoutes, identifier: identifier) {
+            showsHikingRoutes = showsRoutes
+        } thumbnail: {
+            Image(image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFill()
+                .accessibilityHidden(true)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
     }
 }

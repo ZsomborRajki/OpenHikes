@@ -84,6 +84,7 @@ OpenHikes/Hikes/Walks/Share/WalkSharePhotoStrip.swift
 OpenHikes/Map/MapSheetHikes.swift
 OpenHikes/Map/MapSidePanel.swift
 OpenHikes/Map/Modes/HikingRoutesPicker.swift
+OpenHikes/Map/Modes/MapModeCard.swift
 OpenHikes/Map/Modes/MapModeThumbnailFrame.swift
 OpenHikes/Map/Modes/MapModesSheet.swift
 OpenHikes/Map/Modes/MapStylePicker.swift
