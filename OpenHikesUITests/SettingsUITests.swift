@@ -11,9 +11,9 @@ import XCTest
 nonisolated final class SettingsUITests: XCTestCase {
     /// Nothing draws a tile over either of Apple's maps, so there is none to
     /// download or save, and the hike's screen says so of the one that is
-    /// drawn, also when it is changed over an open hike. The hiking routes are
-    /// on over them and add nothing to save: the app draws them from squares
-    /// the layer keeps for itself.
+    /// drawn, whether it was chosen before the hike was opened or over it. The
+    /// hiking routes are on over them and add nothing to save: the app draws
+    /// them from squares the layer keeps for itself.
     @MainActor
     func testAHikeSaysAppleMapsHaveNoTilesToSave() {
         let app = launchApp(
@@ -28,6 +28,9 @@ nonisolated final class SettingsUITests: XCTestCase {
         expectNoTilesToSave(over: "Apple Maps", in: app)
 
         chooseMapUnderTheRoutes("apple_satellite", in: app)
+        expectNoTilesToSave(over: "Apple Satellite", in: app)
+        popScreen(in: app)
+        openHikeDetail(in: app)
         expectNoTilesToSave(over: "Apple Satellite", in: app)
     }
 

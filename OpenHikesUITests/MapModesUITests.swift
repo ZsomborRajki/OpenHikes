@@ -113,6 +113,14 @@ nonisolated final class MapModesUITests: XCTestCase {
             )
             drawn = card
         }
+
+        closeMapModes(in: app)
+        XCTAssertTrue(
+            waitUntil { credit.exists && credit.label.contains("Copernicus") },
+            "closing the sheet should leave the last map chosen on the map"
+        )
+        openMapModes(in: app)
+        XCTAssertTrue(drawn.isSelected, "and it should still be the selected card")
     }
 
     /// A sheet stays a sheet with the phone on its side, where one left to
