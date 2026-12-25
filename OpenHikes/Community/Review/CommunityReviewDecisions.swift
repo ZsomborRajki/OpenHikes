@@ -22,6 +22,8 @@ import SwiftUI
 /// photographs, which ``CommunityHikeDetail`` and
 /// ``CommunityPhotoContribution`` both have.
 nonisolated protocol CommunityReviewSubject: Sendable {
+    /// Which upload it arrived as.
+    static var uploadKind: CommunityUploadKind { get }
     /// Where each downloaded photograph was taken, in ``photoFileURLs`` order.
     var photoPins: [CommunityPhotoPin] { get }
     /// The downloaded copies, owned by the screen that asked for them.
@@ -118,11 +120,12 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// photographs than were downloaded.
     @ObservationIgnored private var hasRewritten = false
     var isConfirmingDecline = false
-    var decisionFailure: CommunityFailure?
 
     /// The queue the row is in, which outlives this review.
     let queue: CommunityReviewQueue
     private let submissionID: String
+    /// What the reviewer's list calls it (``CommunityUploadKind/reviewTitle(_:)``).
+    private let name: String
 
     /// Where the downloads for this visit go. One a visit, because each visit
     /// deletes its own.
@@ -138,6 +141,7 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     init(submissionID: String, listing: CommunityListing, queue: CommunityReviewQueue) {
         self.submissionID = submissionID
         self.queue = queue
+        name = listing.title
         staging = CommunityStaging.previewDirectory(of: listing, in: UUID())
     }
 
@@ -249,8 +253,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// (``CommunityTransporting/publish(_:)``).
     ///
     /// The reviewer may have gone back while it was out. The queue is told
-    /// either way, and the screens are left only while this review is one of
-    /// them.
+    /// either way, of a failure too (``CommunityReviewQueue/outcomes``), and
+    /// the screens are left only while this review is one of them.
     ///
     /// - Parameters:
     ///   - leave: Pops the review's screen.
@@ -269,11 +273,18 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
             do {
                 try await work()
             } catch {
-                decisionFailure = CommunityFailure(error)
+                let failure = CommunityFailure(error)
                 // Another reviewer has decided it, so the row goes, and the
                 // screen stays to say so. Were it still there, the queue's next
                 // read would bring the row back.
-                if decisionFailure == .noLongerAvailable { forget() }
+                if failure == .noLongerAvailable { forget() }
+                queue.keep(CommunityReviewOutcome(
+                    kind: Subject.uploadKind,
+                    submissionID: submissionID,
+                    name: name,
+                    ending: .undecided,
+                    failure: failure
+                ))
                 // Here, where both decisions pass, because the haptic is for
                 // the answer and not for the tap.
                 HapticMoment.outcomeFailed.play()

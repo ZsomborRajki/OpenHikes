@@ -173,7 +173,7 @@ struct CommunityContributionVisibilityTests {
             gallery.photos(otherwise: []).compactMap(\.contribution).first { $0.contributionID == "c1" }
         )
 
-        _ = try await review.takeDown(photos)
+        _ = await review.takeDown(photos)
 
         #expect(gallery.photos(otherwise: []) == detail.galleryPhotos)
         #expect(review.takenDownContributions == ["c1"], "which the strip behind it leaves out")
@@ -186,7 +186,7 @@ struct CommunityContributionVisibilityTests {
             Self.contribution(id: "c2", authorID: "author-2"),
         ])
         let review = CommunityReviewQueue(transport: StubCommunityTransport())
-        _ = try await review.takeDown(try #require(detail.contributions.first?.galleryAttribution))
+        _ = await review.takeDown(try #require(detail.contributions.first?.galleryAttribution))
 
         let gallery = Self.gallery(over: detail, review: review)
 

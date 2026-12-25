@@ -71,7 +71,7 @@ struct CommunityPhotoReviewView: View {
                 trail itself is not touched.
                 """,
                 isConfirmingDecline: Bindable(decisions).isConfirmingDecline,
-                decisionFailure: Bindable(decisions).decisionFailure,
+                queue: decisions.queue,
                 begin: { decisions.begin(loading: download, thenShowing: showOnMap) },
                 remainsPushed: remainsPushed,
                 decline: { decline() }

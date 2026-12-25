@@ -164,7 +164,13 @@ struct CommunityReviewIsolationTests {
         review.session.titleDraft = "Karwendelhaus"
         review.session.decisions.toggleRemoval(of: 0) { _ in /* no map behind this */ }
         review.session.decisions.isConfirmingDecline = true
-        review.session.decisions.decisionFailure = .unreachable
+        review.session.decisions.queue.keep(CommunityReviewOutcome(
+            kind: .route,
+            submissionID: review.pending.submissionID,
+            name: review.pending.title,
+            ending: .undecided,
+            failure: .unreachable
+        ))
         await places.settle()
 
         #expect(places.count == 1, "nothing about the line or where a place stands moved")

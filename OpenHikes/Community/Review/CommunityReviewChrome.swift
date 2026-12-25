@@ -26,7 +26,7 @@ struct CommunityReviewChrome: ViewModifier {
     /// What a decline costs, in each screen's own words.
     let declineWarning: LocalizedStringKey
     @Binding var isConfirmingDecline: Bool
-    @Binding var decisionFailure: CommunityFailure?
+    let queue: CommunityReviewQueue
     /// Downloads the subject and shows it, or shows what has already arrived.
     /// Built on the screen, because it closes over that screen's current state
     /// (``CommunityReviewDecisions``).
@@ -64,11 +64,7 @@ struct CommunityReviewChrome: ViewModifier {
             } message: {
                 Text(declineWarning)
             }
-            .communityFailureAlert("Couldn’t finish", failure: shownFailure)
-    }
-
-    private var shownFailure: Binding<CommunityFailure?> {
-        Binding { decisionFailure?.aboutSubmission } set: { decisionFailure = $0 }
+            .communityReviewOutcomeAlert(in: queue, about: listing.submissionID)
     }
 }
 

@@ -73,15 +73,6 @@ final class CommunityPreviewSession: SheetSession {
     /// ``CommunityHikeView/performImport(_:)``.
     @ObservationIgnored var wasAuthorBlocked = false
 
-    // MARK: The take-down
-
-    /// Why a take-down removed nothing.
-    var takeDownFailure: CommunityFailure?
-    /// What was left when a take-down unlisted the hike and then could not
-    /// delete the submission behind it. The opposite of ``takeDownFailure``:
-    /// the hike is already gone for everybody.
-    var unlistedCleanupFailure: CommunityFailure?
-
     // MARK: The work
 
     /// The download. Held, because it writes into the directory ``end()``
@@ -133,24 +124,6 @@ final class CommunityPreviewSession: SheetSession {
         guard !hasEnded else { return }
         phase = .loading
         loadTask = Task { await load() }
-    }
-
-    /// Asks `review` to take the hike down, keeping what it answers here.
-    /// Answers `nil` when nothing was removed.
-    ///
-    /// Not cancelled by ``end()``: a take-down that was confirmed is finished
-    /// whether or not anybody is looking.
-    func takeDown(in review: CommunityReviewQueue) async -> CommunityTakedownOutcome? {
-        do {
-            let outcome = try await review.takeDown(listing)
-            if case .unlisted(let cleanupFailure) = outcome {
-                unlistedCleanupFailure = cleanupFailure
-            }
-            return outcome
-        } catch {
-            takeDownFailure = CommunityFailure(error)
-            return nil
-        }
     }
 
     /// Takes in one report of how the Commons photographs are coming along, and

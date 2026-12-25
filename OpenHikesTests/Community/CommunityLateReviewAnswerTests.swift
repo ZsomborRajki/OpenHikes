@@ -1,0 +1,188 @@
+//
+//  CommunityLateReviewAnswerTests.swift
+//  OpenHikesTests
+//
+//  A reviewer's decision or takedown whose answer comes after they have gone
+//  back. A failure waits on the queue, where the *Community* list says it, and
+//  a success leaves only the screen it is about.
+//
+
+import Foundation
+@testable import OpenHikes
+import SwiftUI
+import Testing
+
+@MainActor
+@Suite("Community review answers after Back", .timeLimit(.minutes(1)))
+struct CommunityLateReviewAnswerTests {
+    private static let photographs = CommunityPhotoAttribution(
+        contributionID: "contribution-1",
+        photoSubmissionID: "photo-submission-1",
+        credit: "Aino",
+        authorID: "author-1"
+    )
+    private static let photograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-1/photo-0.jpeg"))
+    private static let otherHikesPhotograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-2/photo-0.jpeg"))
+
+    private let transport = StubCommunityTransport()
+    private let queue: CommunityReviewQueue
+    private let presentation = SheetPresentation()
+    private let gallery = PhotoGallery()
+    private let gate = AsyncGate()
+
+    init() {
+        queue = CommunityReviewQueue(transport: transport)
+        transport.beforeTakeDownReturns = { [gate] in await gate.wait() }
+    }
+
+    /// Takes `listing` down from its own screen, as its menu does.
+    private func takeDown(_ listing: CommunityListing) {
+        presentation.path = [.communityHike(listing)]
+        CommunityHikeView(
+            session: presentation.communityPreview(of: listing),
+            transport: transport,
+            blockList: .scratch(),
+            browser: CommunityBrowser(transport: nil, blockList: .scratch()),
+            review: queue,
+            onImport: { _ in /* nothing is added here */ },
+            onBlock: { [presentation] in presentation.path.removeAll() },
+            remainsPushed: { [presentation] in presentation.isPresentingCommunityHike(listing) }
+        )
+        .takeDown()
+    }
+
+    /// Takes ``photographs`` down from the gallery open on one of them.
+    private func takeThePhotographsDown() {
+        gallery.open(at: Self.photograph) { EmptyView() }
+        CommunityPhotoActions(
+            contribution: Self.photographs,
+            listing: .stub(),
+            blockList: .scratch(),
+            review: queue,
+            isTakingDown: .constant(false),
+            gallery: gallery
+        )
+        .takeDown()
+    }
+
+    /// Lets the answer come. The screen that asked hears it in the same step
+    /// of the main actor that lets the submission go.
+    private func answer(about submissionID: String) async {
+        await settleDelegateHop(until: "the request to go out") { queue.isDeciding(submissionID) }
+        await gate.open()
+        await settleDelegateHop(until: "its answer") { !queue.isDeciding(submissionID) }
+    }
+
+    // MARK: - A failure
+
+    @Test("a decision that fails is kept on the queue", arguments: [CommunityUploadKind.route, .photos])
+    func aDecisionIsKept(about kind: CommunityUploadKind) async {
+        let hike = CommunityPendingSubmission.stub()
+        let photos = CommunityPendingPhotos.stub()
+        switch kind {
+        case .route:
+            presentation.path = [.pendingSubmission(hike)]
+            fail(presentation.review(of: hike, in: queue).decisions)
+        case .photos:
+            presentation.path = [.pendingPhotos(photos)]
+            fail(presentation.review(of: photos, in: queue))
+        }
+
+        presentation.path = []
+        let submissionID = kind == .route ? hike.submissionID : photos.photoSubmissionID
+        await answer(about: submissionID)
+
+        #expect(queue.outcomes == [
+            CommunityReviewOutcome(
+                kind: kind,
+                submissionID: submissionID,
+                name: kind == .route ? hike.title : photos.authorName,
+                ending: .undecided,
+                failure: .unreachable
+            ),
+        ])
+    }
+
+    private func fail<Subject>(_ decisions: CommunityReviewDecisions<Subject>) {
+        decisions.decide(
+            leaving: { /* gone */ },
+            ifStill: { false },
+            { [gate] in
+                await gate.wait()
+                throw CommunityFailure.unreachable
+            },
+            thenForgetting: { /* no row behind this */ }
+        )
+    }
+
+    @Test("a hike's takedown that fails is kept on the queue", arguments: [false, true])
+    func aHikesTakedownIsKept(halfWay: Bool) async {
+        transport.takeDownResult = halfWay
+            ? .success(.unlisted(cleanupFailure: .unreachable))
+            : .failure(.unreachable)
+        let listing = CommunityListing.stub()
+        takeDown(listing)
+
+        presentation.path = []
+        await answer(about: "submission-1")
+
+        #expect(queue.outcomes == [
+            CommunityReviewOutcome(
+                kind: .route,
+                submissionID: "submission-1",
+                name: listing.title,
+                ending: halfWay ? .unfinished(publishedID: listing.id) : .notTakenDown,
+                failure: .unreachable
+            ),
+        ])
+    }
+
+    @Test("photographs’ takedown that fails is kept on the queue", arguments: [false, true])
+    func aPhotographsTakedownIsKept(halfWay: Bool) async {
+        transport.takeDownResult = halfWay
+            ? .success(.unlisted(cleanupFailure: .unreachable))
+            : .failure(.unreachable)
+        takeThePhotographsDown()
+
+        gallery.close()
+        await answer(about: Self.photographs.photoSubmissionID)
+
+        #expect(queue.outcomes == [
+            CommunityReviewOutcome(
+                kind: .photos,
+                submissionID: Self.photographs.photoSubmissionID,
+                name: "Aino",
+                ending: halfWay ? .unfinished(publishedID: Self.photographs.contributionID) : .notTakenDown,
+                failure: .unreachable
+            ),
+        ])
+    }
+
+    // MARK: - A success
+
+    @Test("a hike taken down leaves its own screen, and no other", arguments: [false, true])
+    func aHikeTakenDownLeavesItsOwnScreen(afterBack: Bool) async {
+        let next = SheetRoute.communityHike(.stub(id: "listing-2", submissionID: "submission-2"))
+        takeDown(.stub())
+
+        if afterBack { presentation.path = [next] }
+        await answer(about: "submission-1")
+
+        #expect(presentation.path == (afterBack ? [next] : []))
+        #expect(queue.outcomes.isEmpty)
+    }
+
+    @Test("photographs taken down close their own gallery, and no other", arguments: [false, true])
+    func photographsTakenDownCloseTheirOwnGallery(afterBack: Bool) async {
+        takeThePhotographsDown()
+
+        if afterBack {
+            gallery.close()
+            gallery.open(at: Self.otherHikesPhotograph) { EmptyView() }
+        }
+        await answer(about: Self.photographs.photoSubmissionID)
+
+        #expect(gallery.page == (afterBack ? Self.otherHikesPhotograph : nil))
+        #expect(queue.outcomes.isEmpty)
+    }
+}

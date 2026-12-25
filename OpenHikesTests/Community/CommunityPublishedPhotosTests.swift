@@ -195,15 +195,14 @@ struct CommunityPublishedPhotosTests {
         decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
         publish()
         await settleDelegateHop(until: "the first publish to fail") { !decisions.isDeciding }
-        #expect(decisions.decisionFailure != nil)
+        #expect(!decisions.queue.outcomes.isEmpty)
 
-        decisions.decisionFailure = nil
         transport.keepPhotosResult = .success(())
         transport.publishResult = .success(())
         decisions.toggleRemoval(of: 1) { _ in /* no map behind this */ }
         publish()
         await settleDelegateHop(until: "the second publish to land") { !decisions.isDeciding }
-        #expect(decisions.decisionFailure == nil)
+        #expect(decisions.queue.outcomes.isEmpty)
         decisions.end()
     }
 }

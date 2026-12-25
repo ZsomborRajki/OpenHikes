@@ -120,8 +120,7 @@ struct CommunityPhotoViewer: View {
                     preview?.selectPhotoPin(current.fileURL)
                     onShowOnMap()
                 }
-                // Its pin is off the map, and leaving loses the menu that
-                // finishes the takedown.
+                // Its pin is off the map.
                 .disabled(isOffTheHike(current))
             }
         }
@@ -137,8 +136,7 @@ struct CommunityPhotoViewer: View {
                     blockList: actions.blockList,
                     review: actions.review,
                     isTakingDown: $isTakingDown,
-                    // A block or a takedown has made what is on screen untrue.
-                    onLeave: { gallery?.close(.withItsPhotograph) }
+                    gallery: gallery
                 )
             }
         }
@@ -166,8 +164,8 @@ struct CommunityPhotoViewer: View {
         private let session: CommunityPreviewSession
         private let blockList: CommunityBlockList
         /// Taken down before the gallery opened. A set taken down in it keeps
-        /// its pages, whose menu is the only way to finish a takedown that half
-        /// failed. A whole one closes the gallery.
+        /// its pages, whose menu can finish a takedown that half failed. A
+        /// whole one closes the gallery.
         private let takenDown: Set<String>
 
         init(session: CommunityPreviewSession, blockList: CommunityBlockList, review: CommunityReviewQueue?) {

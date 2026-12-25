@@ -14,11 +14,13 @@
 //    nothing, and a later selection asks again, no sooner than ``retryDelay``
 //    after it. A decision spends the answer (``forget(_:)``).
 //  - **A failed read draws nothing** and goes to the log: every hiker's app
-//    asks this, and most have no idea what a review queue is. A failed action
-//    is reported on the screen that asked.
+//    asks this, and most have no idea what a review queue is.
+//  - **A failed action is kept in ``outcomes``** until it is read or finished,
+//    because its answer can come after the screen that asked has gone.
 //
 
 import Foundation
+import OpenHikesShared
 import os
 
 /// The submissions waiting for a person.
@@ -43,6 +45,13 @@ final class CommunityReviewQueue {
     /// submission is deleted.
     private var deciding: Set<String> = []
 
+    /// What the reviewer has yet to read or to finish, the oldest first and one
+    /// for each submission: a later answer about it says how things stand now.
+    ///
+    /// An unfinished takedown stays until its submission is deleted, or decided
+    /// again from the queue's row. In memory alone, so a relaunch loses it.
+    private(set) var outcomes: [CommunityReviewOutcome] = []
+
     /// Whether a request is in flight, to keep a second one from starting.
     /// Nothing draws it.
     private(set) var isLoading = false
@@ -61,9 +70,6 @@ final class CommunityReviewQueue {
     /// The submissions dropped since the last read went out, whose answer can
     /// still hold them.
     @ObservationIgnored private var droppedSinceRead: Set<String> = []
-    /// The submissions whose last decision was a takedown that left them
-    /// behind.
-    @ObservationIgnored private var unlisted: Set<String> = []
     /// Whether this launch has asked, and not been left without an answer.
     @ObservationIgnored private var hasAsked = false
     /// When a selection of the tab may ask again after a read that answered
@@ -171,8 +177,8 @@ final class CommunityReviewQueue {
     /// row cannot be opened for the rest of the launch.
     func beginDecision(about submissionID: String) -> Bool {
         guard deciding.insert(submissionID).inserted else { return false }
-        // This one may publish it again.
-        unlisted.remove(submissionID)
+        // A half-finished takedown's too, because this one may publish it again.
+        dropOutcome(about: submissionID)
         return true
     }
 
@@ -200,56 +206,116 @@ final class CommunityReviewQueue {
         waiting = waiting.excluding(submissions: [submissionID])
     }
 
-    /// Takes a published hike down. Answers `nil`, having sent nothing, while a
-    /// decision about its submission is on its way.
-    func takeDown(_ listing: CommunityListing) async throws -> CommunityTakedownOutcome? {
+    // MARK: - Answers
+
+    /// Keeps `outcome` until the reviewer has read it, or finished it.
+    func keep(_ outcome: CommunityReviewOutcome) {
+        if let index = outcomes.firstIndex(where: { $0.submissionID == outcome.submissionID }) {
+            outcomes[index] = outcome
+        } else {
+            outcomes.append(outcome)
+        }
+    }
+
+    /// What the reviewer has not read about a submission, for the screen about
+    /// it.
+    func unreadOutcome(about submissionID: String) -> CommunityReviewOutcome? {
+        outcomes.first { $0.submissionID == submissionID && !$0.isRead }
+    }
+
+    func markOutcomeRead(about submissionID: String) {
+        guard var outcome = unreadOutcome(about: submissionID) else { return }
+        if outcome.isUnfinished {
+            outcome.isRead = true
+            keep(outcome)
+        } else {
+            dropOutcome(about: submissionID)
+        }
+    }
+
+    private func dropOutcome(about submissionID: String) {
+        outcomes = outcomes.filter { $0.submissionID != submissionID }
+    }
+
+    // MARK: - Takedowns
+
+    /// Takes a published hike down. Answers `nil` when nothing was removed: it
+    /// failed, which ``outcomes`` says, or a decision about its submission is
+    /// on its way and nothing was sent.
+    func takeDown(_ listing: CommunityListing) async -> CommunityTakedownOutcome? {
         // A curated route has none, and no record to delete.
         guard let submissionID = listing.submissionID else { return nil }
-        return try await takeDown(.route, published: listing.id, submissionID: submissionID)
+        return await takeDown(.route, published: listing.id, submissionID: submissionID, named: listing.title)
     }
 
     /// Takes a published contribution's photographs down, on the same terms,
     /// and records them as gone.
     ///
     /// Recorded on both outcomes, because the photographs are off the hike once
-    /// the first delete lands, and never on a throw, which says that nothing
-    /// was removed.
-    func takeDown(_ contribution: CommunityPhotoAttribution) async throws -> CommunityTakedownOutcome? {
-        let outcome = try await takeDown(
+    /// the first delete lands.
+    func takeDown(_ contribution: CommunityPhotoAttribution) async -> CommunityTakedownOutcome? {
+        let outcome = await takeDown(
             .photos,
             published: contribution.contributionID,
-            submissionID: contribution.photoSubmissionID
+            submissionID: contribution.photoSubmissionID,
+            named: contribution.credit ?? ""
         )
         if outcome != nil { takenDownContributions.insert(contribution.contributionID) }
         return outcome
     }
 
-    /// A second try after an unlisting never throws: whichever delete it failed
-    /// at, only the cleanup is left.
+    /// Deletes what an unfinished takedown left behind.
+    func finishTakedown(_ outcome: CommunityReviewOutcome) async {
+        guard case .unfinished(let publishedID) = outcome.ending else { return }
+        _ = await takeDown(
+            outcome.kind,
+            published: publishedID,
+            submissionID: outcome.submissionID,
+            named: outcome.name
+        )
+    }
+
     private func takeDown(
         _ kind: CommunityUploadKind,
         published publishedID: String,
-        submissionID: String
-    ) async throws -> CommunityTakedownOutcome? {
-        let wasUnlisted = unlisted.contains(submissionID)
-        guard let transport, beginDecision(about: submissionID) else { return nil }
+        submissionID: String,
+        named name: String
+    ) async -> CommunityTakedownOutcome? {
+        // Not ``beginDecision(about:)``, which drops the outcome: one that is
+        // being finished stays in the list until it is.
+        guard let transport, deciding.insert(submissionID).inserted else { return nil }
         defer { endDecision(about: submissionID) }
+        let failure: CommunityFailure
+        let isUnlisted: Bool
         do {
-            let outcome = try await transport.takeDown(kind, published: publishedID, submissionID: submissionID)
-            switch outcome {
+            switch try await transport.takeDown(kind, published: publishedID, submissionID: submissionID) {
             case .complete:
+                dropOutcome(about: submissionID)
                 // A publish whose answer was lost has left its row here.
                 let before = waiting
                 drop(submissionID)
                 if waiting != before { spendTheLaunchsQuestion() }
-            case .unlisted:
-                unlisted.insert(submissionID)
+                HapticMoment.outcomeSucceeded.play()
+                return .complete
+            case .unlisted(let cleanupFailure):
+                failure = cleanupFailure
+                isUnlisted = true
             }
-            return outcome
-        } catch where wasUnlisted {
-            unlisted.insert(submissionID)
-            return .unlisted(cleanupFailure: CommunityFailure(error))
+        } catch {
+            failure = CommunityFailure(error)
+            // After an unlisting only the cleanup is left, whichever delete the
+            // second try failed at.
+            isUnlisted = outcomes.contains { $0.submissionID == submissionID && $0.isUnfinished }
         }
+        keep(CommunityReviewOutcome(
+            kind: kind,
+            submissionID: submissionID,
+            name: name,
+            ending: isUnlisted ? .unfinished(publishedID: publishedID) : .notTakenDown,
+            failure: failure
+        ))
+        HapticMoment.outcomeFailed.play()
+        return isUnlisted ? .unlisted(cleanupFailure: failure) : nil
     }
 
     /// Acting changes the answer, so the next selection of the tab asks again.
