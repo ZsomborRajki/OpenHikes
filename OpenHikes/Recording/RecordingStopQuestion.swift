@@ -156,10 +156,8 @@ final class RecordingStopQuestion {
     /// ``RecordingStopName``.
     private func askForName() async {
         suggestedTitle = await recorder.suggestedTitle() ?? recorder.currentHike?.title
-        // Fetched, because that is what brings another context's save into the
-        // draft, and iCloud's import is one.
-        let draft = recorder.sessionID.flatMap { try? recorder.recordingDraft(sessionID: $0) }
-        let offered = HikeTitle.bounded(draft?.customName) ?? suggestedTitle
+        let given = recorder.currentHike.flatMap { recorder.givenName(of: $0) }
+        let offered = HikeTitle.bounded(given) ?? suggestedTitle
         offeredTitle = offered
         nameDraft = offered ?? ""
         isAskingName = true

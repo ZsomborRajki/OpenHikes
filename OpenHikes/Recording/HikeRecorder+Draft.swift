@@ -76,6 +76,16 @@ extension HikeRecorder {
         return hike
     }
 
+    /// The name the hiker gave the draft, which can have come from another
+    /// device. Read from the store, because a draft that a refused save left
+    /// with unsaved changes hears of no other context's save.
+    func givenName(of draft: Hike) -> String? {
+        guard let row = try? SelectedLine.fetchHike(ModelContext(container), draft.persistentModelID) else {
+            return draft.customName
+        }
+        return row.customName
+    }
+
     func deleteRecordingHike(sessionID: UUID?) throws(RecordingFailure) {
         guard let sessionID, let hike = try recordingDraft(sessionID: sessionID) else { return }
         // Deleted as a saved hike is, sidecar and photo files included: the
