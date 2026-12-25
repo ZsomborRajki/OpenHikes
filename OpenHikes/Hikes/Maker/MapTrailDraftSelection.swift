@@ -7,9 +7,6 @@
 //  whatever it lands on, chooses a grey route, or on open ground closes the
 //  card that is up.
 //
-//  The map raises ``TrailDraftController/selection``, and the maker's screen
-//  presents it (``TrailPlaceSheet``).
-//
 //  The maker's annotations show no callout, because MapKit closes one it did
 //  not open itself 150–500 ms after this app's tap. They are deselected the
 //  moment they are selected: one left selected would swallow the next tap on
@@ -24,15 +21,13 @@ import SwiftUI
 import UIKit
 #endif
 
-/// The pin a press and hold drops. There is at most one
-/// (``TrailDraftController/droppedPin``).
 final class TrailDraftDroppedPin: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftDroppedPin"
 
     @objc dynamic let coordinate: CLLocationCoordinate2D
 
-    /// What the place under the pin is called, for a pin dropped on one of the
-    /// map's own labels, or empty for open map.
+    /// Empty for a pin dropped on open map and not on one of the map's own
+    /// labels.
     let placeName: String
 
     /// `@objc`, because MapKit reads both keys by key-value coding once a
@@ -48,9 +43,9 @@ final class TrailDraftDroppedPin: NSObject, MKAnnotation {
 }
 
 extension MapView.Coordinator {
-    /// A tap on the maker's canvas: a grey route is chosen, and anything else
-    /// closes the card that is up. Answers whether the maker took the tap. One
-    /// that landed on a view is left alone: an annotation's reaches
+    /// A grey route is chosen, and anything else closes the card that is up.
+    /// Answers whether the maker took the tap. One that landed on a view is
+    /// left alone: an annotation's reaches
     /// ``selectTrailDraftAnnotation(_:on:)`` through MapKit's selection.
     @discardableResult func handleTrailDraftTap(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let controller = trailDraftController, controller.isEditing else { return false }
@@ -59,17 +54,15 @@ extension MapView.Coordinator {
             takeTrailDraftRoute(alternative, of: controller)
             HapticMoment.targetHit.play()
         } else if isNamedTrailDraftPin(near: point, in: mapView) {
-            // The label under this touch was selected first and opened its card
-            // (`MapTrailDraftFeatures.swift`). Closing it would answer one tap
-            // twice.
+            // The label this touch selected has opened its card: see
+            // `MapTrailDraftFeatures.swift`.
         } else {
             controller.select(nil)
         }
         return true
     }
 
-    /// A press and hold on the maker's canvas: drops the pin there and opens
-    /// its card. Answers whether it did. Apart from the recognizer, which a
+    /// Answers whether it dropped a pin. Apart from the recognizer, which a
     /// suite cannot drive. The leg is asked for on screen, while the press is
     /// still where the thumb is.
     @discardableResult func dropTrailDraftPin(at point: CGPoint, in mapView: MKMapView) -> Bool {
@@ -82,10 +75,9 @@ extension MapView.Coordinator {
         return true
     }
 
-    /// A tap on one of the maker's own annotations, or on one of the map's own
-    /// labels while drawing. Answers whether it was one.
+    /// Answers whether the tap was on one of the maker's own annotations, or on
+    /// one of the map's own labels while drawing.
     func selectTrailDraftAnnotation(_ view: MKAnnotationView, on mapView: MKMapView) -> Bool {
-        // A label becomes the maker's dropped pin.
         if selectTrailDraftFeature(view.annotation, on: mapView) { return true }
         guard let controller = trailDraftController, controller.isEditing,
               let annotation = view.annotation else { return false }
@@ -116,14 +108,12 @@ extension MapView.Coordinator {
         return true
     }
 
-    /// Draws the gray route the hiker tapped, on its line or on its time, and
-    /// retires the tip that asks for that tap.
+    /// Retires the tip that asks for this tap, too.
     private func takeTrailDraftRoute(_ choice: TrailDraftRouteChoice, of controller: TrailDraftController) {
         guard controller.chooseRoute(choice.alternativeIndex, forLegAt: choice.legIndex) else { return }
         controlUsed(retiring: MakerRouteChoiceTip())
     }
 
-    /// Puts the dropped pin where the controller says, or takes it away.
     func applyTrailDraftDroppedPin(_ spot: TrailDraftDroppedPinSpot?, on mapView: MKMapView) {
         if let pin = trailDraftDroppedPin, let spot,
            pin.coordinate.latitude == spot.latitude, pin.coordinate.longitude == spot.longitude,
@@ -140,7 +130,6 @@ extension MapView.Coordinator {
         mapView.addAnnotation(pin)
     }
 
-    /// The view for any of the maker's kinds, or `nil` for anything else.
     func makerAnnotationView(
         for annotation: any MKAnnotation,
         on mapView: MKMapView
@@ -190,14 +179,12 @@ extension MapView.Coordinator {
 final class TrailDraftPinDropRecognizer: UILongPressGestureRecognizer {}
 
 extension MapView.Coordinator {
-    /// How long a finger has to rest on open map before it drops a pin: the
-    /// system's own long press. It never competes with
+    /// The system's own long press. It never competes with
     /// ``waypointGrabPressDuration``, which begins only over a pin, where this
     /// one does not.
     static let pinDropPressDuration: TimeInterval = 0.5
 
-    /// Adds the press that drops a pin, once a map: a second would drop two pins
-    /// for one press.
+    /// Once a map: a second would drop two pins for one press.
     func installTrailDraftPinDrop(on mapView: MKMapView) {
         let recognizer = TrailDraftPinDropRecognizer(
             target: self,

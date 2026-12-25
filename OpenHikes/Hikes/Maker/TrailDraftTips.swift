@@ -6,10 +6,6 @@
 //  (``AppTips``): nothing on the screen says that a press and hold drops a
 //  pin or moves a stop, or that a gray route is a choice.
 //
-//  Inline, as every tip in this app is (*First-run tips* in `AGENTS.md`). A
-//  view of its own, so that the tip group and the legs are not read in
-//  ``TrailDraftView``'s body.
-//
 
 import SwiftUI
 import TipKit
@@ -29,10 +25,9 @@ struct TrailDraftTips: View {
         }
     }
 
-    /// The tip whose turn it is. The second waits for a gray route to be on the
-    /// map, and the tap that takes one retires it
-    /// (`MapTrailDraftSelection.swift`). Not any way chosen: a line drawn with a
-    /// finger is one too.
+    /// The second waits for a gray route to be on the map, and only the tap
+    /// that takes one retires it. Not any way chosen: a line drawn with a finger
+    /// is one too.
     @ViewBuilder
     private func tip(of tips: AppTips) -> some View {
         // Read on every pass, not only in the second tip's turn. The stop that

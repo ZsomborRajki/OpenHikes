@@ -3,12 +3,10 @@
 //  OpenHikes
 //
 //  One stretch of the drawn line, and what happened when it was asked to
-//  follow a real path.
-//
-//  The state is not a Boolean, because a straight leg can mean four things:
-//  the hiker turned *Follow Paths* off, the answer has not come back, there
-//  is no route, or a provider failed. Only the last is worth a retry, and
-//  only the first is not worth a word.
+//  follow a real path. Not a Boolean, because a straight leg can mean four
+//  things: the hiker turned *Follow Paths* off, the answer has not come back,
+//  there is no route, or a provider failed. Only the last is worth a retry,
+//  and only the first is not worth a word.
 //
 //  **Nothing here may ever block drawing or saving.** Every case draws a
 //  line, has a length and counts towards the total, because Overpass is run
@@ -19,12 +17,10 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// The two ends of one leg, which is what a resolved shape is looked up by.
-///
-/// Coordinates and not the waypoints' identities: the path between two places
-/// does not change when the points around them are reordered or renumbered, so
-/// most legs survive an edit. ``RouteCoordinate``, because MapKit's coordinate
-/// is not `Hashable`.
+/// What a resolved shape is looked up by. Coordinates and not the waypoints'
+/// identities: the path between two places does not change when the points
+/// around them are reordered, so most legs survive an edit.
+/// ``RouteCoordinate``, because MapKit's coordinate is not `Hashable`.
 nonisolated struct TrailLegEnds: Hashable, Sendable {
     let start: RouteCoordinate
     let end: RouteCoordinate
@@ -47,7 +43,6 @@ nonisolated struct TrailLegEnds: Hashable, Sendable {
         end.clCoordinate
     }
 
-    /// The straight line between them, which every leg falls back to.
     var straightCoordinates: [RouteCoordinate] { [start, end] }
 
     var straightDistanceMeters: Double {
@@ -55,8 +50,7 @@ nonisolated struct TrailLegEnds: Hashable, Sendable {
     }
 }
 
-/// Why there is no usable route for the whole leg. The line stays visible and
-/// can be saved.
+/// Why there is no usable route for the whole leg.
 nonisolated enum TrailLegGap: Equatable, Sendable {
     /// Apple Maps ended away from a stop, so the connector needs checking.
     case endpointOffNetwork
@@ -70,7 +64,6 @@ nonisolated enum TrailLegGap: Equatable, Sendable {
     case tooFarApart
 }
 
-/// What one leg of the drawn line currently is.
 nonisolated enum TrailLegSnap: Equatable, Sendable {
     case directionsUnavailable(TrailDirectionsFailure)
     /// A straight line, because the hiker asked for one. The toggle is off.
@@ -84,8 +77,6 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     /// A route was not established for the whole leg.
     case unmapped(TrailLegGap)
 
-    /// Whether this leg is still waiting for an answer: drawn dashed, and not
-    /// asked about again.
     var isRouting: Bool { self == .routing }
 
     /// Whether asking again could change this.
@@ -97,7 +88,7 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     }
 
     /// Whether the line is straight because nobody could route it, not because
-    /// the hiker asked for that. The map draws the two differently.
+    /// the hiker asked for that.
     var isDegraded: Bool {
         switch self {
         case .freehand, .routing, .snapped: false
@@ -156,7 +147,6 @@ nonisolated enum TrailLegSnap: Equatable, Sendable {
     }
 }
 
-/// What to say about a leg, and how to draw it.
 nonisolated struct TrailLegNotice: Equatable, Sendable {
     let text: String
     let symbolName: String
@@ -172,8 +162,7 @@ nonisolated struct TrailLegPath: Equatable, Sendable {
     /// Measured along ``coordinates``, so every figure is the length of the
     /// line on screen.
     var distanceMeters: Double
-    /// Apple Maps' own estimate, or `nil` where only a distance is known
-    /// (``TrailDraft/travelTime(of:)``).
+    /// Apple Maps' own estimate, or `nil` where only a distance is known.
     var travelTime: TimeInterval?
     /// What a leg drawn along this way is, where that is not the leg's own
     /// state: the router's ways offered beside a remembered choice
@@ -183,15 +172,13 @@ nonisolated struct TrailLegPath: Equatable, Sendable {
     var snap: TrailLegSnap?
 }
 
-/// One stretch of the drawn line, between two consecutive waypoints.
 nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
     /// The waypoint this leg **arrives at**, whose row speaks for it. `var`
     /// because a leg that survives an edit is retargeted at whichever waypoint
     /// now arrives at its end.
     var id: UUID
-    /// Where it runs between. What a late answer is matched against.
+    /// What a late answer is matched against.
     let ends: TrailLegEnds
-    /// The way it draws, what that is, and the others it offers.
     var route: TrailLegRoute
 
     var path: TrailLegPath { route.path }
@@ -200,10 +187,9 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
     var snap: TrailLegSnap { route.snap }
     var alternatives: [TrailLegPath] { route.alternatives }
 
-    /// The same leg with alternative `index` drawn and the current shape
-    /// offered in its place, or `nil` for an index that is not there. A way
-    /// with a ``TrailLegPath/snap`` of its own brings it, and the shape it
-    /// displaces keeps the leg's.
+    /// The current shape is offered in the chosen one's place. A way with a
+    /// ``TrailLegPath/snap`` of its own brings it, and the shape it displaces
+    /// keeps the leg's. `nil` for an index that is not there.
     func choosing(alternative index: Int) -> Self? {
         guard alternatives.indices.contains(index) else { return nil }
         var chosen = self
@@ -245,8 +231,7 @@ nonisolated struct TrailLeg: Identifiable, Equatable, Sendable {
         return shape
     }
 
-    /// A leg that follows nothing yet. Every leg starts here, and the
-    /// controller marks it ``TrailLegSnap/routing`` in the turn it asks.
+    /// A leg that follows nothing yet.
     static func straight(arrivingAt id: UUID, along ends: TrailLegEnds) -> Self {
         Self(id: id, ends: ends, route: .straight(along: ends, .freehand))
     }
@@ -264,7 +249,6 @@ nonisolated extension TrailLeg {
 /// waypoint, because the answer goes to whichever leg still has these two ends
 /// when it lands.
 nonisolated struct TrailLegRoute: Equatable, Sendable {
-    /// The way drawn.
     var path: TrailLegPath
     var snap: TrailLegSnap
     /// Other paths between the same ends. An answer has the best first; in a
@@ -274,8 +258,7 @@ nonisolated struct TrailLegRoute: Equatable, Sendable {
 
     var coordinates: [RouteCoordinate] { path.coordinates }
 
-    /// The straight line between `ends`, in `snap`: what every refusal and
-    /// every gap answers with.
+    /// What every refusal and every gap answers with.
     static func straight(along ends: TrailLegEnds, _ snap: TrailLegSnap) -> Self {
         let line = TrailLegPath(coordinates: ends.straightCoordinates, distanceMeters: ends.straightDistanceMeters)
         return Self(path: line, snap: snap)

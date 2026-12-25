@@ -33,9 +33,8 @@ enum TrailDraftSave {
         category: "TrailDraft"
     )
 
-    /// Persists `draft` as a hike under `name`, or answers `nil` when it could
-    /// not be kept. A blank name takes the one the placeholder promised
-    /// (``HikeTitle/drawn(name:madeOn:)``).
+    /// `nil` when the hike could not be kept. A blank name takes the one the
+    /// placeholder promised (``HikeTitle/drawn(name:madeOn:)``).
     ///
     /// - Parameter heights: ``TrailDraftElevation/samples``, or `nil`. Applied
     ///   only if they are still about *this* line
@@ -59,13 +58,10 @@ enum TrailDraftSave {
         // coordinates afresh on every read.
         let route = draft.routeCoordinates
         let hike = Hike(
-            // Bounded here, where the name leaves the maker (``HikeTitle``).
             title: HikeTitle.drawn(name: name, madeOn: date),
             distanceMeters: draft.distanceMeters,
             date: date,
             tintHex: Hike.randomTintHex(),
-            // The resolved legs, not the points, with whatever heights were
-            // read for the line put on every one.
             route: heights?.interpolating(route) ?? route
         )
         context.insert(hike)

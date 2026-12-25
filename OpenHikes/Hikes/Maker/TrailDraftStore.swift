@@ -2,13 +2,10 @@
 //  TrailDraftStore.swift
 //  OpenHikes
 //
-//  Reading and writing the one ``TrailDraftRecord``. There is exactly one
-//  draft row, and this type is what holds that.
+//  Reads and writes the one ``TrailDraftRecord``, and holds it to one row.
 //
 //  A failed read or write is logged and not shown: the line is still in
-//  ``TrailDraft``, and an alert would only interrupt the drawing. But a read
-//  that threw is never answered as an empty store to a caller that writes,
-//  which would add a second row beside the first.
+//  ``TrailDraft``, and an alert would only interrupt the drawing.
 //
 
 import Foundation
@@ -16,27 +13,22 @@ import OpenHikesData
 import os
 import SwiftData
 
-/// What was left half-drawn. The resolved leg shapes are left out, because the
-/// router answers them again. The chosen ways are kept, because it cannot
-/// (``TrailLegChoice``).
+/// What was left half-drawn. Of the ways between the points only the chosen
+/// ones are kept (``TrailLegChoice``).
 ///
 /// **No field has a default.** One left out has to fail to compile, or that
 /// part of the drawing is lost at the next launch with nothing said.
 nonisolated struct StoredTrailDraft: Equatable, Sendable {
     var waypoints: [TrailWaypoint]
-    /// What was marked along it.
     var places: [TrailPlace]
     var snapsToPaths: Bool
     var travelMode: TrailTravelMode
     var startIsOpen: Bool
-    /// See ``TrailDraft/chosenLegs``.
     var chosenLegs: [TrailLegChoice]
-    /// See ``TrailDraft/returnsToStart``.
     var returnsToStart: Bool
 }
 
 extension TrailDraft {
-    /// What is written down of this drawing.
     var stored: StoredTrailDraft {
         StoredTrailDraft(
             waypoints: waypoints,
@@ -60,15 +52,14 @@ struct TrailDraftStore {
         self.context = context
     }
 
-    /// The drawing to come back to, be it points or places alone, or `nil` when
-    /// there is none or the read failed.
+    /// The drawing to come back to, be it points or places alone. `nil` too when
+    /// the read failed.
     func load() -> StoredTrailDraft? {
         do {
             guard let record = try existingRecord(),
                   !record.waypoints.isEmpty || !record.places.isEmpty else { return nil }
-            // Read only when there is exactly one name per point: a name
-            // matched by index to the wrong point is worse than none
-            // (``TrailDraftRecord/waypointNames``).
+            // Read only when there is exactly one name per point: see
+            // ``TrailDraftRecord/waypointNames``.
             let names = record.waypointNames.count == record.waypoints.count
                 ? record.waypointNames
                 : []
@@ -93,8 +84,6 @@ struct TrailDraftStore {
         }
     }
 
-    /// Writes the draft, replacing whatever was there.
-    ///
     /// **A read that failed is not an empty store**, and this then writes
     /// nothing: inserting would leave a *second* row, and ``load()`` would
     /// answer with either. Losing one write is the cheaper failure.
@@ -120,7 +109,6 @@ struct TrailDraftStore {
         commit("save")
     }
 
-    /// Throws the draft away, row and all.
     func clear() {
         do {
             guard let record = try existingRecord() else { return }
@@ -132,9 +120,9 @@ struct TrailDraftStore {
         commit("clear")
     }
 
-    /// The one row, or none. A fetch limit, because ``TrailDraftRecord`` has no
-    /// uniqueness constraint. Throws, because "the fetch failed" and "there is
-    /// no draft" must differ for the caller that writes.
+    /// A fetch limit, because ``TrailDraftRecord`` has no uniqueness
+    /// constraint. Throws, because a fetch that failed is not an empty store to
+    /// ``save(_:)``.
     private func existingRecord() throws -> TrailDraftRecord? {
         var descriptor = FetchDescriptor<TrailDraftRecord>()
         descriptor.fetchLimit = 1

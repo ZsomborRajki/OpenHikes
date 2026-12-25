@@ -18,15 +18,13 @@
 import Foundation
 
 nonisolated public struct TrailLegChoice: Codable, Hashable, Sendable {
-    /// Where the leg starts and ends: the two stops' places, which are what the
-    /// maker looks a leg up by.
+    /// The two stops' places, which are what the maker looks a leg up by.
     public var start: RouteCoordinate
     public var end: RouteCoordinate
     /// The way chosen, both ends included.
     public var coordinates: [RouteCoordinate]
     public var distanceMeters: Double
-    /// Apple Maps' estimate for this way, or `nil` where only a distance was
-    /// known.
+    /// Apple Maps' estimate, or `nil` where only a distance was known.
     public var travelTime: TimeInterval?
     /// Whether the chosen shape includes an unchecked connector between a stop
     /// and the network. A later answer about another path cannot verify access

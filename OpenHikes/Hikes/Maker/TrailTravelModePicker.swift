@@ -1,11 +1,8 @@
 import OpenHikesData
 import SwiftUI
 
-/// Apple Maps' mode bar: the four modes as one segmented control, icons only.
-/// Each segment is a `Label`, so that it is *spoken* by its word while it is
-/// *drawn* by its symbol.
-///
-/// Reads only the chosen mode, so a route arriving does not rebuild it.
+/// Apple Maps' mode bar. Each segment is a `Label`, so that it is *spoken* by
+/// its word while it is *drawn* by its symbol.
 struct TrailTravelModePicker: View {
     let maker: TrailDraftController
 

@@ -3,12 +3,8 @@
 //  OpenHikes
 //
 //  The maker's name field, its snapping switch, its notices and its running
-//  figures.
-//
-//  Each is its own `View`, because only a `View` is a boundary: a name typed
-//  into a field declared in ``TrailDraftView``'s body would re-evaluate the
-//  whole route once per character. That holds inside an alert too, which is
-//  presented over the list and not instead of it.
+//  figures. Each is its own `View`, the field in the save alert too: see
+//  *Render isolation, in practice* in `AGENTS.md`.
 //
 
 import Algorithms
@@ -16,10 +12,9 @@ import Observation
 import OpenHikesData
 import SwiftUI
 
-/// What the hiker is typing into the save alert. A reference type, because a
-/// `@State` on ``TrailDraftView`` would rebuild that screen once per character.
-/// Not on ``TrailDraft``, which is kept across launches: a name belongs to the
-/// save it was typed for.
+/// A reference type, because a `@State` on ``TrailDraftView`` would rebuild that
+/// screen once per character. Not on ``TrailDraft``, which is kept across
+/// launches: a name belongs to the save it was typed for.
 @Observable
 final class TrailDraftName {
     var text = ""
@@ -29,8 +24,6 @@ final class TrailDraftName {
     }
 }
 
-/// What the hiker is calling this trail. The placeholder is the name a blank
-/// field writes, so leaving it blank is a choice.
 struct TrailDraftNameField: View {
     let name: TrailDraftName
     let placeholder: String
@@ -48,9 +41,8 @@ struct TrailDraftNameField: View {
     }
 }
 
-/// Whether the legs between the points follow mapped paths. Written through
-/// ``TrailDraftController/setSnapsToPaths(_:)``, because turning it back on is
-/// a question for the router.
+/// Written through ``TrailDraftController/setSnapsToPaths(_:)``, because turning
+/// it back on is a question for the router.
 struct TrailDraftSnapToggle: View {
     let maker: TrailDraftController
 
@@ -71,8 +63,7 @@ struct TrailDraftSnapToggle: View {
     }
 }
 
-/// What a finger does on the map while drawing is on. Said here because nothing
-/// on the map shows that two fingers still move it.
+/// Said here because nothing on the map shows that two fingers still move it.
 struct TrailDrawingHint: View {
     let tracing: TrailDraftTracing
 
@@ -91,8 +82,6 @@ struct TrailDrawingHint: View {
     }
 }
 
-/// One short line about a leg, or about the line as a whole. The color of the
-/// glyph says whether anything is wrong.
 struct TrailDraftNoticeLabel: View {
     let notice: TrailLegNotice
 
@@ -108,9 +97,6 @@ struct TrailDraftNoticeLabel: View {
     }
 }
 
-/// What the line is so far: how long, how long it takes, and what it climbs and
-/// drops once that is measured (``TrailDraftElevation``).
-///
 /// **Nothing is drawn where there is no height**, as on a curated route: an
 /// error has no place in the middle of a drawing.
 struct TrailDraftLineHeader: View {
@@ -151,9 +137,6 @@ struct TrailDraftLineHeader: View {
         }
         // A grouped list sets its headers in capitals on some releases.
         .textCase(nil)
-        // One element with a value, as every composite row is. The units are
-        // spoken in full, because "km" and "m" are otherwise read out as
-        // letters.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Route")
         .accessibilityValue(
@@ -161,7 +144,6 @@ struct TrailDraftLineHeader: View {
         )
     }
 
-    /// The figures under the time: how far, and what it climbs and drops.
     @ViewBuilder
     private func figures(_ climb: RouteElevationSummary?, waiting: Bool, length: String) -> some View {
         // On the length alone: an identifier on the row would be pushed down
@@ -183,8 +165,8 @@ struct TrailDraftLineHeader: View {
         }
     }
 
-    /// The same figures as a sentence. It also says that a number is on its
-    /// way, because the spinner is only a shape.
+    /// It also says that a number is on its way, because the spinner is only a
+    /// shape.
     static func spoken(
         _ meters: Double,
         climb: RouteElevationSummary?,
@@ -207,8 +189,6 @@ struct TrailDraftLineHeader: View {
     }
 }
 
-/// What the whole route has to say for itself, under its stops, or how to fill
-/// the open fields.
 struct TrailDraftLineFooter: View {
     let draft: TrailDraft
 
@@ -227,9 +207,8 @@ struct TrailDraftLineFooter: View {
     }
 }
 
-/// *Try Again*, offered when a routing provider failed. Not for a leg with
-/// nothing mapped under it: asking again would be told the same thing
-/// (``TrailLegSnap/isRetryable``).
+/// Offered when a routing provider failed. Not for a leg with nothing mapped
+/// under it: asking again would be told the same thing.
 struct TrailDraftRetryRow: View {
     let maker: TrailDraftController
 

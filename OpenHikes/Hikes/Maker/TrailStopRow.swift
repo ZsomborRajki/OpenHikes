@@ -2,13 +2,10 @@
 //  TrailStopRow.swift
 //  OpenHikes
 //
-//  One stop on the route, and the line that joins it to the next.
-//
-//  The row **leads with its pin**, the numbered dot the map draws there.
-//  Under its name is how high it stands and how far along it is
-//  (``TrailStopLine``), which tell apart two stops of the same name. A leg
-//  with something wrong has its mark at the trailing edge, because the footer
-//  can only say what is wrong and not where.
+//  One stop on the route, and the line that joins it to the next. The row
+//  **leads with its pin**, the numbered dot the map draws there. A leg with
+//  something wrong has its mark at the trailing edge, because the footer can
+//  only say what is wrong and not where.
 //
 //  Each row draws its own half of the dotted line, from its edge to its dot
 //  and on to the other edge. Three things make the halves meet:
@@ -40,7 +37,6 @@ nonisolated struct TrailStopConnector: Shape {
     }
 }
 
-/// The dot a stop's row leads with: the pin on the map, with the same number.
 /// The number is in the background's color, which stands off the tint in light
 /// and dark.
 struct TrailStopBadge: View {
@@ -61,16 +57,12 @@ struct TrailStopBadge: View {
     }
 }
 
-/// One row of the route, or, for an open start or destination, the field
-/// waiting to be filled.
 struct TrailStopRowView: View {
     let draft: TrailDraft
     /// Where in ``TrailDraft/slots`` this row sits.
     let position: Int
-    /// Moves the stop one row earlier or later, for VoiceOver. `nil` for an
-    /// open field.
+    /// For VoiceOver. `nil` for an open field.
     var onStep: ((TrailStopStep) -> Void)?
-    /// Opens the search sheet on this row.
     var onSearch: () -> Void
     /// The stop whose card is up on the map, if one is. A closure, so it is
     /// read in this row's body and a tap on a pin redraws nothing above the
@@ -81,7 +73,6 @@ struct TrailStopRowView: View {
     /// the text starts at 48, where Apple Maps' directions card starts its
     /// names, measured on a 3× screenshot.
     static let railWidth: CGFloat = 22
-    /// Between the rail and the text column.
     static let railSpacing: CGFloat = 10
     private static let dotSize: CGFloat = 11
     static let stemWidth: CGFloat = 2
@@ -94,7 +85,6 @@ struct TrailStopRowView: View {
     /// to the row and not 20, and a route of several stops stays a list with
     /// its end in sight.
     static let detailedRowPadding: CGFloat = 10
-    /// Between a heading and the line under it.
     private static let detailSpacing: CGFloat = 2
     /// No vertical inset, so the stems reach the row's edges.
     static let rowInsets = EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)
@@ -117,7 +107,6 @@ struct TrailStopRowView: View {
                 Self.grabber
             }
             .contentShape(.rect)
-            // The stop whose card is up on the map.
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: Self.selectionRadius)
@@ -163,9 +152,8 @@ struct TrailStopRowView: View {
     private static let selectionOutset: CGFloat = 8
     private static let selectionInset: CGFloat = 3
 
-    /// The numbered dot, or a hollow circle for an open field, between its
-    /// half-stems. `maxHeight: .infinity` on both stems is what makes them meet
-    /// the row's edges.
+    /// `maxHeight: .infinity` on both half-stems is what makes them meet the
+    /// row's edges.
     @ViewBuilder
     private func rail(_ slot: TrailStopSlot, count: Int) -> some View {
         VStack(spacing: 0) {
@@ -185,7 +173,6 @@ struct TrailStopRowView: View {
         .accessibilityHidden(true)
     }
 
-    /// What this stop is called, and under it `detail`.
     @ViewBuilder
     private func text(_ slot: TrailStopSlot, detail: String?) -> some View {
         switch slot {
@@ -208,7 +195,6 @@ struct TrailStopRowView: View {
         }
     }
 
-    /// The line under a stop's heading, or `nil` when there is nothing to add.
     private static func detail(of slot: TrailStopSlot, in draft: TrailDraft) -> String? {
         guard case .point(let index, _) = slot, draft.waypoints.indices.contains(index) else { return nil }
         return TrailStopLine.detail(
@@ -218,8 +204,7 @@ struct TrailStopRowView: View {
         )
     }
 
-    /// Safe for an index that is gone: a row is rebuilt while the list changes
-    /// under it.
+    /// Safe for an index that is gone.
     private static func heading(
         ofWaypointAt index: Int,
         in draft: TrailDraft,
@@ -242,9 +227,8 @@ struct TrailStopRowView: View {
             .accessibilityHidden(true)
     }
 
-    /// The glyph of what is wrong with the leg into this stop. Not for one that
-    /// is merely routing, as every leg is for a moment. VoiceOver hears the
-    /// sentence in the value.
+    /// Not for a leg that is merely routing, as every leg is for a moment.
+    /// VoiceOver hears the sentence in the value.
     @ViewBuilder
     private func legMark(_ slot: TrailStopSlot) -> some View {
         if case .point(let index, _) = slot,
@@ -256,9 +240,6 @@ struct TrailStopRowView: View {
         }
     }
 
-    /// What the row says beside its heading, for VoiceOver: the role, because
-    /// the dot's number is not read, the height, the distance, and what the leg
-    /// into it has to report.
     private func spokenDetail(_ slot: TrailStopSlot) -> String {
         guard case .point(let index, _) = slot, draft.waypoints.indices.contains(index) else { return "" }
         let line = TrailStopLine.spokenDetail(
@@ -319,8 +300,7 @@ private struct TrailRailButton<Rail: View>: View {
 }
 
 /// *Add Stop*, under a route that has both ends. Absent while a start or
-/// destination is open, because that field is the way in. What it adds joins
-/// the end of the list.
+/// destination is open, because that field is the way in.
 struct TrailAddStopRow: View {
     var onAdd: () -> Void
 
@@ -345,7 +325,6 @@ struct TrailAddStopRow: View {
 /// and not a stop, so it is no row of the reordering list.
 struct TrailReturnRow: View {
     let draft: TrailDraft
-    /// Closes the loop, or opens it again.
     var onChange: (Bool) -> Void
 
     var body: some View {
@@ -362,9 +341,7 @@ struct TrailReturnRow: View {
             .accessibilityIdentifier("trail-draft-return")
     }
 
-    /// The way back, as the last row of the route: how long the whole loop is,
-    /// what is wrong with the leg if anything is, and the ✕ that opens it
-    /// again.
+    /// The way back, as the last row of the route.
     private var closed: some View {
         HStack(alignment: .center, spacing: TrailStopRowView.railSpacing) {
             rail
@@ -399,8 +376,7 @@ struct TrailReturnRow: View {
         }
     }
 
-    /// The loop's glyph on the route's rail, with a stem up to the last stop
-    /// and one down to *Add Stop*.
+    /// With a stem up to the last stop and one down to *Add Stop*.
     private var rail: some View {
         VStack(spacing: 0) {
             TrailStopStem(isDrawn: true)

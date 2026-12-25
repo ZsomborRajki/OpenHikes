@@ -15,7 +15,6 @@ import Foundation
 import Observation
 import OpenHikesData
 
-/// One place the stop search found and the hiker picked.
 nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
     let id: UUID
     var name: String
@@ -36,14 +35,12 @@ nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// Put down again exactly as it was picked the first time.
     var pick: TrailStopSearchPick {
         TrailStopSearchPick(name: name, coordinate: clCoordinate, subtitle: subtitle)
     }
 
-    /// Whether `other` is this place picked again. By name *and* within a few
-    /// metres: two picks of one car park can land a little apart, and two
-    /// different huts can share a name.
+    /// By name *and* within a few metres: two picks of one car park can land a
+    /// little apart, and two different huts can share a name.
     func isSamePlace(as other: Self) -> Bool {
         name == other.name
             && RouteGeometry.distanceMeters(from: clCoordinate, to: other.clCoordinate)
@@ -53,9 +50,8 @@ nonisolated struct TrailStopRecent: Codable, Hashable, Identifiable, Sendable {
     private static let samePlaceMeters: CLLocationDistance = 50
 }
 
-/// The recent places, newest first, one entry a place, kept across launches.
-/// Held by ``TrailDraftController``, because the sheet that shows the list is
-/// torn down between searches.
+/// Newest first, one entry a place. Held by ``TrailDraftController``, because
+/// the sheet that shows the list is torn down between searches.
 @MainActor
 @Observable
 final class TrailStopRecents {
@@ -64,8 +60,7 @@ final class TrailStopRecents {
 
     private(set) var entries: [TrailStopRecent]
 
-    /// Where they are kept, or `nil` for a list that lives only as long as this
-    /// object, as in a preview or a suite.
+    /// `nil` for a list that lives only as long as this object.
     @ObservationIgnored private let defaults: UserDefaults?
 
     init(defaults: UserDefaults?) {
@@ -73,8 +68,8 @@ final class TrailStopRecents {
         entries = defaults.map(Self.load(from:)) ?? []
     }
 
-    /// Puts a picked place at the top, taking out an older entry for the same
-    /// place. Refused for a pick with no name.
+    /// Takes out an older entry for the same place. Refused for a pick with no
+    /// name.
     func record(_ pick: TrailStopSearchPick) {
         guard !pick.name.isEmpty else { return }
         let recent = TrailStopRecent(
@@ -90,7 +85,6 @@ final class TrailStopRecents {
         save()
     }
 
-    /// Forgets the entries at `offsets`: a swipe on a row of the list.
     func remove(atOffsets offsets: IndexSet) {
         let kept = entries.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
         guard kept.count != entries.count else { return }

@@ -25,32 +25,27 @@ import UIKit
 #endif
 
 /// Which leg an alternative line belongs to, and which of its alternatives it
-/// is. Beside the overlay, keyed by identity, so that the draft's lines stay
-/// plain `MKPolyline`s.
+/// is.
 nonisolated struct TrailDraftRouteChoice: Equatable, Sendable {
     let legIndex: Int
     let alternativeIndex: Int
 }
 
-/// What the map has drawn of the route choices.
 struct TrailDraftRouteChoiceLayer {
     var lines: [MKPolyline] = []
     var choices: [ObjectIdentifier: TrailDraftRouteChoice] = [:]
     var times: [TrailDraftTravelTimeAnnotation] = []
-    /// A spinner on each leg still being routed
-    /// (`MapTrailDraftRoutingBadge.swift`).
+    /// A spinner on each leg still being routed.
     var routing: [TrailDraftRoutingAnnotation] = []
 }
 
-/// How long the trip takes: the bubble on the line.
 final class TrailDraftTravelTimeAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftTravelTime"
 
     @objc dynamic let coordinate: CLLocationCoordinate2D
     /// `nil` for the route drawn; what a tap chooses for one on offer.
     let choice: TrailDraftRouteChoice?
-    /// The whole trip's time: by the route drawn, or with this alternative in
-    /// place of its leg.
+    /// The whole trip's: see the file header.
     let travelTime: TimeInterval
 
     @objc var title: String? { HikeFormat.travelTime(travelTime) }
@@ -71,14 +66,13 @@ final class TrailDraftTravelTimeAnnotation: NSObject, MKAnnotation {
 }
 
 #if os(iOS)
-/// The bubble: the time in a capsule, filled for the route drawn and plain for
-/// one on offer.
+/// Filled for the route drawn and plain for one on offer.
 final class TrailDraftTravelTimeView: TravelTimeBubbleView {
     func show(_ annotation: TrailDraftTravelTimeAnnotation) {
         self.annotation = annotation
         let isChosen = annotation.choice == nil
-        // The asset and not `Color.accentColor`:
-        // ``MapView/Coordinator/trailDraftTint(on:)`` has the reason.
+        // The asset, for the reason ``MapView/Coordinator/trailDraftTint(on:)``
+        // gives.
         showTime(annotation.title, fill: isChosen ? MapView.Coordinator.accentAsset : nil)
         // The route's own time never gives way. At `.defaultHigh` it lost its
         // collision with whatever `.required` stood beside it, the start's pin
@@ -102,10 +96,6 @@ extension MapView.Coordinator {
     ///
     /// The alternatives go **under** the drawn line, which stays on the map
     /// across a commit, so they are inserted below the lowest of its legs.
-    ///
-    /// Every time is scaled by the route's climb factor
-    /// (``TrailDraft/climbFactor(_:)``), so that the bubble says what the
-    /// header says.
     func addTrailDraftRouteChoices(
         for legs: [TrailLeg],
         of draft: TrailDraft,
@@ -163,8 +153,7 @@ extension MapView.Coordinator {
         trailDraftRouteChoices = TrailDraftRouteChoiceLayer()
     }
 
-    /// The alternative under a tap, unless the drawn route is at least as
-    /// close.
+    /// `nil` too where the drawn route is at least as close.
     func trailDraftAlternative(at point: CGPoint, in mapView: MKMapView) -> TrailDraftRouteChoice? {
         let lines = trailDraftRouteChoices.lines
         guard !lines.isEmpty else { return nil }

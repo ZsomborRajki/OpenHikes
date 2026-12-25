@@ -29,8 +29,7 @@ nonisolated struct TrailWalkingIndex {
     /// is otherwise unobservable.
     private(set) var buildCount = 0
 
-    /// Asks `body` of the index over `graph`, and keeps the index with the
-    /// paths it found on the way.
+    /// Keeps the index with the paths `body` found on the way.
     mutating func withIndex<Answer>(
         of graph: TrailGraph,
         _ body: (inout TrailMatcherGraphIndex) -> Answer

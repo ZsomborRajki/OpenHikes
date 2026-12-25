@@ -27,51 +27,44 @@ import Foundation
 import Observation
 import OpenHikesData
 
-/// The colors of the trail being drawn, and what asks for them. Not part of the
-/// drawing: closing the maker forgets them.
+/// Not part of the drawing: closing the maker forgets the colors.
 @Observable
 final class TrailDraftShading {
     /// Bumped on every change to what the map should draw. The map observes
     /// this alone and reads ``stretches(for:)`` in the same pass.
     private(set) var revision = 0
 
-    /// The ways of coloring this drawing that have had an answer since the
-    /// maker opened. The *Color By* section is shown while this is not empty.
+    /// The colorings that have had an answer since the maker opened: see the
+    /// file header.
     private(set) var offered: Set<RouteColoring> = []
 
-    /// The line's stretches in each coloring that has some, in route order.
+    /// In route order.
     @ObservationIgnored private var stretches: [RouteColoring: [RouteShading.Stretch]] = [:]
 
-    /// The measurement in flight, if any.
     @ObservationIgnored private(set) var measurement: Task<Void, Never>?
 
     @ObservationIgnored private let draft: TrailDraft
     @ObservationIgnored private let provider: (any TrailGraphProviding)?
-    /// Identifies the line the measurements are about, so that a late answer is
-    /// dropped and not drawn over the next one.
+    /// So that a late answer is dropped and not drawn over the next line.
     @ObservationIgnored private var generation = 0
 
-    /// - Parameter provider: the graph the hiking legs are routed over, or
-    ///   `nil`, and then nothing is graded.
     init(draft: TrailDraft, provider: (any TrailGraphProviding)?) {
         self.draft = draft
         self.provider = provider
     }
 
-    /// The stretches to draw for `coloring`: none at all for *None*.
     func stretches(for coloring: RouteColoring) -> [RouteShading.Stretch] {
         stretches[coloring] ?? []
     }
 
-    /// The line moved. The grades are asked for again at once if no leg is
-    /// still being routed; otherwise the leg that lands last asks. The heights
-    /// come back through ``heightsDidLand(_:)``.
+    /// The grades are asked for again at once if no leg is still being routed;
+    /// otherwise the leg that lands last asks. The heights come back through
+    /// ``heightsDidLand(_:)``.
     func drawingDidChange() {
         forget()
         measureDifficulty()
     }
 
-    /// The line's heights have been read: color it by steepness.
     func heightsDidLand(_ samples: RouteHeightSamples) {
         guard draft.travelMode == .hiking else { return }
         let route = draft.routeCoordinates
@@ -82,7 +75,7 @@ final class TrailDraftShading {
         }
     }
 
-    /// Forgets everything, the offer included.
+    /// Forgets the offer too.
     func clear() {
         forget()
         offered = []
@@ -118,10 +111,9 @@ final class TrailDraftShading {
         }
     }
 
-    /// Runs `measure` and publishes its answer as the line's `coloring`, unless
-    /// the line has moved on. Chained onto the measurement already running,
-    /// because the grades and the heights are two questions about one line and
-    /// one must not cancel the other.
+    /// Publishes nothing if the line has moved on. Chained onto the measurement
+    /// already running, because the grades and the heights are two questions
+    /// about one line and one must not cancel the other.
     private func start(
         _ coloring: RouteColoring,
         _ measure: @escaping @Sendable () async -> [RouteShading.Stretch]
@@ -151,7 +143,6 @@ final class TrailDraftShading {
         offered.insert(coloring)
     }
 
-    /// Drops both answers and cancels whatever was going to replace them.
     private func forget() {
         generation &+= 1
         measurement?.cancel()

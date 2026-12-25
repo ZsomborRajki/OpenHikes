@@ -2,9 +2,7 @@
 //  TrailTravelMode+Label.swift
 //  OpenHikes
 //
-//  What a travel mode is called on screen. In the app and not beside the
-//  mode, because only the app target's build extracts strings into
-//  `Localizable.xcstrings`.
+//  What a travel mode is called on screen.
 //
 
 import Foundation

@@ -31,24 +31,20 @@ nonisolated enum TrailStopTrail: Equatable, Sendable {
     case unread
 }
 
-/// What the app's own data says about a spot.
 nonisolated protocol TrailStopGroundReading: Sendable {
-    /// The named place standing nearest the spot, within
-    /// ``TrailStopGround/placeReachMeters``, or `nil`.
+    /// `nil` where no named place stands within
+    /// ``TrailStopGround/placeReachMeters``.
     @concurrent
     func placeName(near coordinate: CLLocationCoordinate2D) async -> String?
 
-    /// The path or the hiking route the spot is on, and whether the graph that
-    /// would say was there to read.
     @concurrent
     func trail(at coordinate: CLLocationCoordinate2D) async -> TrailStopTrail
 
-    /// How high the spot stands, in metres, or `nil` where no height is known.
+    /// In metres, or `nil` where no height is known.
     @concurrent
     func height(at coordinate: CLLocationCoordinate2D) async -> Double?
 }
 
-/// The squares' and the trail graph's answers.
 nonisolated struct TrailStopGround: TrailStopGroundReading {
     /// How far from a spot a place may stand and still name it: near enough
     /// that a hiker at the stop would say they were *at* it. Much tighter than
@@ -93,9 +89,8 @@ nonisolated struct TrailStopGround: TrailStopGroundReading {
         return height
     }
 
-    /// The name of the nearest named place within reach of `coordinate`. One
-    /// with no name is passed over, or every stop near a spring would be called
-    /// "Spring".
+    /// One with no name is passed over, or every stop near a spring would be
+    /// called "Spring".
     static func nearestName(among places: [TrailPlace], to coordinate: CLLocationCoordinate2D) -> String? {
         places
             .filter { !$0.name.isEmpty }
@@ -105,10 +100,8 @@ nonisolated struct TrailStopGround: TrailStopGroundReading {
             .name
     }
 
-    /// The name of the nearest named way within reach of `coordinate`
-    /// (``TrailGraphEdge/displayName``). A plain walk of the region's edges,
-    /// because an index built for one question would cost more than the
-    /// question.
+    /// A plain walk of the region's edges, because an index built for one
+    /// question would cost more than the question.
     static func trailName(at coordinate: CLLocationCoordinate2D, in graph: TrailGraph) -> String? {
         let nodes = graph.nodes.keyed(by: \.id)
         var best: (name: String, meters: Double)?

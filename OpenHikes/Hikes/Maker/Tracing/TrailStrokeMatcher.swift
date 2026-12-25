@@ -46,8 +46,7 @@ nonisolated enum TrailStrokeMatcher {
     /// stop on the route.
     static let maximumLoosePoints = 8
 
-    /// The pieces of the line `stroke` follows over `index`'s graph, in the
-    /// order it was drawn.
+    /// In the order the stroke was drawn.
     static func match(_ stroke: TrailStroke, using index: inout TrailMatcherGraphIndex) -> [TrailTracePiece] {
         let line = stroke.coordinates.map(\.clCoordinate)
         let samples = TrailStrokeGeometry.resampled(line, every: stroke.reachMeters, limit: maximumSamples)
@@ -85,8 +84,7 @@ nonisolated enum TrailStrokeMatcher {
 // MARK: - Candidates and scores
 
 nonisolated extension TrailStrokeMatcher {
-    /// The nearest point of each way within `reach` of `coordinate`, the
-    /// nearest ways first.
+    /// The nearest point of each way within `reach`, the nearest ways first.
     static func candidates(
         for coordinate: CLLocationCoordinate2D,
         within reach: Double,
@@ -198,8 +196,8 @@ nonisolated private extension TrailStrokeMatcher {
         return run.reversed()
     }
 
-    /// The line through a run's candidates, or none for a run of fewer than
-    /// two: one spot on a path is a place, not a stretch of it.
+    /// None for a run of fewer than two: one spot on a path is a place, not a
+    /// stretch of it.
     static func path(
         through run: [TrailMatcherCandidate],
         samples: [CLLocationCoordinate2D],

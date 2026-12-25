@@ -3,9 +3,7 @@
 //  OpenHikes
 //
 //  A line a hiker drew on the maker's map with a finger, and the geometry
-//  every reader of one shares. When the finger lifts, the line is put onto
-//  the paths under it (``TrailStrokeMatcher``) and becomes stops and the ways
-//  between them (``TrailTracePlan``).
+//  every reader of one shares.
 //
 //  **A stroke carries its own reach.** How far a finger can be from the path
 //  it means is a distance on the screen, and what that is on the ground
@@ -18,8 +16,6 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// One stroke of the finger: where it went, and how far from it a path may run
-/// and still be the one it was drawn along.
 nonisolated struct TrailStroke: Equatable, Sendable {
     /// The least a reach is taken as. Zoomed all the way in, a thumb is
     /// narrower than a mapped path is from the ground it describes.
@@ -29,8 +25,7 @@ nonisolated struct TrailStroke: Equatable, Sendable {
     /// is kept as the stops it passes.
     static let maximumReachMeters: Double = 400
 
-    /// ``RouteCoordinate`` for the reason ``TrailLegEnds`` gives: this is
-    /// compared and sent.
+    /// ``RouteCoordinate`` for the reason ``TrailLegEnds`` gives.
     var coordinates: [RouteCoordinate]
     private(set) var reachMeters: Double
 
@@ -43,17 +38,13 @@ nonisolated struct TrailStroke: Equatable, Sendable {
         self.init(coordinates: coordinates.map(RouteCoordinate.init), reachMeters: reachMeters)
     }
 
-    /// Whether the stroke was drawn close enough for a path to be told from its
-    /// neighbors.
     var followsPaths: Bool { reachMeters <= Self.maximumReachMeters }
 
-    /// How long the finger's line is.
     var lengthMeters: Double {
         RouteGeometry.lengthMeters(of: coordinates.map(\.clCoordinate))
     }
 
-    /// Whether the stroke is long enough to be a line: a touch that barely
-    /// moved is a tap that slipped.
+    /// A touch that barely moved is a tap that slipped.
     var isALine: Bool { coordinates.count > 1 && lengthMeters >= reachMeters }
 }
 
@@ -75,9 +66,8 @@ nonisolated struct TrailStrokeLine: Sendable {
 
     var lengthMeters: Double { distances.last ?? 0 }
 
-    /// The spot `meters` along the line. The same distance always answers the
-    /// same coordinate, which lets two stretches cut at one distance share
-    /// their joint exactly.
+    /// The same distance always answers the same coordinate, which lets two
+    /// stretches cut at one distance share their joint exactly.
     func coordinate(at meters: Double) -> RouteCoordinate? {
         guard let first = coordinates.first, let last = coordinates.last else { return nil }
         if meters <= 0 { return first }
@@ -96,7 +86,7 @@ nonisolated struct TrailStrokeLine: Sendable {
         )
     }
 
-    /// The line between two distances along it, both ends included.
+    /// Both ends included.
     func stretch(from start: Double, to end: Double) -> [RouteCoordinate] {
         guard let first = coordinate(at: start), let last = coordinate(at: end), start < end else { return [] }
         // The distances only grow, so the points strictly between the two are
@@ -113,9 +103,8 @@ nonisolated enum TrailStrokeGeometry {
     /// points.
     static let toleranceStep = 1.5
 
-    /// `line` as spots `spacing` apart along it, its first and its last kept as
-    /// they are, and no more than `limit` of them: a longer line is sampled
-    /// further apart.
+    /// `line` as spots `spacing` apart along it, its ends kept as they are, and
+    /// no more than `limit` of them: a longer line is sampled further apart.
     static func resampled(
         _ line: [CLLocationCoordinate2D],
         every spacing: Double,
@@ -132,8 +121,8 @@ nonisolated enum TrailStrokeGeometry {
         }
     }
 
-    /// `line` with the points it does not need, as a shared hike's outline is
-    /// reduced (``CommunityRouteOutline/simplify(_:toleranceMeters:)``).
+    /// As ``CommunityRouteOutline/simplify(_:toleranceMeters:)`` reduces a
+    /// shared hike's outline.
     static func simplified(
         _ line: [CLLocationCoordinate2D],
         tolerance: Double
@@ -141,8 +130,8 @@ nonisolated enum TrailStrokeGeometry {
         CommunityRouteOutline.simplify(line, toleranceMeters: tolerance)
     }
 
-    /// ``simplified(_:tolerance:)`` to no more than `limit` points, widening
-    /// the tolerance until the line fits.
+    /// To no more than `limit` points, widening the tolerance until the line
+    /// fits.
     static func simplified(
         _ line: [CLLocationCoordinate2D],
         tolerance: Double,

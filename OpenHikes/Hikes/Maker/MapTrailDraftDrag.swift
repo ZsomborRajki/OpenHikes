@@ -38,8 +38,7 @@ extension MapView.Coordinator {
     /// How far the finger may drift before the press is abandoned as a pan.
     static let waypointGrabAllowableMovement: CGFloat = 10
 
-    /// Adds the recognizer that moves a waypoint, once a map: a second would
-    /// answer the gesture with two drags.
+    /// Once a map: a second would answer the gesture with two drags.
     func installTrailDraftDrag(on mapView: MKMapView) {
         let recognizer = UILongPressGestureRecognizer(
             target: self,
@@ -74,8 +73,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Takes hold of whichever point is under `point`, and answers whether one
-    /// was. Apart from the handler, because a suite cannot drive a recognizer.
+    /// Answers whether there was a point under `point`. Apart from the handler,
+    /// because a suite cannot drive a recognizer.
     @discardableResult func beginTrailDraftDrag(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let controller = trailDraftController,
               let index = trailDraftWaypointIndex(at: point, in: mapView),
@@ -91,8 +90,7 @@ extension MapView.Coordinator {
         return true
     }
 
-    /// Moves the held point to where the finger is now, keeping the offset the
-    /// press began with.
+    /// Keeps the offset the press began with.
     func moveTrailDraftDrag(to point: CGPoint, in mapView: MKMapView) {
         guard let controller = trailDraftController,
               controller.draft.drag != nil else { return }
@@ -103,7 +101,7 @@ extension MapView.Coordinator {
         controller.dragWaypoint(to: mapView.convert(moved, toCoordinateFrom: mapView))
     }
 
-    /// Lets go. The drawing changes here and nowhere earlier in the gesture.
+    /// The drawing changes here and nowhere earlier in the gesture.
     func endTrailDraftDrag(on mapView: MKMapView) {
         let moved = trailDraftController?.endDrag() == true
         releaseTrailDraftDrag(on: mapView)
@@ -116,9 +114,9 @@ extension MapView.Coordinator {
         releaseTrailDraftDrag(on: mapView)
     }
 
-    /// Which waypoint is under `point`, if any: the nearest within
-    /// ``lineTapTolerancePoints``. Measured against the pins the map is drawing
-    /// and not the draft, because they are what the hiker aimed at.
+    /// The nearest within ``lineTapTolerancePoints``. Measured against the pins
+    /// the map is drawing and not the draft, because they are what the hiker
+    /// aimed at.
     func trailDraftWaypointIndex(at point: CGPoint, in mapView: MKMapView) -> Int? {
         guard trailDraftController?.isEditing == true,
               !trailDraftCoordinates.isEmpty else { return nil }

@@ -13,7 +13,7 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
         var travelTime: TimeInterval?
     }
 
-    /// Apple's routes between the two ends, best first. Empty for none.
+    /// Best first. Empty for none.
     typealias Calculate = @Sendable (TrailLegEnds, TrailTravelMode) async throws -> [Answer]
 
     private let mode: TrailTravelMode
@@ -160,16 +160,13 @@ nonisolated enum TrailDirectionsFailure: Equatable, Sendable {
         }
     }
 
-    /// Whether the phone could not reach the network at all.
     static func isOffline(_ error: any Error) -> Bool {
         let offline: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed]
         return hasNetworkCause(error) { offline.contains($0.code) }
     }
 
-    /// Whether a network error that `matches` is behind `error`: any at all,
-    /// unless told which. Through the underlying error too, because MapKit
-    /// reports a lost connection as an error of its own with the network's
-    /// reason underneath.
+    /// Through the underlying error too, because MapKit reports a lost
+    /// connection as an error of its own with the network's reason underneath.
     static func hasNetworkCause(
         _ error: any Error,
         where matches: (URLError) -> Bool = { _ in true }

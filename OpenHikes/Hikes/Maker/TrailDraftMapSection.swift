@@ -7,11 +7,7 @@
 //
 //  **Color By** is Route Style's control, bound to the setting every hike
 //  shares (``RouteShading``). It is shown for a hiking line that has had
-//  colors to show, and then stays (``TrailDraftShading``). *Hiking Routes* is
-//  chosen on *Map Modes* alone (``HikingRoutesPicker``).
-//
-//  Its own `View`, so that what it reads stays out of ``TrailDraftView``'s
-//  body.
+//  colors to show, and then stays (``TrailDraftShading``).
 //
 
 import OpenHikesData

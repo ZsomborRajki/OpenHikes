@@ -13,15 +13,12 @@
 //  photograph is judged on the ground, within ``TrailDraft/onLineMeters`` of
 //  a leg.
 //
-//  **Said before it is done.** The card's hint
-//  (``TrailDraft/placementHint(for:)``) and the dashed line on the map
-//  (``TrailDraft/previewCoordinates(for:ofStopAt:)``) are read off the
-//  ``TrailStopPlacement`` the button then acts on, so what is promised is
-//  what happens.
+//  **Said before it is done.** The card's hint and the dashed line on the map
+//  are read off the ``TrailStopPlacement`` the button then acts on, so what is
+//  promised is what happens.
 //
-//  A spot beside the first point of an open route is where a loop closes
-//  (``TrailDraft/closesLoop(at:)``). The card offers that first and *Add
-//  Stop* beside it.
+//  A spot beside the first point of an open route is where a loop closes. The
+//  card offers that first and *Add Stop* beside it.
 //
 
 import Algorithms
@@ -30,7 +27,6 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 
-/// Where a new stop joins the route.
 nonisolated enum TrailStopPlacement: Equatable, Sendable {
     /// After the last point: the new end of the route, or in a loop the last
     /// stop before the way back.
@@ -46,12 +42,12 @@ extension TrailDraft {
     /// the trail is said to touch a place at all.
     static let onLineMeters = TrailPlaceAnchor.touchedOffRouteMeters
 
-    /// Where a leg stands in the line now, or `nil` for one that has gone.
+    /// `nil` for a leg that has gone.
     func legIndex(of ends: TrailLegEnds?) -> Int? {
         ends.flatMap { ends in legs.firstIndex { $0.ends == ends } }
     }
 
-    /// Where a stop at `coordinate` would go. See the file header.
+    /// See the file header.
     ///
     /// - Parameter preferredLeg: the leg a press landed on. Ignored when out of
     ///   range.
@@ -70,8 +66,6 @@ extension TrailDraft {
         return .end
     }
 
-    /// Puts a stop where ``placement(ofStopAt:preferringLeg:onLineWithin:)``
-    /// says it goes.
     func addStop(
         _ coordinate: CLLocationCoordinate2D,
         named name: String = "",
@@ -90,16 +84,15 @@ extension TrailDraft {
         !returnsToStart && waypoints.count >= Self.fewestPointsInALoop
     }
 
-    /// Whether a spot is where an open route would close into a loop: beside
-    /// its first point, by the distance ``RouteShape`` calls a loop.
+    /// Beside the first point of an open route, by the distance ``RouteShape``
+    /// calls a loop.
     func closesLoop(at coordinate: CLLocationCoordinate2D) -> Bool {
         guard offersReturnToStart, let start = waypoints.first else { return false }
         return RouteGeometry.distanceMeters(from: start.clCoordinate, to: coordinate)
             <= RouteShape.closingToleranceMeters
     }
 
-    /// What the card says about where the stop will go, by the pins' numbers,
-    /// or `nil` for an open field, whose row already says it.
+    /// By the pins' numbers. `nil` for an open field, whose row already says it.
     func placementHint(for placement: TrailStopPlacement) -> String? {
         switch placement {
         case .field:
@@ -116,9 +109,8 @@ extension TrailDraft {
         }
     }
 
-    /// The line a stop would add: from the point it would follow, through the
-    /// spot, to the point it would come before. Empty where there is nothing to
-    /// join it to.
+    /// From the point the stop would follow, through the spot, to the point it
+    /// would come before. Empty where there is nothing to join it to.
     func previewCoordinates(
         for placement: TrailStopPlacement,
         ofStopAt coordinate: CLLocationCoordinate2D
@@ -137,16 +129,12 @@ extension TrailDraft {
         }
     }
 
-    /// The way back a closed loop would add, or empty for a route that cannot
-    /// close.
+    /// Empty for a route that cannot close.
     var returnPreviewCoordinates: [CLLocationCoordinate2D] {
         guard offersReturnToStart, let last = waypoints.last, let first = waypoints.first else { return [] }
         return [last.clCoordinate, first.clCoordinate]
     }
 
-    /// Which leg of the line runs nearest to `coordinate` and how far from it
-    /// that is, or `nil` when there is no line.
-    ///
     /// On the ground and not on screen, because where a place belongs in a
     /// route must not depend on the camera. To the leg's drawn shape, so that a
     /// leg that loops round a spur is judged by its path.

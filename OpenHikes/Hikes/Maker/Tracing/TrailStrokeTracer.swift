@@ -3,12 +3,9 @@
 //  OpenHikes
 //
 //  A drawn line's answer: the trail graph under it read, the line put onto
-//  its paths (``TrailStrokeMatcher``), and the places it passes found.
-//
-//  **It is asked nothing about the route.** Reading a graph can take seconds,
-//  and the hiker can change the route meanwhile. So the answer is the line
-//  (``TrailTrace``), and where it joins the route is worked out when it lands
-//  (``TrailDraft/settleFoundLines()``).
+//  its paths (``TrailStrokeMatcher``), and the places it passes found. It is
+//  asked nothing about the route, which the hiker can change meanwhile
+//  (`TrailDraft+Tracing.swift`).
 //
 //  **The graph may ask Overpass, the places never do.** A stroke is a hiker's
 //  own request, as a leg is, and its graph comes from the provider the legs
@@ -25,7 +22,6 @@ import Foundation
 import OpenHikesData
 import os
 
-/// Finds what a stroke is on the ground.
 nonisolated protocol TrailStrokeTracing: Sendable {
     /// - Parameter followingPaths: whether the maker's lines follow mapped
     ///   paths on foot. Otherwise the stroke is kept as the stops it passes.
@@ -33,10 +29,10 @@ nonisolated protocol TrailStrokeTracing: Sendable {
     func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace
 }
 
-/// The places a line passes, read from the app's own squares.
+/// From the place squares alone: see the file header.
 nonisolated protocol TrailLinePlaceReading: Sendable {
-    /// Every place within a few steps of `line`, each measured along it, in
-    /// walking order. Empty where the squares cannot answer.
+    /// Every place within a few steps of `line`, in walking order. Empty where
+    /// the squares cannot answer.
     @concurrent
     func places(along line: [RouteCoordinate]) async -> [TrailPlaceRow]
 }
@@ -48,10 +44,6 @@ actor TrailStrokeTracer: TrailStrokeTracing {
     private let places: (any TrailLinePlaceReading)?
     private var index = TrailWalkingIndex()
 
-    /// - Parameter graph: the maker's trail graph. `nil` keeps every stroke as
-    ///   the stops it passes.
-    /// - Parameter places: the place squares. `nil` adds no stops between a
-    ///   line's ends.
     init(graph: (any TrailGraphProviding)?, places: (any TrailLinePlaceReading)?) {
         self.graph = graph
         self.places = places
@@ -67,8 +59,6 @@ actor TrailStrokeTracer: TrailStrokeTracing {
         return TrailTrace(pieces: pieces, passed: passed)
     }
 
-    /// The stroke on the paths under it, or as it was drawn where there are
-    /// none to read.
     private func pieces(for stroke: TrailStroke, followingPaths: Bool) async -> [TrailTracePiece] {
         guard followingPaths, stroke.followsPaths, let graph else { return TrailStrokeMatcher.loose(stroke) }
         let corridor = Self.corridor(for: stroke, provider: graph)
@@ -122,8 +112,8 @@ actor TrailStrokeTracer: TrailStrokeTracing {
 // MARK: - The places along a line
 
 nonisolated extension TrailStopGround: TrailLinePlaceReading {
-    /// Every kind of place, from the squares alone. A stretch they cannot
-    /// answer for is passed over: its places are not stops.
+    /// Every kind of place. A stretch the squares cannot answer for is passed
+    /// over: its places are not stops.
     @concurrent
     func places(along line: [RouteCoordinate]) async -> [TrailPlaceRow] {
         guard let places, line.count > 1 else { return [] }

@@ -2,16 +2,9 @@
 //  TrailDraftController.swift
 //  OpenHikes
 //
-//  Whether the map is offering to make a trail, whether it is being drawn on,
-//  and the one place the drawing is changed.
-//
-//  A reference type, because the pill is on the map, the maker's screen is
-//  inside the sheet and the press that drops a pin arrives at
-//  `MapView.Coordinator`. All attach here.
-//
-//  **Every edit goes through here.** This is what writes the draft down and
-//  asks for its legs: a screen that changed ``TrailDraft`` itself would leave
-//  the stored copy an edit behind.
+//  Whether the map is offering to make a trail, whether one is being drawn,
+//  and the one place the drawing is changed: a screen that changed
+//  ``TrailDraft`` itself would leave the stored copy an edit behind.
 //
 //  **Legs are routed one at a time**, by one reader that asks about the first
 //  leg marked as waiting until none is. Nineteen requests at once for a
@@ -32,13 +25,11 @@ import OpenHikesData
 /// What the place sheet is about. Held by the controller because the map raises
 /// it and a screen inside the sheet presents it.
 nonisolated enum TrailDraftSelection: Equatable, Sendable {
-    /// The pin a press and hold dropped, at
-    /// ``TrailDraftController/droppedPin``. Not part of the trail until *Add
+    /// The pin a press and hold dropped, no part of the trail until *Add
     /// Stop*.
     case droppedPin
-    /// A Wikimedia Commons photograph, by its downloaded copy
-    /// (``TrailDraftPhotos/photo(at:)``). Its *Add Stop* puts a stop where the
-    /// camera stood.
+    /// A Wikimedia Commons photograph, by its downloaded copy. Its *Add Stop*
+    /// puts a stop where the camera stood.
     case photo(URL)
     case place(UUID)
     case stop(UUID)
@@ -51,8 +42,7 @@ nonisolated struct TrailDraftDroppedPinSpot: Equatable, Sendable {
     let latitude: Double
     let longitude: Double
     /// By its two ends and not its index: the pin outlives its card, and legs
-    /// come and go around it meanwhile. An index would come to name a different
-    /// leg.
+    /// come and go around it meanwhile.
     let leg: TrailLegEnds?
     /// What the place is called, for a pin dropped on one of the map's own
     /// labels (`MapTrailDraftFeatures.swift`). Empty for open map, which
@@ -73,53 +63,36 @@ nonisolated struct TrailDraftDroppedPinSpot: Equatable, Sendable {
 
 @Observable
 final class TrailDraftController {
-    /// The line being drawn. The map observes it directly.
     let draft: TrailDraft
 
-    /// What OpenStreetMap says is near the line, and the pill that asks. Not
-    /// part of the drawing: nothing it holds is written down, and closing the
+    /// What is near the line. Nothing it holds is written down, and closing the
     /// maker forgets it.
     let finder: TrailPointFinder
 
     /// The Wikimedia Commons photographs of the areas searched, on ``finder``'s
-    /// terms. A save is handed what it takes (``TrailDraftPhotos/handOff()``).
+    /// terms.
     let photos: TrailDraftPhotos
 
-    /// What the line climbs and drops, asked for once the drawing settles.
-    /// Never written down.
     let elevation: TrailDraftElevation
 
-    /// The line's colors, by difficulty and by steepness, measured as the line
-    /// settles and its heights land.
     let shading: TrailDraftShading
 
-    /// What the points nobody named are called. A name is part of the drawing,
-    /// so it goes through ``receiveName(_:for:)`` to be written down.
     let namer: TrailStopNamer
 
-    /// Drawing the route with a finger: whether the map takes strokes, and what
-    /// finds their paths. See ``trace(_:)``.
     let tracing: TrailDraftTracing
 
-    /// The places the stop search was used to pick before. Kept across
-    /// launches.
     let recents: TrailStopRecents
 
     /// Whether the map should be offering to make a trail.
-    /// ``MapView/Coordinator`` observes it, so the pill never re-renders a
-    /// view.
     private(set) var isAvailable = false
 
-    /// Whether the map is the maker's canvas right now. While it is, the
-    /// coordinator leaves drawn routes and shared lines alone
-    /// (`MapCoordinator+RouteTap.swift`).
+    /// Whether the map is the maker's canvas right now.
     private(set) var isEditing = false
 
-    /// One-shot requests to open the maker, for the view that owns the sheet's
+    /// Requests to open the maker, for the view that owns the sheet's
     /// navigation stack.
     private let openFeed = EventFeed<Void>()
 
-    /// What the place sheet is showing, or `nil` when it is down.
     private(set) var selection: TrailDraftSelection?
 
     /// The pin a press and hold dropped, or `nil`. **Apart from the card**, as
@@ -127,18 +100,15 @@ final class TrailDraftController {
     /// the card again.
     private(set) var droppedPin: TrailDraftDroppedPinSpot?
 
-    /// Whether this maker can make a leg follow a path at all: false when this
-    /// launch has no provider for the selected mode.
+    /// False when this launch has no provider for the selected mode.
     var canSnapToPaths: Bool { routers[draft.travelMode] != nil }
 
-    /// Where the draft is kept between launches, or `nil` for a launch that
-    /// remembers nothing.
+    /// `nil` for a launch that remembers nothing.
     @ObservationIgnored private let store: TrailDraftStore?
 
     /// Each mode has its own provider, and so its own cache.
     @ObservationIgnored private let routers: [TrailTravelMode: any TrailLegRouting]
-    /// The router a hiking leg is asked of, for *Edit Route*
-    /// (``RouteReroute``).
+    /// The router a hiking leg is asked of, for ``RouteReroute``.
     var hikingRouter: (any TrailLegRouting)? { routers[.hiking] }
     /// The one reader asking about the legs that wait, or `nil` when none does.
     @ObservationIgnored private(set) var routingReader: Task<Void, Never>?
@@ -154,18 +124,10 @@ final class TrailDraftController {
     @ObservationIgnored private var hasPushedScreen = true
 
     /// Asks what is at a coordinate, for the stops' names and the place sheet's
-    /// address. `nil` under tests, which reach no network.
+    /// address.
     @ObservationIgnored private let geocoder: (any TrailStopNaming)?
 
     /// A launch that must not ask, a preview or a suite, leaves a source `nil`.
-    ///
-    /// - Parameter elevationSource: where the line's heights come from.
-    /// - Parameter elevationClock: what ``TrailDraftElevation`` measures its
-    ///   quiet period on.
-    /// - Parameter naming: what a point is called.
-    /// - Parameter ground: what the app's own squares say about a stop.
-    /// - Parameter graph: the trail graph read again to color the line by
-    ///   difficulty. `nil` grades nothing.
     init(
         store: TrailDraftStore? = nil,
         router: (any TrailLegRouting)? = nil,
@@ -209,61 +171,45 @@ final class TrailDraftController {
         }
     }
 
-    /// Reports whether the sheet has a screen pushed, which alone decides the
-    /// pill. The camera pill in the same slot is up only while one is
-    /// (`MapTrailDraftControls.swift`).
-    ///
-    /// Written by ``MapSheet`` from its navigation path. A pop's `onDisappear`
-    /// comes only after the animation, and would leave this pill answering taps
-    /// for the length of it.
+    /// Whether the sheet has a screen pushed, which alone decides the pill: the
+    /// camera pill in the same slot is up only while one is. Read from the
+    /// sheet's path, for the reason in `PushedScreenReport.swift`.
     func setHostScreenPresent(_ present: Bool) {
         guard hasPushedScreen != present else { return }
         hasPushedScreen = present
         refreshAvailability()
     }
 
-    /// Reports whether the maker's screen is the one on top. Written from the
-    /// sheet's path too: a press during the pop's animation would drop a pin on
-    /// a trail the hiker has just left.
-    ///
-    /// Opening restores what was left half-drawn and asks about its legs, which
-    /// are not stored. Closing gives up what is in flight. Nothing else is
-    /// owed, because every edit is written as it happens.
+    /// Whether the maker's screen is the one on top. Opening restores what was
+    /// left half-drawn and asks about its legs, which are not stored. Closing
+    /// gives up what is in flight, and owes nothing else, because every edit is
+    /// written as it happens.
     func setEditing(_ editing: Bool) {
         guard isEditing != editing else { return }
         isEditing = editing
         if editing {
             restoreIfNeeded()
             resolveLegs()
-            // An area can have come down since the maker closed.
             askAgainWhereOutdated()
             // A restored draft can hold points this launch has never asked
             // about.
             namer.nameUnnamed(in: draft.waypoints)
-            // Nor has this launch measured its line.
             lineDidChange()
         } else {
             // A drag cannot outlive its screen, and the reader's own check
             // drops a provider's late answer.
             draft.cancelDrag()
             cancelRouting()
-            // A line whose paths are not found yet is kept as the stops it
-            // passes, so the drawing reopens on its shape. Drawing goes off,
-            // because every opening pans.
             giveUpOnHeldLines()
+            // Off, because every opening pans.
             tracing.isOn = false
-            // A search in flight has no screen left to add to.
             finder.clear()
             // The photographs already found stay: a hiker who opens a hike over
             // the maker and comes back finds them.
             photos.cancelSearch()
             selection = nil
             droppedPin = nil
-            // Nothing else is waiting for the heights. The next open asks
-            // again.
             forgetMeasurements()
-            // With the record of what has been asked. See
-            // ``TrailStopNamer/clear()``.
             namer.clear()
         }
     }
@@ -275,12 +221,10 @@ final class TrailDraftController {
         openFeed.send(())
     }
 
-    /// The requests to open the maker made from now on, for one reader.
     func openRequests() -> AsyncStream<Void> {
         openFeed.events()
     }
 
-    /// The same requests, yielded to a reader of several feeds.
     func openRequests<Merged: Sendable>(
         into continuation: AsyncStream<Merged>.Continuation,
         as request: Merged
@@ -288,10 +232,8 @@ final class TrailDraftController {
         openFeed.events(into: continuation) { _ in request }
     }
 
-    /// Moves a stop to the place picked in the search sheet its row opened.
-    ///
-    /// By identity, because the drawing can change under the sheet: a stop
-    /// removed from its card on the map would leave a row index naming another.
+    /// Moves a stop to the place picked in the search sheet its row opened. By
+    /// identity, because the drawing can change under the sheet.
     func placeWaypoint(
         _ id: UUID,
         at coordinate: CLLocationCoordinate2D,
@@ -304,10 +246,8 @@ final class TrailDraftController {
 
     /// *Add Stop*, on a card or in the route list: into an open field while
     /// there is one, into the leg the spot is on, and otherwise onto the end
-    /// (`TrailStopPlacement.swift`).
-    ///
-    /// Refused unless the maker is up: a pick that arrives as the screen is
-    /// leaving must not change the trail.
+    /// (`TrailStopPlacement.swift`). Refused unless the maker is up: a pick can
+    /// arrive as the screen is leaving.
     ///
     /// - Parameter leg: the leg a press landed on. One that has since gone is
     ///   no leg.
@@ -325,19 +265,15 @@ final class TrailDraftController {
         editLine { draft.addStop(coordinate, named: Self.bounded(name), preferringLeg: index, onLineWithin: reach) }
     }
 
-    /// Puts a picked place into an open start or destination field.
     func fill(_ role: TrailStopRole, at coordinate: CLLocationCoordinate2D, named name: String) {
         guard isEditing else { return }
         editLine { draft.fill(role, with: coordinate, named: Self.bounded(name)) }
     }
 
-    /// Writes what ``TrailStopNamer`` worked out a point is called, and writes
-    /// the drawing down with it.
-    ///
-    /// Not ``commitLine()``, because nothing geometric moved. Not guarded on
-    /// ``isEditing``: a name that lands as the screen closes is still true.
-    /// Refused for a stop that has moved since, because a drag keeps the
-    /// point's id and the answer is about the spot it left.
+    /// Writes a stop's name down with the drawing. Not guarded on
+    /// ``isEditing``: one that lands as the screen closes is still true. Refused
+    /// for a stop that has moved since, because a drag keeps the point's id and
+    /// the answer is about the spot it left.
     private func receiveName(_ name: String, for question: TrailStopQuestion) {
         guard let point = draft.waypoints.first(where: { $0.id == question.id }),
               TrailStopQuestion(point) == question else { return }
@@ -345,14 +281,13 @@ final class TrailDraftController {
         persist()
     }
 
-    /// The bound every hike's name is held to (``HikeTitle``). A stop's comes
-    /// from MapKit, unattended.
+    /// The bound every hike's name is held to (``HikeTitle``).
     private static func bounded(_ name: String) -> String {
         BoundedText.boundedOrEmpty(name, to: .title)
     }
 
-    /// Puts the points in the order the list's rows stand in after a drag
-    /// or one of VoiceOver's steps.
+    /// `order` is the list's rows, as they stand after a drag or one of
+    /// VoiceOver's steps.
     func arrangeRows(_ order: [String]) {
         guard isEditing else { return }
         editLine { draft.arrangeRows(order) }
@@ -360,8 +295,7 @@ final class TrailDraftController {
 
     // MARK: - The place sheet
 
-    /// Opens the place sheet on something, or closes it with `nil`, which
-    /// leaves the dropped pin where it is.
+    /// `nil` closes the sheet, and leaves the dropped pin where it is.
     func select(_ selection: TrailDraftSelection?) {
         guard isEditing || selection == nil, self.selection != selection else { return }
         if selection == .droppedPin, droppedPin == nil { return }
@@ -375,55 +309,45 @@ final class TrailDraftController {
         self.selection = selection
     }
 
-    /// Drops the pin at a spot and opens its card, replacing any pin already
-    /// down.
     func dropPin(_ spot: TrailDraftDroppedPinSpot) {
         guard isEditing else { return }
         droppedPin = spot
         select(.droppedPin)
     }
 
-    /// Takes the dropped pin off the map: *Remove Pin*, and what *Add Stop*
-    /// does once the pin is a stop.
     func removeDroppedPin() {
         if selection == .droppedPin { selection = nil }
         droppedPin = nil
     }
 
-    /// Takes a stop off the line.
     func removeStop(id: UUID) {
         guard isEditing, let index = draft.waypoints.firstIndex(where: { $0.id == id }) else { return }
         editLine { draft.remove(atOffsets: IndexSet(integer: index)) }
     }
 
-    /// Takes a place off this trail.
     func removePlace(id: UUID) {
         guard isEditing else { return }
         draft.removePlace(id: id)
         persist()
     }
 
-    /// Draws another of the routes found for a leg: a tap on a grey line.
-    /// Answers whether the leg still had it.
+    /// Answers whether the leg still had that route.
     @discardableResult func chooseRoute(_ alternative: Int, forLegAt legIndex: Int) -> Bool {
         guard isEditing, draft.chooseAlternative(alternative, forLegAt: legIndex) else { return false }
-        // Written down, because the router cannot work the choice out again.
-        // And a different shape has a different climb.
+        // Written down, for the reason ``TrailLegChoice`` gives.
         persist()
         lineDidChange()
         return true
     }
 
-    /// The address at a coordinate, or `nil` when there is none or no way to
-    /// ask.
     func address(at coordinate: CLLocationCoordinate2D) async -> String? {
         await geocoder?.mapItem(at: coordinate).flatMap(TrailStopName.address(of:))
     }
 
-    /// The same address, handed to `show` only while the task that asked still
-    /// owns the card. The card keeps its state from spot to spot, so a late
-    /// answer would land on the next one. Checked on the main actor, where
-    /// SwiftUI cancels.
+    /// The address, handed to `show` only while the task that asked still owns
+    /// the card. The card keeps its state from spot to spot, so a late answer
+    /// would land on the next one. Checked on the main actor, where SwiftUI
+    /// cancels.
     func address(at coordinate: CLLocationCoordinate2D, show: (String?) -> Void) async {
         let address = await address(at: coordinate)
         guard !Task.isCancelled else { return }
@@ -432,9 +356,8 @@ final class TrailDraftController {
 
     // MARK: - A point under a finger
 
-    /// Takes hold of the point at `index`. Answers whether there was one.
-    /// Nothing is written or asked until ``endDrag()``: a drag is one edit,
-    /// however far the finger goes.
+    /// Answers whether there was a point. Nothing is written or asked until
+    /// ``endDrag()``: a drag is one edit, however far the finger goes.
     func beginDrag(ofWaypointAt index: Int) -> Bool {
         guard isEditing else { return false }
         return draft.beginDrag(ofWaypointAt: index)
@@ -444,9 +367,8 @@ final class TrailDraftController {
         draft.moveDrag(to: coordinate)
     }
 
-    /// Lets go: the one point in a drag where the draft is written down and the
-    /// legs either side are asked about. Returns whether the point moved, so
-    /// that the map gives a haptic only for a drag.
+    /// Answers whether the point moved, so that the map gives a haptic only for
+    /// a drag.
     @discardableResult func endDrag() -> Bool {
         defer { settleFoundLines() }
         guard draft.endDrag() else { return false }
@@ -455,13 +377,11 @@ final class TrailDraftController {
         return true
     }
 
-    /// Puts the held point back and asks nothing.
     func cancelDrag() {
         draft.cancelDrag()
         settleFoundLines()
     }
 
-    /// Turns path-following on or off, and re-resolves what is already drawn.
     /// The points and choices stay, and the router answers from memory, so the
     /// switch can be tried without losing the line.
     func setSnapsToPaths(_ snapping: Bool) {
@@ -479,33 +399,27 @@ final class TrailDraftController {
         resolveLegs(retryingRefusals: true)
     }
 
-    /// Throws the drawing away: what Cancel does, and a completed Save.
     func discard() {
         cancelRouting()
-        // A line whose paths are still being found was drawn onto the drawing
-        // this empties.
         tracing.cancel()
         // A search still out would land on the emptied drawing and write its
         // places down as a new one, which the next opening would restore.
         finder.clear()
-        // A save has already taken the photographs it might keep
-        // (``TrailDraftPhotos/handOff()``).
+        // A save has taken what it keeps (``TrailDraftPhotos/handOff()``).
         photos.clear()
         draft.clear()
         store?.clear()
         // Nothing else would clear the heights: an empty draft is never
-        // measured, so they would stay as the climb of a trail that is gone.
+        // measured.
         forgetMeasurements()
-        // Nor has a question about a point's name anything left to answer.
         namer.clear()
         selection = nil
         droppedPin = nil
     }
 
     /// Runs one edit to the points and, only if it changed them, ends it as
-    /// every edit to the line ends. One that changed nothing, such as picking
-    /// the place a stop is already at, would otherwise throw the climb away to
-    /// be told the same number.
+    /// every edit to the line ends. Picking the place a stop is already at would
+    /// otherwise throw the climb away to be told the same number.
     private func editLine(_ change: () -> Void) {
         let before = (draft.waypoints, draft.startIsOpen, draft.returnsToStart)
         change()
@@ -519,12 +433,11 @@ final class TrailDraftController {
     private func commitLine() {
         persist()
         lineDidChange()
-        // After every edit, not only one that adds a point: a restore brings
-        // back points nothing has named. Each is asked about once.
+        // After every edit, not only one that adds a point: each is asked about
+        // once.
         namer.nameUnnamed(in: draft.waypoints)
     }
 
-    /// Writes the drawing down.
     private func persist() {
         guard !draft.isEmpty else {
             store?.clear()
@@ -540,15 +453,9 @@ final class TrailDraftController {
 }
 
 extension TrailDraftController {
-    /// Takes a line drawn on the map with a finger, and puts what it comes to
-    /// on the route: its stops, and the ways drawn between them.
-    ///
-    /// **The line is on the route before its paths are found**, as it was drawn
-    /// (``TrailDraft/hold(_:)``), so Save and Back keep it. What it came to then
-    /// replaces it, joined to the route as the route is by then
-    /// (``TrailDraft/settleFoundLines()``).
-    ///
-    /// Answers whether the stroke was taken: one too short to be a line is not.
+    /// Takes a line drawn on the map with a finger: held as it was drawn, and
+    /// settled once its paths are found (`TrailDraft+Tracing.swift`). Answers
+    /// whether the stroke was taken: one too short to be a line is not.
     @discardableResult func trace(_ stroke: TrailStroke) -> Bool {
         guard isEditing, tracing.isOn, stroke.isALine else { return false }
         traceLine { draft.hold(stroke) }
@@ -556,8 +463,6 @@ extension TrailDraftController {
         return true
     }
 
-    /// Takes what a held line was found to be.
-    ///
     /// **Not onto the route under a finger.** A stop being dragged is named by
     /// its place in the route (``TrailWaypointDrag``), and a line settling
     /// changes which stop stands there, so the answer waits until the finger
@@ -579,8 +484,6 @@ extension TrailDraftController {
         tracing.readHeldLines(of: self)
     }
 
-    /// Whether a drawn line is put onto paths: on foot, over the trail graph,
-    /// and only while *Follow Paths* is on.
     var tracesAlongPaths: Bool {
         draft.snapsToPaths && draft.travelMode == .hiking && canSnapToPaths
     }
@@ -594,22 +497,20 @@ extension TrailDraftController {
         resolveLegs()
     }
 
-    /// Stops reading the lines whose paths are not found yet, and keeps each as
-    /// the stops it passes (``TrailDraft/settleHeldLinesAsDrawn()``).
+    /// Keeps each line whose paths are not found yet as the stops it passes, so
+    /// that the drawing reopens on its shape.
     private func giveUpOnHeldLines() {
         tracing.cancel()
         guard !draft.heldLines.isEmpty else { return }
         draft.settleHeldLinesAsDrawn()
-        // And nothing more: the maker is closing, and the next opening measures
-        // and names it.
+        // And nothing more: the next opening measures and names it.
         persist()
     }
 
     /// Marks the legs that want an answer, and starts the one reader if none is
-    /// running.
-    ///
-    /// The marks are the whole queue. A leg taken away while its question is out
-    /// and put back is marked again, and the answer on its way lands on it.
+    /// running. The marks are the whole queue: a leg taken away while its
+    /// question is out and put back is marked again, and the answer on its way
+    /// lands on it.
     private func resolveLegs(retryingRefusals: Bool = false) {
         guard let router = routers[draft.travelMode], isEditing else { return }
         let pending = draft.legsAwaitingRoutes(retryingRefusals: retryingRefusals)
@@ -638,10 +539,8 @@ extension TrailDraftController {
     }
 
     /// Asks again about the legs with no mapped path that an area has come
-    /// down over since they were answered. No edit does.
-    ///
-    /// The router says which, and the others are left alone: an answer it no
-    /// longer keeps would go to Overpass and Apple Maps again for nothing.
+    /// down over since they were answered. The router says which: an answer it
+    /// no longer keeps would go to Overpass and Apple Maps again for nothing.
     private func askAgainWhereOutdated() {
         let unmapped = draft.legsWithNoPath
         guard isEditing, !unmapped.isEmpty, let router = routers[draft.travelMode] else { return }
@@ -672,14 +571,10 @@ extension TrailDraftController {
         resolveLegs()
     }
 
-    /// Takes one answer, if the draft still wants it
-    /// (``TrailDraft/apply(_:to:)``).
-    ///
-    /// **A leg whose question was cancelled is given back**, to be asked about
-    /// by the next pass. Left marked, it would be asked about again at once.
+    /// A leg whose question was cancelled is given back, to be asked about by
+    /// the next pass. Left marked, it would be asked about again at once.
     private func receive(_ route: TrailLegRoute?, for ends: TrailLegEnds) {
-        // Answered or given back, the line has settled by one leg. The quiet
-        // period in ``TrailDraftElevation`` makes a run of these one question.
+        // Answered or given back, the line has settled by one leg.
         defer { lineDidChange() }
         guard let route else {
             draft.abandonRouting(of: ends)
@@ -687,8 +582,6 @@ extension TrailDraftController {
         }
         // Not written down: the router can answer it again.
         draft.apply(route, to: ends)
-        // The graph under this leg's ends is on the device now, so a stop that
-        // nothing could name may be on a path that can.
         namer.lookAgainForTrails(in: draft.waypoints, at: ends)
     }
 }
@@ -696,22 +589,19 @@ extension TrailDraftController {
 // MARK: - Loops, and where a stop would go
 
 extension TrailDraftController {
-    /// Closes the route into a loop, or opens it again: the *Back to Start*
-    /// row, and *Close Loop* on a card.
     func setReturnsToStart(_ returns: Bool) {
         guard isEditing else { return }
         editLine { draft.setReturnsToStart(returns) }
     }
 
-    /// The line the map draws dashed while a card that would add to the route
-    /// is up: the leg *Add Stop* or *Close Loop* would draw.
+    /// Empty while no card that would add to the route is up.
     var stopPreview: [RouteCoordinate] {
         guard isEditing, let selection else { return [] }
         return TrailPlaceCard(selection, in: draft, droppedPin: droppedPin, photos: photos.photos)?.previewLine ?? []
     }
 
-    /// Writes how high a stop stands. Not written down with the drawing, and
-    /// refused, like a name, for a stop that has moved since.
+    /// Not written down with the drawing, and refused, like a name, for a stop
+    /// that has moved since.
     private func receiveHeight(_ height: Double, for question: TrailStopQuestion) {
         guard let point = draft.waypoints.first(where: { $0.id == question.id }),
               TrailStopQuestion(point) == question else { return }
@@ -724,14 +614,11 @@ extension TrailDraftController {
 // An extension in the same file, so these stay private: the class body is at
 // its length limit.
 extension TrailDraftController {
-    /// The line moved, so its climb and its colors are about one that is gone,
-    /// and are asked for again.
     private func lineDidChange() {
         elevation.drawingDidChange()
         shading.drawingDidChange()
     }
 
-    /// Drops the climb and the colors and stops asking for them.
     private func forgetMeasurements() {
         elevation.clear()
         shading.clear()
@@ -749,12 +636,9 @@ extension TrailDraftController {
 
 // In the same file for the reason above.
 extension TrailDraftController {
-    /// Asks what is on the ground near the drawing, and with the *Photos* chip
-    /// on, what Wikimedia Commons has photographed there. The two land
-    /// separately.
-    ///
-    /// Guarded on ``isEditing``: the map's controls outlive the maker's screen
-    /// by a pop's animation.
+    /// The places and, with the *Photos* chip on, the photographs, which land
+    /// separately. Guarded on ``isEditing``: the map's controls outlive the
+    /// maker's screen by a pop's animation.
     func searchNearbyPlaces() {
         guard isEditing, finder.filter.placesShown, canSearchArea else { return }
         if !finder.filter.shown.isEmpty {
@@ -769,16 +653,13 @@ extension TrailDraftController {
         }
     }
 
-    /// Whether either half of *Search this area* is out: the pill's spinner.
     var isSearchingArea: Bool { finder.isSearching || photos.isSearching }
 
     /// *Plan a Trail Here*, on a Commons photograph the *Community* tab found:
-    /// the maker opens with the spot the camera stood on as the destination.
-    ///
-    /// Into whatever is half-drawn, never over it, by the owner's decision: it
-    /// fills an open destination, and otherwise becomes the new end. The
-    /// photograph goes onto the maker's map with it, so a save whose line
-    /// passes it keeps it (``TrailDraftPhotos/adopt(_:)``).
+    /// the spot the camera stood on fills an open destination, and otherwise
+    /// becomes the new end. Into whatever is half-drawn, never over it, by the
+    /// owner's decision. The photograph goes onto the maker's map with it, so a
+    /// save whose line passes it keeps it.
     ///
     /// Not gated on ``isAvailable``: the request comes from a pushed screen,
     /// which the push that follows replaces.
@@ -799,16 +680,13 @@ extension TrailDraftController {
         openFeed.send(())
     }
 
-    /// Whether the pill can be tapped: the map is narrow enough, nothing is
-    /// out, and there is something left to ask for.
     var canSearchArea: Bool {
         finder.searchableArea != nil && !isSearchingArea
             && (!finder.filter.shown.isEmpty || (finder.filter.photosShown && photos.isAvailable))
     }
 
-    /// Turns the *Photos* chip on or off. Off forgets the photographs found and
-    /// deletes their files; on brings nothing back until the next search. Kept
-    /// whether or not the maker is up.
+    /// Off forgets the photographs found and deletes their files; on brings
+    /// nothing back until the next search. Kept whether or not the maker is up.
     func setShowsPhotos(_ shows: Bool) {
         finder.filter.setPhotosShown(shows)
         guard !shows else { return }
@@ -816,8 +694,6 @@ extension TrailDraftController {
         if case .photo = selection { selection = nil }
     }
 
-    /// Turns one of *Search this area*'s kinds on or off.
-    ///
     /// Off also takes every place of that kind off the trail, so the map
     /// matches the switch at once; on brings nothing back until the next
     /// search. The choice is kept whether or not the maker is up, but the
@@ -831,11 +707,8 @@ extension TrailDraftController {
         persist()
     }
 
-    /// Shows the trail's places or hides them.
-    ///
     /// Off hides and does not remove, so on brings every one back. It does end
-    /// what would act on them: a search still out, and a card about one. A save
-    /// made while it is off attaches none of them (``TrailDraftSave``).
+    /// what would act on them: a search still out, and a card about one.
     func setPlacesShown(_ shown: Bool) {
         finder.filter.setPlacesShown(shown)
         guard !shown else { return }
