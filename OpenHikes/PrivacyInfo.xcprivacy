@@ -112,17 +112,6 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- `HikeRecorder.elapsedSeconds()` counts from `systemUptime`, so that a
-			     clock change cannot make a recording's duration jump. Not `8FFB.1`,
-			     which is for working out absolute timestamps. -->
-			<key>NSPrivacyAccessedAPIType</key>
-			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
-			<key>NSPrivacyAccessedAPITypeReasons</key>
-			<array>
-				<string>35F9.1</string>
-			</array>
-		</dict>
-		<dict>
 			<!-- `OfflineCountries` refuses a download there is no room for, and its row
 			     says so. Not `85F4.1`, which is for showing the free space: the app
 			     never does. -->

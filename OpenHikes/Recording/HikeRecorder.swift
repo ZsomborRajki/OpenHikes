@@ -126,6 +126,9 @@ final class HikeRecorder: NSObject {
     /// feed it was for. The recording screen reads ``energyNotice``.
     var energyProfile: RecordingEnergyProfile = .precise
     @ObservationIgnored let clock: @Sendable () -> Date
+    /// The seconds a recording's clock is read off: they count on while the
+    /// phone sleeps, as it may all through a pause, and a change of the date
+    /// does not move them.
     @ObservationIgnored let uptime: @Sendable () -> TimeInterval
     @ObservationIgnored let journalFlushDelay: Duration
     @ObservationIgnored var sessionID: UUID? {
@@ -286,10 +289,10 @@ final class HikeRecorder: NSObject {
         }
     }
 
-    /// How long this session has been running, from a monotonic source, so
-    /// that a clock change mid-hike cannot make the readout jump. A session
-    /// recovered from a journal has lost its uptime baseline, and falls back
-    /// to the wall clock.
+    /// How long this session has been running, its pauses and whatever the
+    /// phone slept through included, from ``uptime``, so that a clock change
+    /// mid-hike cannot make the readout jump. A session recovered from a
+    /// journal has lost its uptime baseline, and falls back to the wall clock.
     func elapsedSeconds() -> TimeInterval {
         if let sessionUptimeBase { return max(0, uptime() - sessionUptimeBase) }
         guard let sessionStartedAt else { return 0 }
@@ -343,7 +346,9 @@ final class HikeRecorder: NSObject {
         },
         clock: @escaping @Sendable () -> Date = { Date() },
         uptime: @escaping @Sendable () -> TimeInterval = {
-            ProcessInfo.processInfo.systemUptime
+            // `systemUptime` stands still while the phone sleeps, and
+            // `CLOCK_MONOTONIC` follows the corrections of the wall clock.
+            TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / TimeInterval(NSEC_PER_SEC)
         },
         journalFlushDelay: Duration = .seconds(5),
         autoPausePolicy: AutoPausePolicy = .standard,

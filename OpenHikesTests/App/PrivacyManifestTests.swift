@@ -115,11 +115,11 @@ struct PrivacyManifestTests {
         }
     }
 
-    /// The five required-reason codes the app's own APIs oblige it to declare.
-    /// An upload missing one is rejected with ITMS-91053, and the rejection
-    /// names the API rather than the manifest — so reaching for a new one
-    /// means adding its code, and dropping one here means this fails first.
-    @Test("every required-reason API keeps its code")
+    /// The required-reason codes the app's own APIs oblige it to declare, and
+    /// no other. An upload missing one is rejected with ITMS-91053, and the
+    /// rejection names the API rather than the manifest — so reaching for a new
+    /// one means adding its code, and dropping one here means this fails first.
+    @Test("every required-reason API keeps its code, and nothing else is declared")
     func requiredReasonAPIsAreDeclared() throws {
         let accessed = try #require(
             manifest()["NSPrivacyAccessedAPITypes"] as? [[String: Any]]
@@ -130,9 +130,12 @@ struct PrivacyManifestTests {
             reasons[type] = api["NSPrivacyAccessedAPITypeReasons"] as? [String]
         }
 
-        #expect(reasons["NSPrivacyAccessedAPICategoryUserDefaults"] == ["CA92.1"])
-        #expect(reasons["NSPrivacyAccessedAPICategoryFileTimestamp"] == ["C617.1", "3B52.1"])
-        #expect(reasons["NSPrivacyAccessedAPICategorySystemBootTime"] == ["35F9.1"])
-        #expect(reasons["NSPrivacyAccessedAPICategoryDiskSpace"] == ["E174.1"])
+        #expect(
+            reasons == [
+                "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],
+                "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1", "3B52.1"],
+                "NSPrivacyAccessedAPICategoryDiskSpace": ["E174.1"],
+            ]
+        )
     }
 }

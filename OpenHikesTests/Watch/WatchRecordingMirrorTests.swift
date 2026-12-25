@@ -72,7 +72,7 @@ final class WatchRecordingMirrorTests {
         #expect(reading.isTrailNameStale == report.isTrailNameStale)
         // Within a second rather than equal, and the tolerance is about the
         // *quantity* rather than about flakiness: `HikeRecorder.elapsedSeconds()`
-        // is read off system uptime, so it genuinely moves between two
+        // counts by a clock of its own, so it genuinely moves between two
         // adjacent calls however the injected clock is frozen. What is being
         // asserted is that the watch is handed that number rather than zero
         // or a different one, which a second of slack cannot hide.

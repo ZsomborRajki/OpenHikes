@@ -25,10 +25,9 @@ public struct SharedRecordingSnapshot: SharedPayload, Equatable {
     /// `HikeRecorder.elapsedSeconds()` reports it. `nil` from a writer that
     /// sent none.
     ///
-    /// Carried and not taken off ``startedAt``, because the recorder counts
-    /// from the system's uptime: a clock correction mid-hike moves the two
-    /// dates apart and leaves this where it was. Read through
-    /// ``recordedSeconds``.
+    /// Carried and not taken off ``startedAt``, because a clock correction
+    /// mid-hike moves the two dates apart and leaves the recorder's own clock
+    /// where it was. Read through ``recordedSeconds``.
     public var elapsedSeconds: TimeInterval?
     public var polyline: [SharedTrailSnapshot.CodableCoordinate]
     /// The indices into ``polyline`` of the points a pause arrives at, in

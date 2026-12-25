@@ -69,8 +69,8 @@ struct SharedRecordingSnapshotTests {
         #expect(snapshot.spokenStatusText(locale: Locale(identifier: identifier)) == expected)
     }
 
-    /// The recorder counts from the system's uptime, so its clock is carried
-    /// and not taken off the two dates, which a clock correction moves apart.
+    /// The recorder's clock is carried and not taken off the two dates, which
+    /// a clock correction moves apart.
     @Test("the recording's clock is the one it carries, ticked on from when it was written")
     func carriedClock() {
         let started = Date(timeIntervalSince1970: 1_750_000_000)
