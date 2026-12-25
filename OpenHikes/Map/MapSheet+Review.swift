@@ -25,7 +25,7 @@ extension MapSheet {
                 review: presentation.review(of: pending, in: appModel.communityReview),
                 // Back to the list the row was on. The screen has told the queue
                 // already, so the row is gone.
-                onFinished: { presentation.path.removeAll() },
+                onFinished: { presentation.leave(.pendingSubmission(pending)) },
                 // Asked while the screen is going, to tell a turn of the phone from
                 // the reviewer leaving, and as a decision lands, which must not
                 // empty the path once the reviewer has gone on to something else.
@@ -45,7 +45,7 @@ extension MapSheet {
                 transport: transport,
                 preview: appModel.community.preview,
                 decisions: presentation.review(of: pending, in: appModel.communityReview),
-                onFinished: { presentation.path.removeAll() },
+                onFinished: { presentation.leave(.pendingPhotos(pending)) },
                 remainsPushed: { presentation.path.contains(.pendingPhotos(pending)) }
             )
         }

@@ -51,7 +51,8 @@ struct CommunityHikeView: View {
     /// open the real one.
     let onImport: (Hike) -> Void
     /// Called once this author has been blocked or the hike taken down, so the
-    /// caller can pop this screen.
+    /// caller can pop this screen and no other: a takedown can be answered
+    /// after it has gone.
     let onBlock: () -> Void
     /// Called with the whole strip and the picture that was tapped, to open the
     /// gallery. The photographs are files of this visit's.
@@ -301,8 +302,8 @@ extension CommunityHikeView {
     /// ``CommunityBrowser/forgetTakenDown(_:)``: nothing filters a deleted hike
     /// when it is read, as a block does.
     ///
-    /// Leaves once both are gone, unless the reviewer has gone back and may be
-    /// on another screen. What failed is ``CommunityReviewQueue/outcomes``' to
+    /// Leaves once both are gone, which goes nowhere for a reviewer who is on
+    /// another screen by then. What failed is ``CommunityReviewQueue/outcomes``' to
     /// say, and an unfinished takedown stays for its menu to finish.
     func takeDown() {
         // The item is drawn only for a reviewer, who always has a queue.
@@ -311,7 +312,7 @@ extension CommunityHikeView {
             guard let outcome = await review.takeDown(listing) else { return }
             // Either way the listing is gone.
             browser.forgetTakenDown(listing)
-            if outcome == .complete, remainsPushed() { onBlock() }
+            if outcome == .complete { onBlock() }
         }
     }
 }

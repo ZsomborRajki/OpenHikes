@@ -257,7 +257,7 @@ struct MapSheet: View {
                 // The refresh is for when it took every row with it.
                 onBlock: {
                     appModel.community.refreshAfterBlock()
-                    presentation.path.removeAll()
+                    presentation.leave(.communityHike(listing))
                 },
                 onOpenPhoto: { photos, index in openGallery(of: listing, photos: photos, at: index) },
                 // Asked while the screen is going, to tell the hiker leaving from
