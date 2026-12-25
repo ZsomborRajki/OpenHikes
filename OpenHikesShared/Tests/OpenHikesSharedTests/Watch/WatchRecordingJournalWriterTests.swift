@@ -256,15 +256,10 @@ struct WatchRecordingJournalWriterTests {
     func carriedOnRecordingTakesItsSession(paused: Bool, autoPaused: Bool) throws {
         try withWriter { writer in
             let stopped = try beginAndLose(&writer)
-            let sessionID = UUID()
             var relaunched = WatchRecordingJournalWriter(file: writer.file)
-            try relaunched.carryOn(
-                stopped,
-                as: sessionID,
-                paused: paused,
-                autoPaused: autoPaused,
-                at: Fixture.time(step: 90)
-            )
+            let now = Fixture.time(step: 90)
+            let sessionID = relaunched.carryOn(stopped, paused: paused, autoPaused: autoPaused, at: now)
+            #expect(sessionID != stopped.sessionID)
 
             let recovered = try #require(try writer.file.recover())
             #expect(recovered.sessionID == sessionID)
@@ -280,16 +275,14 @@ struct WatchRecordingJournalWriterTests {
     func refusedCarryOnHoldsLaterFixesBack() throws {
         try withWriter { writer in
             let stopped = try beginAndLose(&writer)
-            let sessionID = UUID()
-            let now = Fixture.time(step: 90)
+            var sessionID = stopped.sessionID
             try withJournalReadOnly(writer.file) {
-                #expect(throws: (any Error).self) {
-                    try writer.carryOn(stopped, as: sessionID, paused: false, autoPaused: false, at: now)
-                }
+                sessionID = writer.carryOn(stopped, paused: false, autoPaused: false, at: Fixture.time(step: 90))
                 #expect(throws: (any Error).self) {
                     try writer.record(.fix(Fixture.fix(step: 91)), at: Fixture.time(step: 91))
                 }
             }
+            #expect(sessionID != stopped.sessionID)
             // Killed now, the next launch offers what the panel offered.
             #expect(try writer.file.recover() == stopped)
 

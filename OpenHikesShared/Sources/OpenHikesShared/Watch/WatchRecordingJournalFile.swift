@@ -173,29 +173,34 @@ public struct WatchRecordingJournalWriter: Sendable {
     /// would be dropped as a repeat. With the new one the phone at worst gets
     /// the first part twice.
     ///
-    /// The recorder goes on under `sessionID` whether or not this throws: a
-    /// line the disk refused stays ahead of every later one, so nothing
-    /// recorded from here on can land under the old session.
-    ///
     /// The pause is dated to when the recording stopped and not to `now`, so
     /// that one that ends again before its next fix still ends there.
+    ///
+    /// - Returns: the new session, which the recorder goes on under even if the
+    ///   disk refused these lines. They stay ahead of every later one, so
+    ///   nothing recorded from here on can land under the old session.
     public mutating func carryOn(
         _ recovered: WatchRecoveredRecording,
-        as sessionID: UUID,
         paused: Bool,
         autoPaused: Bool,
         at now: Date
-    ) throws {
+    ) -> UUID {
+        let sessionID = UUID()
         let stoppedAt = recovered.lastRecordedAt
-        // As the app's, so that a second relaunch takes it up too. It takes
-        // nothing back: no kept fix is later than `stoppedAt`.
-        if autoPaused {
-            try record(.continued(as: sessionID), .autoPaused(stoppedAt), at: now)
-        } else if paused {
-            try record(.continued(as: sessionID), .paused(stoppedAt), at: now)
-        } else {
-            try record(.continued(as: sessionID), .paused(stoppedAt), .resumed(now), at: now)
+        do {
+            // As the app's, so that a second relaunch takes it up too. It takes
+            // nothing back: no kept fix is later than `stoppedAt`.
+            if autoPaused {
+                try record(.continued(as: sessionID), .autoPaused(stoppedAt), at: now)
+            } else if paused {
+                try record(.continued(as: sessionID), .paused(stoppedAt), at: now)
+            } else {
+                try record(.continued(as: sessionID), .paused(stoppedAt), .resumed(now), at: now)
+            }
+        } catch {
+            Self.logger.error("Recording journal not written: \(error.localizedDescription, privacy: .public)")
         }
+        return sessionID
     }
 
     /// Hands over a recording that ended by itself, once every line of it is on

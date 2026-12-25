@@ -313,10 +313,15 @@ final class WatchModel {
 
     /// Offers a walk the recorder has just put on the disk queue. At once
     /// rather than by a drain, which reads the walk back first: with its
-    /// workout session over, the app can be suspended by then.
+    /// workout session over, the app can be suspended by then. A walk that was
+    /// there already is left to the drain.
     private func walkQueued(_ walk: WatchRecordedWalk, queued: WatchQueuedWalks) {
         apply(queued)
-        if let file = queued.written { link.send(walk.sessionID, file: file) }
+        guard let file = queued.written else {
+            drainQueue()
+            return
+        }
+        link.send(walk.sessionID, file: file)
     }
 
     // MARK: The link

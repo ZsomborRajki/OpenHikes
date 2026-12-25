@@ -44,7 +44,7 @@ public enum WatchRecordingJournalEntry: Codable, Sendable, Equatable {
     case began(WatchRecordingJournalHeader)
     /// The recording goes on under another session, and so does all of it
     /// before this line: see
-    /// ``WatchRecordingJournalWriter/carryOn(_:as:paused:autoPaused:at:)``.
+    /// ``WatchRecordingJournalWriter/carryOn(_:paused:autoPaused:at:)``.
     /// 1.8.1 and earlier read a journal only as far as this.
     case continued(as: UUID)
     /// A fix the accumulator kept.
@@ -242,8 +242,15 @@ public enum WatchRecordingRecovery: Sendable, Equatable {
         if recording.isHeld(by: queued) { return .alreadyQueued }
         // 1.8.1 and earlier carried a recording on under the session whose copy
         // was queued. That copy can reach the phone before the hiker answers,
-        // and the phone would drop the whole walk as a repeat of it.
+        // and the phone would drop the whole walk as a repeat of it. Written
+        // down, because its receipt takes the copy off the queue, and the next
+        // launch would find nothing to compare the journal with.
         recording.header.sessionID = UUID()
+        do {
+            try journal.append([.continued(as: recording.sessionID)])
+        } catch {
+            logger.error("Recording journal not written: \(error.localizedDescription, privacy: .public)")
+        }
         return .offer(recording)
     }
 }
