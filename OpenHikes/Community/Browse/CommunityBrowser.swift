@@ -28,16 +28,13 @@ import os
 /// What the community section is currently able to say.
 enum CommunityBrowseState: Equatable {
     case failed(CommunityFailure)
-    /// Nothing has been asked for: the tab is away, or no region has been asked
-    /// about yet.
-    case idle
-    /// The last request finished. An empty list here means there is nothing
-    /// near there.
-    case loaded
-    /// A request is in flight and there are no rows to keep on screen.
-    case loading
-    /// A request is in flight over results that are already on screen.
-    case refreshing
+    /// A request is in flight, or opening the tab is still waiting for a region
+    /// to ask about. Rows that are already on screen stay there.
+    case searching
+    /// Nothing is in flight. While the tab is open, an empty list then means
+    /// that there is nothing near there, or, with
+    /// ``CommunityBrowser/isTooFarOut``, that nothing was asked.
+    case settled
 }
 
 @MainActor
@@ -77,11 +74,11 @@ final class CommunityBrowser {
     @ObservationIgnored private var awayRoutes: [String: [RouteCoordinate]] = [:]
 
     /// How the nearby request is getting on.
-    private(set) var state: CommunityBrowseState = .idle
+    private(set) var state: CommunityBrowseState = .settled
     /// Whether a nearby answer is on its way, either half of it: it stays true
     /// over the half that landed first. The published hikes' lines are not
     /// counted, because the rows and pins are already up by then.
-    var isSearching: Bool { state == .loading || state == .refreshing }
+    var isSearching: Bool { state == .searching }
     /// Whether the *Community* tab is selected, which is what opts the hiker
     /// in. The ``MapSheetList`` picker is bound to this rather than to state of
     /// its own, which could disagree.
@@ -219,7 +216,7 @@ final class CommunityBrowser {
         guard let area else {
             // Nothing is asked until the hiker zooms in, so the spinner comes
             // down. The request is still owed.
-            state = .loaded
+            state = .settled
             return
         }
         wantsFirstRegion = false
@@ -256,13 +253,12 @@ final class CommunityBrowser {
             // Not `nearbyResults.isEmpty`: an area with no hikes in it is an
             // answer too. Half of one is not, and is asked for again.
             curatedNotice = heldNotice
-            state = .loaded
         } else {
             // The tap still asks, however long the map takes to report a region
             // narrow enough. Left to the pill, the area would sit under *No
             // community hikes here* with nobody having looked.
             wantsFirstRegion = true
-            if latestRegion == nil { state = .loading }
+            if latestRegion == nil { state = .searching }
         }
         if let latestRegion { regionDidSettle(latestRegion) }
     }
@@ -285,7 +281,7 @@ final class CommunityBrowser {
         // itself on the next search.
         heldNotice = curatedNotice?.keptWithRows
         curatedNotice = nil
-        state = .idle
+        state = .settled
     }
 
     /// Takes the caption off the *Search this area* pill, because the hiker has
@@ -355,9 +351,7 @@ final class CommunityBrowser {
         guard let transport else { return }
         let excluded = blockList.blockedIDs
         issuedRequests += 1
-        // What is *drawn* rather than what came back: a list whose every row is
-        // blocked shows nothing.
-        state = nearbyListings.isEmpty ? .loading : .refreshing
+        state = .searching
         let previous = nearbyTask
         previous?.cancel()
         requestsInFlight += 1
@@ -484,7 +478,7 @@ extension CommunityBrowser {
     /// on its way: the published hikes while Overpass is slow, or a downloaded
     /// area's trails while CloudKit has no signal.
     ///
-    /// ``state`` stays ``CommunityBrowseState/refreshing``, so the pill keeps
+    /// ``state`` stays ``CommunityBrowseState/searching``, so the pill keeps
     /// spinning, and ``curatedNotice`` is left for the whole answer.
     private func acceptFirstHalf(_ half: CommunityNearbyAnswer, about area: CommunitySearchArea) {
         // Refuses a search that was superseded: this runs in the task
@@ -494,7 +488,6 @@ extension CommunityBrowser {
         setResultsArea(area)
         awaitingOtherHalf = true
         drawOutlines(of: half)
-        state = .refreshing
     }
 
     /// Makes `area` the one the rows are about, under its name if that has
@@ -524,7 +517,7 @@ extension CommunityBrowser {
         // A published-only refill says nothing about OpenStreetMap, and must
         // not take down a caption that still holds.
         if scope == .withCuratedTrails { curatedNotice = answer.curatedNotice }
-        state = .loaded
+        state = .settled
     }
 }
 

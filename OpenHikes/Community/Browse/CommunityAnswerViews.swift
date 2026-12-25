@@ -129,11 +129,11 @@ struct CommunityEmptyRow: View {
             Button("Try Again") { browser.searchVisibleArea() }
                 .glassButtonStyle()
                 .padding(.top, 2)
-        case .loading, .refreshing:
+        case .searching:
             Text("Looking for community hikes…")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-        case .idle, .loaded:
+        case .settled:
             Text("No community hikes here")
                 .font(.subheadline.weight(.medium))
             Text("Move the map and tap Search This Area to look somewhere else.")

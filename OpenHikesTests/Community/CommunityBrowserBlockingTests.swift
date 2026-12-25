@@ -134,7 +134,7 @@ struct CommunityBrowserBlockingTests {
         await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.isEmpty)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     /// The budget half of blocking: a request must not spend its twenty-five

@@ -33,7 +33,7 @@ struct CommunityBrowserOptInTests {
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(browser.nearbyListings.count == 1)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     /// A sheet can be opened before the map has ever reported a region, and
@@ -45,14 +45,14 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
-        #expect(browser.state == .loading)
+        #expect(browser.state == .searching)
 
         browser.regionDidSettle(communityRegion())
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(!browser.isTooFarOut)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     /// And only the first: once it has been asked, asking is the pill's.
@@ -76,20 +76,20 @@ struct CommunityBrowserOptInTests {
     /// ``CommunityBrowser/startBrowsing()`` settles the state itself when the
     /// map has already reported a region above the ceiling; this is the same
     /// intention arriving a moment later, and it has to reach the same place.
-    /// A `.loading` with no request in flight is drawn as a header spinner
+    /// A `.searching` with no request in flight is drawn as a header spinner
     /// that never stops, beside a list saying *Zoom in to look here*.
     @Test("a deferred opt-in above the ceiling stops loading")
     func deferredOptInAboveTheCeilingSettles() async {
         let transport = StubCommunityTransport()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.startBrowsing()
-        #expect(browser.state == .loading)
+        #expect(browser.state == .searching)
 
         browser.regionDidSettle(communityRegion(spanMeters: 2_000_000))
         await settleRequests(of: browser)
 
         #expect(browser.isTooFarOut)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
         #expect(transport.recording.nearbyRequests.isEmpty)
     }
 
@@ -109,7 +109,7 @@ struct CommunityBrowserOptInTests {
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(!browser.isTooFarOut)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     // MARK: - Opened over a map that is already too wide
@@ -132,16 +132,16 @@ struct CommunityBrowserOptInTests {
         let transport = StubCommunityTransport()
         let browser = Self.openedZoomedOut(over: transport)
         #expect(browser.isTooFarOut)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
 
         browser.regionDidSettle(communityRegion())
         #expect(!browser.isTooFarOut)
-        #expect(browser.state == .loading)
+        #expect(browser.state == .searching)
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.count == 1)
         #expect(!browser.isTooFarOut)
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     /// One search for one tap, whatever the map does afterwards, and the
@@ -187,7 +187,7 @@ struct CommunityBrowserOptInTests {
 
         #expect(transport.recording.nearbyRequests.isEmpty)
         #expect(!browser.isTooFarOut)
-        #expect(browser.state == .idle)
+        #expect(browser.state == .settled)
     }
 
     /// An answer kept from the last visit is what the tap opened onto, an

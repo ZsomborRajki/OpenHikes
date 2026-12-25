@@ -57,14 +57,13 @@ struct CommunityBrowserPublishedFirstTests {
         let (browser, _, gate) = await publishedHalfDrawn()
 
         #expect(browser.nearbyListings.map(\.id) == ["published"])
-        #expect(browser.state == .refreshing, "rows on screen, request in flight")
         #expect(browser.isSearching, "the pill spins until OpenStreetMap has answered")
 
         await gate.open()
         await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.map(\.id) == ["published", "trail"])
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
         #expect(!browser.isSearching)
     }
 

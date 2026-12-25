@@ -110,7 +110,7 @@ struct CommunityBrowserRouteLinesTests {
 
         #expect(browser.nearbyListings.map(\.id) == ["ridge"])
         #expect(browser.routeLines.isEmpty)
-        #expect(browser.state == .loaded, "the nearby answer succeeded")
+        #expect(browser.state == .settled, "the nearby answer succeeded")
     }
 
     /// Their lines came with their rows. One whose line was refused has none,
