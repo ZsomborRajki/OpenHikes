@@ -26,7 +26,8 @@ final class HikeIntentCoordinator {
     private let calendar: Calendar
     private let clock: @Sendable () -> Date
     /// The trail being walked, or `nil`: the walk session's answer, asked each
-    /// time.
+    /// time a recording is about to start. See
+    /// ``TrailWalkSession/walkBesideNewRecording()``.
     private let walkUnderWay: @MainActor () -> String?
     /// How the library is read. A suite hands in a read that fails, or one that
     /// notes which thread it ran on.
@@ -338,7 +339,7 @@ extension HikeIntentCoordinator {
     /// A recording the last read could not take up is read again first, because a
     /// process the system launched before the phone was unlocked stays up, and
     /// nothing else asks until the app is opened.
-    private func settleRecorder() async {
+    func settleRecorder() async {
         recorder.retryRecovery()
         await recorder.settleAutomaticRecovery()
     }

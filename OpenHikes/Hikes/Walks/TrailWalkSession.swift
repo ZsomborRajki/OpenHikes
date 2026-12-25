@@ -107,7 +107,8 @@ final class TrailWalkSession {
     }
     @ObservationIgnored var fetchWalkedHike: (ModelContext, UUID) throws -> Hike? = TrailWalkSession.fetchHike(in:id:)
     /// Whether the launch's restore is still to be done, because a read it
-    /// needed threw: see ``settleOwedLaunchRestore()``.
+    /// needed threw or a recording outranked the walk: see
+    /// ``settleOwedLaunchRestore()``.
     @ObservationIgnored var owesLaunchRestore = false
 
     init(
@@ -315,7 +316,6 @@ final class TrailWalkSession {
     /// Makes `walk` this session's walk and takes it up.
     private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
         restore(walk, hike: hike)
-        watchForDeletion(of: hike)
         // A walk adopted at launch is often a paused one, and that is the pause
         // a hiker forgets.
         updateReminder(for: walk)
@@ -338,7 +338,9 @@ final class TrailWalkSession {
         phase = walk.phase
         coveredFraction = walk.coveredFraction
         metersLeft = Self.metersLeft(of: walk)
-        // Of a stale walk too: it stays under way if the store refuses its end.
+        // Both of a stale walk too: it stays under way if the store refuses its
+        // end.
+        watchForDeletion(of: hike)
         if walk.warnedOfDarkAt != nil { reminders?.walkWasWarnedOfDark() }
     }
 
@@ -365,6 +367,8 @@ final class TrailWalkSession {
     /// - Returns: whether the walk is following again. A refusal leaves it
     ///   paused, as in ``pause()``.
     @discardableResult func resume() -> Bool {
+        // A reminder's Resume can be about a walk this launch could not read.
+        settleOwedLaunchRestore()
         let now = clock()
         guard var current = record, current.phase == .paused else { return false }
         current.resume(at: now)
@@ -493,6 +497,10 @@ final class TrailWalkSession {
             restore(stale, hike: hike)
             finish(reason: .abandoned, at: now)
         case let .resume(state, open):
+            guard !recordingAwaitsRecovery() else {
+                owesLaunchRestore = true
+                return
+            }
             guard let hike = walkedHikeAtLaunch(open.hikeID, on: state) else { return }
             adopt(open, hike: hike)
             tracker?.walkDidStart(hikeID: hike.id)

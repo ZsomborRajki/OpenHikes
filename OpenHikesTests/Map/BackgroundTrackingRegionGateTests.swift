@@ -142,7 +142,8 @@ final class BackgroundTrackingRegionGateTests {
     /// and the background launches it buys — behind a switch the hiker had
     /// turned off.
     @Test("turning the feature off removes the registered condition")
-    func turningTheFeatureOffRemovesTheCondition() async {
+    func turningTheFeatureOffRemovesTheCondition() async throws {
+        try fixture.selectHike()
         defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
         let regionMonitor = await inheritedCondition()
         let tracker = fixture.launch(regionMonitor: regionMonitor)
@@ -174,6 +175,18 @@ final class BackgroundTrackingRegionGateTests {
         #expect(await regionMonitor.setRegionCount == registrationsBefore + 1)
         #expect(await regionMonitor.registeredRegion == nil)
         #expect(defaults.bool(forKey: SettingsKey.trailRegionCleared))
+    }
+
+    /// Watched even so: a trail selected later registers a region of its own.
+    @Test("a launch with nothing selected removes the condition an earlier one left, and watches")
+    func launchWithNothingSelectedRemovesTheCondition() async {
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
+        let regionMonitor = await inheritedCondition()
+
+        await fixture.launch(regionMonitor: regionMonitor).waitForTrailRegionWatch()
+
+        #expect(await regionMonitor.registeredRegion == nil)
+        #expect(await regionMonitor.observerCount == 1)
     }
 
     /// The same twice-per-launch pair on the other branch. Asking the system

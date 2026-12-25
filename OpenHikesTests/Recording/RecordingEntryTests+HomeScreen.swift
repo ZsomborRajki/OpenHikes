@@ -73,10 +73,12 @@ extension RecordingEntryTests {
         let requests = HikeOpenRequests()
         let sent = FeedReader(requests.links())
         var decisions = 0
+        var walking: String?
         let entry = RecordingEntry(
             isLive: { false },
             start: { _ in Issue.record("nothing may record beside the walk") },
-            walkUnderWay: { "Ridge Loop" },
+            walkUnderWay: { walking },
+            takeUpOwedWalk: { walking = "Ridge Loop" },
             // Read in the same turn as the walk is.
             hasFailureToShow: {
                 decisions += 1

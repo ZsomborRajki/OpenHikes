@@ -61,6 +61,28 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == other.id, "the trail that is still here can be walked")
     }
 
+    @Test("so does a stale walk a launch could not close")
+    func aHikeDeletedElsewhereEndsAWalkLeftStale() async throws {
+        let walked = hike()
+        walked.walkInProgress = TrailWalkRecord(
+            hikeID: walked.id,
+            routeDistanceMeters: walked.distanceMeters,
+            startedAt: clock.now
+        )
+        try context.save()
+        clock.advance(by: TrailWalkPolicy.staleAtLaunchAfter + 60)
+        let session = TrailWalkSession(
+            context: context,
+            clock: clock.read,
+            save: { _ in throw CocoaError(.fileWriteUnknown) }
+        )
+        session.restoreAtLaunch()
+        try #require(session.walkedHikeID == walked.id)
+
+        try await deleteElsewhere(walked)
+        await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
+    }
+
     /// The deleted hike's screen can still be up, matching fixes and offering
     /// Start.
     @Test("a hike found deleted is not walked again, by a fix or by hand")

@@ -2,8 +2,9 @@
 //  QuickActionWalkAlert.swift
 //  OpenHikes
 //
-//  What the Home Screen's *Record a Hike* asks while a trail is being walked:
-//  the record button's question and its words, in an alert because the
+//  What a request to record asks while a trail is being walked and no button
+//  has: the Home Screen's *Record a Hike*, or a press that had the walk read.
+//  The record button's question and its words, in an alert because the
 //  button's menu opens only from a tap on the button.
 //
 //  Presented with what the map's controls open, since a place card can be up

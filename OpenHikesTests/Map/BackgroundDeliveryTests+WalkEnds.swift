@@ -103,6 +103,58 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         #expect(snapshot.liveFix == nil, "published as a new selection")
     }
 
+    enum Unadopted: CaseIterable, Sendable { case hikeGone, stale }
+
+    /// The widget still has the walk from the launch that ran it.
+    @Test(
+        "a walk the next launch closes without taking it up leaves the widget to the selection",
+        arguments: Unadopted.allCases, [true, false]
+    )
+    func unadoptedWalkLeavesTheWidget(closed: Unadopted, hasSelection: Bool) async throws {
+        let selected = hasSelection ? try fixture.selectHike(route: Fixture.loopRoute) : nil
+        let walked = try fixture.saveHike()
+        _ = try await relaunch(walking: walked)
+        if closed == .stale {
+            walked.walkInProgress = TrailWalkRecord(
+                hikeID: walked.id,
+                routeDistanceMeters: walked.distanceMeters,
+                startedAt: Date(timeIntervalSinceNow: -TrailWalkPolicy.staleAtLaunchAfter - 60)
+            )
+            try fixture.context.save()
+        }
+
+        let region = FakeTrailRegionMonitor()
+        let tracker = fixture.launch(regionMonitor: region)
+        let session = TrailWalkSession(context: fixture.context, tracker: tracker)
+        if closed == .hikeGone { session.fetchWalkedHike = { _, _ in nil } }
+        session.restoreAtLaunch()
+        await settle(tracker)
+
+        #expect(walked.walkInProgress == nil, "precondition: closed")
+        #expect(SharedStore.load()?.hikeID == selected?.id)
+        #expect(SharedStore.load()?.walk == nil)
+    }
+
+    /// A fix on the selected trail can be what has the walk read again.
+    @Test("a fix that takes up an unread walk is not published over its trail")
+    func theFixThatTakesUpAWalkIsNotPublished() async throws {
+        try fixture.selectHike(route: Fixture.loopRoute)
+        let walked = try fixture.saveHike()
+        _ = try await relaunch(walking: walked)
+        let tracker = fixture.launch()
+        let session = TrailWalkSession(context: fixture.context, tracker: tracker)
+        let readable = session.fetchWalkedHike
+        session.fetchWalkedHike = { _, _ in throw UnreadableHike() }
+        session.restoreAtLaunch()
+        try #require(session.owesLaunchRestore)
+        session.fetchWalkedHike = readable
+
+        await deliver(fix(at: Fixture.loopRoute[1].clCoordinate))
+
+        #expect(session.walkedHikeID == walked.id, "precondition: taken up")
+        #expect(SharedStore.load()?.hikeID == walked.id)
+    }
+
     @Test("a selected hike deleted during the walk reads as no selection")
     func deletedSelectionReadsAsNone() async throws {
         let selected = try fixture.selectHike(route: Fixture.loopRoute)

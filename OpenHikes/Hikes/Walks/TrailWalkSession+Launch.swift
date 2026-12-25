@@ -11,7 +11,9 @@
 //
 //  Nor may a new walk be written over one this launch could not read. So a
 //  restore whose read threw stays owed, and every way a walk starts settles
-//  it first: tried again, and refused while it still throws.
+//  it first: tried again, and refused while it still throws. A recording is not
+//  refused, because it is the one that would be lost: the walk is then left as
+//  it is until nothing records.
 //
 
 import Foundation
@@ -50,13 +52,31 @@ extension TrailWalkSession {
     }
 
     /// Tries again a launch restore a thrown read left owed. Asked before
-    /// anything starts a walk, and on every matched fix.
+    /// anything starts a walk or a recording, before a Resume, on every matched
+    /// fix and as the app comes to the front. Never from a body, because it can
+    /// take a walk up.
     ///
     /// - Returns: whether nothing is owed now, so a walk may start.
-    func settleOwedLaunchRestore() -> Bool {
+    @discardableResult func settleOwedLaunchRestore() -> Bool {
         guard owesLaunchRestore else { return true }
+        guard !isRecording else { return false }
         restoreAtLaunch()
         return !owesLaunchRestore
+    }
+
+    /// The trail whose walk a recording about to start would run beside.
+    func walkBesideNewRecording() -> String? {
+        settleOwedLaunchRestore()
+        return walkUnderWayTitle
+    }
+
+    /// Whether the recorder, still looking as a launch begins, will find a
+    /// recording. One found with a walk open was started while the walk could
+    /// not be read, and goes on outranking it.
+    func recordingAwaitsRecovery() -> Bool {
+        guard isRecording else { return false }
+        let drafts = try? context.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.isRecording }))
+        return drafts?.contains(where: \.ownsRecordingDraft) ?? false
     }
 
     /// Clears a walk whose hike is no longer in the store. A hike deleted on
