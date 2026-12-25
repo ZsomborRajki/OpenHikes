@@ -228,7 +228,6 @@ final class HikeRecorder: NSObject {
     /// second tap is not a second stop: see ``settledStopStep()``.
     @ObservationIgnored var isSettlingStop = false
     @ObservationIgnored var liveMatchingTask: Task<Void, Never>?
-    @ObservationIgnored var liveMatchingTaskID: UUID?
     @ObservationIgnored var liveMatchNeedsRun = false
     @ObservationIgnored var pendingPreparedSave: PendingPreparedSave?
     @ObservationIgnored let journalQueue = SerialAsyncQueue()

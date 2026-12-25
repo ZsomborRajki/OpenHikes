@@ -89,7 +89,7 @@ struct RecordingIsolationTests {
             provisional: true
         )
 
-        #expect(trace.applyLiveMatch(
+        trace.applyLiveMatch(
             committing: [
                 CLLocationCoordinate2D(
                     latitude: 47.63,
@@ -105,26 +105,13 @@ struct RecordingIsolationTests {
                     latitude: 47.6302,
                     longitude: 12.8599
                 ),
-            ],
-            expectedGeneration: generation
-        ))
+            ]
+        )
+        #expect(trace.generation == generation, "a new one has the map draw the whole recording again")
         #expect(trace.tail.count == 2)
         #expect(trace.tail.allSatisfy { coord in
             coord.longitude.isApproximatelyEqual(to: 12.8599, absoluteTolerance: 0.000001)
         })
-
-        trace.replace(with: [])
-        #expect(!trace.applyLiveMatch(
-            committing: [],
-            provisional: [
-                CLLocationCoordinate2D(
-                    latitude: 47.64,
-                    longitude: 12.85
-                ),
-            ],
-            expectedGeneration: generation
-        ))
-        #expect(trace.tail.isEmpty)
     }
 
     /// `RecordingView.body`, the bar's items and the recording's row in the

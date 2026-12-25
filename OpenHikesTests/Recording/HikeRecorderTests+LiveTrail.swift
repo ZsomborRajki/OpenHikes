@@ -90,6 +90,36 @@ extension HikeRecorderTests {
         #expect(!recorder.stats.isCurrentTrailStale)
     }
 
+    /// A cancelled match still runs to its end, and the resumed walk can have
+    /// begun one of its own by then.
+    @Test("a match a pause cancelled changes nothing when it comes back after the resume")
+    func aCancelledMatchChangesNothing() async throws {
+        let provider = ScriptedTrailGraph(liveMatchingGraph())
+        provider.readGate.close()
+        defer { provider.readGate.open() }
+        let recorder = makeRecorder(trailGraphProvider: provider)
+        await recorder.start()
+        source.deliver(fix(latitude: 47.63))
+        clock.advance(by: 10)
+        source.deliver(fix(latitude: 47.6302))
+        let cancelled = try #require(recorder.liveMatchingTask)
+        await settleDelegateHop(until: "the first match to read its graph") { provider.readGate.isHolding }
+
+        recorder.pause()
+        clock.advance(by: 60)
+        await recorder.resume()
+        source.deliver(fix(latitude: 47.6304))
+        let current = try #require(recorder.liveMatchingTask)
+        let revision = recorder.trace.revision
+        provider.readGate.releaseOne()
+        await cancelled.value
+
+        #expect(recorder.liveMatchingTask == current, "the match under way can still be cancelled")
+        #expect(recorder.trace.revision == revision)
+        #expect(recorder.stats.currentTrail == nil)
+        await recorder.discard()
+    }
+
     /// The seam between the accumulator and the screen. Both figures are
     /// measured and tested one layer down; what this pins is that a running
     /// recording actually publishes them, since ``RecordingStats/update(from:)``
