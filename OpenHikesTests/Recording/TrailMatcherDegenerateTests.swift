@@ -3,18 +3,9 @@
 //  OpenHikesTests
 //
 //  The inputs at the edge of what ``TrailMatcher/match(points:graph:gapDistances:)``
-//  can be asked: one fix, no fixes, two fixes that never moved, a walk nowhere
-//  near the graph, and no graph at all.
-//
-//  The entry point guards these with `points.count > 1, !graph.isEmpty`, and
-//  what that guard protects is not obvious from reading it. Downstream,
-//  ``TrailMatcher/buildMatchingLegs(points:selection:gapDistances:index:)``
-//  indexes `1..<points.count` and the interpolation divides by a route length,
-//  so a single fix or a zero-length leg reaching either would be an out-of-range
-//  access or a NaN coordinate written into a saved hike. These assert that the
-//  degenerate answers stay degenerate rather than becoming wrong ones — in
-//  particular that one fix does not produce a confident match onto whichever
-//  edge happens to be nearest, which would silently move a hike's only point.
+//  can be asked. The count in its guard is load-bearing: the legs behind it run
+//  over `1..<points.count`, which traps for no fixes and gives one fix back as
+//  no route at all.
 //
 
 import CoreLocation
@@ -27,9 +18,7 @@ import Testing
 struct TrailMatcherDegenerateTests {
     private let point = FixtureFix(elevation: 600)
 
-    /// One straight way running east, so a fix on it has exactly one candidate
-    /// and any ambiguity in these tests comes from the input rather than the
-    /// geometry.
+    /// One straight way, so that nothing is ambiguous but the input.
     private func straightGraph() -> TrailGraph {
         TrailGraph(
             points: [1: (47.6300, 12.8600), 2: (47.6300, 12.8620)],
@@ -43,11 +32,7 @@ struct TrailMatcherDegenerateTests {
 
     // MARK: - Too little to match
 
-    /// A hike with one fix is handed straight back.
-    ///
-    /// The fix sits 5 m off a named trail with nothing else nearby, so a
-    /// matcher that ignored the count guard would have every reason to snap it
-    /// and would report a trail the hiker was never observed to be on.
+    /// The fix is 5.6 m off a named trail, near enough to be matched to it.
     @Test("a single fix is returned untouched and unmatched")
     func singlePointIsNotMatched() {
         let points = [point(47.63005, 12.8610, at: 0)]
@@ -63,9 +48,8 @@ struct TrailMatcherDegenerateTests {
         #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
-    /// The choices Stop resolves have to survive the same input: with no legs
-    /// there is nothing to choose between, and resolving must still return the
-    /// fix rather than an empty route.
+    /// Stop saves what the choices resolve to, and here there are no legs to
+    /// build it from.
     @Test("resolving a single-fix result returns the fix")
     func singlePointSurvivesResolution() {
         let points = [point(47.63005, 12.8610, at: 0)]
@@ -85,9 +69,8 @@ struct TrailMatcherDegenerateTests {
         #expect(result.matchedTrailName == nil)
     }
 
-    /// An empty graph returns before any leg is built, which is what
-    /// distinguishes it from a walk the matcher looked at and abstained on —
-    /// see ``walkFarFromTheGraphKeepsItsFixes()``.
+    /// No legs, unlike a walk the matcher looked at and abstained on: see
+    /// ``walkFarFromTheGraphKeepsItsFixes()``.
     @Test("an empty graph returns the fixes with no legs at all")
     func emptyGraphIsReturnedUnmatched() {
         let points = [
@@ -105,11 +88,9 @@ struct TrailMatcherDegenerateTests {
 
     // MARK: - Enough fixes, nothing to match them to
 
-    /// A walk 40 km from the only mapped trail is looked at properly: legs are
-    /// built and reported, they simply carry no trail. The count is the
-    /// difference that matters — an early return here would leave
-    /// ``RouteReviewSection/sections(in:)`` no legs to find a stretch to check
-    /// in.
+    /// 63 km from the only mapped trail, the legs are still built and carry no
+    /// trail: ``RouteReviewSection/sections(in:)`` finds the stretches to check
+    /// in them.
     @Test("a walk far from the graph keeps its fixes and reports empty legs")
     func walkFarFromTheGraphKeepsItsFixes() {
         let points = [
@@ -131,13 +112,8 @@ struct TrailMatcherDegenerateTests {
 
     // MARK: - Fixes that never moved
 
-    /// Two fixes at the same place and the same instant.
-    ///
-    /// The interval feeds a divisor and the route length feeds another, and a
-    /// zero in either would put a NaN coordinate into a saved hike — where it
-    /// survives persistence and only surfaces later as a route that cannot be
-    /// drawn. Both are floored rather than avoided, so this asserts the output
-    /// is real numbers at the place the hiker actually stood.
+    /// The points of a leg are timed by how far along it they are. Divided by a
+    /// length of zero, that would put a NaN in a saved point's time and height.
     @Test("two identical fixes at one instant produce a finite standing route")
     func zeroIntervalDuplicateIsFinite() {
         let stationary = point(47.6300, 12.8610, at: 0)
@@ -153,9 +129,6 @@ struct TrailMatcherDegenerateTests {
         #expect(result.legs.count == 1)
     }
 
-    /// The same pair separated by time rather than distance — a hiker who
-    /// stopped. The elevation interpolation reads the fraction the route length
-    /// produces, so this is the second way a zero-length leg reaches a divisor.
     @Test("two identical fixes minutes apart stay at one place")
     func standingStillProducesNoMovement() {
         let points = [
