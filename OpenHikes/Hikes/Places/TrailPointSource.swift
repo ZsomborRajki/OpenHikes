@@ -57,6 +57,29 @@ nonisolated extension TrailPointSourcing {
         showing symbols: Set<TrailPlaceSymbol>,
         limit: Int
     ) async -> [TrailPlace] { [] }
+
+    /// What the source has within `area`, or, where it was refused, what this
+    /// device keeps of it, beside the refusal. Throws only a cancellation.
+    ///
+    /// The kinds are chosen here as well as in the request, before a caller
+    /// spends any of its limit on one that is switched off: a source is only
+    /// asked to leave the others out.
+    @concurrent
+    func placesOrKept(
+        near area: CommunitySearchArea,
+        showing symbols: Set<TrailPlaceSymbol>
+    ) async throws(CancellationError) -> (places: [TrailPlace], outage: CuratedTrailOutage?) {
+        let found: [TrailPlace]
+        var outage: CuratedTrailOutage?
+        do {
+            found = try await places(near: area, showing: symbols)
+        } catch {
+            guard let refusal = CuratedTrailOutage(error) else { throw CancellationError() }
+            outage = refusal
+            found = await cachedPlaces(near: area, showing: symbols, limit: TrailPointQuery.maximumStoredResults)
+        }
+        return (found.compactMap { $0.drawn(showing: symbols) }, outage)
+    }
 }
 
 /// Places from the pre-built squares, and otherwise from the public Overpass
