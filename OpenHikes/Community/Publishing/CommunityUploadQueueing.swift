@@ -188,8 +188,12 @@ enum CommunityUploadQueueing {
         // Only now that the upload landed: written first, a failed upload would
         // look like a successful one for good.
         guard hike.isAttached else { return }
-        if kind == .photos, hike.communityPhotoSubmissionID != submissionID {
-            CommunityPublisher.keepLastContribution(of: hike)
+        // The column can have this name already, from a commit that never reached
+        // this device's own store.
+        let current = hike[keyPath: kind.submission]
+        let replaced = current == submissionID ? upload.replacedSubmissionID : current
+        if kind == .photos, let replaced {
+            CommunityPublisher.keepContribution(replaced, of: hike)
         }
         hike[keyPath: kind.submission] = submissionID
         // The result is an answer about the submission the other column names.

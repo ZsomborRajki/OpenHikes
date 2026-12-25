@@ -66,7 +66,9 @@ extension CommunityUploadQueueingTests {
     }
 
     /// Releases up to 1.8.1 dated the photographs and wrote the set's name in
-    /// the hike's column alone, which the next set takes.
+    /// the hike's column alone, which the next set takes. A photograph sent again
+    /// kept its first date, so nothing says which ones the set held, and any of
+    /// them can be the last one left.
     @Test("the set a release named in the hike's column keeps its name when another is sent")
     func anEarlierReleasesSetKeepsItsName() async throws {
         let context = try Fixture.modelContext()
@@ -80,8 +82,30 @@ extension CommunityUploadQueueingTests {
 
         await land(.photos, "set-2", holding: [new], on: hike)
 
-        #expect(hike.photos.map(\.contributedInSubmissions) == [nil, ["set-1"], ["set-2"]])
+        #expect(hike.photos.map(\.contributedInSubmissions) == [["set-1"], ["set-1"], ["set-2"]])
         #expect(hike.photos.first?.sentToCommunityAt == withTheHike.sentToCommunityAt)
+        #expect(hike.contributedPhotoSubmissions == ["set-1", "set-2"])
+    }
+
+    /// The hike's columns are on disk and this device's own row is not: the two
+    /// are in different stores.
+    @Test("a set that only this device's row can name is kept when that row missed the save")
+    func aHalfSavedReplacementKeepsTheName() async throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        let photo = HikePhoto()
+        hike.photos = [photo]
+        hike.communityPhotoSubmissionID = "set-2"
+        hike.unansweredPhotoUpload = UnansweredCommunityUpload(
+            submissionID: "set-2",
+            photoIDs: [photo.id],
+            lastSentAt: .now,
+            replacedSubmissionID: "set-1"
+        )
+
+        let outcome = await CommunityUploadQueueing.finish(.photos, hike: hike, transport: StubCommunityTransport())
+
+        #expect(outcome == .submitted)
         #expect(hike.contributedPhotoSubmissions == ["set-1", "set-2"])
     }
 

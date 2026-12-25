@@ -129,8 +129,12 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         let latest = isAboutPhotographs
             ? Self(contributedPhotosOf: hike, note: note)
             : Self(hike: hike, note: note)
-        guard let latest, latest.submissionID == submissionID else { return self }
+        guard let latest, latest.names(submissionID) else { return self }
         return latest
+    }
+
+    private func names(_ submissionID: String) -> Bool {
+        self.submissionID == submissionID || otherSets.contains { $0.submissionID == submissionID }
     }
 
     /// Whether a reviewer has published this.
@@ -168,13 +172,13 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
             lines.append(contentsOf: ["", "From the hiker:", note])
         }
         lines.append(contentsOf: ["", "Records to remove"])
-        if isStatusUnknown {
-            lines.append(contentsOf: Self.records(of: OtherSet(submissionID: submissionID)))
-        } else {
+        if hasOneStatus {
             if let listingID {
                 lines.append("\(kind.publishedType): \(listingID)")
             }
             lines.append("\(kind.submissionType): \(submissionID)")
+        } else {
+            lines.append(contentsOf: Self.records(of: OtherSet(submissionID: submissionID, contributionID: listingID)))
         }
         for set in otherSets {
             lines.append("")
@@ -200,7 +204,7 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         if !otherSets.isEmpty {
             notes += ["Every set is to go, unless the hiker says otherwise above.", ""]
         }
-        if isStatusUnknown || otherSets.contains(where: { $0.contributionID == nil }) {
+        if !hasOneStatus, listingID == nil || otherSets.contains(where: { $0.contributionID == nil }) {
             let guess = """
             A guess is the name the app publishes a set under now. Earlier ones have other names: if there is \
             no such record, look for the \(kind.publishedType) whose \(kind.backReference) is the submission. \

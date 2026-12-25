@@ -290,11 +290,8 @@ extension HikeDetailView {
         if contribution == .awaitingReview {
             waitingPhotosCheckButton(transport)
         }
-        if contribution != .notShared {
-            Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
-                isWithdrawingPhotosFromCommunity = true
-            }
-            .accessibilityIdentifier("community-photo-withdraw-button")
+        PhotoRemovalMenuButton(hike: hike, isLastSetKnown: contribution != .notShared) {
+            isWithdrawingPhotosFromCommunity = true
         }
         Button("Check Whether It’s Still Live", systemImage: "arrow.clockwise") {
             checkWhetherStillLive(transport)
@@ -407,5 +404,22 @@ extension HikeDetailView {
 
     private static var resetRefusalMessage: String {
         String(localized: "Couldn’t save the reset, so nothing changed. Check again from the same menu to retry.")
+    }
+}
+
+/// *Ask for Photo Removal* on a hike that is live, for as long as any set sent
+/// from it is known: the last one can be gone and an earlier one still up.
+///
+/// A view of its own, because the screen never reads ``Hike/photos``.
+private struct PhotoRemovalMenuButton: View {
+    let hike: Hike
+    let isLastSetKnown: Bool
+    let action: () -> Void
+
+    var body: some View {
+        if isLastSetKnown || !hike.contributedPhotoSubmissions.isEmpty {
+            Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark", action: action)
+                .accessibilityIdentifier("community-photo-withdraw-button")
+        }
     }
 }
