@@ -157,7 +157,7 @@ build) and `Thread sanitizer`.
   27.0 is Swift 6.4 too. Only CodeQL compiles the side of either gate without
   them.
 - **The coverage floor.** `OpenHikes.app` line coverage must stay at or above
-  76% (`COVERAGE_FLOOR`), and the floor is never lowered.
+  `COVERAGE_FLOOR` in `ci.yml`, and the floor is never lowered.
   `Scripts/coverage-exclusions.txt` leaves out files that are entirely SwiftUI
   body code. Put a new screen on that list in the same change; anything
   containing logic stays off it. A stale path in the list fails the gate.

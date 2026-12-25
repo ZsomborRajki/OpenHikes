@@ -331,7 +331,7 @@ jobs:
       # the measured one.
       - name: Check coverage against its floor
         env:
-          COVERAGE_FLOOR: "76.0"
+          COVERAGE_FLOOR: "84.0"
           COVERAGE_TARGET: OpenHikes.app
           COVERAGE_SELECTION: OpenHikesTests + OpenWidgetTests (no UI suite)
           COVERAGE_EXCLUSIONS: Scripts/coverage-exclusions.txt
@@ -593,7 +593,7 @@ jobs:
       - name: Check the sanitized selection actually ran
         env:
           EXPECTED_SUITES: "89"
-          TEST_FLOOR: "905"
+          TEST_FLOOR: "1100"
         run: |
           set -o pipefail
           xcrun xcresulttool get test-results tests \

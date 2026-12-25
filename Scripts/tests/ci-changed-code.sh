@@ -102,6 +102,10 @@ Scripts/check-archive.sh|quality archive
 Scripts/sanitized-sources.sh|quality thread-sanitizer
 .github/workflows/testflight.yml|quality archive
 .github/workflows/codeql.yml|quality
+.github/CODEOWNERS|quality
+.periphery.yml|quality
+Scripts/release-version.sh|quality
+Scripts/testflight-export-options.plist|quality
 Scripts/run-script-tests.sh|quality
 Scripts/tests/run-ui-tests.sh|quality
 Scripts/lib/offline-countries/Tool.swift|quality

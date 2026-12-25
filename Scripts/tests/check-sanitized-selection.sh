@@ -72,7 +72,7 @@ run_selection "check-sanitized-selection lets the test count rise above its floo
 check 0
 
 run_selection "check-sanitized-selection fails a suite emptied out under a name that resolves" \
-    "$gate_work/nested.json" 2 9
+    "$gate_work/nested.json" 2 4
 check 1 output+ "Only 3 tests ran"
 
 # Both are reported when both are wrong.
