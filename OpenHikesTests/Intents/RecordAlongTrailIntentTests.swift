@@ -31,9 +31,9 @@ struct RecordAlongTrailIntentTests {
         intent.hike = HikeEntity(SharedHikeSummary(trail))
     }
 
-    private func perform(storageIsDurable: Bool = true) async throws {
+    private func perform(on other: HikeRecorder? = nil, storageIsDurable: Bool = true) async throws {
         let coordinator = HikeIntentCoordinator(
-            recorder: recorder,
+            recorder: other ?? recorder,
             container: container,
             storageIsDurable: storageIsDurable
         )
@@ -44,11 +44,14 @@ struct RecordAlongTrailIntentTests {
         }
     }
 
-    /// What a root view that comes up now is asked to open.
-    private func opened() async -> [TrailWidgetDeepLink.Destination?] {
-        let reader = MarkedFeedReader<URL> { requests.links(into: $0) { .message($0) } }
-        await reader.drain()
-        return reader.received.map(TrailWidgetDeepLink.destination(from:))
+    /// Reads as a root view that comes up now does.
+    private func rootView() -> MarkedFeedReader<URL> {
+        MarkedFeedReader { requests.links(into: $0) { .message($0) } }
+    }
+
+    private func opened(in view: MarkedFeedReader<URL>) async -> [TrailWidgetDeepLink.Destination?] {
+        await view.drain()
+        return view.received.map(TrailWidgetDeepLink.destination(from:))
     }
 
     // MARK: - What it does
@@ -61,8 +64,8 @@ struct RecordAlongTrailIntentTests {
         try await perform()
 
         #expect(recorder.isCapturingFixes)
-        #expect(await opened() == [.hike(id)])
-        #expect(await opened().isEmpty)
+        #expect(await opened(in: rootView()) == [.hike(id)])
+        #expect(await opened(in: rootView()).isEmpty)
     }
 
     /// Asked for first, the trail would lose the map's selection to the
@@ -84,19 +87,45 @@ struct RecordAlongTrailIntentTests {
     @Test("a recording already under way is refused, and nothing is opened")
     func aSecondStartOpensNothing() async throws {
         await recorder.start()
+        let view = rootView()
 
         await #expect(throws: HikeIntentFailure.alreadyRecording) { try await perform() }
 
-        #expect(await opened().isEmpty)
+        #expect(await opened(in: view).isEmpty)
     }
 
     @Test("a start that location refuses opens nothing")
     func aFailedStartOpensNothing() async {
         source.authorization = .denied
+        let view = rootView()
 
         await #expect(throws: HikeIntentFailure.recording(.locationDenied)) { try await perform() }
 
-        #expect(await opened().isEmpty)
+        #expect(await opened(in: view).isEmpty)
+    }
+
+    /// Location's prompt can wait for minutes. The draft's save stands in for it:
+    /// it is made inside the start.
+    @Test("a trail deleted on another device during the start is not opened, and the recording goes on")
+    func aTrailDeletedDuringTheStartIsNotOpened() async throws {
+        let id = trail.id
+        let other = Fixture.recorder(
+            in: container,
+            saveModelContext: { [container] context in
+                try context.save()
+                let elsewhere = ModelContext(container)
+                for row in try elsewhere.fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id })) {
+                    elsewhere.delete(row)
+                }
+                try elsewhere.save()
+            },
+            source: source
+        )
+
+        try await perform(on: other)
+
+        #expect(other.isCapturingFixes)
+        #expect(await opened(in: rootView()).isEmpty)
     }
 
     /// A shortcut can outlive its hike. The in-memory store a launch falls back
@@ -110,12 +139,13 @@ struct RecordAlongTrailIntentTests {
         container.mainContext.delete(trail)
         try container.mainContext.save()
         source.authorization = .notDetermined
+        let view = rootView()
 
         await #expect(throws: refusal) { try await perform(storageIsDurable: storageIsDurable) }
 
         #expect(source.startCount == 0)
         #expect(recorder.phase == .idle)
-        #expect(await opened().isEmpty)
+        #expect(await opened(in: view).isEmpty)
     }
 
     /// The process can stay up for hours, and the hiker who opens the app after
@@ -128,7 +158,7 @@ struct RecordAlongTrailIntentTests {
         await recorder.start()
         #expect(recorder.isCapturingFixes)
 
-        #expect(await opened().isEmpty)
+        #expect(await opened(in: rootView()).isEmpty)
     }
 
     // MARK: - What it says

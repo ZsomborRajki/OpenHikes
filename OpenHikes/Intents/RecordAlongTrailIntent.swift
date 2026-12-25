@@ -38,19 +38,25 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
         let needsForeground = try await coordinator.startNeedsForeground()
         // Before anybody is asked to open the app for it: a shortcut can outlive
         // the hike it names.
-        let trail = try await coordinator.finishedHike(withID: hike.id)
+        _ = try await coordinator.finishedHike(withID: hike.id)
         if needsForeground {
             try await askToContinueInForeground(
                 IntentDialog("OpenHikes needs your location before it can record a hike.")
             )
         }
         let recording = try await coordinator.startRecording()
-        // After the start, which can be refused, and which takes the map's
-        // selection for the recording. Kept for a view, it is let go of once that
-        // recording has ended: whoever opens the app then is not following it.
-        await requests.open(hikeID: trail.id, keptWhile: { [coordinator] in coordinator.isUnderWay(recording) })
+        // Again, because another device can have deleted it while location's
+        // prompt was up.
+        let trail = try? await coordinator.finishedHike(withID: hike.id)
+        if let trail {
+            // After the start, which can be refused, and which takes the map's
+            // selection for the recording. Kept for a view, it is let go of once
+            // that recording has ended: whoever opens the app then is not
+            // following it.
+            await requests.open(hikeID: trail.id, keptWhile: { [coordinator] in coordinator.isUnderWay(recording) })
+        }
         return .result(
-            dialog: IntentDialog("\(Self.confirmation(following: trail.name, recording: recording))")
+            dialog: IntentDialog("\(Self.confirmation(following: trail?.name ?? "", recording: recording))")
         )
     }
 
@@ -62,7 +68,8 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
         recording: LiveRecordingReport
     ) -> String {
         guard !trailName.isEmpty else {
-            // A hike with no name: what `StartHikeRecordingIntent` says.
+            // Gone since the start, or without a name: what
+            // `StartHikeRecordingIntent` says.
             return recording.trailName.map { String(localized: "Recording your hike on \($0).") }
                 ?? String(localized: "Recording your hike.")
         }

@@ -46,7 +46,9 @@ extension RootNavigationRequest {
     ) async {
         let (requests, continuation) = AsyncStream<Self>.makeStream()
         let leaves = join(continuation)
-        defer {
+        // As the task is cancelled, and not once it has run again: until then
+        // ``HikeOpenRequests`` would hand a request to a view that is gone.
+        continuation.onTermination = { _ in
             for leave in leaves {
                 leave()
             }

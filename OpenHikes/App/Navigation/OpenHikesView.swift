@@ -451,6 +451,8 @@ private extension OpenHikesView {
             try? modelContext.fetch(FetchDescriptor<HikeWalk>(predicate: #Predicate { $0.id == walkID })).first
         }
         if case let .hike(current)? = sheet.path.last, current.id == id {
+            // A recording that started under this screen has the map's selection.
+            if current.isAttached { selectedHike = current }
             if let walk { sheet.path.append(.walk(walk)) }
             return
         }

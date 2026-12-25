@@ -9,7 +9,8 @@ import Foundation
 @testable import OpenHikes
 
 extension HikeOpenRequests {
-    /// The requests made from now on, through the door the app reads them by.
+    /// The request kept and those made from now on, through the door the app
+    /// reads them by.
     func links() -> AsyncStream<URL> {
         let (stream, continuation) = AsyncStream<URL>.makeStream()
         let leave = links(into: continuation) { $0 }

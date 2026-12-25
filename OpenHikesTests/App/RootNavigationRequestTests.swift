@@ -127,8 +127,8 @@ struct RootNavigationRequestTests {
         let task = await reading(into: handled)
 
         task.cancel()
+        #expect(readerCounts == [0, 0, 0, 0, 0, 0], "at once: a request sent before the task ran again would be lost")
         await task.value
-        await settleDelegateHop(until: "every feed has lost its reader") { readerCounts == [0, 0, 0, 0, 0, 0] }
         maker.send(())
         endings.send(.recordingDiscarded(hikeID: nil))
 

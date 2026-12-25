@@ -36,6 +36,29 @@ extension HikeIntentCoordinatorTests {
         #expect(saved.id == hike.id)
     }
 
+    /// The recorder holds the session until the journal and the widget are
+    /// cleaned up after the save.
+    @Test("a recording is no longer under way once it is being saved")
+    func aRecordingBeingSavedIsNotUnderWay() async throws {
+        let coordinator = makeCoordinator()
+        let report = try await coordinator.startRecording()
+        source.walk(clock)
+        #expect(coordinator.isUnderWay(report))
+        let instance = try #require(recorder)
+        var sessionAtTheSave: UUID?
+        var answers: [Bool] = []
+        instance.recordingDidSave = { [weak instance] _ in
+            sessionAtTheSave = instance?.sessionID
+            answers.append(coordinator.isUnderWay(report))
+        }
+
+        _ = try await coordinator.stopRecording()
+
+        #expect(sessionAtTheSave == report.sessionID, "precondition: the recorder still held it")
+        #expect(answers == [false])
+        #expect(!coordinator.isUnderWay(report))
+    }
+
     @Test("stopping nothing is refused")
     func stoppingWithoutARecordingIsRefused() async {
         let coordinator = makeCoordinator()
