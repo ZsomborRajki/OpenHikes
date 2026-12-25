@@ -165,6 +165,21 @@ private extension SeededCuratedTrailSource {
     }
 }
 
+nonisolated extension [CuratedTrail] {
+    /// The trails whose name answers `query` by ``HikeNameMatch``'s rule, the
+    /// one the squares are matched by, in their own order and no more than
+    /// `limit` of them.
+    func named(_ query: String, limit: Int) -> [CuratedTrail] {
+        let locale = Locale.current
+        let queryKey = HikeNameMatch.key(query.trimmingCharacters(in: .whitespacesAndNewlines), locale: locale)
+        guard !queryKey.isEmpty, limit > 0 else { return [] }
+        let matching = filter { trail in
+            HikeNameMatch.rank(nameKey: HikeNameMatch.key(trail.name, locale: locale), queryKey: queryKey) != nil
+        }
+        return Array(matching.prefix(limit))
+    }
+}
+
 nonisolated extension SeededCuratedTrailSource {
     /// The box `route` fills, as an Overpass relation's `bounds` would state
     /// it, or `nil` for a route with no points.

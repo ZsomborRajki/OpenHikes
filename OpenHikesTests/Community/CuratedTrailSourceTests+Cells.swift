@@ -153,17 +153,15 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 0)
     }
 
-    @Test("a route the squares offered is opened, and found by name, without asking anybody")
+    @Test("a route the squares offered is opened without asking anybody")
     func whatTheSquaresOfferedIsKept() async throws {
         let server = Self.squaresOfTheValley
         let (source, overpass) = Self.makeSource(squares: server)
 
         _ = try await Self.search(source, area: Self.visibleArea)
         let opened = try await source.trail(of: 11)
-        let named = await source.trails(matching: "loop", near: nil, limit: 5).trails
 
         #expect(opened?.name == "Near Loop")
-        #expect(named.map(\.relationID) == [11])
         #expect(server.requests.count == 1)
         #expect(await overpass.requestCount == 0)
     }

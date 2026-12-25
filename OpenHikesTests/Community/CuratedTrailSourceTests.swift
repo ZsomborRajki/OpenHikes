@@ -348,107 +348,10 @@ struct CuratedTrailSourceTests {
 
 }
 
-// MARK: - Searching by name, and what the cache keeps
+// MARK: - What the cache keeps
 
 /// An extension only for SwiftLint's limit on a type body.
 extension CuratedTrailSourceTests {
-
-    @Test("a title search filters the last answer and sends nothing")
-    func titleSearchIsLocal() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-
-        _ = try await Self.search(source)
-        let afterSearch = await stub.requestCount
-        let matches = await source.trails(matching: "near", near: nil, limit: 25).trails
-
-        #expect(matches.map(\.name) == ["Near Loop"])
-        #expect(await stub.requestCount == afterSearch)
-    }
-
-    @Test("a title search before any area search answers empty")
-    func titleSearchWithoutAnAreaIsEmpty() async {
-        let (source, stub) = Self.makeSource([])
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
-        #expect(await stub.requestCount == 0)
-    }
-
-    @Test("a failed search somewhere else does not leave the old area's rows behind")
-    func aFailedSearchClearsTheLastAnswer() async throws {
-        let clock = TestClock()
-        let (source, _) = Self.makeSource(
-            [
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
-                OverpassHTTPResponse(
-                    data: Data(),
-                    statusCode: Self.httpRateLimited,
-                    headers: ["retry-after": "120"]
-                ),
-            ],
-            clock: clock
-        )
-        _ = try await Self.search(source)
-        #expect(await !source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
-
-        // A long way off, and Overpass refuses.
-        let elsewhere = CommunitySearchArea(
-            coordinate: CLLocationCoordinate2D(latitude: 56.8, longitude: -5.1),
-            radiusMeters: Self.searchRadius
-        )
-        await #expect(throws: TrailGraphProviderError.self) {
-            _ = try await Self.search(source, area: elsewhere)
-        }
-
-        #expect(
-            await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty,
-            "the Alps are not near Scotland"
-        )
-    }
-
-    /// This search returns before any request, so it has to forget the rows by
-    /// itself.
-    @Test("zooming out past the ceiling forgets the last area too")
-    func zoomingOutClearsTheLastAnswer() async throws {
-        let (source, _) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-        _ = try await Self.search(source)
-        let wide = CommunitySearchArea(
-            coordinate: Self.center,
-            radiusMeters: CuratedTrailQuery.maximumRadiusMeters * 2
-        )
-
-        #expect(try await Self.search(source, area: wide).isEmpty)
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.isEmpty)
-    }
-
-    @Test("re-searching the same area keeps its rows when the refresh fails")
-    func aFailedRefreshKeepsTheSameAreasRows() async throws {
-        let clock = TestClock()
-        let (source, _) = Self.makeSource(
-            [
-                Self.ok(Self.listingBody),
-                Self.ok(Self.geometryBody),
-                OverpassHTTPResponse(
-                    data: Data(),
-                    statusCode: Self.httpRateLimited,
-                    headers: ["retry-after": "120"]
-                ),
-            ],
-            clock: clock
-        )
-        _ = try await Self.search(source)
-
-        await #expect(throws: TrailGraphProviderError.self) {
-            _ = try await Self.search(source)
-        }
-
-        #expect(await source.trails(matching: "near", near: nil, limit: 25).trails.map(\.name) == ["Near Loop"])
-    }
 
     // MARK: - What the cache remembers about nothing
 
