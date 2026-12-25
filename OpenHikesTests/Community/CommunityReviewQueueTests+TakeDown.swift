@@ -160,12 +160,12 @@ extension CommunityReviewQueueTests {
         #expect(queue.takenDownContributions.isEmpty)
         queue.endDecision(about: submissionID)
 
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeTakeDownReturns = { await gate.wait() }
         let sent = Task { await takeDown() }
-        await settleDelegateHop(until: "the takedown to go out") { queue.isDeciding(submissionID) }
+        await settleDelegateHop(until: "the takedown to go out") { gate.isHolding }
         #expect(!queue.beginDecision(about: submissionID), "nor a publish beside a takedown")
-        await gate.open()
+        gate.open()
 
         #expect(await sent.value == .complete)
         #expect(!queue.isDeciding(submissionID))

@@ -284,14 +284,14 @@ struct SheetDestinationStateTests {
 
         // Taken off the stack from under that screen, while a retry is still
         // reading the photograph.
-        let gate = AsyncGate()
-        visit.importTask = Task { await gate.wait() }
         let context = try Fixture.modelContext()
+        let gate = TestGate()
+        visit.importTask = Task { await gate.wait() }
         presentation.path = [.hike(Fixture.hike(in: context))]
         #expect(visit.hasEnded)
         await settleDelegateHop(until: "the discard has had its chance to run")
         #expect(FileManager.default.fileExists(atPath: photo.path), "the retry reading it holds it")
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the downloads to go once nothing is using them") {
             !FileManager.default.fileExists(atPath: directory.path)
         }

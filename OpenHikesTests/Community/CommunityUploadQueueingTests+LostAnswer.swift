@@ -442,7 +442,7 @@ extension CommunityUploadQueueingTests {
         let hike = Fixture.hike(in: context)
         let transport = StubCommunityTransport()
         transport.holdsSubmissionResult = .success(false)
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeHoldsSubmissionReturns = { await gate.wait() }
         var finishing: Task<CommunitySendOutcome, Never>?
 
@@ -456,13 +456,11 @@ extension CommunityUploadQueueingTests {
                 finishing = Task {
                     await CommunityUploadQueueing.finish(.route, hike: hike, transport: transport, now: Self.later)
                 }
-                await settleDelegateHop(until: "the question reaches the transport") {
-                    !transport.recording.submissionChecks.isEmpty
-                }
+                await settleDelegateHop(until: "the question to be out") { gate.isHolding }
                 return Self.uploadID
             }
         )
-        await gate.open()
+        gate.open()
 
         #expect(await finishing?.value == .submitted)
         #expect(hike.communitySubmissionID == Self.uploadID)

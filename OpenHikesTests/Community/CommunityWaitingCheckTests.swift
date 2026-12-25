@@ -150,17 +150,17 @@ struct CommunityWaitingCheckTests {
         let hike = Self.waitingHike(kind, in: context)
         let transport = StubCommunityTransport()
         transport.holdsSubmissionResult = .success(false)
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeHoldsSubmissionReturns = { await gate.wait() }
 
         let check = Task {
             try await CommunityWaitingCheck.standing(of: kind, hike: hike, transport: transport)
         }
-        await settleDelegateHop(until: "the check reaches the transport") {
-            transport.recording.submissionChecks == ["sub-1"]
+        await settleDelegateHop(until: "the check to be out") {
+            transport.recording.submissionChecks == ["sub-1"] && gate.isHolding
         }
         hike[keyPath: kind.submission] = "sub-2"
-        await gate.open()
+        gate.open()
 
         #expect(try await check.value == .notWaiting)
         #expect(hike[keyPath: kind.submission] == "sub-2")

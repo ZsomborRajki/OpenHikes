@@ -121,17 +121,18 @@ struct CommunityPreviewSessionTests {
 
     @Test("a turn while the hike is still loading waits for the request already out")
     func aTurnWhileLoadingAsksOnce() async throws {
-        let gate = AsyncGate()
+        let gate = TestGate()
+        defer { gate.open() }
         transport.beforeDetailReturns = { await gate.wait() }
         let session = presentation.communityPreview(of: listing)
         var window = try host()
         defer { window.dismiss() }
-        await window.settle(until: "the first host to ask") { !transport.recording.detailRequests.isEmpty }
+        await window.settle(until: "the first host to ask") { gate.isHolding }
 
         // Both ways round while the request is out.
         window = try turn(from: window, to: .sidePanel)
         window = try turn(from: window, to: .bottomSheet)
-        await gate.open()
+        gate.open()
 
         await window.settle(until: "the answer is on the page the last host draws") {
             if case .loaded = session.phase { return dotStands(at: 0) }

@@ -173,7 +173,7 @@ struct CommunityBrowserTests {
     @Test("a tap about a newer region asks nothing while a search is out")
     func newerRegionWaitsForTheSearchThatIsOut() async {
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.listingsResult = .success([.stub()])
         transport.beforeListingsReturn = { await gate.wait() }
 
@@ -184,7 +184,8 @@ struct CommunityBrowserTests {
         browser.regionDidSettle(communityRegion(latitude: 48.03))
         browser.searchVisibleArea()
         #expect(browser.issuedRequests == 1, "the tap asked nothing")
-        await gate.open()
+        await settleDelegateHop(until: "the question to be out") { gate.isHolding }
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyRequests.map(\.coordinate.latitude) == [47.63])

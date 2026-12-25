@@ -33,9 +33,9 @@ struct CommunityBrowserPublishedFirstTests {
         _ published: [CommunityListing] = [.stub(id: "published")],
         blockList: CommunityBlockList = .scratch(),
         areaNames: (any CommunityAreaNaming)? = nil
-    ) async -> (browser: CommunityBrowser, transport: StubCommunityTransport, gate: AsyncGate) {
+    ) async -> (browser: CommunityBrowser, transport: StubCommunityTransport, gate: TestGate) {
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.listingsResult = .success(published)
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
         transport.outlinesResult = .success(["published": Self.outline])
@@ -43,8 +43,8 @@ struct CommunityBrowserPublishedFirstTests {
         let browser = CommunityBrowser(transport: transport, blockList: blockList, areaNames: areaNames)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        await settleDelegateHop(until: "the published half to be drawn") {
-            !browser.nearbyListings.isEmpty
+        await settleDelegateHop(until: "the published half to be drawn, and the other held") {
+            !browser.nearbyListings.isEmpty && gate.isHolding
         }
         return (browser, transport, gate)
     }
@@ -59,7 +59,7 @@ struct CommunityBrowserPublishedFirstTests {
         #expect(browser.nearbyListings.map(\.id) == ["published"])
         #expect(browser.isSearching, "the pill spins until OpenStreetMap has answered")
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(browser.nearbyListings.map(\.id) == ["published", "trail"])
@@ -78,7 +78,7 @@ struct CommunityBrowserPublishedFirstTests {
         }
         #expect(browser.routeLines.map(\.id) == ["published"])
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(transport.recording.outlineRequests == [["published"]])
@@ -89,7 +89,7 @@ struct CommunityBrowserPublishedFirstTests {
     @Test("trails drawn first keep their lines while the published hikes' are asked for")
     func wholeAnswerKeepsTrailLines() async {
         let transport = StubCommunityTransport()
-        let (answerGate, outlineGate) = (AsyncGate(), AsyncGate())
+        let (answerGate, outlineGate) = (TestGate(), TestGate())
         transport.listingsResult = .success([Self.trail])
         transport.curatedHalf = (rows: [.stub(id: "published")], gate: answerGate)
         transport.broughtOutlines = ["trail": Self.outline]
@@ -98,21 +98,21 @@ struct CommunityBrowserPublishedFirstTests {
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
-        await settleDelegateHop(until: "the trails to be drawn") { !browser.nearbyListings.isEmpty }
+        await settleDelegateHop(until: "the trails to be drawn") {
+            !browser.nearbyListings.isEmpty && answerGate.isHolding
+        }
         #expect(browser.routeLines.map(\.id) == ["trail"], "in the same pass as the row")
         #expect(browser.rowSketch(of: "trail") != nil)
 
         // Another line for the same route, which must not replace the drawn one.
         transport.broughtOutlines = ["trail": Self.outline.reversed()]
-        await answerGate.open()
-        await settleDelegateHop(until: "the published hikes' lines to be asked for") {
-            !transport.recording.outlineRequests.isEmpty
-        }
+        answerGate.open()
+        await settleDelegateHop(until: "the published hikes' lines to be asked for") { outlineGate.isHolding }
         #expect(browser.nearbyListings.map(\.id) == ["trail", "published"])
         #expect(browser.routeLines.map(\.id) == ["trail"])
         #expect(browser.routeLines.first?.coordinates == Self.outline)
 
-        await outlineGate.open()
+        outlineGate.open()
         await settleRequests(of: browser)
         #expect(transport.recording.outlineRequests == [["published"]])
         #expect(browser.routeLines.map(\.id) == ["trail", "published"])
@@ -126,7 +126,7 @@ struct CommunityBrowserPublishedFirstTests {
         let (browser, transport, gate) = await publishedHalfDrawn()
 
         browser.stopBrowsing()
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         browser.startBrowsing()
         await settleRequests(of: browser)
@@ -141,7 +141,7 @@ struct CommunityBrowserPublishedFirstTests {
     @Test("half an answer comes back under its name on a map zoomed too far out to ask")
     func halfAnAnswerComesBackNamed() async {
         let blocks = CommunityBlockList.scratch()
-        let nameGate = AsyncGate()
+        let nameGate = TestGate()
         let names = StubAreaNames(answer: "Esztergom")
         names.beforeNameReturns = { await nameGate.wait() }
         let (browser, transport, gate) = await publishedHalfDrawn(
@@ -150,9 +150,10 @@ struct CommunityBrowserPublishedFirstTests {
             areaNames: names
         )
 
+        await settleDelegateHop(until: "the name to be asked for") { nameGate.isHolding }
         browser.stopBrowsing()
-        await nameGate.open()
-        await gate.open()
+        nameGate.open()
+        gate.open()
         await settleRequests(of: browser)
         await settleDelegateHop(until: "the name to land") { browser.areaName != nil }
         browser.regionDidSettle(communityRegion(spanMeters: 600_000))
@@ -181,7 +182,7 @@ struct CommunityBrowserPublishedFirstTests {
         transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(transport.recording.nearbyScopes == [.withCuratedTrails, .withCuratedTrails])
@@ -207,7 +208,7 @@ struct CommunityBrowserPublishedFirstTests {
         }
         #expect(transport.recording.nearbyRequests.count == 1, "the first search has not come back")
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         #expect(transport.recording.nearbyRequests.count == 2)
         #expect(transport.recording.nearbyOverlap.most == 1)
@@ -220,7 +221,7 @@ struct CommunityBrowserPublishedFirstTests {
     @Test("lines the published half failed to get are asked for again")
     func failedEarlyLinesAreAskedAgain() async {
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.listingsResult = .success([.stub(id: "published")])
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
         transport.broughtOutlines = ["trail": Self.outline]
@@ -230,11 +231,11 @@ struct CommunityBrowserPublishedFirstTests {
         browser.startBrowsing()
         // The nearby request is held at the gate, so one in flight is it.
         await settleDelegateHop(until: "the published half's failed line request to finish") {
-            !transport.recording.outlineRequests.isEmpty && browser.requestsInFlight <= 1
+            !transport.recording.outlineRequests.isEmpty && browser.requestsInFlight <= 1 && gate.isHolding
         }
 
         transport.outlinesResult = .success(["published": Self.outline])
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(transport.recording.outlineRequests == [["published"], ["published"]])
@@ -255,7 +256,7 @@ struct CommunityBrowserPublishedFirstTests {
         transport.listingsResult = .failure(.unreachable)
         blocks.block(.stub(authorID: "author-1"))
         browser.refreshAfterBlock()
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         #expect(browser.state == .failed(.unreachable))
 

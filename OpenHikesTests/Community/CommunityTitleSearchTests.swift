@@ -139,22 +139,22 @@ struct CommunityTitleSearchTests {
     /// fails, not only after.
     @Test("a search in flight does not show the previous word's matches")
     func aPendingSearchDropsTheOldMatches() async {
-        let gate = TitleResponseGate()
+        let gate = TestGate()
         transport.listingsResult = .success([.stub(id: "pilis")])
         let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
         search.search(matching: "Pilis")
         await settleRequests(of: search)
         #expect(search.matchingListings.map(\.id) == ["pilis"])
 
-        transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
+        transport.beforeListingsReturn = { await gate.wait() }
         transport.listingsResult = .success([.stub(id: "alps")])
         search.search(matching: "Alps")
         await settleDelegateHop(until: "the new query reaches the transport") {
-            transport.recording.titleQueries == ["Pilis", "Alps"]
+            transport.recording.titleQueries == ["Pilis", "Alps"] && gate.isHolding
         }
         #expect(search.matchingListings.isEmpty)
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: search)
         #expect(search.matchingListings.map(\.id) == ["alps"])
     }
@@ -199,16 +199,14 @@ struct CommunityTitleSearchTests {
 
     @Test("an edit invalidates a response before its quiet period", arguments: ["new", ""])
     func invalidateImmediately(query: String) async {
-        let gate = TitleResponseGate()
-        transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
+        let gate = TestGate()
+        transport.beforeListingsReturn = { await gate.wait() }
         transport.listingsResult = .success([.stub(id: "old")])
         let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
         search.search(matching: "old")
-        await settleDelegateHop(until: "the old query reaches the transport") {
-            transport.recording.titleQueries == ["old"]
-        }
+        await settleDelegateHop(until: "the old query reaches the transport") { gate.isHolding }
         search.prepare(matching: query)
-        await gate.open()
+        gate.open()
         await settleRequests(of: search)
         #expect(search.matchingListings.isEmpty)
         #expect(transport.recording.titleQueries == ["old"])
@@ -216,13 +214,13 @@ struct CommunityTitleSearchTests {
 
     @Test("an old response arriving last cannot replace the newer answer")
     func staleResponse() async {
-        let gate = TitleResponseGate()
-        transport.beforeListingsReturn = { await gate.waitForFirstRequest() }
+        let gate = TestGate()
+        transport.beforeListingsReturn = { await gate.wait() }
         let search = CommunityTitleSearch(transport: transport, blockList: .scratch())
         search.search(matching: "old")
-        await settleDelegateHop(until: "the old query reaches the transport") {
-            transport.recording.titleQueries == ["old"]
-        }
+        await settleDelegateHop(until: "the old query reaches the transport") { gate.isHolding }
+        // Only that one is held.
+        transport.beforeListingsReturn = nil
         let pending = edit("new", in: search)
         await waitForClock()
         transport.listingsResult = .success([.stub(id: "new")])
@@ -232,27 +230,9 @@ struct CommunityTitleSearchTests {
             search.matchingListings.map(\.id) == ["new"]
         }
         transport.listingsResult = .success([.stub(id: "old")])
-        await gate.open()
+        gate.open()
         await settleRequests(of: search)
         #expect(transport.recording.titleQueries == ["old", "new"])
         #expect(search.matchingListings.map(\.id) == ["new"])
-    }
-}
-
-private actor TitleResponseGate {
-    private var requests = 0
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var isOpen = false
-
-    func waitForFirstRequest() async {
-        requests += 1
-        guard requests == 1, !isOpen else { return }
-        await withCheckedContinuation { continuation = $0 }
-    }
-
-    func open() {
-        isOpen = true
-        continuation?.resume()
-        continuation = nil
     }
 }
