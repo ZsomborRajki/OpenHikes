@@ -398,37 +398,27 @@ extension HikeRecorder {
         region: TrailGraphRegion,
         previousFailures: Int
     ) {
-        let expectedSessionID = sessionID
-        let taskID = UUID()
-        let task = Task { [weak self] in
-            defer {
-                if let self,
-                   trailGraphPrefetchTasks[region]?.id == taskID {
-                    trailGraphPrefetchTasks[region] = nil
-                }
-            }
+        trailGraphPrefetchTasks[region] = Task { [weak self] in
+            let answer: Result<Void, any Error>
             do {
-                try await provider.prefetch(around: coordinate)
-                guard let self,
-                      !Task.isCancelled,
-                      sessionID == expectedSessionID else { return }
+                answer = .success(try await provider.prefetch(around: coordinate))
+            } catch {
+                answer = .failure(error)
+            }
+            // Once this one is cancelled, the region's entries can be the next
+            // recording's.
+            guard let self, !Task.isCancelled else { return }
+            trailGraphPrefetchTasks[region] = nil
+            switch answer {
+            case .success:
                 trailGraphPrefetchStates[region] = .loaded
                 prefetchNeighboringTrailGraphRegions(around: coordinate)
-            } catch is CancellationError {
-                // A cancelled prefetch must not stay `.fetching`, which
+            case .failure(is CancellationError):
+                // The provider's own. Left `.fetching`, which
                 // `prefetchTrailGraphIfNeeded(around:after:)` reads as being
-                // handled: the region would never be asked for again.
-                guard let self,
-                      sessionID == expectedSessionID,
-                      trailGraphPrefetchTasks[region]?.id == taskID,
-                      case .fetching? = trailGraphPrefetchStates[region]
-                else { return }
+                // handled, the region would never be asked for again.
                 trailGraphPrefetchStates[region] = nil
-                return
-            } catch {
-                guard let self,
-                      !Task.isCancelled,
-                      sessionID == expectedSessionID else { return }
+            case .failure(let error):
                 recordTrailGraphPrefetchFailure(
                     error,
                     region: region,
@@ -436,7 +426,6 @@ extension HikeRecorder {
                 )
             }
         }
-        trailGraphPrefetchTasks[region] = (id: taskID, task: task)
     }
 
     private func recordTrailGraphPrefetchFailure(
@@ -467,9 +456,11 @@ extension HikeRecorder {
         )
     }
 
+    /// Comes before every change of the session: a prefetch that is out hears of
+    /// it in no other way.
     func cancelTrailGraphPrefetches() {
-        for entry in trailGraphPrefetchTasks.values {
-            entry.task.cancel()
+        for task in trailGraphPrefetchTasks.values {
+            task.cancel()
         }
         trailGraphPrefetchTasks.removeAll()
         trailGraphPrefetchStates.removeAll()
@@ -501,15 +492,12 @@ extension HikeRecorder {
             }
         guard !neighbors.isEmpty else { return }
         neighborPrefetchTask?.cancel()
-        let expectedSessionID = sessionID
         neighborPrefetchTask = Task { [weak self] in
             for neighbor in neighbors {
                 guard !Task.isCancelled else { return }
                 try? await trailGraphProvider.prefetch(around: neighbor)
             }
-            guard let self,
-                  !Task.isCancelled,
-                  sessionID == expectedSessionID else { return }
+            guard let self, !Task.isCancelled else { return }
             neighborPrefetchTask = nil
         }
     }

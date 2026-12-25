@@ -264,7 +264,7 @@ extension HikeRecorderTests {
 
         source.deliver(fix(latitude: 47.63, longitude: 12.86))
         await settleDelegateHop(until: "the prefetch to start") { provider.fetchGate.isHolding }
-        let prefetch = try #require(recorder.trailGraphPrefetchTasks.values.first).task
+        let prefetch = try #require(recorder.trailGraphPrefetchTasks.values.first)
 
         await recorder.discard()
         provider.fetchGate.open()

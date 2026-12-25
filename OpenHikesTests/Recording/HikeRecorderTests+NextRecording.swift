@@ -8,6 +8,7 @@
 //  a start that some day skipped the reset would still begin clean (#1757).
 //
 
+import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
@@ -36,6 +37,33 @@ extension HikeRecorderTests {
         #expect(await recorder.suggestedTitle() == nil)
         let second = try await recorder.stop()
         #expect(second.title == HikeRecorder.defaultTitle(for: second.date))
+    }
+
+    /// A cancelled prefetch still runs to its end, and the next recording can
+    /// be fetching the same region by then.
+    @Test("a prefetch the last recording cancelled leaves the next one's alone when it comes back")
+    func aCancelledPrefetchLeavesTheNextOneAlone() async throws {
+        let provider = ScriptedTrailGraph()
+        provider.fetchGate.close()
+        defer { provider.fetchGate.open() }
+        let recorder = makeRecorder(trailGraphProvider: provider)
+        await recorder.start()
+        let spot = fix(latitude: 47.63)
+        let region = try #require(provider.region(containing: spot.coordinate))
+        source.deliver(spot)
+        let cancelled = try #require(recorder.trailGraphPrefetchTasks[region])
+        await settleDelegateHop(until: "the first prefetch to be out") { provider.fetchGate.isHolding }
+        await recorder.discard()
+
+        await recorder.start()
+        source.deliver(spot)
+        let current = try #require(recorder.trailGraphPrefetchTasks[region])
+        provider.fetchGate.releaseOne()
+        await cancelled.value
+
+        #expect(recorder.trailGraphPrefetchTasks[region] == current, "the next one can still be cancelled")
+        #expect(recorder.trailGraphPrefetchStates[region] == .fetching)
+        await recorder.discard()
     }
 
     /// What `initializeSessionState(id:startedAt:)` clears by itself, without
