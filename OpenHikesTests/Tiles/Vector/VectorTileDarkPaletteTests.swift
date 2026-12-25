@@ -84,7 +84,7 @@ struct VectorTileDarkPaletteTests {
             for line in [road.line, road.far].compactMap(\.self) {
                 let role: VectorTilePalette.Role = line.casing == nil ? .line : .surface
                 #expect(dark.names(line.color, as: role), "\(way)")
-                if let casing = line.casing { #expect(dark.names(casing, as: .casing), "\(way) casing") }
+                if let casing = line.casing { #expect(dark.names(casing.color, as: .casing), "\(way) casing") }
                 if let center = line.center { #expect(dark.names(center.color, as: .line), "\(way) center") }
             }
         }
@@ -207,7 +207,7 @@ struct VectorTileDarkPaletteTests {
     func streetsStandOut() throws {
         let street = try #require(VectorTileStyle.road(kind: "minor_road", detail: "residential")).line
         let surface = dark.color(street.color, as: .surface)
-        let casing = dark.color(try #require(street.casing), as: .casing)
+        let casing = dark.color(try #require(street.casing).color, as: .casing)
         let residential = try fill("residential")
         #expect(contrast(surface, residential) >= 1.8)
         #expect(luminance(casing) < luminance(dark.color(VectorTileStyle.land, as: .fill)))
