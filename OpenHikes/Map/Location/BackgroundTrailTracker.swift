@@ -336,20 +336,27 @@ final class BackgroundTrailTracker: NSObject {
     /// Only the policy check runs on the main actor. A relaunched process has
     /// no profile in memory, so the match reads the hike and builds one, over
     /// every point of its route.
-    func handleBackgroundFix(_ location: CLLocation, from source: FixSource = .significantChange) {
+    ///
+    /// Ask whether the feed needs its last fix only when the movement
+    /// filter would otherwise discard it.
+    func handleBackgroundFix(
+        _ location: CLLocation,
+        from source: FixSource = .significantChange,
+        keepLast: () -> Bool = { false }
+    ) {
         guard isMatchable(location) else { return }
         // Before the match: a hiker off the trail matches nothing, and an
         // abandoned walk still has to end with the app in the background.
         walkSession?.endIfAbandoned()
         // A fix in flight when the trail was deselected still arrives.
         guard let hikeID = trackedHikeID else { return }
-        guard takes(location, from: source, for: hikeID) else { return }
+        guard takes(location, from: source, for: hikeID, keepLast: keepLast) else { return }
 
         let modelContainer = container
         let coordinate = location.coordinate
         let accuracy = location.horizontalAccuracy
         let heading = LocationFixPolicy.course(of: location)
-        let timestamp = location.timestamp
+        let takenAt = location.timestamp
         let revision = selectionGeneration.current
         backgroundMatches.append { [weak self] in
             guard let self, selectionGeneration.matches(revision) else { return }
@@ -361,19 +368,18 @@ final class BackgroundTrailTracker: NSObject {
                     to: coordinate,
                     near: reference,
                     heading: heading,
-                    timestamp: timestamp
+                    timestamp: takenAt
                 )
             }
             guard let matched, selectionGeneration.matches(revision) else { return }
             // The hike's screen may have opened while this was being matched.
-            guard canUse(source, for: hikeID, at: timestamp) else { return }
+            guard canUse(source, for: hikeID, at: takenAt) else { return }
             // An unmatched fix says nothing about where along the route the
             // hiker is.
             if let distance = matched.fix?.distanceAlongRouteMeters {
                 lastMatchedDistance = distance
-                let walkRevision = matched.walkRevision
                 let completedWalk = walkSession?.recordBackgroundMatch(
-                    hikeID: hikeID, distance: distance, accuracy: accuracy, at: timestamp, revision: walkRevision
+                    hikeID: hikeID, distance: distance, accuracy: accuracy, at: takenAt, revision: matched.walkRevision
                 ) ?? false
                 // A fix that completed the walk is not published: it would
                 // carry no walk, and start a plain follow over the finished
@@ -390,7 +396,7 @@ final class BackgroundTrailTracker: NSObject {
             walkSession?.recordRouteDistance(
                 hikeID: hikeID,
                 offRouteMeters: matched.offRouteMeters,
-                at: timestamp
+                at: takenAt
             )
             // A moving dot would contradict the widget's Paused.
             guard walkSession?.publishes(hikeID: hikeID) ?? true else { return }

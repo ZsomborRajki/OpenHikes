@@ -14,13 +14,8 @@ import OpenHikesData
 extension BackgroundTrailTracker {
     enum FixSource: Equatable {
         case mapLocation
-        case junction(WalkIdentity, boundary: Bool)
+        case junction(WalkIdentity)
         case significantChange
-
-        var needsLastFix: Bool {
-            if case let .junction(_, boundary) = self { return boundary }
-            return false
-        }
     }
 
     struct MatchedFix {
@@ -64,7 +59,7 @@ extension BackgroundTrailTracker {
     /// A walk may pause or end, or a screen take up the matching, while a
     /// fix waits behind an earlier one.
     func canUse(_ source: FixSource, for hikeID: UUID, at timestamp: Date) -> Bool {
-        if case let .junction(identity, _) = source {
+        if case let .junction(identity) = source {
             guard identity.hikeID == hikeID, walkSession?.walkIdentity == identity,
                   let record = walkSession?.record, record.phase == .following,
                   timestamp >= record.lastActivityAt else { return false }
@@ -92,15 +87,15 @@ extension BackgroundTrailTracker {
     /// Asked before the match: an older fix would move the continuity
     /// reference, the off-trail dwell and the widget back, and one move
     /// reported twice would count as two steps of a walk setting off.
-    func takes(_ location: CLLocation, from source: FixSource, for hikeID: UUID) -> Bool {
+    func takes(_ location: CLLocation, from source: FixSource, for hikeID: UUID, keepLast: () -> Bool) -> Bool {
         guard canUse(source, for: hikeID, at: location.timestamp) else { return false }
         if let last = lastMatchedFix, last.hikeID == hikeID {
             let elapsed = location.timestamp.timeIntervalSince(last.location.timestamp)
             guard elapsed > 0 else { return false }
             let isMove = source != .significantChange || last.source != .significantChange
             let reach = max(Self.sameMoveMeters, location.horizontalAccuracy + last.location.horizontalAccuracy)
-            if isMove, !source.needsLastFix, elapsed < LocationManager.moveInterval,
-               location.distance(from: last.location) <= reach { return false }
+            if isMove, elapsed < LocationManager.moveInterval,
+               location.distance(from: last.location) <= reach, !keepLast() { return false }
         }
         lastMatchedFix = MatchedFix(hikeID: hikeID, location: location, source: source)
         return true

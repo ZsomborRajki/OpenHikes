@@ -188,6 +188,28 @@ final class JunctionWalkTests {
         await settleDelegateHop(until: "the finished walk stops the guide") { !self.feed.isRunning }
     }
 
+    @Test("An end across a GPX break counts the meters walked, regardless of the gap on the map")
+    func finishBeforeGap() async throws {
+        var resumed = RouteCoordinate(JunctionFixture.at(300, 400))
+        resumed.boundary = .paused
+        let route = JunctionFixture.route + [resumed, RouteCoordinate(JunctionFixture.at(300, 420))]
+        hike.replaceRoute(with: route)
+        hike.distanceMeters = RouteProfile(route: route).totalDistanceMeters
+        try container.mainContext.save()
+        try await start()
+        await move(0, -200)
+        await move(0, 0)
+        await move(-70, 200)
+        await move(-119, 340)
+        try #require(session.metersLeft > TrailWalkPolicy.reachedEndProximityMeters && session.metersLeft < 100)
+
+        // About 64 m from the previous fix and over 400 m from the last
+        // coordinate, with only 20 m of trail after the break.
+        await move(-140, 400)
+        let walks = try container.mainContext.fetch(FetchDescriptor<HikeWalk>())
+        #expect(walks.map(\.endReason) == [.reachedEnd])
+    }
+
     @Test("A fix queued before Pause cannot advance the paused walk")
     func pause() async throws {
         try await start()
