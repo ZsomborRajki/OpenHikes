@@ -60,31 +60,30 @@ extension MapModesUITests {
     private func startPhone(in appearance: XCUIDevice.Appearance) {
         let original = XCUIDevice.shared.appearance
         addTeardownBlock { @MainActor in self.setAppearance(original) }
-        setAppearance(appearance)
+        setAppearance(appearance, fromRoot: true)
     }
 
-    /// On a fresh iOS 27.3 simulator XCTest can report setting Dark while the
-    /// phone stays light. In that case make the change in Settings itself.
+    /// On a fresh iOS 27.3 simulator XCTest can report Dark while the phone
+    /// stays light. Choose and check the card in Settings itself.
     @MainActor
-    private func setAppearance(_ appearance: XCUIDevice.Appearance) {
-        let device = XCUIDevice.shared
-        guard device.appearance != appearance else { return }
-        device.appearance = appearance
-        guard device.appearance != appearance else { return }
-
-        guard appearance == .light || appearance == .dark else {
-            XCTFail("XCTest could not restore the phone’s original appearance")
+    private func setAppearance(_ appearance: XCUIDevice.Appearance, fromRoot: Bool = false) {
+        guard #available(iOS 27, *), appearance == .light || appearance == .dark else {
+            XCUIDevice.shared.appearance = appearance
+            XCTAssertTrue(waitUntil { XCUIDevice.shared.appearance == appearance })
             return
         }
+
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        // A running Settings may have been left on another page.
-        settings.launch()
-        let card = settings.images[appearance == .dark ? "AppearanceDark" : "AppearanceLight"]
+        // Start clean in case another run left Settings on a different page.
+        // On the return trips it is already on Appearance.
+        if fromRoot { settings.launch() } else { settings.activate() }
+        let image = appearance == .dark ? "AppearanceDark" : "AppearanceLight"
+        let card = settings.buttons.containing(NSPredicate(format: "label == %@", image)).firstMatch
         if !card.exists {
             tapWhenReady(settings.buttons["com.apple.settings.appearance"])
         }
         tapWhenReady(card)
-        XCTAssertTrue(waitUntil { device.appearance == appearance }, "the phone should change appearance")
+        XCTAssertTrue(waitUntilSelected(card), "Settings should select the requested appearance")
     }
 
     @MainActor
