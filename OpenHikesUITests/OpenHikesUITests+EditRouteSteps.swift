@@ -113,6 +113,21 @@ extension OpenHikesUITests {
         let removeDrive = element("route-trim-remove-end", in: app)
         XCTAssertTrue(removeDrive.waitForNonExistence(timeout: UITestTimeout.navigation))
 
+        // Halfway back towards the start handle.
+        let end = element("route-trim-end", in: app)
+        XCTAssertTrue(scrollIntoView(end, in: app))
+        let whole = end.value as? String
+        let grip = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let across = element("route-trim-start", in: app).frame.midX - end.frame.midX
+        grip.press(forDuration: 0.5, thenDragTo: grip.withOffset(CGVector(dx: across / 2, dy: 0)))
+        XCTAssertTrue(waitUntil { end.value as? String != whole }, "precondition: the end is cut")
+
+        scrollToTap(undo, in: app, attempts: 8)
+
+        XCTAssertTrue(waitUntil { end.value as? String == whole }, "the cut is the newest change, so it goes first")
+        XCTAssertTrue(undo.exists, "and the route is still turned round")
+        XCTAssertTrue(save.isEnabled)
+
         scrollToTap(undo, in: app, attempts: 8)
 
         XCTAssertTrue(

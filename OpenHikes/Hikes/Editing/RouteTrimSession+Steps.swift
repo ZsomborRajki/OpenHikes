@@ -87,9 +87,15 @@ extension RouteTrimSession {
         return await redraw(with: next, isNewStep: true)
     }
 
-    /// A cut that became a step when that one was made is a cut again.
+    /// Takes back the newest change: what the handles cut, which is newer than
+    /// any step, or else the last step. A cut that became a step when that one
+    /// was made is a cut again.
     func undo() async {
         guard canUndo else { return }
+        guard trim == nil else {
+            clearCuts()
+            return
+        }
         await holdingSteps { await redrawGivingBackCut(of: steps.dropLast()) }
     }
 

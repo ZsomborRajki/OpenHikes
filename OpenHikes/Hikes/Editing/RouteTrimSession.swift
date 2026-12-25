@@ -660,6 +660,17 @@ extension RouteTrimSession {
         noteCuts()
     }
 
+    /// Puts both handles back on the line's ends. Not by ``move(_:to:)``, which
+    /// leaves a handle that stands there already the pause it takes off.
+    func clearCuts() {
+        guard let line else { return }
+        startMeters = 0
+        endMeters = line.totalMeters
+        pausesTakenOff = []
+        anchors = [.start: (line, startMeters), .end: (line, endMeters)]
+        noteCuts()
+    }
+
     /// On the map, or `nil` with no line.
     func spot(of handle: RouteTrimHandle) -> RouteTrimLine.Spot? {
         guard let line else { return nil }
