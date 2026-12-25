@@ -19,6 +19,7 @@ nonisolated enum SeededHike {
     /// an emptied list would look like a failure.
     static let ridgeTitle = "Thumsee Ridge Traverse"
     static let lakeTitle = "Lakeside Circuit"
+    static let lakeAuthor = "Bern"
     static let scrambleTitle = "Ostwand Scramble"
 
     static let allTitles = [ridgeTitle, lakeTitle, scrambleTitle]
