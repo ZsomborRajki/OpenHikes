@@ -148,20 +148,11 @@ extension TrailDraft {
     func nearestLeg(to coordinate: CLLocationCoordinate2D) -> (index: Int, offRouteMeters: Double)? {
         var best: (index: Int, offRouteMeters: Double)?
         for (index, leg) in legs.enumerated() {
-            let shape = leg.coordinates.count > 1
-                ? leg.coordinates
-                : leg.ends.straightCoordinates
-            for (start, end) in shape.adjacentPairs() {
+            for (start, end) in leg.coordinates.adjacentPairs() {
                 let projection = RouteGeometry.project(
                     coordinate,
-                    onSegmentFrom: CLLocationCoordinate2D(
-                        latitude: start.latitude,
-                        longitude: start.longitude
-                    ),
-                    to: CLLocationCoordinate2D(
-                        latitude: end.latitude,
-                        longitude: end.longitude
-                    )
+                    onSegmentFrom: start.clCoordinate,
+                    to: end.clCoordinate
                 )
                 guard projection.offRouteMeters < best?.offRouteMeters ?? .infinity else { continue }
                 best = (index, projection.offRouteMeters)

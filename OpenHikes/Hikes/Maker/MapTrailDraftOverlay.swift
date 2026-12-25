@@ -348,7 +348,8 @@ extension MapView.Coordinator {
                 existing[leg.id] = nil
                 lines.append(drawn.line)
             } else {
-                let line = Self.trailDraftLine(for: leg)
+                let coordinates = leg.coordinates.map(\.clCoordinate)
+                let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
                 // Beside the overlay rather than on a subclass, so the draft's
                 // lines stay plain `MKPolyline`s. `rendererFor` looks the state
                 // up by identity.
@@ -422,20 +423,6 @@ extension MapView.Coordinator {
             held.index == index ? held.clCoordinate : points[index],
             held.index == next ? held.clCoordinate : points[next],
         ]
-    }
-
-    /// The polyline one leg is drawn as.
-    ///
-    /// **Always a line.** A drag finds its two lines by index, so a leg that
-    /// gave none would shift every line after it onto the wrong leg. A shape
-    /// collapsed to one coordinate falls back to the straight line between the
-    /// leg's ends.
-    private static func trailDraftLine(for leg: TrailLeg) -> MKPolyline {
-        var coordinates = leg.coordinates.map(\.clCoordinate)
-        if coordinates.count < 2 {
-            coordinates = [leg.ends.startCoordinate, leg.ends.endCoordinate]
-        }
-        return MKPolyline(coordinates: coordinates, count: coordinates.count)
     }
 
     /// The renderer for any of the trail's overlays, or `nil` when this

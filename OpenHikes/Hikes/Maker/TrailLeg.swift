@@ -167,7 +167,7 @@ nonisolated struct TrailLegNotice: Equatable, Sendable {
 /// One way of getting from a leg's start to its end. A leg draws one and offers
 /// the others, the grey lines a hiker taps, as ``TrailLeg/alternatives``.
 nonisolated struct TrailLegPath: Equatable, Sendable {
-    /// Both of the leg's ends included.
+    /// Both of the leg's ends included, so never fewer than two.
     var coordinates: [RouteCoordinate]
     /// Measured along ``coordinates``, so every figure is the length of the
     /// line on screen.
