@@ -347,9 +347,7 @@ extension PinnedTrailSweepTests {
     }
 
     private func withStore(_ body: () async throws -> Void) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("pinned-sweep-\(UUID())")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        let root = try Scratch.folder()
         try await SharedStore.$containerOverride.withValue(SharedStore.ContainerOverride { root }, operation: body)
     }
 }
