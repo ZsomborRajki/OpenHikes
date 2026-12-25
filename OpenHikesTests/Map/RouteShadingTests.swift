@@ -164,6 +164,30 @@ struct RouteShadingTests {
         #expect(shading.hikeID == second.id)
     }
 
+    @Test("a measurement that was replaced publishes nothing when it comes back")
+    func aReplacedMeasurementIsDropped() async throws {
+        let context = try Fixture.modelContext()
+        let route = try fixtureRoute()
+        let first = Fixture.hike(in: context, route: route)
+        let second = Fixture.hike(in: context, title: "Second", route: route)
+        let provider = ScriptedTrailGraph(.empty)
+        provider.readGate.close()
+        defer { provider.readGate.open() }
+        let shading = RouteShading(provider: provider, defaults: difficultyDefaults())
+
+        shading.follow(first)
+        let replaced = try #require(shading.measurement)
+        await settleDelegateHop(until: "the first measurement to read its graph") { provider.readGate.isHolding }
+        shading.follow(second)
+        provider.readGate.releaseOne()
+        await replaced.value
+        #expect(shading.hikeID == nil)
+
+        provider.readGate.open()
+        await shading.measurement?.value
+        #expect(shading.hikeID == second.id)
+    }
+
     @Test("a hike whose stored breakdown grades nothing is not measured again")
     func anUngradedBreakdownAsksNothing() throws {
         let context = try Fixture.modelContext()
