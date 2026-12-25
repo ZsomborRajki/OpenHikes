@@ -171,8 +171,8 @@ struct TrailDraftRoutingTests {
     /// Putting down more points does not quietly re-ask about the refused
     /// leg, which is one request each aimed at a server that is already
     /// refusing.
-    @Test("a refused leg is not asked about again by the next tap")
-    func refusalsAreNotReaskedByTaps() async {
+    @Test("a refused leg is not asked about again by the next stop")
+    func refusalsAreNotReaskedByStops() async {
         let router = StubTrailLegRouter(answering: .refused(.busy))
         let maker = Self.maker(router)
         Self.draw([Line.south, Line.middle], on: maker)
@@ -185,7 +185,7 @@ struct TrailDraftRoutingTests {
             maker.draft.legs.count == 2 && maker.draft.legs[1].snap == .refused(.busy)
         }
 
-        #expect(await router.askedCount() == 2, "one question per leg, not one per tap")
+        #expect(await router.askedCount() == 2, "one question per leg, not one per stop")
     }
 
     /// And *Retry* is the one thing that does ask again.

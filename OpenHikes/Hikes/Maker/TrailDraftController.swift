@@ -544,9 +544,9 @@ extension TrailDraftController {
     /// on the route: its stops, and the ways drawn between them.
     ///
     /// **The line is on the route before its paths are found**, as it was drawn
-    /// (``TrailDraft/hold(_:)``), so Save, Back and the end of the launch keep
-    /// it. What it came to then replaces it, joined to the route as the route
-    /// is by then (``TrailDraft/settleFoundLines()``).
+    /// (``TrailDraft/hold(_:)``), so Save and Back keep it. What it came to then
+    /// replaces it, joined to the route as the route is by then
+    /// (``TrailDraft/settleFoundLines()``).
     ///
     /// Answers whether the stroke was taken: one too short to be a line is not.
     @discardableResult func trace(_ stroke: TrailStroke) -> Bool {

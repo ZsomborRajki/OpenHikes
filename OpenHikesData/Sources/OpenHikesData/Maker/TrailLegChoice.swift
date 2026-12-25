@@ -2,8 +2,8 @@
 //  TrailLegChoice.swift
 //  OpenHikesData
 //
-//  The way a hiker picked for one leg of a drawn trail, kept with the
-//  drawing.
+//  The way a hiker picked or drew for one leg of a drawn trail, kept with
+//  the drawing.
 //
 //  **It cannot be worked out again**, unlike every other leg: asked about the
 //  same two stops, the router answers with its own default, and nothing about

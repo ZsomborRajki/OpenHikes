@@ -5,7 +5,7 @@
 //  What the maker's place card is told about an address it has stopped
 //  asking for, which is nothing (#1351).
 //
-//  The card keeps its state as the hiker taps one spot after another, and
+//  The card keeps its state as the hiker opens one pin after another, and
 //  its `.task(id:)` is keyed by the coordinate. SwiftUI cancels the question
 //  about the last spot and asks about the new one at once, without waiting,
 //  so the last spot's answer — or the `nil` a refused question comes back as
@@ -66,7 +66,7 @@ struct TrailPlaceAddressTests {
         CLLocationCoordinate2D(latitude: latitude, longitude: Lakeside.longitude)
     }
 
-    /// The first spot's question held in MapKit, a second tap answered
+    /// The first spot's question held in MapKit, the second's answered
     /// first, and then the first let go. The second spot's address is what
     /// stays, and the first question hands over nothing at all.
     @available(iOS 26.0, *)
