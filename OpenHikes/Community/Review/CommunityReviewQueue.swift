@@ -63,10 +63,6 @@ final class CommunityReviewQueue {
 
     @ObservationIgnored private let transport: (any CommunityPublishing)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    /// Which request the state belongs to. A cancelled `Task` still runs to its
-    /// end, and without this one that ``stopBrowsing()`` abandoned would clear
-    /// ``isLoading`` under the request after it.
-    @ObservationIgnored private var loadGeneration = 0
     /// The submissions dropped since the last read went out, whose answer can
     /// still hold them.
     @ObservationIgnored private var droppedSinceRead: Set<String> = []
@@ -106,8 +102,6 @@ final class CommunityReviewQueue {
         isLoading = true
         issuedRequests += 1
         droppedSinceRead = []
-        loadGeneration += 1
-        let generation = loadGeneration
         // Nothing to cancel: a request in flight has returned above, and
         // ``stopBrowsing()`` clears `loadTask`.
         loadTask = Task { [weak self] in
@@ -117,15 +111,15 @@ final class CommunityReviewQueue {
             } catch {
                 answer = .failure(error)
             }
-            self?.settle(answer, generation: generation)
+            // One that ``stopBrowsing()`` abandoned still runs to its end. It
+            // would clear ``isLoading`` under the request after it, and hold
+            // the next selection behind ``retryDelay``.
+            guard let self, !Task.isCancelled else { return }
+            settle(answer)
         }
     }
 
-    /// Records what a read came back with, unless it was abandoned. Whatever
-    /// cancels ``loadTask`` has to move the generation on, as
-    /// ``stopBrowsing()`` does.
-    private func settle(_ answer: Result<CommunityReviewBatch, any Error>, generation: Int) {
-        guard generation == loadGeneration else { return }
+    private func settle(_ answer: Result<CommunityReviewBatch, any Error>) {
         isLoading = false
         retryNotBefore = nil
         switch answer {
@@ -157,12 +151,8 @@ final class CommunityReviewQueue {
         loadTask?.cancel()
         loadTask = nil
         // A request cancelled on the way out never answered, so the launch has
-        // not asked yet, and what it brings back must not hold the next
-        // selection behind ``retryDelay``.
-        if isLoading {
-            hasAsked = false
-            loadGeneration += 1
-        }
+        // not asked yet.
+        if isLoading { hasAsked = false }
         isLoading = false
     }
 
