@@ -47,6 +47,15 @@ public enum WatchRecordingJournalEntry: Codable, Sendable, Equatable {
     case paused(Date)
     case resumed(Date)
 
+    /// The moment this line vouches for.
+    var date: Date {
+        switch self {
+        case .began(let header): header.startedAt
+        case .fix(let fix): fix.timestamp
+        case .autoPaused(let date), .paused(let date), .resumed(let date): date
+        }
+    }
+
     /// One JSON object and a newline.
     public func line() throws -> Data {
         var data = try JSONEncoder().encode(self)
@@ -57,10 +66,11 @@ public enum WatchRecordingJournalEntry: Codable, Sendable, Equatable {
     static let newline = UInt8(ascii: "\n")
 }
 
-/// A recording rebuilt from its journal.
+/// A recording rebuilt from its journal, or handed over by the recorder as its
+/// journal would replay it.
 public struct WatchRecoveredRecording: Sendable, Equatable {
     public var header: WatchRecordingJournalHeader
-    /// As it was when the last line on disk was written.
+    /// As of its last line.
     public var accumulator: WatchWalkAccumulator
     public var wasPaused: Bool
     /// Whether that pause was one Auto-Pause made, which a relaunch under the
@@ -71,6 +81,20 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
     public var lastRecordedAt: Date
 
     public var sessionID: UUID { header.sessionID }
+
+    public init(
+        header: WatchRecordingJournalHeader,
+        accumulator: WatchWalkAccumulator,
+        wasPaused: Bool,
+        lastRecordedAt: Date,
+        wasAutoPaused: Bool = false
+    ) {
+        self.header = header
+        self.accumulator = accumulator
+        self.wasPaused = wasPaused
+        self.lastRecordedAt = lastRecordedAt
+        self.wasAutoPaused = wasAutoPaused
+    }
 
     /// Rebuilds a recording from a journal's bytes, or `nil` when they have no
     /// header.
@@ -112,22 +136,19 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
                 horizontalAccuracy: fix.horizontalAccuracy,
                 elevationMeters: fix.elevationMeters
             )
-            lastRecordedAt = max(lastRecordedAt, fix.timestamp)
-        case .paused(let date):
+        case .paused:
             accumulator.pause()
             wasPaused = true
             wasAutoPaused = false
-            lastRecordedAt = max(lastRecordedAt, date)
         case .autoPaused(let date):
             accumulator.pause(since: date)
             wasPaused = true
             wasAutoPaused = true
-            lastRecordedAt = max(lastRecordedAt, date)
-        case .resumed(let date):
+        case .resumed:
             wasPaused = false
             wasAutoPaused = false
-            lastRecordedAt = max(lastRecordedAt, date)
         }
+        lastRecordedAt = max(lastRecordedAt, entry.date)
         return true
     }
 

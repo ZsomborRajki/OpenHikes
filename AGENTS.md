@@ -1654,6 +1654,10 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   the journal, and never the session the recorder holds (`WatchQueueHold`). A
   journal that cannot be read is not a missing one, and holds Start until it
   reads or the hiker discards it.
+- **A recording whose workout session ends by itself is interrupted, never
+  stopped** (`WatchInterruption`, `WatchRecorder.interrupt(_:by:)`). The journal
+  is written out before the session is let go, and the walk waits on the watch
+  until the hiker answers.
 - **The watch matches against the trail itself.** `WatchRouteTracker` uses one
   polyline. It is not `TrailMatcher` and must not grow toward it. Its
   thresholds are `RouteProfile`'s (`WatchFixPolicyParityTests`).

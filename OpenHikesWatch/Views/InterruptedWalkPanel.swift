@@ -2,8 +2,9 @@
 //  InterruptedWalkPanel.swift
 //  OpenHikesWatch
 //
-//  What the Record screen shows for a walk the last process never finished,
-//  whether or not its journal could be read.
+//  What the Record screen shows for a walk nobody stopped: one whose workout
+//  session ended by itself, or one the last process never finished, whether or
+//  not its journal could be read.
 //
 //  A Discard the disk refused, or a Continue that could not start, is said on
 //  the panel it was pressed on, or the button would seem broken. Only the last
@@ -18,8 +19,9 @@ import SwiftUI
 /// picks up from where the hiker is now and draws no line across the gap.
 struct InterruptedWalkPanel: View {
     let recovered: WatchRecoveredRecording
-    /// Why the last Continue could not start — see
-    /// ``WatchRecorder/Phase/interrupted(_:continueRefusal:)``.
+    /// Both as ``WatchRecorder/Phase/interrupted(_:by:continueRefusal:)`` has
+    /// them.
+    let interruption: WatchInterruption?
     let continueRefusal: String?
 
     @Environment(WatchModel.self) private var model
@@ -29,8 +31,9 @@ struct InterruptedWalkPanel: View {
             Label("Hike Interrupted", systemImage: "exclamationmark.arrow.circlepath")
                 .foregroundStyle(.orange)
             // At the top: under the buttons is below the fold on a small watch.
-            if let continueRefusal {
-                Text(continueRefusal)
+            // A refused Continue is the later news of the two.
+            if let news = continueRefusal ?? interruption?.words {
+                Text(news)
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .multilineTextAlignment(.center)
@@ -58,7 +61,7 @@ struct InterruptedWalkPanel: View {
     /// above the button, where nothing would read it out.
     private func continueRecording() async {
         await model.continueInterruptedRecording()
-        guard case .interrupted(_, let refusal?) = model.recorder.phase else { return }
+        guard case .interrupted(_, _, let refusal?) = model.recorder.phase else { return }
         AccessibilityNotification.Announcement(refusal).post()
     }
 }

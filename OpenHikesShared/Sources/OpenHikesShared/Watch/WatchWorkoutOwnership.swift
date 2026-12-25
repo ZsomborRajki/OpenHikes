@@ -9,11 +9,7 @@
 //  calls it on its own queue, after the fact. A session ended at Stop can still
 //  report a failure once the next walk has started, and its discarded builder
 //  can still hand over a heart rate. So each callback is weighed against the
-//  session or builder it names.
-//
-//  A failure stops the recording on a task, and before that runs the hiker can
-//  press Stop and start another walk. So the question is asked again when the
-//  stop runs, on the main actor and in the same turn as the stop's first step.
+//  session or builder it names, on the main actor, once it has got there.
 //
 
 import Foundation
@@ -47,8 +43,10 @@ public struct WatchWorkoutOwnership<Session: AnyObject, Builder: AnyObject> {
         return (session, builder)
     }
 
-    /// Whether a failure `failed` reported ends the recording: only the held
-    /// session's does, and only while a recording is running or paused.
+    /// Whether a failure or an end that `failed` reported ends the recording:
+    /// only the held session's does, and only while a recording is running or
+    /// paused. Stop lets go of the session before it ends it, so its own end is
+    /// never one.
     public func failureEnds(_ failed: Session, isRecording: Bool) -> Bool {
         isRecording && session === failed
     }

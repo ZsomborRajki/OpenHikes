@@ -57,12 +57,13 @@ final class WatchRecorder: NSObject {
         /// it, so nothing starts over it until ``retrySave()`` writes it or
         /// ``discard()`` throws it away.
         case unsaved(WatchRecordedWalk)
-        /// A recording the last process never finished, waiting for the hiker
-        /// to say what becomes of it.
+        /// A recording nobody stopped, waiting for the hiker to say what
+        /// becomes of it: one whose workout session ended `by` something, or,
+        /// with `nil` there, one the last process never finished.
         ///
         /// `continueRefusal` is why the last Continue could not start. It is in
         /// the phase so that leaving the phase drops it.
-        case interrupted(WatchRecoveredRecording, continueRefusal: String? = nil)
+        case interrupted(WatchRecoveredRecording, by: WatchInterruption? = nil, continueRefusal: String? = nil)
         /// A journal that could not be read. It may be the only copy of a walk,
         /// so Start waits until it reads or the hiker throws it away.
         case unreadableJournal
@@ -162,7 +163,7 @@ final class WatchRecorder: NSObject {
     /// during is still called.
     @ObservationIgnored var autoPauseTimer: Task<Void, Never>?
     @ObservationIgnored private var trailTitle: String?
-    @ObservationIgnored private var journal: WatchRecordingJournalWriter
+    @ObservationIgnored private(set) var journal: WatchRecordingJournalWriter
     /// The start waiting for the hiker to answer the location prompt, resumed
     /// by ``authorizationSettled(as:)`` alone.
     @ObservationIgnored private var authorizationWaiter: CheckedContinuation<CLAuthorizationStatus, Never>?
@@ -253,10 +254,7 @@ final class WatchRecorder: NSObject {
         let wasPaused = phase == .paused
         // Before anything is awaited, so a second Stop finds nothing to stop.
         phase = .saving
-        resetAutoPause()
-        locations.stopUpdatingLocation()
-        endWorkoutSession()
-        glances.publish(.idle(at: .now))
+        letGoOfFeedAndSession()
         // Now rather than once the walk is written, so a trail screen still
         // asking gets the receiver back without waiting for the disk.
         onRecordingEnded?(wasPaused)
@@ -268,6 +266,13 @@ final class WatchRecorder: NSObject {
             title: trailTitle
         )
         await settle(walk)
+    }
+
+    func letGoOfFeedAndSession() {
+        resetAutoPause()
+        locations.stopUpdatingLocation()
+        endWorkoutSession()
+        glances.publish(.idle(at: .now))
     }
 
     /// Clears a finished or failed recording once the hiker has seen it. Never
@@ -397,15 +402,6 @@ final class WatchRecorder: NSObject {
         guard let ended = workout.release() else { return }
         ended.session.end()
         ended.builder.discardWorkout()
-    }
-
-    /// Stops the recording `failed` was holding up, if it still is: asked again
-    /// here because the hiker may have stopped it and started another since the
-    /// callback. ``stop()`` leaves the active phase before it first suspends,
-    /// so nothing comes between this answer and that.
-    func stop(afterFailureOf failed: HKWorkoutSession) async {
-        guard workout.failureEnds(failed, isRecording: phase.isActive) else { return }
-        await stop()
     }
 
     // MARK: Fixes
@@ -538,7 +534,9 @@ extension WatchRecorder {
         case .unsaved, .interrupted, .unreadableJournal:
             guard closeJournal() else {
                 // The refused Discard is the news now.
-                if case .interrupted(let recovered, _?) = phase { phase = .interrupted(recovered) }
+                if case let .interrupted(recovered, interruption, _?) = phase {
+                    phase = .interrupted(recovered, by: interruption)
+                }
                 return false
             }
             phase = .idle
@@ -611,7 +609,7 @@ extension WatchRecorder {
     /// and the same session ID, so that Stop's walk goes over any copy the last
     /// Stop queued.
     func continueInterrupted() async {
-        guard case .interrupted(var recovered, _) = phase else { return }
+        guard case .interrupted(var recovered, let interruption, _) = phase else { return }
         sessionID = recovered.sessionID
         phase = .preparing
         // That copy can be a batch of fixes ahead of the journal, so the walk
@@ -626,7 +624,7 @@ extension WatchRecorder {
         if let refusal = await requestPermissions() ?? startWorkoutSession() {
             // Back to the choice: the walk is still only in the journal, and a
             // `.failed` phase would let the next Start write over it.
-            phase = .interrupted(recovered, continueRefusal: refusal)
+            phase = .interrupted(recovered, by: interruption, continueRefusal: refusal)
             return
         }
         resume(recovered, paused: false)
@@ -639,7 +637,7 @@ extension WatchRecorder {
     /// its hold runs the drain that sends it, so ``onWalkQueued`` is not called
     /// for it. Otherwise the journal's walk is written over it.
     func saveInterrupted() async {
-        guard case .interrupted(let recovered, _) = phase else { return }
+        guard case .interrupted(let recovered, _, _) = phase else { return }
         sessionID = recovered.sessionID
         phase = .saving
         if let queued = await store.walks.walk(recovered.sessionID), recovered.tail(in: queued) != nil {
@@ -669,7 +667,7 @@ extension WatchRecorder {
     /// Carries on under the session HealthKit handed back, or leaves the choice
     /// with the hiker when there was none.
     private func adopt(_ recoveredSession: HKWorkoutSession?) {
-        guard case .interrupted(let recovered, _) = phase else {
+        guard case .interrupted(let recovered, _, _) = phase else {
             // The hiker answered first, and a session nothing records into
             // would only hold the app awake.
             recoveredSession?.end()
@@ -733,7 +731,7 @@ extension WatchRecorder {
     /// Lets the journal go, and answers whether it is gone. Only a Discard
     /// waits on the answer: a journal left beside a queued walk, or one too
     /// short to keep, is let go at the next launch.
-    @discardableResult private func closeJournal() -> Bool {
+    @discardableResult func closeJournal() -> Bool {
         do {
             try journal.close()
             return true
@@ -743,13 +741,17 @@ extension WatchRecorder {
         }
     }
 
-    private func beginJournal() {
-        let header = WatchRecordingJournalHeader(
+    var journalHeader: WatchRecordingJournalHeader {
+        WatchRecordingJournalHeader(
             sessionID: sessionID,
             startedAt: startedAt,
             trailHikeID: trailHikeID,
             title: trailTitle
         )
+    }
+
+    private func beginJournal() {
+        let header = journalHeader
         journaling { try $0.begin(header) }
     }
 

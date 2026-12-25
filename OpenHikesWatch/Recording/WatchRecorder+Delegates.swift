@@ -51,22 +51,20 @@ nonisolated extension WatchRecorder: HKWorkoutSessionDelegate {
         from fromState: HKWorkoutSessionState,
         date: Date
     ) {
-        // Read rather than obeyed: the hiker's buttons are the authority on
-        // whether a recording is running.
         Self.logger.debug("Workout session moved to state \(toState.rawValue, privacy: .public)")
+        // Every other state is read and not obeyed: the hiker's buttons are the
+        // authority on whether a recording is running. One of these on the
+        // session still held is an end Stop did not ask for.
+        guard toState == .ended || toState == .stopped else { return }
+        onMainActor { [weak self] in self?.interrupt(workoutSession, by: WatchInterruption(failure: nil)) }
     }
 
     func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
         Self.logger.error("Workout session failed: \(error.localizedDescription, privacy: .public)")
-        onMainActor { [weak self] in
-            // Only the session this recording holds: see
-            // ``WatchWorkoutOwnership``.
-            guard let self, workout.failureEnds(workoutSession, isRecording: phase.isActive) else { return }
-            // The session is what keeps this app running, so stopping, which
-            // keeps the walk so far, is better than carrying on into a
-            // suspension nobody would be told about.
-            Task { await self.stop(afterFailureOf: workoutSession) }
-        }
+        // HealthKit reports a failure before the change of state it causes, so
+        // the reason is the one that is told.
+        let interruption = WatchInterruption(failure: error)
+        onMainActor { [weak self] in self?.interrupt(workoutSession, by: interruption) }
     }
 }
 
