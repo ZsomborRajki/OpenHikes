@@ -96,6 +96,15 @@ struct WatchInterruptionTests {
         }
     }
 
+    @Test("a recording that ends before its first fix leaves no walk and no journal")
+    func endingBeforeTheFirstFixLeavesNothing() throws {
+        try withRecorder { recorder in
+            #expect(WatchInterruptedWalk(try recorder.handOverMatchingTheJournal()) == .nothingWalked)
+            try recorder.journal.close()
+            #expect(try recorder.journal.file.recover() == nil)
+        }
+    }
+
     @Test("a Continue that ends before its first fix leaves the walk ending where it had stopped")
     func refusedContinueKeepsTheEnd() throws {
         try withRecorder { recorder in
@@ -142,7 +151,7 @@ struct WatchInterruptionTests {
             journal = WatchRecordingJournalWriter(file: file)
             accumulator = recovered.accumulator
             accumulator.pause()
-            try journal.record(.paused(recovered.lastRecordedAt), .resumed(date), at: date)
+            try journal.carryOn(recovered, paused: false, autoPaused: false, at: date)
         }
 
         mutating func handOver() -> WatchRecoveredRecording {

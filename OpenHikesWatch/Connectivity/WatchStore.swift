@@ -8,8 +8,9 @@
 //  disk, because watchOS evicts the app routinely and the phone may be out of
 //  range when it launches again.
 //
-//  A finished walk exists nowhere else. It is written the moment the recording
-//  stops, before anything is sent, and removed only on a ``WatchWalkReceipt``.
+//  A finished walk exists nowhere else. It is written the moment the hiker
+//  stops the recording or saves an interrupted one, before anything is sent,
+//  and removed only on a ``WatchWalkReceipt``.
 //
 //  Each file is written with `.atomic`, or a process killed mid-write would
 //  leave a walk that never decodes.

@@ -28,12 +28,7 @@ struct WatchRecordingJournalFileTests {
         try withJournal { journal in
             try journal.begin(Fixture.header)
             try journal.append([.fix(Fixture.fix(step: 0)), .fix(Fixture.fix(step: 1))])
-            // What a process killed mid-`write` leaves behind.
-            let torn = try WatchRecordingJournalEntry.fix(Fixture.fix(step: 2)).line()
-            let handle = try FileHandle(forWritingTo: journal.url)
-            try handle.seekToEnd()
-            try handle.write(contentsOf: torn.prefix(torn.count - 7))
-            try handle.close()
+            try tearTail(of: journal)
 
             #expect(try #require(try journal.recover()).accumulator.fixes.count == 2)
             // Without the cut this line would be glued onto the torn one, and
@@ -41,6 +36,30 @@ struct WatchRecordingJournalFileTests {
             try journal.append([.fix(Fixture.fix(step: 3))])
             #expect(try #require(try journal.recover()).accumulator.fixes.count == 3)
         }
+    }
+
+    /// The disk can refuse the cut a recovery makes, and the one a failed write
+    /// makes. A line behind the torn one is written, and never read again.
+    @Test("An append cuts off a torn line that is still there, before it writes")
+    func appendCutsATornTailItself() throws {
+        try withJournal { journal in
+            try journal.begin(Fixture.header)
+            try journal.append([.fix(Fixture.fix(step: 0)), .fix(Fixture.fix(step: 1))])
+            try tearTail(of: journal)
+
+            try journal.append([.fix(Fixture.fix(step: 3))])
+            try journal.append([.fix(Fixture.fix(step: 4))])
+            #expect(try #require(try journal.recover()).accumulator.fixes.count == 4)
+        }
+    }
+
+    /// Leaves what a process killed mid-`write` does.
+    private func tearTail(of journal: WatchRecordingJournalFile) throws {
+        let torn = try WatchRecordingJournalEntry.fix(Fixture.fix(step: 2)).line()
+        let handle = try FileHandle(forWritingTo: journal.url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: torn.prefix(torn.count - 7))
+        try handle.close()
     }
 
     @Test("A new recording's header replaces the last journal whole")
