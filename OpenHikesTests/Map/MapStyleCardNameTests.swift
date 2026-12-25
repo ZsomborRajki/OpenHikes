@@ -12,6 +12,7 @@
 
 import Foundation
 @testable import OpenHikes
+import SwiftUI
 import Testing
 import UIKit
 
@@ -64,5 +65,23 @@ struct MapStyleCardNameTests {
                 #expect(wide <= Self.width, "\(language): \(word)")
             }
         }
+    }
+
+    /// *Hiking Routes*' two cards are this view as well.
+    @Test("a card draws every line a name may take, and no more")
+    func aCardDrawsEveryLine() {
+        let heights = (1...MapModeThumbnailFrame.nameLines + 1).map(Self.cardHeight(nameLines:))
+        #expect(zip(heights, heights.dropFirst().dropLast()).allSatisfy { $0 < $1 }, "\(heights)")
+        #expect(heights.last == heights.dropLast().last, "\(heights)")
+    }
+
+    private static func cardHeight(nameLines: Int) -> CGFloat {
+        let name = Array(repeating: "Name", count: nameLines).joined(separator: "\n")
+        let card = MapModeCard(title: Text(verbatim: name), isSelected: true, identifier: "card") {
+            // Nothing taps it.
+        } thumbnail: {
+            Color.clear
+        }
+        return UIHostingController(rootView: card).sizeThatFits(in: UIView.layoutFittingExpandedSize).height
     }
 }
