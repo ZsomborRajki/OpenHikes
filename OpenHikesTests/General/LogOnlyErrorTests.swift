@@ -17,6 +17,7 @@ struct LogOnlyErrorTests {
         #expect(CuratedElevationFailure.tooLong.publicLogText == "tooLong")
         #expect(WikidataPlaceFailure.refused(code: "maxlag").publicLogText == "refused(code: \"maxlag\")")
         #expect(SquareArchiveServer.Failure.status(503).publicLogText == "status(503)")
+        #expect(TrackJournalError.io("NSCocoaErrorDomain 640").publicLogText == "io(\"NSCocoaErrorDomain 640\")")
     }
 
     /// These lines are public. A Commons search's address holds the coordinate

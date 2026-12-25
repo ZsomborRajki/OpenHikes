@@ -11,7 +11,7 @@ import OpenHikesData
 import OpenHikesShared
 import RealModule
 
-nonisolated enum TrackJournalError: Error, Equatable, Sendable {
+nonisolated enum TrackJournalError: LogOnlyError, Equatable, Sendable {
     case invalidHeader
     case io(String)
     case unsupportedVersion(UInt16)
@@ -108,7 +108,7 @@ actor TrackJournal {
         } catch let error as TrackJournalError {
             throw error
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -135,7 +135,7 @@ actor TrackJournal {
         do {
             data = try Data(contentsOf: journalURL)
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
         let timestamps = TimestampIndex(
             Self.decodeRecords(data).map(\.timestamp)
@@ -270,7 +270,7 @@ actor TrackJournal {
         } catch let error as TrackJournalError {
             throw error
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -290,7 +290,7 @@ actor TrackJournal {
         } catch let error as TrackJournalError {
             throw error
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -322,7 +322,7 @@ actor TrackJournal {
         } catch {
             try? fileHandle?.close()
             fileHandle = nil
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -335,7 +335,7 @@ actor TrackJournal {
             metadata = nil
             lastFlushAt = nil
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -371,7 +371,7 @@ private extension TrackJournal {
             try fileHandle?.close()
             fileHandle = nil
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -447,7 +447,7 @@ private extension TrackJournal {
         } catch let error as TrackJournalError {
             throw error
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 
@@ -487,7 +487,7 @@ private extension TrackJournal {
             let data = try JSONEncoder().encode(metadata)
             try data.write(to: metadataURL, options: .atomic)
         } catch {
-            throw TrackJournalError.io(error.localizedDescription)
+            throw TrackJournalError.io(error.publicLogText)
         }
     }
 }

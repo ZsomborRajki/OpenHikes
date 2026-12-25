@@ -247,7 +247,7 @@ extension HikeRecorder {
             firstWrite?.rollBack(in: container.mainContext)
             discardRecordedWalk(walk)
             container.mainContext.delete(hike)
-            throw .save(error.localizedDescription)
+            throw .save(error.publicLogText)
         }
     }
 
@@ -365,7 +365,7 @@ extension HikeRecorder {
             existing.customName = previousCustomName
             existing.title = previousTitle
             existing.isRecording = true
-            throw .save(error.localizedDescription)
+            throw .save(error.publicLogText)
         }
     }
 
@@ -414,7 +414,7 @@ extension HikeRecorder {
         do {
             return try container.mainContext.fetch(descriptor).first
         } catch {
-            throw .save(error.localizedDescription)
+            throw .save(error.publicLogText)
         }
     }
 
@@ -446,6 +446,9 @@ extension HikeRecorder {
         endLocationUpdates: Bool = true,
         endsActivity: Bool = true
     ) {
+        if let diagnostic = failure.diagnostic {
+            Self.logger.error("The recording failed: \(diagnostic, privacy: .public)")
+        }
         cancelLiveMatching(clearWindow: false)
         cancelTrailGraphPrefetches()
         resetAutoPause()

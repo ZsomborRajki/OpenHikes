@@ -73,9 +73,8 @@ struct SearchFailureTests {
         #expect(failure.errorDescription?.isEmpty == false)
     }
 
-    /// Every reason has to carry both halves: `.alert(isPresented:error:)`
-    /// draws `errorDescription` as the title and `recoverySuggestion` as the
-    /// message, so a `nil` either side is a blank alert.
+    /// Every reason has to carry both halves: the alert's title is the same
+    /// for three of them, and only the suggestion tells those apart.
     @Test(
         "every reason has something to say",
         arguments: [

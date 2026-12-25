@@ -458,7 +458,7 @@ extension HikeRecorder {
                 try await journal.pause(at: pausedAt)
                 await self?.parkLocationSensors()
             } catch {
-                await self?.fail(.storage(error.localizedDescription))
+                await self?.fail(.storage(error.publicLogText))
             }
         }
     }
@@ -478,7 +478,7 @@ extension HikeRecorder {
             return isResumeWanted(attempt, of: session) ? resumedAt : nil
         } catch {
             guard isResumeWanted(attempt, of: session) else { return nil }
-            fail(error as? RecordingFailure ?? .storage(error.localizedDescription))
+            fail(error as? RecordingFailure ?? .storage(error.publicLogText))
             return nil
         }
     }
@@ -640,7 +640,7 @@ extension HikeRecorder {
             fail(failure)
             throw failure
         } catch {
-            let failure = RecordingFailure.storage(error.localizedDescription)
+            let failure = RecordingFailure.storage(error.publicLogText)
             fail(failure)
             throw failure
         }
@@ -697,7 +697,7 @@ extension HikeRecorder {
         } catch let failure as RecordingFailure {
             fail(failure, endLocationUpdates: false)
         } catch {
-            fail(.storage(error.localizedDescription), endLocationUpdates: false)
+            fail(.storage(error.publicLogText), endLocationUpdates: false)
         }
     }
 

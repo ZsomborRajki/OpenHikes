@@ -174,7 +174,7 @@ extension HikeRecorder {
             )
         } catch {
             guard isActivationWanted(activation) else { return }
-            fail(.storage(error.localizedDescription), endLocationUpdates: false)
+            fail(.storage(error.publicLogText), endLocationUpdates: false)
             return
         }
         guard isActivationWanted(activation) else {

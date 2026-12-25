@@ -433,4 +433,23 @@ extension HikeRecorderTests {
         #expect(!(try #require(failure.errorDescription)).isEmpty)
         #expect(!(try #require(failure.recoverySuggestion)).isEmpty)
     }
+
+    /// The system's own words are a developer's, and Siri reads the suggestion
+    /// out.
+    @Test("what the system says of a refused write is not what the hiker is told", arguments: [
+        RecordingFailure.storage("Disk full"),
+        .save("Disk full"),
+    ])
+    func theSystemsWordsAreNotShown(_ failure: RecordingFailure) {
+        #expect(failure.recoverySuggestion == RecordingFailure.storageUnavailable.recoverySuggestion)
+    }
+
+    @Test("a journal the disk refuses leaves the file's own error for the log")
+    func aRefusedJournalKeepsItsDiagnostic() async {
+        let hikeRecorder = makeRecorder(openJournalHandle: { _ in throw CocoaError(.fileWriteOutOfSpace) })
+
+        await hikeRecorder.start()
+
+        #expect(hikeRecorder.phase == .failed(.storage("io(\"NSCocoaErrorDomain 640\")")))
+    }
 }

@@ -138,10 +138,7 @@ extension View {
     /// The alert for a place change the store refused. The screen under it is
     /// still up, so trying again is the retry.
     func hikePlaceRefusalAlert(_ refusal: Binding<HikePlaceRefusal?>) -> some View {
-        alert(
-            isPresented: refusal.isPresent(),
-            error: refusal.wrappedValue
-        ) {
+        failureAlert(isPresented: refusal.isPresent(), error: refusal.wrappedValue) {
             Button("OK", role: .cancel) { /* dismisses */ }
         }
     }

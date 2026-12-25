@@ -122,7 +122,7 @@ struct RecordingView: View {
             AccessibilityNotification.Announcement(phase.accessibilityTitle)
                 .post()
         }
-        .alert(isPresented: showingFailure, error: recordingFailure) {
+        .failureAlert(isPresented: showingFailure, error: recordingFailure) {
             if failureNeedsSettings {
                 OpenSettingsLink.link
             }

@@ -118,6 +118,11 @@ nonisolated final class MapScreenAlertUITests: XCTestCase {
             alert.waitForExistence(timeout: UITestTimeout.navigation),
             "a file that couldn't be read should say so rather than vanish"
         )
+        XCTAssertTrue(alert.staticTexts["This file couldn’t be read."].exists, "in its title")
+        XCTAssertTrue(
+            alert.staticTexts["Check that it’s a .gpx file and isn’t damaged."].exists,
+            "and say what to do next under it, not only what failed"
+        )
         alert.buttons["OK"].tap()
 
         XCTAssertTrue(
