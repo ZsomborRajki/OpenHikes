@@ -144,23 +144,10 @@ nonisolated struct CommunityReport: Equatable, Sendable {
             "Published: \(Self.reviewerDate.string(from: listing.publishedAt))",
         ])
         // A contribution has named its own two records above, and the hike's
-        // are left out on purpose, because it is not to be deleted.
-        //
-        // ``CommunityHikeView`` offers no report on a curated route, which has
-        // no record and no author. The guard is for one that arrives anyway.
-        if contribution != nil { return lines.joined(separator: "\n") }
-        guard let submissionID = listing.submissionID else {
-            // Read off the origin and not cut out of the id, which would give a
-            // wrong relation without a sign if the prefix changed.
-            let upstream = listing.relationID
-                .map { "https://www.openstreetmap.org/relation/\($0)" }
-                ?? "(this listing names no OpenStreetMap relation: \(listing.id))"
-            lines.append(contentsOf: [
-                "",
-                "This hike came from OpenStreetMap and was not published by anyone.",
-                "There is no record to remove. Corrections belong upstream, at",
-                upstream,
-            ])
+        // are left out on purpose, because it is not to be deleted. Only a
+        // curated route has no submission, and ``CommunityHikeView`` offers no
+        // report on one.
+        guard contribution == nil, let submissionID = listing.submissionID else {
             return lines.joined(separator: "\n")
         }
         lines.append(contentsOf: [

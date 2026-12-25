@@ -208,9 +208,8 @@ struct CommunityReportTests {
         #expect(body.contains("A photo somebody added"))
     }
 
-    /// The contribution's two names are all a takedown needs. A report about
-    /// the route sends the reviewer upstream to OpenStreetMap, which would be
-    /// wrong here.
+    /// The contribution's two names are all a takedown needs, also where the
+    /// trail has no records of its own. Its title and date come last.
     @Test("a photo report on an OpenStreetMap trail names records, not an upstream link")
     func photoReportOnACuratedTrail() {
         let body = Self.report(
@@ -220,6 +219,7 @@ struct CommunityReportTests {
 
         #expect(body.contains("contribution-9"))
         #expect(!body.contains("openstreetmap.org"))
+        #expect(body.hasSuffix("Published: 2025-06-15"))
     }
 
     @Test("the subject names the contribution rather than the hike")
