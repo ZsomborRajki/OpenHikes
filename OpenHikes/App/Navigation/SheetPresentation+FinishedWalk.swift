@@ -6,6 +6,8 @@
 //
 
 import Foundation
+import OpenHikesData
+import SwiftData
 
 extension SheetPresentation {
     /// Whether the summary may open: over the library or over the trail's own
@@ -17,5 +19,14 @@ extension SheetPresentation {
         if hasPushedScreen { return presentedHikeID == hikeID }
         // Opening a hike from the root clears the search field.
         return !browsingCommunity && searchText.isEmpty
+    }
+}
+
+extension HikeWalk {
+    /// An ending can outlive its row. An automatic finish then has nothing
+    /// to open, while an explicit End can still open the hike.
+    static func kept(id walkID: UUID, along hikeID: UUID, in context: ModelContext) -> HikeWalk? {
+        let descriptor = FetchDescriptor<HikeWalk>(predicate: #Predicate { $0.id == walkID && $0.hikeID == hikeID })
+        return try? context.fetch(descriptor).first
     }
 }
