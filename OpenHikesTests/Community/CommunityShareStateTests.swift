@@ -4,7 +4,8 @@
 //
 //  What a tap on the community button does, over every combination of the four
 //  values a hike decides it from, with the glyph drawn beside it: a button
-//  must not say one thing and do another.
+//  must not say one thing and do another. And which taps wait for the hike's
+//  line.
 //
 
 import Foundation
@@ -124,7 +125,7 @@ struct CommunityShareStateTests {
             publications: [.awaitingReview],
             tap: .waitingMenu,
             symbol: "hourglass",
-            needsLine: true
+            needsLine: false
         ),
         Row(
             testDescription: "the hike is live",
@@ -132,7 +133,7 @@ struct CommunityShareStateTests {
             contributions: [.notShared],
             tap: .publishedMenu(.notShared),
             symbol: "person.2.fill",
-            needsLine: true
+            needsLine: false
         ),
         Row(
             testDescription: "the hike is live, its photographs waiting",
@@ -140,7 +141,7 @@ struct CommunityShareStateTests {
             contributions: [.awaitingReview],
             tap: .publishedMenu(.awaitingReview),
             symbol: "person.2.fill",
-            needsLine: true
+            needsLine: false
         ),
         Row(
             testDescription: "the hike and its photographs are live",
@@ -148,7 +149,7 @@ struct CommunityShareStateTests {
             contributions: [.published],
             tap: .publishedMenu(.published),
             symbol: "person.2.fill",
-            needsLine: true
+            needsLine: false
         ),
         Row(
             testDescription: "the hike's upload is unfinished",
@@ -202,7 +203,27 @@ struct CommunityShareStateTests {
         for inputs in row.inputs {
             #expect(inputs.state.tap == row.tap, "\(inputs)")
             #expect(CommunityShareButtonAppearance(inputs.state).symbol == row.symbol, "\(inputs)")
-            #expect(inputs.state.needsLine == row.needsLine, "\(inputs)")
+        }
+    }
+
+    /// - Parameter points: How many the line has, or `nil` before it is read.
+    @Test("a tap is held back only for a line it sends", arguments: [nil, 0, 1, 2])
+    func onlyTheShareFormWaitsForTheLine(points: Int?) async throws {
+        let line = ShownLine()
+        if let points {
+            let route = Array(Fixture.ridgeRoute.prefix(points))
+            let hike = Fixture.hike(in: try Fixture.modelContext(), route: route)
+            let selection = ShownLineTests.selection()
+            line.show(hike, selection: selection.lines, followedBy: selection.watch)
+            await line.landing?.value
+        }
+        try #require(line.current?.route.count == points)
+
+        for row in Self.rows {
+            let isHeldBack = row.needsLine && (points ?? 0) < 2
+            for inputs in row.inputs {
+                #expect(inputs.state.tap.isFormDisabled(by: line) == isHeldBack, "\(inputs)")
+            }
         }
     }
 
