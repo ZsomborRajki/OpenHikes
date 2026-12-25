@@ -64,9 +64,7 @@ struct SettingsView: View {
                 aboutSection
             }
             .navigationTitle("Settings")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 // Trailing rather than `.confirmationAction`, which would draw
                 // the system ✕ in the prominent tint of a Save.

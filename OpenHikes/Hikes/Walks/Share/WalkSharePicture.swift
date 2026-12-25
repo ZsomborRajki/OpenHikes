@@ -23,10 +23,10 @@ nonisolated enum WalkSharePictureSource: Hashable, Sendable {
 }
 
 nonisolated struct WalkSharePicture: Sendable {
-    let image: PhotoImage
+    let image: UIImage
     /// Drawn under a box's card backing with the framing of ``image``, so the
     /// two line up.
-    let blurred: PhotoImage
+    let blurred: UIImage
     /// The card's shape this map was drawn for, or `nil` for any other picture.
     /// A map is neither moved nor zoomed (`WalkShareMap.swift`), and the route
     /// box, which would draw the same line twice, stays off it. On a card of
@@ -42,7 +42,7 @@ nonisolated struct WalkSharePicture: Sendable {
     /// - Parameter mapFormat: the card's shape a map was drawn for, or `nil`
     ///   for a picture that is not a map.
     @concurrent
-    static func make(from image: PhotoImage, mapFormat: WalkShareFormat? = nil) async -> Self {
+    static func make(from image: UIImage, mapFormat: WalkShareFormat? = nil) async -> Self {
         let copy = WalkShareBlur.blurred(image)
         return Self(
             image: image,
@@ -65,7 +65,7 @@ nonisolated enum WalkShareBlur {
 
     /// `nil` for an image with no size. The edges are held so the blur does not
     /// fade to nothing along them.
-    static func blurred(_ image: PhotoImage) -> PhotoImage? {
+    static func blurred(_ image: UIImage) -> UIImage? {
         let size = image.size
         guard size.width > 0, size.height > 0 else { return nil }
         let scale = side / max(size.width, size.height)
@@ -84,6 +84,6 @@ nonisolated enum WalkShareBlur {
         let input = CIImage(cgImage: source)
         let output = input.clampedToExtent().applyingGaussianBlur(sigma: radius).cropped(to: input.extent)
         guard let result = CIContext().createCGImage(output, from: input.extent) else { return nil }
-        return PhotoImage(cgImage: result)
+        return UIImage(cgImage: result)
     }
 }

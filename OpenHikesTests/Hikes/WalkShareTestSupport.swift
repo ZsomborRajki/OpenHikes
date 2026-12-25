@@ -57,7 +57,7 @@ nonisolated enum WalkShareFixture {
     }
 
     /// A picture of one colour.
-    static func photo(_ color: UIColor = .systemTeal, size: CGSize = CGSize(width: 400, height: 300)) -> PhotoImage {
+    static func photo(_ color: UIColor = .systemTeal, size: CGSize = CGSize(width: 400, height: 300)) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
@@ -67,7 +67,7 @@ nonisolated enum WalkShareFixture {
     }
 
     /// A picture whose left half is one colour and whose right half another.
-    static func splitPhoto(left: UIColor, right: UIColor, size: CGSize) -> PhotoImage {
+    static func splitPhoto(left: UIColor, right: UIColor, size: CGSize) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: size, format: format).image { context in

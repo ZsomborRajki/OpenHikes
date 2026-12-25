@@ -22,9 +22,7 @@ import Algorithms
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One shared hike's line, and what a tap on it opens.
 struct CommunityRouteDrawing {
@@ -103,11 +101,7 @@ extension MapView.Coordinator {
         let previewed = drawing.line.isPreviewed
         // This listing's own color, as its marker's and its row's. See
         // ``CommunityListing/tint``.
-        #if os(macOS)
-        let tint = NSColor(drawing.line.listing.tint)
-        #else
         let tint = UIColor(drawing.line.listing.tint)
-        #endif
         renderer.strokeColor = previewed ? tint : tint.withAlphaComponent(Self.communityRouteAlpha)
         // Its border fades with the line, or it would be the one part at full
         // strength.
@@ -137,7 +131,6 @@ extension MapView.Coordinator {
 
 // MARK: - Tapping one
 
-#if canImport(UIKit)
 extension MapView.Coordinator {
     /// The shared hike a tap at `point` landed on, if any, among the lines
     /// `isAsked` picks. ``routeTapTarget(at:in:)`` owns the recognizer and the
@@ -152,4 +145,3 @@ extension MapView.Coordinator {
         return nearestLine(to: point, among: asked.map(\.polyline), in: mapView).map { asked[$0].line.listing }
     }
 }
-#endif

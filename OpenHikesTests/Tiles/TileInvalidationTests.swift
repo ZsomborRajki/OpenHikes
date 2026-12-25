@@ -15,6 +15,7 @@ import Foundation
 @testable import OpenHikes
 import Synchronization
 import Testing
+import UIKit
 
 @Suite("Tile invalidation")
 struct TileInvalidationTests {
@@ -35,7 +36,7 @@ struct TileInvalidationTests {
     /// Starts a fetch and returns once its request is genuinely on the wire
     /// and parked, so what follows races a real in-flight response rather than
     /// a hoped-for one.
-    private func heldFetch(of key: String, from cache: TileCache) async -> Task<TileImage?, Never> {
+    private func heldFetch(of key: String, from cache: TileCache) async -> Task<UIImage?, Never> {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
         let load = Task { await cache.loadTile(forKey: key) }

@@ -19,12 +19,9 @@ import MapKit
 @testable import OpenHikes
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
-    #if canImport(UIKit)
     private enum Slope {
         static let longitude: Double = -122.0300
         static let south: Double = 37.3300
@@ -244,5 +241,4 @@ extension MapCoordinatorTests {
         #expect(bubble.layer.backgroundColor?.components == Self.accent(style))
         #expect(try Self.textContrast(of: bubble) >= Contrast.forText)
     }
-    #endif
 }

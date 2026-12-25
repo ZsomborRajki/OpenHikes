@@ -81,7 +81,6 @@ extension MapCoordinatorTests {
 
     @Test("a leg's alternative is drawn under it, and each has its time")
     func alternativesAndTimesAreDrawn() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await routedWithAnAlternative(coordinator)
         defer { detach(map) }
@@ -92,7 +91,6 @@ extension MapCoordinatorTests {
         let line = try #require(coordinator.trailDraftRouteChoices.lines.first)
         #expect(coordinator.mapView(map, rendererFor: line) is MKPolylineRenderer)
         #expect(coordinator.trailDraftRenderer(for: line, on: map) == nil, "an alternative is not the drawn leg")
-        #endif
     }
 
     /// MapKit hides the lower of two colliding annotations, and a stop's pin
@@ -100,7 +98,6 @@ extension MapCoordinatorTests {
     /// an alternative's stands alone and reads as the route's.
     @Test("the route's time never gives way to a pin, and an alternative's always can")
     func routeTimeIsNeverHidden() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await routedWithAnAlternative(coordinator)
         defer { detach(map) }
@@ -110,14 +107,12 @@ extension MapCoordinatorTests {
         let alternative = try #require(times.first { $0.choice != nil })
         #expect(coordinator.mapView(map, viewFor: route)?.displayPriority == .required)
         #expect(coordinator.mapView(map, viewFor: alternative)?.displayPriority == .defaultLow)
-        #endif
     }
 
     /// Apple Maps' gesture: a tap on the grey line draws it instead, and what
     /// was drawn becomes the grey one.
     @Test("a tap on an alternative chooses it")
     func tappingAnAlternativeChoosesIt() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await routedWithAnAlternative(coordinator)
         defer { detach(map) }
@@ -130,14 +125,12 @@ extension MapCoordinatorTests {
         #expect(leg.travelTime == Valley.detourTime)
         #expect(leg.alternatives.first?.coordinates == [Self.valley(Valley.south), Self.valley(Valley.north)])
         #expect(trailMaker.selection == nil, "choosing a route drops no pin")
-        #endif
     }
 
     /// The bubble on an alternative is the other way to choose it, and the one
     /// VoiceOver reaches — a line is not an accessibility element.
     @Test("a tap on an alternative's time chooses it")
     func tappingAnAlternativeTimeChoosesIt() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await routedWithAnAlternative(coordinator)
         defer { detach(map) }
@@ -147,7 +140,6 @@ extension MapCoordinatorTests {
         #expect(view?.accessibilityLabel?.contains("Alternative") == true)
         #expect(coordinator.selectTrailDraftAnnotation(try #require(view), on: map))
         #expect(trailMaker.draft.legs.first?.travelTime == Valley.detourTime)
-        #endif
     }
 
     /// Apple Maps draws one bubble per route, not per leg — and an
@@ -155,7 +147,6 @@ extension MapCoordinatorTests {
     /// it reads against the route's own bubble rather than against one leg.
     @Test("a route of several legs has one bubble, and an alternative's is the whole trip with it")
     func oneBubblePerRoute() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await routedWithAnAlternative(coordinator)
         defer { detach(map) }
@@ -188,7 +179,6 @@ extension MapCoordinatorTests {
         #expect(route.coordinate.latitude.isApproximatelyEqual(to: Valley.latitude, absoluteTolerance: 1e-6))
         let alternative = try #require(times.first { $0.choice != nil })
         #expect(alternative.travelTime == Valley.detourTime + Valley.secondTime)
-        #endif
     }
 
     /// No leg or stop moves when the heights land, so only the map's
@@ -196,7 +186,6 @@ extension MapCoordinatorTests {
     /// ``TrailDraftDrawnState``.
     @Test("a hiking route's bubble takes the climb when its heights land")
     func theRouteBubbleCountsTheClimb() async throws {
-        #if os(iOS)
         let clock = CommunitySearchClock()
         let maker = TrailDraftController(elevationSource: ClimbingHeightSource(), elevationClock: clock)
         let coordinator = MapView.Coordinator()
@@ -215,12 +204,10 @@ extension MapCoordinatorTests {
         let bubble = try #require(coordinator.trailDraftRouteChoices.times.first { $0.choice == nil })
         #expect(maker.draft.travelMode == .hiking)
         #expect(bubble.travelTime > maker.draft.travelTime * 2, "a 600 m climb dominates a 1.1 km line")
-        #endif
     }
 
     @Test("a leg still being routed has no time to show")
     func aRoutingLegHasNoTime() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -236,12 +223,10 @@ extension MapCoordinatorTests {
         await settle(until: "the time to be withdrawn") {
             coordinator.trailDraftRouteChoices.times.isEmpty
         }
-        #endif
     }
 
     @Test("a leg still being routed carries a spinner until its answer lands")
     func aRoutingLegCarriesASpinner() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -278,7 +263,6 @@ extension MapCoordinatorTests {
             coordinator.trailDraftRouteChoices.routing.isEmpty
         }
         #expect(!map.annotations.contains { $0 === badge })
-        #endif
     }
 }
 

@@ -271,7 +271,7 @@ final class WalkShareEditorModel {
     func show(
         _ source: WalkSharePictureSource,
         reportsFailure: Bool = true,
-        load: () async -> PhotoImage?
+        load: () async -> UIImage?
     ) async {
         await show(source, mapFormat: nil, reportsFailure: reportsFailure, load: load)
     }
@@ -280,7 +280,7 @@ final class WalkShareEditorModel {
         _ source: WalkSharePictureSource,
         mapFormat: WalkShareFormat?,
         reportsFailure: Bool,
-        load: () async -> PhotoImage?
+        load: () async -> UIImage?
     ) async {
         pictureGeneration += 1
         let generation = pictureGeneration
@@ -314,7 +314,7 @@ final class WalkShareEditorModel {
     /// first picture canceled half way leaves the card on neither.
     func openOnFirstPicture(
         _ first: WalkSharePictureSource?,
-        load: @escaping @MainActor () async -> PhotoImage?
+        load: @escaping @MainActor () async -> UIImage?
     ) {
         guard opening == nil, pictureSource == nil, loadingSource == nil else { return }
         opening = Task {

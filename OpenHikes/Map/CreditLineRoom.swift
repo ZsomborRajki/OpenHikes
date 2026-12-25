@@ -5,7 +5,6 @@
 //  The row the map's credit line may fill, up to the tracking pill.
 //
 
-#if os(iOS)
 import MapKit
 import UIKit
 
@@ -72,4 +71,3 @@ extension MapView {
         ])
     }
 }
-#endif

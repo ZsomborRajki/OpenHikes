@@ -11,6 +11,7 @@
 import MapKit
 import os
 import Synchronization
+import UIKit
 
 // Why loads go through a gate: every missed tile is a `Task` of its own, and a
 // zoom-to-fit over a new route misses dozens at once, enough to fill Swift's
@@ -27,7 +28,7 @@ import Synchronization
 /// call hops there.
 nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCacheObserver, @unchecked Sendable {
     private struct Fallback {
-        let image: TileImage
+        let image: UIImage
         let sourceRect: CGRect
     }
 
@@ -430,7 +431,7 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
     // MARK: Drawing
 
     private func drawImage(
-        _ image: TileImage,
+        _ image: UIImage,
         in rect: CGRect,
         context: CGContext,
         sourceRect: CGRect? = nil
@@ -448,17 +449,9 @@ nonisolated final class CachingTileOverlayRenderer: MKOverlayRenderer, TileCache
             imageRect = rect
         }
 
-        #if canImport(UIKit)
         UIGraphicsPushContext(context)
         image.draw(in: imageRect)
         UIGraphicsPopContext()
-        #elseif canImport(AppKit)
-        let graphicsContext = NSGraphicsContext(cgContext: context, flipped: true)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = graphicsContext
-        image.draw(in: imageRect)
-        NSGraphicsContext.restoreGraphicsState()
-        #endif
 
         if sourceRect != nil {
             context.restoreGState()

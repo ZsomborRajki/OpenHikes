@@ -8,12 +8,10 @@
 //
 
 import CoreLocation
+import CoreMotion
 import Foundation
 import OpenHikesShared
 import os
-#if canImport(CoreMotion)
-import CoreMotion
-#endif
 
 protocol RecordingElevationSource: AnyObject {
     var isAvailable: Bool { get }
@@ -31,29 +29,22 @@ final class SystemRecordingElevationSource: RecordingElevationSource {
         category: "RecordingElevation"
     )
 
-    #if os(iOS) && canImport(CoreMotion)
     private let altimeter = CMAltimeter()
     private let queue: OperationQueue = {
-        let queue = OperationQueue()
-        queue.name = "OpenHikes.recording-altimeter"
-        queue.qualityOfService = .utility
-        queue.maxConcurrentOperationCount = 1
-        return queue
+        let delivery = OperationQueue()
+        delivery.name = "OpenHikes.recording-altimeter"
+        delivery.qualityOfService = .utility
+        delivery.maxConcurrentOperationCount = 1
+        return delivery
     }()
-    #endif
 
     var isAvailable: Bool {
-        #if os(iOS) && canImport(CoreMotion)
         CMAltimeter.isRelativeAltitudeAvailable()
-        #else
-        false
-        #endif
     }
 
     func start(
         deliveringRelativeAltitude handler: @escaping @Sendable (Double) -> Void
     ) {
-        #if os(iOS) && canImport(CoreMotion)
         guard isAvailable else { return }
         altimeter.stopRelativeAltitudeUpdates()
         // `@Sendable` is load-bearing. `CMAltitudeHandler` is imported without
@@ -70,13 +61,10 @@ final class SystemRecordingElevationSource: RecordingElevationSource {
             guard let data else { return }
             handler(data.relativeAltitude.doubleValue)
         }
-        #endif
     }
 
     func stop() {
-        #if os(iOS) && canImport(CoreMotion)
         altimeter.stopRelativeAltitudeUpdates()
-        #endif
     }
 }
 
@@ -99,23 +87,17 @@ protocol RecordingMotionSource: AnyObject {
 }
 
 final class SystemRecordingMotionSource: RecordingMotionSource {
-    #if os(iOS) && canImport(CoreMotion)
     private let manager = CMMotionActivityManager()
     private let queue: OperationQueue = {
-        let queue = OperationQueue()
-        queue.name = "OpenHikes.recording-motion"
-        queue.qualityOfService = .utility
-        queue.maxConcurrentOperationCount = 1
-        return queue
+        let delivery = OperationQueue()
+        delivery.name = "OpenHikes.recording-motion"
+        delivery.qualityOfService = .utility
+        delivery.maxConcurrentOperationCount = 1
+        return delivery
     }()
-    #endif
 
     var isAvailable: Bool {
-        #if os(iOS) && canImport(CoreMotion)
         CMMotionActivityManager.isActivityAvailable()
-        #else
-        false
-        #endif
     }
 
     func start(
@@ -123,7 +105,6 @@ final class SystemRecordingMotionSource: RecordingMotionSource {
             RecordingMotionState
         ) -> Void
     ) {
-        #if os(iOS) && canImport(CoreMotion)
         guard isAvailable else { return }
         manager.stopActivityUpdates()
         // `@Sendable` for the same reason as the altimeter above.
@@ -134,16 +115,12 @@ final class SystemRecordingMotionSource: RecordingMotionSource {
             }
             handler(Self.state(for: activity))
         }
-        #endif
     }
 
     func stop() {
-        #if os(iOS) && canImport(CoreMotion)
         manager.stopActivityUpdates()
-        #endif
     }
 
-    #if os(iOS) && canImport(CoreMotion)
     nonisolated private static func state(
         for activity: CMMotionActivity
     ) -> RecordingMotionState {
@@ -153,7 +130,6 @@ final class SystemRecordingMotionSource: RecordingMotionSource {
         if activity.stationary { return .stationary }
         return .unknown
     }
-    #endif
 }
 
 /// Slow GPS anchoring plus fast barometric deltas. The barometer supplies the
@@ -219,13 +195,10 @@ actor SystemPedometerDistanceSource: RecordingDistanceEvidenceSource {
         category: "RecordingPedometer"
     )
 
-    #if os(iOS) && canImport(CoreMotion)
     private let pedometer = CMPedometer()
-    #endif
 
     func distance(from start: Date, to end: Date) async -> Double? {
         guard end > start else { return nil }
-        #if os(iOS) && canImport(CoreMotion)
         guard CMPedometer.isDistanceAvailable() else { return nil }
         return await withCheckedContinuation { continuation in
             pedometer.queryPedometerData(from: start, to: end) { data, error in
@@ -239,8 +212,5 @@ actor SystemPedometerDistanceSource: RecordingDistanceEvidenceSource {
                 continuation.resume(returning: data?.distance?.doubleValue)
             }
         }
-        #else
-        return nil
-        #endif
     }
 }

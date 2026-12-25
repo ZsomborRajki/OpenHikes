@@ -17,11 +17,8 @@
 
 import MapKit
 import OpenHikesData
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 /// A thumbnail standing on the spot it was taken.
 final class CommonsPhotoPinView: MKAnnotationView {
     /// The thumbnail's side, in points: a fingertip.
@@ -134,4 +131,3 @@ final class CommonsPhotoPinView: MKAnnotationView {
         )
     }
 }
-#endif

@@ -71,11 +71,9 @@ struct CommunitySharePhotoViewer: View {
             HikePhotoPager(photos: photos, currentID: $page.reported, store: store)
                 .ignoresSafeArea(edges: .bottom)
         }
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        #endif
     }
 
     // MARK: - Controls

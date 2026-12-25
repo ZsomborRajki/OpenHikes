@@ -17,9 +17,7 @@
 import Foundation
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     /// Everything about the map that the row's place is measured from, apart
@@ -34,11 +32,9 @@ extension MapView.Coordinator {
         /// Room for the credit MapKit draws on its own maps.
         let systemCredit: CGFloat
 
-        #if os(iOS)
         /// The column the pill stands in beyond the safe area, where the system
         /// keeps one.
         var trailingColumn: TrailingBarColumn?
-        #endif
     }
 
     /// Where the sheet's top is assumed to be until it says otherwise: the
@@ -80,14 +76,10 @@ extension MapView.Coordinator {
             panelInset: sidePanelInset,
             systemCredit: systemCreditClearance
         )
-        #if os(iOS)
         geometry.trailingColumn = TrailingBarColumn.current(in: mapView, extent: MapGlassPill.controlSize)
-        #endif
         guard geometry != lastAppliedGeometry else { return }
         lastAppliedGeometry = geometry
-        #if os(iOS)
         trackingPillPlacement?.stand(in: geometry.trailingColumn)
-        #endif
         applySheetTop(on: mapView)
     }
 
@@ -131,11 +123,7 @@ extension MapView.Coordinator {
     /// not, and it stands in the corner the record button does. Nothing over
     /// tiles, whose credit is the app's own line.
     private var systemCreditClearance: CGFloat {
-        #if os(iOS)
         tileOverlay == nil ? Self.systemCreditHeight + MapView.creditLineSpacing : 0
-        #else
-        0
-        #endif
     }
 
     /// The highest the row may sit, as the Y of its bottom edge: where it is with
@@ -157,11 +145,7 @@ extension MapView.Coordinator {
     }
 
     private var trailingColumnTop: CGFloat {
-        #if os(iOS)
         trackingPillPlacement?.column?.topInset ?? 0
-        #else
-        0
-        #endif
     }
 
     /// How far the sheet travels while the row fades: the climb the row gives up
@@ -172,23 +156,18 @@ extension MapView.Coordinator {
     }
 
     var trackingButtonHeight: CGFloat {
-        #if canImport(UIKit)
         guard let trackingButton else { return Self.trackingButtonFallbackHeight }
         let measured = max(
             trackingButton.bounds.height,
             trackingButton.intrinsicContentSize.height
         )
         return measured > 0 ? measured : Self.trackingButtonFallbackHeight
-        #else
-        Self.trackingButtonFallbackHeight
-        #endif
     }
 
     /// Fades the row as the sheet comes past it by `encroachment`. No animation:
     /// the reports arrive at display rate through a drag, and one would lag the
     /// hand. The credit line fades too, because the sheet is over it by then.
     private func applyControlAlpha(encroachment: CGFloat, over fadeDistance: CGFloat) {
-        #if canImport(UIKit)
         let alpha = Self.trackingButtonAlpha(
             encroachment: encroachment,
             over: fadeDistance
@@ -197,14 +176,11 @@ extension MapView.Coordinator {
         // A control that is not up is left out: its own fade has it at zero, or
         // on the way there.
         var controls: [(view: UIView?, isUp: Bool)] = [(trackingButton, true), (attributionView, true)]
-        #if os(iOS)
         controls += [(flattenButton, isFlattenButtonShown)] + leadingColumn.joined()
-        #endif
         for control in controls where control.isUp && control.view?.alpha != alpha {
             control.view?.alpha = alpha
         }
         applyTipCardAlpha(alpha)
-        #endif
     }
 
     /// Points the weather badge at the hiker when the map turns to follow them,
@@ -237,7 +213,6 @@ extension MapView.Coordinator {
         return max(0, 1 - encroachment / fadeDistance)
     }
 
-    #if canImport(UIKit)
     /// Colors the arrow for what tracking is doing: the label color at rest, the
     /// accent while the map follows the hiker. The surface under it carries the
     /// contrast, and turns over with the glyph.
@@ -272,10 +247,8 @@ extension MapView.Coordinator {
         trackingGlyph?.isHidden = denied
         refusedTrackingButton?.isHidden = !denied
     }
-    #endif
 }
 
-#if os(iOS)
 extension MapView {
     /// How tall the pill stands: one control for each of its two buttons.
     static let trackingPillHeight = MapGlassPill.controlSize * 2
@@ -357,4 +330,3 @@ extension MapView {
         return button
     }
 }
-#endif

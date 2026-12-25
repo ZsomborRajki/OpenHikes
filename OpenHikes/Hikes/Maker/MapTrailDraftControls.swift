@@ -18,8 +18,6 @@
 
 import Foundation
 import MapKit
-
-#if os(iOS)
 import OpenHikesData
 import UIKit
 
@@ -121,9 +119,7 @@ final class MapTrailDraftControlsView: UIView {
         MapGlassPill.install([draw.glass, record.glass], in: self)
     }
 }
-#endif
 
-#if os(iOS)
 /// Where the pill is put on the map. Here because `MapView.swift` is at its
 /// length limit.
 extension MapView {
@@ -150,7 +146,6 @@ extension MapView {
         coordinator.trailDraftControls = controls
     }
 }
-#endif
 
 extension MapView.Coordinator {
     /// The record button in the same pill is observed here too.
@@ -174,21 +169,17 @@ extension MapView.Coordinator {
     }
 
     private func applyTrailDraftControlsVisibility(animated: Bool) {
-        #if os(iOS)
         guard let trailDraftControls else { return }
         let visible = trailDraftController?.isAvailable == true
         trailDraftControls.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
         applyLeadingColumn()
         // A tip about one of these buttons goes and comes back with them.
         syncMapTips(animated: animated)
-        #endif
     }
 
     private func trackRecordingEntry(_ entry: RecordingEntry) {
-        #if os(iOS)
         trailDraftControls?.setRecording(entry.isRecording)
         trailDraftControls?.setWalkToEnd(entry.walkToEnd)
-        #endif
         reobserving(self, entry) {
             _ = entry.isRecording
             _ = entry.walkToEnd

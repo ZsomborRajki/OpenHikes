@@ -100,7 +100,7 @@ nonisolated struct WalkShareGround: Equatable, Sendable {
 
     /// A pixel a cell, or `nil` for an image with no pixels to read. The copy
     /// is small (``WalkShareBlur/side``), so this is a few thousand.
-    init?(_ image: PhotoImage) {
+    init?(_ image: UIImage) {
         guard let source = image.cgImage, source.width > 0, source.height > 0 else { return nil }
         let width = source.width
         let height = source.height

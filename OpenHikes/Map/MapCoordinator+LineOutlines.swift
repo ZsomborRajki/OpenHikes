@@ -13,18 +13,12 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     /// An outline that stands off the map as it is drawn.
     static func mapBorderColor(on mapView: MKMapView) -> CGColor {
-        #if canImport(UIKit)
         borderColor(RouteStyle.defaultBorder(onDarkMap: mapTraits(of: mapView).userInterfaceStyle == .dark))
-        #else
-        defaultBorderColor
-        #endif
     }
 
     /// Outlines `renderer` in the color that stands off this map, at `alpha`, and
@@ -41,7 +35,6 @@ extension MapView.Coordinator {
     /// whatever else is given such a color is reached from here too. The stroke
     /// under a finger is not: its next point draws it again.
     func observeMapAppearance(on mapView: MKMapView) {
-        #if os(iOS)
         mapView.registerForTraitChanges(
             [UITraitUserInterfaceStyle.self]
         ) { [weak self] (map: MKMapView, _: UITraitCollection) in
@@ -49,7 +42,6 @@ extension MapView.Coordinator {
             self?.restyleCountryOutlines(on: map)
             self?.refreshTrailDraftTint(on: map)
         }
-        #endif
     }
 
     /// Draws every outline the map decides again in the color it now calls for,

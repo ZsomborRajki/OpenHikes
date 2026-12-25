@@ -13,9 +13,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class PhotoMapAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "photoMapPin"
@@ -50,7 +48,6 @@ final class PhotoMapAnnotation: NSObject, MKAnnotation {
     }
 }
 
-#if os(iOS)
 /// The picture inside a photo pin's callout, and the way into the gallery.
 final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
     /// What is on screen, so a decode that lands after the view was recycled
@@ -95,7 +92,7 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
             guard let self, let shown, shown.photo.id == pin.photo.id else { return }
             switch display {
             case .ready(let loaded):
-                showPicture(loaded.image, of: .hike(pin.photo.id))
+                showPicture(loaded, of: .hike(pin.photo.id))
             case .unavailable(let reason):
                 // The least it can say: the page a tap opens explains.
                 unavailability = reason
@@ -142,7 +139,6 @@ final class PhotoCalloutPreview: PhotoCalloutPreviewControl {
         return reason?.spoken(after: name) ?? name
     }
 }
-#endif
 
 // MARK: - Photo pins on the map
 
@@ -233,18 +229,13 @@ extension MapView.Coordinator {
     }
 
     private func applyMarkerTint(to view: MKMarkerAnnotationView) {
-        #if os(macOS)
-        view.markerTintColor = NSColor(drawnStyle.tint)
-        #else
         view.markerTintColor = UIColor(drawnStyle.tint)
-        #endif
     }
 
     private func attachPreview(
         for annotation: PhotoMapAnnotation,
         to view: MKMarkerAnnotationView
     ) {
-        #if os(iOS)
         let preview = view.detailCalloutAccessoryView as? PhotoCalloutPreview
             ?? PhotoCalloutPreview()
         view.detailCalloutAccessoryView = preview
@@ -254,15 +245,10 @@ extension MapView.Coordinator {
         preview.show(annotation.pin, store: store) { [weak self] photoID in
             self?.photoPinController?.open(photoID)
         }
-        #endif
     }
 
     /// A camera and not the picture, which would be a smudge at about 20pt.
-    private static var photoPinGlyph: PhotoImage? {
-        #if os(iOS)
+    private static var photoPinGlyph: UIImage? {
         UIImage(systemName: "camera.fill")
-        #else
-        nil
-        #endif
     }
 }

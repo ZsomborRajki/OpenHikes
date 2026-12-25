@@ -99,9 +99,7 @@ struct TrailDraftView: View {
             completer.clear()
         }
         .navigationTitle("New Trail")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // The system back button pops this screen and keeps the draft, so it
         // asks nothing. The ✕ is where a hiker can discard instead.
         .toolbar {
@@ -370,5 +368,4 @@ struct TrailDraftView: View {
         name.clear()
         onSaved(hike)
     }
-
 }

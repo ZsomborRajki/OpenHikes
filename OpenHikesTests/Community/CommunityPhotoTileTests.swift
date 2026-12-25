@@ -13,6 +13,7 @@ import Foundation
 @testable import OpenHikes
 import SwiftUI
 import Testing
+import UIKit
 
 @Suite("Community photo tile", .timeLimit(.minutes(1)))
 struct CommunityPhotoTileTests {
@@ -37,7 +38,7 @@ struct CommunityPhotoTileTests {
 
     /// A picture the tile already has, of `url`'s file.
     private static func picture(of url: URL) -> CommunityPhotoTile.Picture {
-        CommunityPhotoTile.Picture(url: url, image: PhotoImage())
+        CommunityPhotoTile.Picture(url: url, image: UIImage())
     }
 
     /// The case a block in the gallery makes: the tile at a position is handed

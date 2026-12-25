@@ -54,7 +54,6 @@ extension MapCoordinatorTests {
 
     @Test("the drawn line is coloured in the way every hike is, above its legs")
     func drawnLineIsColored() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await coloredTrail(coordinator, shading: scratchShading(.elevation))
         defer { detach(map) }
@@ -68,14 +67,12 @@ extension MapCoordinatorTests {
         let shadeIndex = try #require(map.overlays.firstIndex { $0 === line })
         let topLeg = try #require(map.overlays.lastIndex { overlay in legs.contains(ObjectIdentifier(overlay)) })
         #expect(shadeIndex > topLeg)
-        #endif
     }
 
     /// The control is shared: *None* picked on any hike's Route Style takes
     /// the colours off the trail being drawn, and moving it back brings them.
     @Test("None on the shared control takes the colours off the drawn line")
     func noneTakesTheColorsOff() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let shading = scratchShading(.elevation)
         let map = await coloredTrail(coordinator, shading: shading)
@@ -89,14 +86,12 @@ extension MapCoordinatorTests {
 
         shading.setColoring(.elevation)
         await settle(until: "Elevation to bring them back") { coordinator.trailDraftShades.line != nil }
-        #endif
     }
 
     /// The colours are about the line as it was, and a moved line has not
     /// been measured yet.
     @Test("a moved line takes its colours off until it is measured again")
     func movingTheLineTakesThemOff() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await coloredTrail(coordinator, shading: scratchShading(.elevation))
         defer { detach(map) }
@@ -105,6 +100,5 @@ extension MapCoordinatorTests {
         trailMaker.addStop(at: CLLocationCoordinate2D(latitude: Slope.north + 0.01, longitude: Slope.longitude))
 
         await settle(until: "the edit to take them off") { coordinator.trailDraftShades.line == nil }
-        #endif
     }
 }

@@ -24,9 +24,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// What the map holds of a placement: see
 /// ``MapView/Coordinator/placePlacement``.
@@ -37,9 +35,7 @@ struct PlacePlacementState {
     /// Where the pin stood at the last read.
     var focus: CGPoint?
 
-    #if canImport(UIKit)
     weak var pin: PlacePlacementPinView?
-    #endif
 }
 
 extension MapView.Coordinator {
@@ -51,7 +47,6 @@ extension MapView.Coordinator {
     /// its spot under it the first time, or takes it down. Called whenever a
     /// saved hike's places are redrawn.
     func applyPlacePlacement(_ controller: TrailPlacePinController, on mapView: MKMapView) {
-        #if canImport(UIKit)
         guard let spot = Self.heldSpot(of: controller) else {
             placePlacement.pin?.removeFromSuperview()
             placePlacement = PlacePlacementState()
@@ -73,30 +68,25 @@ extension MapView.Coordinator {
             mapView.setUserTrackingMode(.none, animated: false)
         }
         bringUnderPin(spot.coordinate, on: mapView, animated: true)
-        #endif
     }
 
     /// Reads where the map came to rest under the pin.
     func placePlacementRegionDidSettle(on mapView: MKMapView) {
-        #if canImport(UIKit)
         guard let pin = placePlacement.pin, let controller = hikePlaceController,
               let spot = Self.heldSpot(of: controller), spot.id == placePlacement.placeholderID
         else { return }
         pin.lower()
         guard !keepPlacementUnderPin(spot, on: mapView) else { return }
         controller.movePlaceholder(to: mapView.convert(focusPoint(in: mapView), toCoordinateFrom: mapView))
-        #endif
     }
 
     /// Keeps the place under the pin when the sheet's measured rest moves the
     /// middle of the map.
     func placePlacementSheetDidMove(on mapView: MKMapView) {
-        #if canImport(UIKit)
         guard placePlacement.placeholderID != nil, let controller = hikePlaceController,
               let spot = Self.heldSpot(of: controller), spot.id == placePlacement.placeholderID
         else { return }
         keepPlacementUnderPin(spot, on: mapView)
-        #endif
     }
 
     /// Stands the pin on the middle of the map and moves the map to keep `spot`
@@ -107,19 +97,15 @@ extension MapView.Coordinator {
               hypot(held.x - focus.x, held.y - focus.y) > Self.placementFocusTolerance
         else { return false }
         placePlacement.focus = focus
-        #if canImport(UIKit)
         placePlacement.pin?.stand(at: focus)
-        #endif
         bringUnderPin(spot.coordinate, on: mapView, animated: false)
         return true
     }
 
     /// Lifts the pin off the map while the map moves under it.
     func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
-        #if canImport(UIKit)
         placePlacement.pin?.lift()
         notePlacesAroundMove(of: mapView)
-        #endif
     }
 
     /// Where the map last left the placeholder, or where the form opened it.
@@ -155,17 +141,14 @@ extension MapView.Coordinator {
         mapView.setCenter(mapView.convert(center, toCoordinateFrom: mapView), animated: animated)
     }
 
-    #if canImport(UIKit)
     private func addPlacementPin(to mapView: MKMapView) -> PlacePlacementPinView {
         let pin = PlacePlacementPinView()
         mapView.addSubview(pin)
         placePlacement.pin = pin
         return pin
     }
-    #endif
 }
 
-#if canImport(UIKit)
 /// The pin a new place is put down with: its kind's glyph held up on a stem
 /// over a dot, which is the exact spot. Not an annotation view, because it
 /// stays at a point on the screen while the coordinates move under it.
@@ -278,4 +261,3 @@ final class PlacePlacementPinView: UIView {
         }
     }
 }
-#endif

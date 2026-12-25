@@ -122,7 +122,6 @@ struct MapSheet: View {
             // The root of the stack, for the side panel's height.
             .sidePanelScreen(depth: 0)
             .navigationDestination(for: SheetRoute.self, destination: pushedScreen)
-            #if os(iOS)
             // The sheet's own screen has no navigation bar, and says so outright.
             // Left to be inferred, the answer is wrong after a pushed screen that
             // has a title is popped from inside a dialog's dismissal: its bar
@@ -131,7 +130,6 @@ struct MapSheet: View {
             // At the stack level, so it is resolved before any push and the
             // large-title bar does not flick in.
             .navigationBarTitleDisplayMode(.inline)
-            #endif
         }
         .accessibilityIdentifier("map-sheet")
         // Every modal here is presented from inside the sheet's contents:

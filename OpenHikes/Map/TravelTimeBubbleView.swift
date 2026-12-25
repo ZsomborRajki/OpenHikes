@@ -8,11 +8,8 @@
 //
 
 import MapKit
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 class TravelTimeBubbleView: MKAnnotationView {
     private static let padding = UIEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)
     private static let shadowOpacity: Float = 0.2
@@ -63,4 +60,3 @@ private extension UIFont {
         fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? self
     }
 }
-#endif

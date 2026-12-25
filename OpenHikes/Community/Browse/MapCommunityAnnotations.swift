@@ -12,9 +12,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One published hike, in the shape MapKit wants it.
 final class CommunityMapAnnotation: NSObject, MKAnnotation {
@@ -137,12 +135,10 @@ extension MapView.Coordinator {
             reuseIdentifier: CommunityMapAnnotation.reuseIdentifier
         )
         view.canShowCallout = true
-        #if os(iOS)
         view.glyphImage = UIImage(systemName: "figure.hiking")
         view.markerTintColor = UIColor(annotation.listing.tint)
         view.rightCalloutAccessoryView = Self.calloutDisclosure()
         view.detailCalloutAccessoryView = Self.calloutLine(for: annotation)
-        #endif
         // May be hidden by a neighbor. See this file's header.
         view.displayPriority = .defaultHigh
         // MapKit would speak the title alone, which does not say what kind of
@@ -156,7 +152,6 @@ extension MapView.Coordinator {
         String(localized: "Community hike, \(listing.title)")
     }
 
-    #if os(iOS)
     /// The way in from a callout. An accessory button, the only part of a
     /// callout MapKit reports a tap on. `calloutAccessoryControlTapped` in
     /// `MapCoordinator.swift` is where it lands.
@@ -179,5 +174,4 @@ extension MapView.Coordinator {
         label.accessibilityLabel = annotation.spokenSubtitle
         return label
     }
-    #endif
 }

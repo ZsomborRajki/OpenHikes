@@ -15,9 +15,7 @@
 import MapKit
 import SwiftUI
 import TipKit
-#if os(iOS)
 import UIKit
-#endif
 
 struct MapTipCardState {
     /// Where the tips come from, or `nil` for a launch that shows none.
@@ -25,15 +23,12 @@ struct MapTipCardState {
     /// What the card on the map is for, or `nil` while there is none.
     var shown: MapTipPlacement?
 
-    #if os(iOS)
     /// Held weakly, because the map holds it, and as a plain view, so that a
     /// suite, which never reaches TipKit's store, can stand one in for the
     /// ``MapTipCardView``.
     weak var card: UIView?
-    #endif
 }
 
-#if os(iOS)
 /// A first-run tip's card on the map: TipKit's own view, inside one that says
 /// the tip's words to VoiceOver itself.
 ///
@@ -77,7 +72,6 @@ final class MapTipCardView: UIView {
         fatalError("MapTipCardView is created in code only")
     }
 }
-#endif
 
 extension MapView {
     /// The map `makeUIView` builds: ``makeMapView(_:)``'s, drawing the
@@ -91,13 +85,11 @@ extension MapView {
 }
 
 extension MapView.Coordinator {
-    #if os(iOS)
     /// No wider than a phone held upright, so a card on a map turned sideways
     /// stays a line length rather than becoming a banner.
     private static let tipCardMaximumWidth: CGFloat = 420
     /// The gap between a card and the control it is about.
     private static let tipCardSpacing: CGFloat = 8
-    #endif
 
     /// Starts drawing the main screen's tips on the map, once.
     func observeTips(_ tips: AppTips?) {
@@ -119,7 +111,6 @@ extension MapView.Coordinator {
     /// Puts on the map the card the due tip calls for, and takes off one it no
     /// longer does.
     func syncMapTips(animated: Bool) {
-        #if os(iOS)
         guard let tips = tipCards.tips, let map else { return }
         let due = tips.main.currentTip
         let wanted = MapTipPlacement(
@@ -133,7 +124,6 @@ extension MapView.Coordinator {
         // Every tip a placement is decided for is one of the map's own.
         guard let wanted, let mapTip = due as? any MapTip else { return }
         addTipCard(for: mapTip, at: wanted, on: map, animated: animated)
-        #endif
     }
 
     /// Retires `tip`, whose control the hiker has just tapped.
@@ -151,12 +141,10 @@ extension MapView.Coordinator {
     /// The pill's card takes the pill's own fade as the sheet rises past it —
     /// see ``applySheetTop(on:)``.
     func applyTipCardAlpha(_ alpha: CGFloat) {
-        #if os(iOS)
         guard case .abovePill = tipCards.shown,
               let card = tipCards.card,
               card.alpha != alpha else { return }
         card.alpha = alpha
-        #endif
     }
 
     /// The opacity a card arrives at: the sheet's own over the pill, and full
@@ -169,7 +157,6 @@ extension MapView.Coordinator {
     }
 }
 
-#if os(iOS)
 private extension MapView.Coordinator {
     func addTipCard(for tip: any MapTip, at placement: MapTipPlacement, on mapView: MKMapView, animated: Bool) {
         let anchor: UIView?
@@ -262,4 +249,3 @@ private extension MapView.Coordinator {
         }
     }
 }
-#endif

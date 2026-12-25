@@ -33,11 +33,9 @@ struct WalkShareEditor: View {
         }
         .background(.black)
         .navigationTitle("Share Hike")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
-        #endif
         .toolbar {
             ToolbarItem(placement: .principal) {
                 WalkShareFormatPicker(model: model)

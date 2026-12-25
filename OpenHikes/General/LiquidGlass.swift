@@ -5,7 +5,7 @@
 //  The app's one description of a glass surface, and the container that makes
 //  a group of them render, and blend, as one.
 //
-//  SwiftUI's own `Glass` is unavailable on visionOS and below iOS 26, so
+//  SwiftUI's own `Glass` is unavailable below iOS 26, so
 //  ``GlassSurface`` stands in for it, and every fallback is a branch in this
 //  file. Each branch is a `return` rather than a view builder's `if`: a
 //  builder would wrap the newer branch in an `AnyView`, on views the map
@@ -22,13 +22,7 @@ extension Color {
     /// What content sits on inside a glass sheet. Opaque, because a `Material`
     /// would sample the backdrop that fine details need separating from. For
     /// those elements only, never across the whole sheet.
-    static let contentSurface: Color = {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(uiColor: .secondarySystemBackground)
-        #endif
-    }()
+    static let contentSurface = Color(uiColor: .secondarySystemBackground)
 
     /// What is written on the accent color: the page's own color, because white
     /// on the bright green of the dark appearance is only 1.5 to 1. On glass it
@@ -71,7 +65,6 @@ struct GlassSurface: Equatable {
         return copy
     }
 
-    #if !os(visionOS)
     @available(iOS 26.0, *) var resolved: Glass {
         var glass: Glass = isClear ? .clear : .regular
         if let tintColor {
@@ -82,7 +75,6 @@ struct GlassSurface: Equatable {
         }
         return glass
     }
-    #endif
 
     /// What stands in for the glass where there is none: a material with the
     /// tint washed over it, so a recording's red still says what it says.
@@ -131,15 +123,11 @@ struct GlassStack<Content: View>: View {
     }
 
     var body: some View {
-        #if os(visionOS)
-        return content
-        #else
         if #available(iOS 26.0, *) {
             return GlassEffectContainer(spacing: spacing) { content }
         } else {
             return content
         }
-        #endif
     }
 }
 
@@ -152,9 +140,6 @@ struct GlassToolbarSpacer: ToolbarContent {
     let placement: ToolbarItemPlacement
 
     var body: some ToolbarContent {
-        #if os(visionOS)
-        return ToolbarItem(placement: placement) { EmptyView() }
-        #else
         if #available(iOS 26.0, *) {
             return ToolbarSpacer(.fixed, placement: placement)
         } else {
@@ -162,7 +147,6 @@ struct GlassToolbarSpacer: ToolbarContent {
             // content.
             return ToolbarItem(placement: placement) { EmptyView() }
         }
-        #endif
     }
 }
 
@@ -173,15 +157,11 @@ extension View {
         _ surface: GlassSurface,
         in shape: some Shape
     ) -> some View {
-        #if os(visionOS)
-        return background(.regularMaterial, in: shape)
-        #else
         if #available(iOS 26.0, *) {
             return glassEffect(surface.resolved, in: shape)
         } else {
             return background { surface.earlierBackground(in: shape) }
         }
-        #endif
     }
 
     /// Pins `content` to `edge` as chrome over a scrolling screen, with the
@@ -201,14 +181,10 @@ extension View {
     /// Lets a scroll view's content fade into a progressive blur under the bar
     /// above it, where that bar is glass.
     func softScrollEdgeEffect(for edges: Edge.Set) -> some View {
-        #if os(visionOS)
-        return self
-        #else
         if #available(iOS 26.0, *) {
             return scrollEdgeEffectStyle(.soft, for: edges)
         } else {
             return self
         }
-        #endif
     }
 }

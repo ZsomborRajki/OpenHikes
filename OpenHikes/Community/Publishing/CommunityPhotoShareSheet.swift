@@ -125,9 +125,7 @@ struct CommunityPhotoShareSheet: View {
         NavigationStack {
             Form { formContent(choices: choices, photos: photos) }
                 .navigationTitle("Add Photos")
-                #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                #endif
                 .toolbar { toolbarContent(photos: photos) }
                 .interactiveDismissDisabled(phase.isSending)
                 .communitySharePhotoGallery(
@@ -404,7 +402,6 @@ private extension CommunityPhotoShareSheet {
             title: hike.displayTitle
         ).reason
     }
-
 }
 
 // MARK: - What the footer promises

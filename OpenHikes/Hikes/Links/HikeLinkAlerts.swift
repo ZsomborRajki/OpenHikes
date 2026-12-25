@@ -30,11 +30,9 @@ private struct HikeLinkAlerts: ViewModifier {
             } message: {
                 Text("The link stops working for everyone who has it.")
             }
-            #if canImport(UIKit)
             .onDisappear { request.leaveScreen() }
             .onChange(of: request.stage) {
                 HikeLinkPresenter.show(request)
             }
-            #endif
     }
 }

@@ -86,7 +86,6 @@ private struct PhotoCapturePickers: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-        #if os(iOS)
             // Full screen, because a sheet would cut into the viewfinder.
             .fullScreenCover(isPresented: $state.showCamera) {
                 CameraPicker(
@@ -98,7 +97,6 @@ private struct PhotoCapturePickers: ViewModifier {
                 )
                 .ignoresSafeArea()
             }
-        #endif
             // `PhotosPicker` runs out of process, so importing needs no
             // photo-library permission and raises no prompt.
             .photosPicker(

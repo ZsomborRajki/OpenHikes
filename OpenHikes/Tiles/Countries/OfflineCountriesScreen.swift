@@ -39,9 +39,7 @@ struct OfflineCountriesScreen: View {
         }
         .scrollContentBackground(.hidden)
         .navigationTitle("Offline Maps")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .onAppear(perform: attach)
         .onDisappear(perform: detach)
         .onChange(of: countries.catalogRevision) { showOutlines() }

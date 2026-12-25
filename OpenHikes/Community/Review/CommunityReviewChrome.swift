@@ -39,9 +39,7 @@ struct CommunityReviewChrome: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .onAppear {
                 preview.opened(listing)
                 begin()

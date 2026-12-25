@@ -53,9 +53,7 @@ struct PlacesAroundScreen<Content: View>: View {
         }
         .softScrollEdgeEffect(for: .top)
         .fitsSidePanel()
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // The hike's own places stay on the map beside the pale ones, and a tap
         // on one opens its card and not its screen.
         .background(HikePlacePinClaim(hike: hike, controller: placePins, line: line, onOpen: select))

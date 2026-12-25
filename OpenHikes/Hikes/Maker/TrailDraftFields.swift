@@ -35,9 +35,7 @@ struct TrailDraftNameField: View {
         ))
         .accessibilityIdentifier("trail-draft-name")
         .autocorrectionDisabled()
-        #if os(iOS)
         .textInputAutocapitalization(.words)
-        #endif
     }
 }
 
@@ -153,9 +151,7 @@ struct TrailDraftLineHeader: View {
         // A figure is coming, in the slot it will land in.
         if waiting {
             ProgressView()
-                #if os(iOS)
                 .controlSize(.mini)
-                #endif
         }
         if let gain = climb?.gainMeters {
             Label(HikeFormat.elevation(gain), systemImage: "arrow.up")

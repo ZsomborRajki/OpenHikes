@@ -12,12 +12,7 @@ import Foundation
 import MapKit
 import os
 import Synchronization
-
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 nonisolated extension TileCache {
 
@@ -25,12 +20,8 @@ nonisolated extension TileCache {
     /// five to ten times its file, and four times that for one drawn from
     /// vector tiles. Measured rather than assumed, so a provider that serves a
     /// larger tile is charged for it.
-    static func decodedByteCost(of image: TileImage) -> Int {
-        #if canImport(UIKit)
+    static func decodedByteCost(of image: UIImage) -> Int {
         let bitmap = image.cgImage
-        #elseif canImport(AppKit)
-        let bitmap = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        #endif
         if let bitmap, bitmap.bytesPerRow > 0, bitmap.height > 0 { return bitmap.bytesPerRow * bitmap.height }
         // No bitmap to measure: estimated from the point size, because
         // `NSCache` treats a zero cost as free.
@@ -41,7 +32,7 @@ nonisolated extension TileCache {
     /// insertion point, because `setObject(_:forKey:)` without a cost enters as
     /// free and escapes the limit with no symptom.
     func cacheInMemory(
-        _ image: TileImage,
+        _ image: UIImage,
         storedAt: Date,
         forKey key: String,
         servedStaleAt: Date? = nil,
@@ -145,7 +136,7 @@ nonisolated extension TileCache {
     /// entry admitted as stale answers for ``staleCoverageRecheckInterval``
     /// instead, or until ``staleCoverageInvalidatedAt`` moves past it. One
     /// ``isRedrawn(_:storedAt:)`` turns away is evicted as an expired one is.
-    func memoryImage(forKey key: String, referenceDate: Date = Date()) -> TileImage? {
+    func memoryImage(forKey key: String, referenceDate: Date = Date()) -> UIImage? {
         // swiftlint:disable:next legacy_objc_type
         let filed = memory.object(forKey: key as NSString)
         guard let tile = filed ?? drawnTiles.withLock({ $0.read(key) }) else { return nil }
@@ -170,7 +161,7 @@ nonisolated extension TileCache {
     ///   a ``staleCoverageInvalidatedAt`` that came while it was drawn turns it
     ///   away.
     func publishStaleCoverage(
-        _ image: TileImage,
+        _ image: UIImage,
         forKey key: String,
         token: MutationToken,
         readAt: Date = Date()
@@ -183,7 +174,7 @@ nonisolated extension TileCache {
     }
 
     func publishDiskTile(
-        _ tile: (image: TileImage, storedAt: Date),
+        _ tile: (image: UIImage, storedAt: Date),
         forKey key: String,
         token: MutationToken
     ) -> Bool {

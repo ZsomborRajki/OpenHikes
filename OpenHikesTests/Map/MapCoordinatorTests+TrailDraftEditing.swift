@@ -66,7 +66,6 @@ extension MapCoordinatorTests {
 
     @Test("a press on a drawn leg puts a point into it")
     func pressOnALegInserts() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -86,14 +85,12 @@ extension MapCoordinatorTests {
         let inserted = try #require(trailMaker.draft.waypoints.dropFirst().first)
         #expect(inserted.latitude > Drawn.south)
         #expect(inserted.latitude < Drawn.north)
-        #endif
     }
 
     /// *Add Stop* then fills an open field, or puts the stop on the end of the
     /// route.
     @Test("a press away from every leg carries no leg")
     func pressAwayFromALegCarriesNoLeg() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -106,26 +103,22 @@ extension MapCoordinatorTests {
         #expect(coordinator.dropTrailDraftPin(at: anywhere, in: map))
         let spot = try #require(trailMaker.droppedPin)
         #expect(spot.leg == nil)
-        #endif
     }
 
     @Test("a tap well off the line is not a tap on its leg")
     func tapOffTheLine() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
 
         let far = CGPoint(x: map.bounds.maxX - 10, y: map.bounds.midY)
         #expect(coordinator.trailDraftLeg(at: far, in: map) == nil)
-        #endif
     }
 
     // MARK: Pressing a pin
 
     @Test("a press on a pin finds the waypoint under it")
     func pressFindsAWaypoint() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -138,14 +131,12 @@ extension MapCoordinatorTests {
 
         let onTheSecond = map.convert(Self.drawnCoordinate(Drawn.north), toPointTo: map)
         #expect(coordinator.trailDraftWaypointIndex(at: onTheSecond, in: map) == 1)
-        #endif
     }
 
     /// *Edit Route*'s handles go by the same search, and count on the first
     /// being taken: see `aLoopsHandles()`.
     @Test("of two pins on one spot, a press takes the first")
     func pressOnTwoPinsTakesTheFirst() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -156,12 +147,10 @@ extension MapCoordinatorTests {
         let onBoth = map.convert(shared, toPointTo: map)
 
         #expect(coordinator.trailDraftWaypointIndex(at: onBoth, in: map) == 1)
-        #endif
     }
 
     @Test("a press between the pins takes hold of neither")
     func pressBetweenPinsHoldsNothing() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -169,14 +158,12 @@ extension MapCoordinatorTests {
         let halfway = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
         #expect(coordinator.trailDraftWaypointIndex(at: halfway, in: map) == nil)
         #expect(!coordinator.beginTrailDraftDrag(at: halfway, in: map))
-        #endif
     }
 
     /// `MKAnnotationView.isDraggable` would move only the pin: here the line
     /// follows the finger too.
     @Test("dragging a pin moves it and bends the leg it is an end of")
     func draggingMovesThePinAndTheLine() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -210,12 +197,10 @@ extension MapCoordinatorTests {
         #expect(map.isScrollEnabled, "the map gets its own gestures back")
         #expect(trailMaker.draft.drag == nil)
         #expect(trailMaker.draft.waypoints[1].latitude == held.latitude)
-        #endif
     }
 
     @Test("a cancelled drag puts the pin back and hands the map its gestures")
     func cancellingADragPutsItBack() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -238,12 +223,10 @@ extension MapCoordinatorTests {
         await settle(until: "the pin to be drawn back where it was") {
             coordinator.trailDraftAnnotations.last?.coordinate.latitude == Drawn.north
         }
-        #endif
     }
 
     @Test("a press the hiker did not end puts the pin back")
     func aPressTakenAwayPutsThePinBack() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -262,12 +245,10 @@ extension MapCoordinatorTests {
         await settle(until: "the map to scroll again") { map.isScrollEnabled }
         #expect(trailMaker.draft.drag == nil)
         #expect(trailMaker.draft.waypoints[1].latitude == Drawn.north)
-        #endif
     }
 
     @Test("a finger still down as the maker closes moves nothing, and the map scrolls once it lifts")
     func closingTheMakerUnderAFinger() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -282,13 +263,11 @@ extension MapCoordinatorTests {
 
         #expect(map.isScrollEnabled)
         #expect(trailMaker.draft.waypoints[1].latitude == Drawn.north)
-        #endif
     }
 
     /// Or a press would take panning and zooming from the map.
     @Test("the drag recognizer refuses to begin away from a pin")
     func theRecognizerRefusesAwayFromAPin() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -300,12 +279,10 @@ extension MapCoordinatorTests {
         // A recognizer that has seen no touch reports the origin, the top corner
         // of a map whose two pins are down its middle.
         #expect(!coordinator.gestureRecognizerShouldBegin(recognizer))
-        #endif
     }
 
     @Test("nothing is taken hold of while the maker is closed")
     func noDragWhileClosed() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = await drawnLine(coordinator)
         defer { detach(map) }
@@ -320,6 +297,5 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.trailDraftWaypointIndex(at: onTheFirstPin, in: map) == nil)
         #expect(!coordinator.beginTrailDraftDrag(at: onTheFirstPin, in: map))
-        #endif
     }
 }

@@ -16,8 +16,6 @@ import Testing
 
 // swiftlint:disable no_magic_numbers
 
-#if os(iOS)
-
 /// A map that counts the points it is asked to project.
 private final class ProjectionCountingMapView: MKMapView {
     private(set) var projections = 0
@@ -222,7 +220,5 @@ extension MapCoordinatorTests {
         }
     }
 }
-
-#endif
 
 // swiftlint:enable no_magic_numbers

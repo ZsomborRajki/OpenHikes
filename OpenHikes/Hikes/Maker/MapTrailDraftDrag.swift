@@ -12,8 +12,6 @@
 import CoreLocation
 import MapKit
 import OpenHikesShared
-
-#if canImport(UIKit)
 import UIKit
 
 extension MapView.Coordinator {
@@ -90,4 +88,3 @@ extension MapView.Coordinator {
         return nearestIndex(to: point, among: trailDraftCoordinates, in: mapView)
     }
 }
-#endif

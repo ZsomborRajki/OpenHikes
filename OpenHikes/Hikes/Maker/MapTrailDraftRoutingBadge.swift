@@ -16,9 +16,7 @@
 
 import MapKit
 import OpenHikesData
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class TrailDraftRoutingAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftRouting"
@@ -33,7 +31,6 @@ final class TrailDraftRoutingAnnotation: NSObject, MKAnnotation {
     }
 }
 
-#if os(iOS)
 /// A spinner and the sentence, in the capsule an alternative's time is drawn
 /// in.
 final class TrailDraftRoutingView: MKAnnotationView {
@@ -96,7 +93,6 @@ final class TrailDraftRoutingView: MKAnnotationView {
         layer.cornerRadius = bounds.height / 2
     }
 }
-#endif
 
 extension MapView.Coordinator {
     /// Each halfway along the line its leg is drawn as while it waits.
@@ -108,7 +104,6 @@ extension MapView.Coordinator {
         for annotation: TrailDraftRoutingAnnotation,
         on mapView: MKMapView
     ) -> MKAnnotationView {
-        #if os(iOS)
         let view = mapView.reusableView(
             TrailDraftRoutingView.self,
             for: annotation,
@@ -116,8 +111,5 @@ extension MapView.Coordinator {
         )
         view.show(annotation)
         return view
-        #else
-        MKAnnotationView(annotation: annotation, reuseIdentifier: nil)
-        #endif
     }
 }

@@ -40,7 +40,7 @@ struct OfflineCountryRedrawTests {
         )
     }
 
-    private func isDrawn(_ image: TileImage?) -> Bool {
+    private func isDrawn(_ image: UIImage?) -> Bool {
         image?.cgImage?.width == VectorTileRasterizer.pixelSize
     }
 
@@ -71,7 +71,7 @@ struct OfflineCountryRedrawTests {
             let archives = OfflineCountryArchives()
             let stub = TileSandbox(scripted: true, vectorSource: source, countryArchives: archives)
             defer { stub.tearDown() }
-            let image = try #require(TileImage(data: TileStore.tileData))
+            let image = try #require(UIImage(data: TileStore.tileData))
             let insideKey = Self.key(Self.inside)
             let outsideKey = Self.key(Self.outside)
             stub.cache.cacheInMemory(image, storedAt: Self.hoursAgo(1), forKey: insideKey)

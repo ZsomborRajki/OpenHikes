@@ -29,13 +29,10 @@ import OpenHikesShared
 import RealModule
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 @Suite("Accent colour asset")
 struct AccentColorAssetTests {
-    #if canImport(UIKit)
     /// The stock tint an empty colour set falls back to, which is exactly what
     /// this app shipped. Compared against rather than asserted for: the point
     /// is not that blue is wrong, it is that nobody chose it.
@@ -95,5 +92,4 @@ struct AccentColorAssetTests {
     func accentIsNotStockBlue(style: UIUserInterfaceStyle) throws {
         #expect(resolved(try accent(), style) != resolved(Self.stockBlue, style))
     }
-    #endif
 }

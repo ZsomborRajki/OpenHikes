@@ -16,13 +16,7 @@ import Algorithms
 import MapKit
 import OpenHikesData
 import os
-#if canImport(UIKit)
 import UIKit
-private typealias LineColor = UIColor
-#elseif canImport(AppKit)
-import AppKit
-private typealias LineColor = NSColor
-#endif
 
 nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
     /// The hike's chosen line pattern.
@@ -53,15 +47,9 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
     }
 
     // MapKit's own properties, overridden only to notice a change.
-    #if canImport(UIKit)
     override var strokeColor: UIColor? {
         didSet { forgetCopies() }
     }
-    #else
-    override var strokeColor: NSColor? {
-        didSet { forgetCopies() }
-    }
-    #endif
 
     override var lineCap: CGLineCap {
         didSet { forgetCopies() }
@@ -362,16 +350,11 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
     /// A gray that contrasts with the line, opaque so chevrons read on a
     /// translucent route. With no line to contrast against, the chevrons are the
     /// route and take its color.
-    private func arrowColor(on line: LineColor?) -> CGColor {
+    private func arrowColor(on line: UIColor?) -> CGColor {
         let stroke = line ?? .white
         if pattern.chevronsUseRouteTint { return stroke.cgColor }
-        #if canImport(UIKit)
         var r: CGFloat = 1, g: CGFloat = 1, b: CGFloat = 1, a: CGFloat = 1
         stroke.getRed(&r, green: &g, blue: &b, alpha: &a)
-        #else
-        let c = stroke.usingColorSpace(.sRGB) ?? .white
-        let r = c.redComponent, g = c.greenComponent, b = c.blueComponent
-        #endif
         let luminance = RouteChevronShade.luminance(red: r, green: g, blue: b)
         return CGColor(
             gray: CGFloat(RouteChevronShade.gray(forLuminance: luminance)),
@@ -591,7 +574,7 @@ nonisolated extension DirectionalPolylineRenderer {
                 fill.lineJoin = .round
                 fill.lineCap = pattern.lineCap
                 fill.lineDashPattern = dashes.isEmpty ? nil : dashes
-                fill.strokeColor = LineColor(cgColor: shade.color)
+                fill.strokeColor = UIColor(cgColor: shade.color)
                 return ShadeLine(
                     polyline: shade.polyline,
                     clear: clear,

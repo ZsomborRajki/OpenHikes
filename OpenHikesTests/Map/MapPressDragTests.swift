@@ -7,7 +7,6 @@
 //  does with it is in `MapCoordinatorTests`.
 //
 
-#if os(iOS)
 import MapKit
 @testable import OpenHikes
 import Testing
@@ -108,4 +107,3 @@ struct MapPressDragTests {
         #expect(map.isScrollEnabled)
     }
 }
-#endif

@@ -27,9 +27,7 @@ import OpenHikesData
 import OpenHikesShared
 import os
 import SwiftData
-#if canImport(WidgetKit)
 import WidgetKit
-#endif
 
 /// What WidgetKit said about which trails the placed widgets are pinned to. A
 /// case and not an optional set, so that no caller can read "no answer" as
@@ -295,7 +293,6 @@ nonisolated enum SharedHikeCatalogPublisher {
 
     /// The hikes the placed widgets are pinned to, or that WidgetKit cannot say.
     static func pinnedTrails() async -> PinnedTrails {
-        #if canImport(WidgetKit)
         let configurations = try? await WidgetCenter.shared.currentConfigurations()
         guard let configurations else { return .unknown }
         return .known(Set(
@@ -303,9 +300,6 @@ nonisolated enum SharedHikeCatalogPublisher {
                 (info.widgetConfigurationIntent(of: TrailWidgetConfiguration.self))?.hike?.id
             }
         ))
-        #else
-        return .known([])
-        #endif
     }
 
     /// The selected trail, which every unconfigured widget follows.

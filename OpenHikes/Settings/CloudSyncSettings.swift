@@ -66,9 +66,7 @@ struct CloudSyncSettings: View {
             }
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private var statusRow: some View {

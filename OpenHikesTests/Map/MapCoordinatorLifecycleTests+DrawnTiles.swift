@@ -6,7 +6,6 @@
 //  memory.
 //
 
-#if os(iOS)
 import Foundation
 import MapKit
 @testable import OpenHikes
@@ -80,4 +79,3 @@ extension MapCoordinatorLifecycleTests {
         #expect(!tiled.holds(TiledMap.elsewhere))
     }
 }
-#endif

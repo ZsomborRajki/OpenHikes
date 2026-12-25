@@ -127,9 +127,7 @@ struct HikeDetailView: View {
             HikePlacePinClaim(hike: hike, controller: placePins, line: line, onOpen: onOpenPlace)
         }
         .navigationTitle(hike.displayTitle)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // In the bar, which still shows at the smallest detent. This closure
         // is inlined into the body, so the session goes in as a reference.
         .toolbar {
@@ -695,5 +693,4 @@ private extension HikeDetailView {
         // during a scrub.
         highlight.move(to: nil)
     }
-
 }

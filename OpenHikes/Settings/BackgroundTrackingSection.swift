@@ -12,12 +12,8 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
-/// iOS only, because it feeds the widget and the Live Activity while OpenHikes
-/// isn't open.
 struct BackgroundTrackingSection: View {
     let tracker: BackgroundTrailTracker
     /// Read for the grant, not for a fix. See
@@ -32,7 +28,6 @@ struct BackgroundTrackingSection: View {
     @State private var refreshMonitor = BackgroundRefreshMonitor()
 
     var body: some View {
-        #if os(iOS)
         let warnings = BackgroundTrackingWarnings(
             isEnabled: backgroundTrackingEnabled,
             hasAlwaysAccess: locationManager.hasAlwaysAccess,
@@ -65,7 +60,6 @@ struct BackgroundTrackingSection: View {
         // The wording the map's refused location button raises, one case
         // along: see ``LocationAccessNeed``.
         .locationAccessAlert(.always, isPresented: $showAccessDenied)
-        #endif
     }
 
     /// What is said about Background App Refresh, by why it is not there. No

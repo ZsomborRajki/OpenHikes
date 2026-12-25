@@ -22,9 +22,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct RouteStretchMapState {
     /// The whole line once more, stroked between the handles while they pick
@@ -32,9 +30,7 @@ struct RouteStretchMapState {
     var picked: MKPolyline?
     weak var pickedRenderer: MKPolylineRenderer?
 
-    #if canImport(UIKit)
     var pullRecognizer: MapPressDrag?
-    #endif
     /// The stretch a pull under way would redraw, in metres along the line.
     var pulled: ClosedRange<Double>?
     /// What that stretch was measured on, which the step must be made on.
@@ -97,7 +93,6 @@ extension MapView.Coordinator {
     }
 }
 
-#if canImport(UIKit)
 extension MapView.Coordinator {
     // MARK: A pull
 
@@ -208,4 +203,3 @@ extension MapView.Coordinator {
         routeTrimMap.stretch.pulledOn = nil
     }
 }
-#endif

@@ -15,6 +15,7 @@ import Algorithms
 import CoreLocation
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct CommonsPhotoGroupView: View {
     /// Newest first — see ``CommunityCommonsPhotoAnnotation/photos(in:)``.
@@ -48,9 +49,7 @@ struct CommonsPhotoGroupView: View {
         .fitsSidePanel()
         .accessibilityIdentifier("commons-photo-group-screen")
         .navigationTitle(Text("Photos"))
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .task {
             guard let spot = Self.spot(of: photos), claimsFirstFraming() else { return }
             // Up from under the sheet, at the hiker's zoom.
@@ -125,7 +124,7 @@ extension CommonsPhotoGroupView: Equatable {
 private struct CommonsPhotoGroupTile: View {
     let photo: CommonsPhoto
 
-    @State private var image: PhotoImage?
+    @State private var image: UIImage?
 
     private static let cornerRadius: CGFloat = 8
     /// A column is a third of a phone's width at most, at three pixels a point.
@@ -136,7 +135,7 @@ private struct CommonsPhotoGroupTile: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let image {
-                    Image(photoImage: image).resizable().scaledToFill().accessibilityHidden(true)
+                    Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
                 }
             }
             .photoTileClip(cornerRadius: Self.cornerRadius)

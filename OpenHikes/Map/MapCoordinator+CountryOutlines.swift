@@ -137,7 +137,6 @@ extension MapView.Coordinator {
         on mapView: MKMapView
     ) {
         countryOutlineMap.looks[id] = look
-        #if os(iOS)
         let traits = Self.mapTraits(of: mapView)
         let tint = Self.accentAsset.resolvedColor(with: traits)
         let plain = UIColor.secondaryLabel.resolvedColor(with: traits)
@@ -145,7 +144,6 @@ extension MapView.Coordinator {
         renderer.fillColor = tint.withAlphaComponent(
             look.isInstalled ? Self.installedFill : (look.isSelected ? Self.selectedFill : 0)
         )
-        #endif
         renderer.lineWidth = look.isSelected ? Self.selectedOutlineWidth : Self.outlineWidth
     }
 

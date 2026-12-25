@@ -58,7 +58,6 @@ extension MapCoordinatorTests {
         return map
     }
 
-    #if os(iOS)
     func areaSearchButton(in pill: UIView, _ identifiers: MapAreaSearchView.Identifiers) -> UIControl? {
         areaSearchElement(in: pill, id: identifiers.button) as? UIControl
     }
@@ -72,7 +71,6 @@ extension MapCoordinatorTests {
         }
         return nil
     }
-    #endif
 
     /// What share of the whole view's height and width `region` covers.
     ///
@@ -134,7 +132,6 @@ extension MapCoordinatorTests {
     /// pessimistic guess the camera uses too.
     @Test("the search is told about the map above the sheet, not the whole view")
     func theSearchRegionStopsAtTheSheet() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator)
         defer { detach(map) }
@@ -151,12 +148,10 @@ extension MapCoordinatorTests {
             region.center.latitude > middleOfWindow.latitude,
             "the middle of what is visible is north of the middle of the window, which the sheet covers"
         )
-        #endif
     }
 
     @Test("a measured middle detent decides where the searched map ends")
     func theMeasuredRestDecides() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator)
         defer { detach(map) }
@@ -167,12 +162,10 @@ extension MapCoordinatorTests {
 
         let height = Self.share(of: region, in: map).height
         #expect(height.isApproximatelyEqual(to: middle, absoluteTolerance: Self.shareTolerance))
-        #endif
     }
 
     @Test("at the pill's tap a lowered sheet gives back the map it uncovered")
     func aLoweredSheetWidensTheTap() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator)
         defer { detach(map) }
@@ -190,12 +183,10 @@ extension MapCoordinatorTests {
             atSettle.height.isApproximatelyEqual(to: middle, absoluteTolerance: Self.shareTolerance),
             "a settle still measures above the middle detent — that is the map the list is read against"
         )
-        #endif
     }
 
     @Test("a sheet raised past its middle detent counts as its middle detent")
     func aRaisedSheetCountsAsTheMiddle() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator)
         defer { detach(map) }
@@ -208,12 +199,10 @@ extension MapCoordinatorTests {
         let same = 1e-9
         #expect(atTap.span.latitudeDelta.isApproximatelyEqual(to: atSettle.span.latitudeDelta, absoluteTolerance: same))
         #expect(atTap.center.latitude.isApproximatelyEqual(to: atSettle.center.latitude, absoluteTolerance: same))
-        #endif
     }
 
     @Test("beside the side panel the search keeps the full height and loses the panel's width")
     func theSidePanelTakesTheLeadingEdge() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(sidePanelInset: MapSidePanelLayout.mapInset), coordinator)
         defer { detach(map) }
@@ -226,12 +215,10 @@ extension MapCoordinatorTests {
         let expected = Double((map.bounds.width - panel) / map.bounds.width)
         #expect(share.height.isApproximatelyEqual(to: 1, absoluteTolerance: Self.shareTolerance))
         #expect(share.width.isApproximatelyEqual(to: expected, absoluteTolerance: Self.shareTolerance))
-        #endif
     }
 
     @Test("a settle hands the browser the map above the sheet, and a search asks about it")
     func theSettledRegionReachesTheSearch() async throws {
-        #if os(iOS)
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -251,14 +238,12 @@ extension MapCoordinatorTests {
         #expect(span.longitudeDelta.isApproximatelyEqual(to: expected.span.longitudeDelta, absoluteTolerance: same))
         #expect(asked.latitude.isApproximatelyEqual(to: expected.center.latitude, absoluteTolerance: same))
         #expect(asked.longitude.isApproximatelyEqual(to: expected.center.longitude, absoluteTolerance: same))
-        #endif
     }
 
     /// A lowered sheet shows a taller map, so a zoom the pill was enabled at
     /// can be over the ceiling by the time it is tapped.
     @Test("a tap whose lowered-sheet map is over the ceiling asks about the middle detent's map")
     func aTapPastTheCeilingFallsBackToTheMiddleDetent() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator, showing: Self.nearTheCeiling)
         defer { detach(map) }
@@ -270,12 +255,10 @@ extension MapCoordinatorTests {
 
         let atTap = coordinator.areaSearchRegionForTap(of: map, within: CommunityQueryPolicy.isWithinCeiling)
         Self.expectSameRegion(atTap, as: middle)
-        #endif
     }
 
     @Test("a tap whose lowered-sheet map is inside the ceiling asks about what the hiker sees")
     func aTapWithinTheCeilingKeepsTheLoweredMap() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = searchedMap(mapView(), coordinator)
         defer { detach(map) }
@@ -288,14 +271,12 @@ extension MapCoordinatorTests {
 
         let atTap = coordinator.areaSearchRegionForTap(of: map, within: CommunityQueryPolicy.isWithinCeiling)
         Self.expectSameRegion(atTap, as: lowered)
-        #endif
     }
 
     /// Asked about the lowered sheet's map, the browser would refuse, disable
     /// the pill that was tapped, and hold that region until the map moved.
     @Test("an enabled pill searches, whatever the sheet has done to the zoom ceiling since")
     func anEnabledPillSearchesPastTheCeiling() async throws {
-        #if os(iOS)
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -333,6 +314,5 @@ extension MapCoordinatorTests {
         browser.stopBrowsing()
         browser.startBrowsing()
         #expect(!browser.isTooFarOut)
-        #endif
     }
 }

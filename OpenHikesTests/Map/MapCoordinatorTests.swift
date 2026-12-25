@@ -194,9 +194,7 @@ extension MapCoordinatorTests {
         #expect(overlay.maximumZ == TileProvider.maximumZ)
         #expect(coordinator.appliedBase == .tiles(Self.osm), "what makes the next update a no-op")
 
-        #if os(iOS)
         #expect(coordinator.trackingBottomConstraint != nil, "the sheet has nothing to push against otherwise")
-        #endif
     }
 
     // MARK: Overlay churn
@@ -526,7 +524,8 @@ extension MapCoordinatorTests {
         #expect(renderer.lineDashPattern == [10, 6])
         // Outlined like a hike's line, so it reads against any basemap.
         let bordered = try #require(renderer as? BorderedPolylineRenderer)
-        #expect(bordered.borderColor == MapView.Coordinator.defaultBorderColor)
+        let lightBorder = MapView.Coordinator.borderColor(RouteStyle.defaultBorder(onDarkMap: false))
+        #expect(bordered.borderColor == lightBorder)
     }
 
     // MARK: Fitting
@@ -600,10 +599,8 @@ extension MapCoordinatorTests {
 
         let view = try #require(coordinator.mapView(map, viewFor: annotation))
         #expect(view.canShowCallout == false)
-        #if canImport(UIKit)
         let expected = UIColor(Color.red).withAlphaComponent(1).cgColor
         #expect(view.layer.backgroundColor == expected)
-        #endif
     }
 
     /// MapKit's own callout for the blue dot takes the "Me" contact's photo

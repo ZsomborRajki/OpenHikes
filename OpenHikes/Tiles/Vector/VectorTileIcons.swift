@@ -15,9 +15,7 @@
 import CoreGraphics
 import Foundation
 import Synchronization
-#if canImport(UIKit)
 import UIKit
-#endif
 
 nonisolated protocol VectorTileIconDrawing: Sendable {
     /// The icon `asset`, `size` pixels, in `fill` or, where that is `nil`, in
@@ -86,7 +84,6 @@ nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable
     }
 
     func pattern(asset: String, unit: CGFloat) -> CGImage? {
-        #if canImport(UIKit)
         // swiftlint:disable:next legacy_objc_type
         let key = "\(asset)@\(unit)" as NSString
         if let kept = patterns.object(forKey: key) { return kept }
@@ -101,16 +98,12 @@ nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable
             patterns.setObject(pattern, forKey: key, cost: pattern.bytesPerRow * pattern.height)
             return pattern
         }
-        #else
-        return nil
-        #endif
     }
 
     /// Draws through UIKit into a context of its own:
     /// `UIGraphicsImageRenderer`'s default format asks the screen for its
     /// scale, which is not to be asked off the main thread.
     private static func render(asset: String, fill: CGColor?, size: CGSize) -> CGImage? {
-        #if canImport(UIKit)
         let width = Int(size.width.rounded(.up))
         let height = Int(size.height.rounded(.up))
         guard width > 0, height > 0,
@@ -134,8 +127,5 @@ nonisolated final class CatalogIcons: VectorTileIconDrawing, @unchecked Sendable
         (tinted ?? icon.withRenderingMode(.alwaysOriginal)).draw(in: CGRect(origin: .zero, size: size))
         UIGraphicsPopContext()
         return context.makeImage()
-        #else
-        return nil
-        #endif
     }
 }

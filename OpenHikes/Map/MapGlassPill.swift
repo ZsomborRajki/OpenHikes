@@ -7,7 +7,6 @@
 //  one slot, so a difference between them would be a slot that changes size.
 //
 
-#if os(iOS)
 import UIKit
 
 enum MapGlassPill {
@@ -103,4 +102,3 @@ enum MapGlassPill {
         ])
     }
 }
-#endif

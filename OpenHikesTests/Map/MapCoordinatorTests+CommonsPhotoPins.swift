@@ -58,7 +58,6 @@ extension MapCoordinatorTests {
 
     @Test("each surface's photographs are its own: a pass over one, reordered or changed, leaves the other's")
     func commonsPhotoPinsStayApart() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -88,13 +87,11 @@ extension MapCoordinatorTests {
         coordinator.applyTrailDraftPhotos([], on: map)
         #expect(!map.annotations.contains { $0 is TrailDraftPhotoAnnotation })
         #expect(Self.drawn(CommunityCommonsPhotoAnnotation.self, on: map) == Set(replaced.map(ObjectIdentifier.init)))
-        #endif
     }
 
     /// A second search in the maker adds to the first.
     @Test("a photograph that joins the others leaves their thumbnails standing")
     func joiningCommonsPhotographLeavesTheOthers() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -111,14 +108,12 @@ extension MapCoordinatorTests {
         let joined = Self.drawn(TrailDraftPhotoAnnotation.self, on: map)
         #expect(joined.count == 3)
         #expect(joined.isSuperset(of: standing))
-        #endif
     }
 
     /// A second search of the *Community* tab finds a photograph under the file
     /// it had: see ``CommunityCommonsPhotosTests``.
     @Test("a photograph found again keeps its thumbnail")
     func aPhotographFoundAgainKeepsItsPin() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -132,7 +127,6 @@ extension MapCoordinatorTests {
         #expect(drawn.count == 3)
         #expect(drawn.isSuperset(of: standing))
         #expect(coordinator.communityCommonsPhotoAnnotations.map(\.photo) == again)
-        #endif
     }
 
     @Test("a photograph with no place to stand is no pin on either surface")

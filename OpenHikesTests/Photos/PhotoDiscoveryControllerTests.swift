@@ -151,7 +151,7 @@ struct PhotoDiscoveryControllerTests {
 
         let match = try #require(controller.matches.last)
         let picture = try #require(await controller.thumbnail(for: match))
-        #expect(library.calls.withLock(\.thumbnails)[match.id]?.image === picture.image)
+        #expect(library.calls.withLock(\.thumbnails)[match.id] === picture)
     }
 
     @Test("a library with nothing from this walk reaches the empty state")

@@ -50,9 +50,7 @@ struct OfflineCountriesBar: View {
                 .focused(isSearchFocused)
                 .autocorrectionDisabled()
                 .submitLabel(.search)
-                #if os(iOS)
                 .textInputAutocapitalization(.words)
-                #endif
             if !query.isEmpty {
                 ClearFieldButton(identifier: "offline-maps-clear-search") { query = "" }
             }

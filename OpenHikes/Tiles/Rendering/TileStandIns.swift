@@ -13,6 +13,7 @@
 
 import MapKit
 import Synchronization
+import UIKit
 
 nonisolated extension TileOverlay {
     /// Whether missing tiles are stood in for: the map has other colors, and
@@ -23,7 +24,7 @@ nonisolated extension TileOverlay {
 
     /// The stand-in for `path` in memory, or nil. For the draw pass, once it
     /// has asked ``drawsStandIns``.
-    func standInImage(at path: MKTileOverlayPath) -> TileImage? {
+    func standInImage(at path: MKTileOverlayPath) -> UIImage? {
         standInKey(for: path).flatMap { cache.memoryImage(forKey: $0) }
     }
 

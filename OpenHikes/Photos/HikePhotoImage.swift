@@ -8,46 +8,28 @@
 
 import Foundation
 import OpenHikesData
-
-/// A decoded image on its way back to the main actor. A box, so that what
-/// differs between the platforms about an image's sendability is said once,
-/// below.
-nonisolated struct LoadedPhotoImage {
-    let image: PhotoImage
-}
+import UIKit
 
 /// A frame on its way *out* of the camera.
-nonisolated struct CapturedFrame {
-    let image: PhotoImage
+nonisolated struct CapturedFrame: Sendable {
+    let image: UIImage
     /// When the shutter fired, as the camera reported it, or `nil` when it
     /// reported nothing readable. It travels with the frame because a `UIImage`
     /// carries no metadata, and the camera hands its dictionary over once — see
     /// ``CameraCaptureMetadata``.
     let capturedAt: Date?
 
-    init(image: PhotoImage, capturedAt: Date? = nil) {
+    init(image: UIImage, capturedAt: Date? = nil) {
         self.image = image
         self.capturedAt = capturedAt
     }
 }
 
-#if canImport(UIKit)
-// Checked, because `UIImage` is declared `NS_SWIFT_SENDABLE`: a stored property
-// added above that is not `Sendable` is then a build error.
-extension LoadedPhotoImage: Sendable {}
-extension CapturedFrame: Sendable {}
-#elseif canImport(AppKit)
-// `NSImage` carries no such declaration. The image is decoded before the box is
-// built and never written to again. Nothing builds this branch today.
-extension LoadedPhotoImage: @unchecked Sendable {}
-extension CapturedFrame: @unchecked Sendable {}
-#endif
-
 /// What ``HikePhotoLoader`` asks of a photo's files. A protocol so a suite can
 /// hold a decode mid-flight, which is when the loader's cancellation matters.
 nonisolated protocol HikePhotoReading: Sendable {
-    func thumbnail(for photo: HikePhoto) -> PhotoImage?
-    func displayImage(for photo: HikePhoto) -> PhotoImage?
+    func thumbnail(for photo: HikePhoto) -> UIImage?
+    func displayImage(for photo: HikePhoto) -> UIImage?
     func hasImage(for photo: HikePhoto) -> Bool
     /// Fetches again the file of a photograph that has gone from this device —
     /// see ``HikePhotoStore/restore(_:)``.
@@ -96,8 +78,8 @@ nonisolated enum HikePhotoLoader {
     static func storedThumbnail(
         for photo: HikePhoto,
         in store: some HikePhotoReading
-    ) async -> LoadedPhotoImage? {
-        store.thumbnail(for: photo).map { LoadedPhotoImage(image: $0) }
+    ) async -> UIImage? {
+        store.thumbnail(for: photo)
     }
 
     /// What `read` finds of `photo`, or why it finds nothing. A cancelled task
@@ -106,11 +88,11 @@ nonisolated enum HikePhotoLoader {
     private static func load(
         _ photo: HikePhoto,
         in store: some HikePhotoReading,
-        reading read: () -> PhotoImage?
+        reading read: () -> UIImage?
     ) async -> PhotoDisplay {
         guard !Task.isCancelled else { return .loading }
         let answer: PhotoDisplay = if let image = read() {
-            .ready(LoadedPhotoImage(image: image))
+            .ready(image)
         } else {
             await missing(photo, in: store, reading: read)
         }
@@ -123,12 +105,12 @@ nonisolated enum HikePhotoLoader {
     private static func missing(
         _ photo: HikePhoto,
         in store: some HikePhotoReading,
-        reading read: () -> PhotoImage?
+        reading read: () -> UIImage?
     ) async -> PhotoDisplay {
         let reason = unavailability(of: photo, in: store)
         // Another view's download has just written the file.
         if reason == .unreadable, let image = read() {
-            return .ready(LoadedPhotoImage(image: image))
+            return .ready(image)
         }
         guard reason == .notOnThisDevice, photo.license != nil, !Task.isCancelled else {
             return .unavailable(reason)
@@ -136,7 +118,7 @@ nonisolated enum HikePhotoLoader {
         let outcome = await store.restore(photo)
         // Whatever became of this request, another view's can have brought the
         // file while it was out.
-        if let image = read() { return .ready(LoadedPhotoImage(image: image)) }
+        if let image = read() { return .ready(image) }
         switch outcome {
         case .restored:
             // On this device now, and it would not decode.
@@ -220,7 +202,7 @@ nonisolated extension PhotoUnavailability {
 nonisolated enum PhotoDisplay: Sendable {
     /// A decode is in flight, or its task was cancelled.
     case loading
-    case ready(LoadedPhotoImage)
+    case ready(UIImage)
     /// There is no picture, and why. Final until the file comes back or the row
     /// goes.
     case unavailable(PhotoUnavailability)

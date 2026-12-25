@@ -16,8 +16,6 @@
 //
 
 import MapKit
-
-#if canImport(UIKit)
 import UIKit
 
 class MapPressDrag: UILongPressGestureRecognizer {
@@ -85,4 +83,3 @@ class MapPressDrag: UILongPressGestureRecognizer {
         map.isScrollEnabled = true
     }
 }
-#endif

@@ -54,9 +54,7 @@ struct CommunityReportSheet: View {
                 }
             }
             .navigationTitle(contribution == nil ? String(localized: "Report Hike") : String(localized: "Report Photo"))
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 CommunityMailRequestToolbar(
                     phase: phase,

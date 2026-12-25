@@ -56,7 +56,7 @@ struct VectorTileRetirementTests {
     private var paths: [String] { StubTileProtocol.requests.compactMap { $0.url?.path } }
     private var hosts: [String?] { StubTileProtocol.requests.map { $0.url?.host() } }
 
-    private func isDrawn(_ image: TileImage?) -> Bool {
+    private func isDrawn(_ image: UIImage?) -> Bool {
         image?.cgImage?.width == VectorTileRasterizer.pixelSize
     }
 

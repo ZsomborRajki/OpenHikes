@@ -17,11 +17,8 @@ import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// The cover display of a closed iPhone Duo.
     private static let coverWidth: CGFloat = 466
@@ -146,4 +143,3 @@ extension MapCoordinatorTests {
         #expect(pill.frame.minY == map.safeAreaInsets.top + Self.rowSpacing)
     }
 }
-#endif

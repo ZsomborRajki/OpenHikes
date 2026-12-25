@@ -9,7 +9,6 @@
 //
 
 import Foundation
-#if canImport(UserNotifications)
 import UserNotifications
 
 /// The status and not the settings object, because `UNNotificationSettings`
@@ -29,4 +28,3 @@ extension UNUserNotificationCenter: ReminderNotificationCenter {
         await notificationSettings().authorizationStatus
     }
 }
-#endif

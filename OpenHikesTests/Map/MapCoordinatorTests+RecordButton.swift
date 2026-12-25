@@ -15,9 +15,7 @@ import Observation
 import OpenHikesShared
 import RealModule
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// Stands in for ``HikeRecorder/isActive``: something observable a test can
 /// flip by hand, read through the closure ``RecordingEntry`` takes.
@@ -27,7 +25,6 @@ final class RecordingStateStub {
 }
 
 extension MapCoordinatorTests {
-    #if os(iOS)
     /// The pill's two buttons by their identifiers, in the map's coordinates.
     private func pillButton(_ identifier: String, in pill: UIView) -> UIView? {
         var pending: [UIView] = [pill]
@@ -37,11 +34,9 @@ extension MapCoordinatorTests {
         }
         return nil
     }
-    #endif
 
     @Test("the record button sits under the maker's, nearest the credit line")
     func recordButtonIsTheLowerOfTheTwo() throws {
-        #if os(iOS)
         trailMaker.setHostScreenPresent(false)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
@@ -72,14 +67,12 @@ extension MapCoordinatorTests {
                 absoluteTolerance: 1
             )
         )
-        #endif
     }
 
     /// The map cannot reach the sheet's navigation stack, so a tap ends as a
     /// request the view tree answers — the one a widget tap leaves.
     @Test("a tap on the record button asks for the recording screen")
     func recordButtonRaisesTheRequest() async throws {
-        #if os(iOS)
         trailMaker.setHostScreenPresent(false)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
@@ -97,7 +90,6 @@ extension MapCoordinatorTests {
         // marker put in after it is read only once that request has been.
         await makerOpens.drain()
         #expect(makerOpens.received.isEmpty, "the tap reached the maker as well")
-        #endif
     }
 
     /// The recording's capsule stands where the button stood, with its Stop
@@ -105,7 +97,6 @@ extension MapCoordinatorTests {
     /// recording would be a second Stop that does not stop.
     @Test("the record button steps aside while a recording is live, and comes back")
     func recordButtonFollowsTheRecording() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -122,7 +113,6 @@ extension MapCoordinatorTests {
         recordingState.isLive = false
         await settle(until: "the button to come back") { !pill.isRecording }
         #expect(!isHiddenInItsPill(record))
-        #endif
     }
 
     /// A launch into a recording, one that recovery picks up, builds the map with
@@ -130,7 +120,6 @@ extension MapCoordinatorTests {
     /// first one has to get it right.
     @Test("a map built mid-recording has no record button from the start")
     func recordButtonAsideOnFirstBuild() throws {
-        #if os(iOS)
         recordingState.isLive = true
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
@@ -140,10 +129,8 @@ extension MapCoordinatorTests {
 
         #expect(pill.isRecording)
         #expect(isHiddenInItsPill(record))
-        #endif
     }
 
-    #if os(iOS)
     /// Whether the button's capsule of glass is out of its pill's stack: a
     /// hidden arranged subview leaves the stack, and the glass is what the
     /// stack arranges.
@@ -154,5 +141,4 @@ extension MapCoordinatorTests {
         }
         return view?.isHidden ?? false
     }
-    #endif
 }

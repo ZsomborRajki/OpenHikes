@@ -12,8 +12,6 @@
 //
 
 import Foundation
-
-#if os(iOS)
 import SwiftUI
 import UIKit
 
@@ -192,4 +190,3 @@ private final class MapActivityCapsuleStatusButton: UIButton {
         set { /* read from the capsule */ }
     }
 }
-#endif

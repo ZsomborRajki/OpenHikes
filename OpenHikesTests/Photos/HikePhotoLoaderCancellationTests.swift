@@ -27,14 +27,14 @@ struct HikePhotoLoaderCancellationTests {
 
         func open() { release.signal() }
 
-        func thumbnail(for photo: HikePhoto) -> PhotoImage? { read() }
-        func displayImage(for photo: HikePhoto) -> PhotoImage? { read() }
+        func thumbnail(for photo: HikePhoto) -> UIImage? { read() }
+        func displayImage(for photo: HikePhoto) -> UIImage? { read() }
         func hasImage(for photo: HikePhoto) -> Bool { true }
 
-        private func read() -> PhotoImage? {
+        private func read() -> UIImage? {
             entered.withLock { $0 = true }
             release.wait()
-            return PhotoImage()
+            return UIImage()
         }
     }
 

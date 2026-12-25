@@ -84,9 +84,7 @@ struct RecordingView: View {
         // What the side panel stands as tall as: see ``SidePanelFit``.
         .fitsSidePanel()
         .navigationTitle("Record Hike")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .softScrollEdgeEffect(for: .top)
         .toolbar {
             RecordingBar(recorder: recorder, entry: entry, question: stopQuestion)

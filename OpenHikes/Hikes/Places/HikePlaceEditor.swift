@@ -37,9 +37,7 @@ struct HikePlaceEditor: View {
                 }
             }
             .navigationTitle("Edit Place")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     DismissButton(role: .cancel)

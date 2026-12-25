@@ -37,7 +37,6 @@ extension MapCoordinatorTests {
 
     @Test("every pin carries its number, and adding to the end renumbers none")
     func everyPinIsNumbered() async {
-        #if os(iOS)
         let maker = Self.loopMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -52,12 +51,10 @@ extension MapCoordinatorTests {
         await settle(until: "the fourth pin to be drawn") { coordinator.trailDraftAnnotations.count == 4 }
         #expect(coordinator.trailDraftAnnotations.map(\.number) == [1, 2, 3, 4])
         #expect(zip(pins, coordinator.trailDraftAnnotations).allSatisfy { $0 === $1 })
-        #endif
     }
 
     @Test("a stop put in before others renumbers the ones after it, in place")
     func anInsertRenumbersWhatFollows() async throws {
-        #if os(iOS)
         let maker = Self.loopMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -72,14 +69,12 @@ extension MapCoordinatorTests {
         await settle(until: "the new pin to be drawn") { coordinator.trailDraftAnnotations.count == 3 }
         #expect(coordinator.trailDraftAnnotations.map(\.number) == [1, 2, 3])
         #expect(coordinator.trailDraftAnnotations.last === last, "the same pin, with a new number")
-        #endif
     }
 
     /// A loop is drawn on the pin it is true of, so a closed route has no
     /// second pin standing on its first.
     @Test("the start of a loop wears the ring, and no pin is added for the way back")
     func theStartOfALoopIsRinged() async {
-        #if os(iOS)
         let maker = Self.loopMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -100,12 +95,10 @@ extension MapCoordinatorTests {
 
         await settle(until: "the way back to be taken down") { coordinator.trailDraftLegs.count == 2 }
         #expect(coordinator.trailDraftAnnotations.allSatisfy { !$0.returnsHere })
-        #endif
     }
 
     @Test("a card that would add a stop draws the leg it would add, dashed, and takes it down with the card")
     func theCardsLegIsDrawnDashed() async throws {
-        #if os(iOS)
         let maker = Self.loopMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -127,14 +120,12 @@ extension MapCoordinatorTests {
 
         await settle(until: "the dashed line to be taken down") { coordinator.trailDraftPreview.line == nil }
         #expect(!map.overlays.contains { $0 === line })
-        #endif
     }
 
     /// Apple Maps enlarges the marker whose card is open. The maker's pins
     /// are never left selected in MapKit, so the size is read off the card.
     @Test("the pin whose card is up is drawn larger, and goes back when the card closes")
     func theSelectedPinIsLarger() async throws {
-        #if os(iOS)
         let maker = Self.loopMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -156,6 +147,5 @@ extension MapCoordinatorTests {
 
         await settle(until: "the card to be down") { coordinator.trailDraftPreview.selectedStop == nil }
         #expect(coordinator.trailDraftPinTransform(for: chosen) == .identity)
-        #endif
     }
 }

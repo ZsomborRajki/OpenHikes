@@ -41,11 +41,11 @@ struct CommunityPhotoTile: View {
     /// that could not be read.
     struct Picture {
         let url: URL
-        let image: PhotoImage?
+        let image: UIImage?
 
         /// The picture, if it is `url`'s. Otherwise `nil`, so the placeholder
         /// is drawn while the new file decodes.
-        func image(of url: URL) -> PhotoImage? {
+        func image(of url: URL) -> UIImage? {
             self.url == url ? image : nil
         }
 
@@ -58,7 +58,7 @@ struct CommunityPhotoTile: View {
     var body: some View {
         Group {
             if let image = picture?.image(of: url) {
-                Image(photoImage: image)
+                Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -114,9 +114,9 @@ struct CommunityPhotoTile: View {
     /// ``CommunityPhotoViewer`` and a map pin's callout
     /// (``CommunityPhotoMapAnnotation``).
     @concurrent
-    static func decode(_ url: URL, maxPixelSize: Int) async -> PhotoImage? {
+    static func decode(_ url: URL, maxPixelSize: Int) async -> UIImage? {
         guard let cgImage = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
-        return PhotoImage(cgImage: cgImage)
+        return UIImage(cgImage: cgImage)
     }
 }
 

@@ -17,10 +17,7 @@ import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
-
-#if canImport(UIKit)
 import UIKit
-#endif
 
 @Suite("Tile renderer tile range")
 struct TileRendererTileRangeTests {
@@ -45,22 +42,13 @@ struct TileRendererTileRangeTests {
         )
     }
 
-    private func solidTile() -> TileImage {
-        #if canImport(UIKit)
+    private func solidTile() -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format).image { context in
             UIColor.red.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
         }
-        #else
-        let image = NSImage(size: CGSize(width: 256, height: 256))
-        image.lockFocus()
-        NSColor.red.setFill()
-        CGRect(x: 0, y: 0, width: 256, height: 256).fill()
-        image.unlockFocus()
-        return image
-        #endif
     }
 
     /// Draws `mapRect` in one pass, with every tile of `columns` and `rows` in

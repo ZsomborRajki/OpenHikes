@@ -11,9 +11,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     /// Faded, but still followable: the app is only less sure of it.
@@ -27,16 +25,8 @@ extension MapView.Coordinator {
     /// Dotted where the inferred line is dashed, which tells the two apart.
     private static let pausedRouteDashPattern: [Int] = [1, 6]
 
-    /// The outline over a map drawn light, unless the owner picked a border: see
-    /// ``mapBorderColor(on:)``.
-    static var defaultBorderColor: CGColor { borderColor(RouteStyle.defaultBorder(onDarkMap: false)) }
-
     static func borderColor(_ border: Color) -> CGColor {
-        #if os(macOS)
-        NSColor(border).cgColor
-        #else
         UIColor(border).cgColor
-        #endif
     }
 
     /// Cuts the route line at its pauses, or forgets the cut with `nil`. The
@@ -57,11 +47,7 @@ extension MapView.Coordinator {
     /// Applies the current tint, width, line pattern and border to the route line.
     /// The chevrons and the border are the renderer's own to draw.
     func applyStyle(to renderer: DirectionalPolylineRenderer, on mapView: MKMapView) {
-        #if os(macOS)
-        renderer.strokeColor = NSColor(drawnStyle.tint)
-        #else
         renderer.strokeColor = UIColor(drawnStyle.tint)
-        #endif
         renderer.lineWidth = CGFloat(drawnStyle.width)
         renderer.lineJoin = .round
         renderer.lineCap = drawnStyle.pattern.lineCap
@@ -90,22 +76,12 @@ extension MapView.Coordinator {
     /// Applies the paused-stretch appearance: the inferred one's idea, dotted and
     /// fainter, and without chevrons for the same reason.
     func applyPausedStyle(to renderer: MKPolylineRenderer) {
-        #if os(macOS)
-        let tint = NSColor(drawnStyle.tint)
-        #else
         let tint = UIColor(drawnStyle.tint)
-        #endif
         Self.applyPausedStyle(to: renderer, tint: tint, lineWidth: CGFloat(drawnStyle.width))
     }
 
-    #if os(macOS)
-    typealias LineColor = NSColor
-    #else
-    typealias LineColor = UIColor
-    #endif
-
     /// ``applyPausedStyle(to:)`` for a line of any tint and width: a recording's.
-    static func applyPausedStyle(to renderer: MKPolylineRenderer, tint: LineColor, lineWidth: CGFloat) {
+    static func applyPausedStyle(to renderer: MKPolylineRenderer, tint: UIColor, lineWidth: CGFloat) {
         renderer.strokeColor = tint.withAlphaComponent(Self.pausedRouteAlpha)
         renderer.lineWidth = lineWidth * Self.inferredRouteWidthFactor
         renderer.lineJoin = .round
@@ -115,13 +91,8 @@ extension MapView.Coordinator {
     }
 
     func applyInferredStyle(to renderer: MKPolylineRenderer) {
-        #if os(macOS)
-        renderer.strokeColor = NSColor(drawnStyle.tint)
-            .withAlphaComponent(Self.inferredRouteAlpha)
-        #else
         renderer.strokeColor = UIColor(drawnStyle.tint)
             .withAlphaComponent(Self.inferredRouteAlpha)
-        #endif
         renderer.lineWidth = CGFloat(drawnStyle.width) * Self.inferredRouteWidthFactor
         // swiftlint:disable:next legacy_objc_type
         renderer.lineDashPattern = Self.inferredRouteDashPattern.map { NSNumber(value: $0) }

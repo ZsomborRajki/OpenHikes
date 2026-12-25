@@ -37,7 +37,6 @@ extension MapCoordinatorTests {
 
     @Test("a new leg adds its own line and keeps every line and pin already drawn")
     func aNewLegTouchesOnlyItself() async {
-        #if os(iOS)
         let maker = Self.routedMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -70,12 +69,10 @@ extension MapCoordinatorTests {
         // The old destination is a stop now, in place.
         #expect(after[2].role == .stop(number: 3))
         #expect(after[3].role == .end)
-        #endif
     }
 
     @Test("a stop being named retitles its pin without replacing it")
     func aNameRetitlesThePinInPlace() async throws {
-        #if os(iOS)
         let maker = TrailDraftController()
         maker.setEditing(true)
         let coordinator = MapView.Coordinator()
@@ -95,14 +92,12 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.trailDraftAnnotations.last === pin)
         #expect(map.annotations.contains { $0 === pin })
-        #endif
     }
 
     // MARK: The map's own labels
 
     @Test("the map's labels are selectable only while drawing on Apple's own map")
     func labelsAreSelectableOnlyWhileDrawingOnAppleMaps() async {
-        #if os(iOS)
         let maker = TrailDraftController()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard), trailMaker: maker), coordinator)
@@ -132,7 +127,6 @@ extension MapCoordinatorTests {
             osmCoordinator.trailDraftAnnotations.count == 1
         }
         #expect(osmMap.selectableMapFeatures.isEmpty)
-        #endif
     }
 
     /// What a label tap becomes once MapKit has handed it over: the maker's own
@@ -140,7 +134,6 @@ extension MapCoordinatorTests {
     /// and a stop that arrives named.
     @Test("a pin dropped on a named place carries the name to the stop it becomes")
     func aNamedPinNamesItsStop() async throws {
-        #if os(iOS)
         let maker = TrailDraftController()
         maker.setEditing(true)
         let coordinator = MapView.Coordinator()
@@ -163,7 +156,6 @@ extension MapCoordinatorTests {
         }
         maker.addStop(at: card.coordinate, named: name, preferringLeg: leg, onLineWithin: reach)
         #expect(maker.draft.waypoints.map(\.name) == ["Watzmann"])
-        #endif
     }
 
     /// The map's own tap sees the touch that selected a label, in either order
@@ -172,7 +164,6 @@ extension MapCoordinatorTests {
     /// has just opened — see `MapTrailDraftFeatures.swift`.
     @Test("a tap beside a named pin just dropped leaves its card open, and one elsewhere closes it")
     func aTapBesideANamedPinKeepsIt() {
-        #if os(iOS)
         let maker = TrailDraftController()
         maker.setEditing(true)
         let coordinator = MapView.Coordinator()
@@ -202,6 +193,5 @@ extension MapCoordinatorTests {
         #expect(coordinator.handleTrailDraftTap(at: elsewhere, in: map))
         #expect(maker.selection == nil, "a tap away from the label is a tap on open map")
         #expect(maker.droppedPin == named, "and it leaves the pin where it was")
-        #endif
     }
 }

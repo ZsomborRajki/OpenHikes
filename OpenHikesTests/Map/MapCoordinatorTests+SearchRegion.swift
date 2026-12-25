@@ -62,7 +62,6 @@ extension MapCoordinatorTests {
     /// frame through a pan.
     @Test("the coordinator hands the settled region to place search")
     func settledRegionReachesPlaceSearch() throws {
-        #if os(iOS)
         let completer = SearchCompleter()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(searchCompleter: completer), coordinator)
@@ -77,6 +76,5 @@ extension MapCoordinatorTests {
         )
         #expect(stored.center.latitude.isApproximatelyEqual(to: map.region.center.latitude, absoluteTolerance: 0.001))
         #expect(stored.center.longitude.isApproximatelyEqual(to: map.region.center.longitude, absoluteTolerance: 0.001))
-        #endif
     }
 }

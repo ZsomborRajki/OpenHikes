@@ -20,15 +20,8 @@ import ImageIO
 import OpenHikesData
 import os
 import Synchronization
-import UniformTypeIdentifiers
-
-#if canImport(UIKit)
 import UIKit
-typealias PhotoImage = UIImage
-#elseif canImport(AppKit)
-import AppKit
-typealias PhotoImage = NSImage
-#endif
+import UniformTypeIdentifiers
 
 /// Reads and writes the photo files behind ``HikePhoto``, and keeps the
 /// gallery's thumbnails in memory.
@@ -86,7 +79,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// Beside the photos, and not among them, where the sweep would find it.
     private let unclaimedWait: UnclaimedWait
     // swiftlint:disable:next legacy_objc_type
-    private let thumbnails = NSCache<NSString, PhotoImage>()
+    private let thumbnails = NSCache<NSString, UIImage>()
     /// Where a Wikimedia Commons copy whose file is not here is downloaded
     /// again from, or `nil` for nowhere — see ``restore(_:)``.
     let commons: CommonsPhotoRefetch?
@@ -162,9 +155,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// JPEG bytes for a captured frame, with the camera's orientation baked
     /// into the pixels: the tag is honored by what reads through ImageIO and by
     /// nothing that reads the raw buffer.
-    func encode(_ image: PhotoImage) -> Data? {
+    func encode(_ image: UIImage) -> Data? {
         assertOffMainThread("Photo encoding must stay off the main thread")
-        #if canImport(UIKit)
         let upright: UIImage
         if image.imageOrientation == .up {
             upright = image
@@ -178,9 +170,6 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
                 }
         }
         return upright.jpegData(compressionQuality: Self.captureQuality)
-        #else
-        return nil
-        #endif
     }
 
     /// Whether this device holds this photo's pixels. Mirroring carries the row
@@ -212,7 +201,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// The gallery strip's image, rendered once to disk and then kept in
     /// memory: the strip is rebuilt every time the hike's screen appears, and
     /// downsampling a capture is the most expensive thing this file does.
-    func thumbnail(for photo: HikePhoto) -> PhotoImage? {
+    func thumbnail(for photo: HikePhoto) -> UIImage? {
         assertOffMainThread("Thumbnail decoding must stay off the main thread")
         // swiftlint:disable:next legacy_objc_type
         let key = photo.id.uuidString as NSString
@@ -236,13 +225,13 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     // swiftlint:disable legacy_objc_type
     /// The single insertion point: `setObject(_:forKey:)` without a cost would
     /// exempt an entry from ``thumbnailByteLimit``.
-    private func cacheThumbnail(_ image: PhotoImage, forKey key: NSString) {
+    private func cacheThumbnail(_ image: UIImage, forKey key: NSString) {
         thumbnails.setObject(image, forKey: key, cost: TileCache.decodedByteCost(of: image))
     }
     // swiftlint:enable legacy_objc_type
 
     /// The viewer's image, decoded no larger than a screen can show.
-    func displayImage(for photo: HikePhoto) -> PhotoImage? {
+    func displayImage(for photo: HikePhoto) -> UIImage? {
         assertOffMainThread("Photo decoding must stay off the main thread")
         return Self.decode(url(for: photo), maxPixelSize: Self.displayMaxPixelSize)
     }
@@ -401,12 +390,10 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         )
     }
 
-    private func writeThumbnail(_ image: PhotoImage, to url: URL) {
-        #if canImport(UIKit)
+    private func writeThumbnail(_ image: UIImage, to url: URL) {
         guard let data = image.jpegData(compressionQuality: Self.thumbnailQuality) else { return }
         try? createDirectories()
         try? data.write(to: url, options: .atomic)
-        #endif
     }
 
     private static func fileSize(_ url: URL) -> Int64 {
@@ -416,16 +403,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
 
     /// Decodes at most `maxPixelSize` on the longest edge, with the file's
     /// orientation applied.
-    private static func decode(_ url: URL, maxPixelSize: Int) -> PhotoImage? {
+    private static func decode(_ url: URL, maxPixelSize: Int) -> UIImage? {
         guard let image = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
-        #if canImport(UIKit)
         return UIImage(cgImage: image)
-        #elseif canImport(AppKit)
-        return NSImage(
-            cgImage: image,
-            size: CGSize(width: image.width, height: image.height)
-        )
-        #endif
     }
 }
 

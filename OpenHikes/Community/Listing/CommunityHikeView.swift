@@ -93,9 +93,7 @@ struct CommunityHikeView: View {
         .softScrollEdgeEffect(for: .top)
         .fitsSidePanel()
         .navigationTitle(listing.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .toolbar { actionsToolbarItem }
         .sheet(isPresented: $isReporting) {
             CommunityReportSheet(listing: listing)

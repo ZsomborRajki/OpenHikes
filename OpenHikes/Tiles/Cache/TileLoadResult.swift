@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import UIKit
 
 /// Why an uncached tile load did or did not produce an image.
 nonisolated enum TileLoadDisposition: Sendable {
@@ -21,14 +22,14 @@ nonisolated enum TileLoadDisposition: Sendable {
 }
 
 /// The image a tile load returned, if any, and why there is none.
-nonisolated enum TileLoadResult {
+nonisolated enum TileLoadResult: Sendable {
     case failed
-    case loaded(TileImage)
+    case loaded(UIImage)
     /// See ``TileLoadDisposition/stale``.
-    case stale(TileImage)
+    case stale(UIImage)
     case suppressed
 
-    var image: TileImage? {
+    var image: UIImage? {
         switch self {
         case let .loaded(image), let .stale(image): image
         case .failed, .suppressed: nil
@@ -45,19 +46,10 @@ nonisolated enum TileLoadResult {
     }
 }
 
-#if canImport(UIKit)
-// Checked, because `UIImage` is declared `NS_SWIFT_SENDABLE`.
-extension TileLoadResult: Sendable {}
-#elseif canImport(AppKit)
-// `NSImage` is not, so unchecked: the tile is never written to once decoded.
-// Nothing builds this today.
-extension TileLoadResult: @unchecked Sendable {}
-#endif
-
 nonisolated extension TileCache {
     /// Loads a tile for display, for a caller that needs only the image.
     @concurrent
-    @discardableResult func loadTile(forKey key: String) async -> TileImage? {
+    @discardableResult func loadTile(forKey key: String) async -> UIImage? {
         await loadTileResult(forKey: key).image
     }
 }

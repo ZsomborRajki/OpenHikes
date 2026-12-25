@@ -227,13 +227,7 @@ final class LocationManager: NSObject {
     }
 
     private static func isAuthorized(_ status: CLAuthorizationStatus) -> Bool {
-        #if os(macOS)
-        status == .authorizedAlways
-        #elseif os(visionOS)
-        status == .authorizedWhenInUse
-        #else
         status == .authorizedWhenInUse || status == .authorizedAlways
-        #endif
     }
 
     private func publish(_ location: CLLocation) {

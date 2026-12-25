@@ -25,9 +25,7 @@ struct LockScreenSettings: View {
             BackgroundTrackingSection(tracker: tracker, locationManager: locationManager)
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     /// The app's half of the answer: a hiker who turned Live Activities off

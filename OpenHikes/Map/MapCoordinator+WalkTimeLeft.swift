@@ -18,9 +18,7 @@
 import MapKit
 import OpenHikesData
 import OpenHikesShared
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct WalkTimeLeftMapState {
     weak var walk: TrailWalkSession?
@@ -53,7 +51,6 @@ final class WalkTimeLeftAnnotation: NSObject, MKAnnotation {
     }
 }
 
-#if os(iOS)
 final class WalkTimeLeftView: TravelTimeBubbleView {
     func show(_ annotation: WalkTimeLeftAnnotation) {
         self.annotation = annotation
@@ -69,7 +66,6 @@ final class WalkTimeLeftView: TravelTimeBubbleView {
         accessibilityIdentifier = "walk-time-left"
     }
 }
-#endif
 
 extension MapView.Coordinator {
     func observeWalkTimeLeft(_ walk: TrailWalkSession, on mapView: MKMapView) {
@@ -106,10 +102,8 @@ extension MapView.Coordinator {
         }
         drawn.coordinate = mark.coordinate
         drawn.seconds = mark.seconds
-        #if os(iOS)
         // A view MapKit has not made yet takes the figure when it is asked for.
         (mapView.view(for: drawn) as? WalkTimeLeftView)?.show(drawn)
-        #endif
     }
 
     /// A tap on the bubble. Answers whether the tap was on it.
@@ -125,7 +119,6 @@ extension MapView.Coordinator {
     /// The bubble's view, or `nil` for an annotation that is not the walk's.
     func walkTimeLeftView(for annotation: any MKAnnotation, on mapView: MKMapView) -> MKAnnotationView? {
         guard let timeLeft = annotation as? WalkTimeLeftAnnotation else { return nil }
-        #if os(iOS)
         let view = mapView.reusableView(
             WalkTimeLeftView.self,
             for: timeLeft,
@@ -133,12 +126,5 @@ extension MapView.Coordinator {
         )
         view.show(timeLeft)
         return view
-        #else
-        return mapView.reusableView(
-            MKAnnotationView.self,
-            for: timeLeft,
-            reuseIdentifier: WalkTimeLeftAnnotation.reuseIdentifier
-        )
-        #endif
     }
 }

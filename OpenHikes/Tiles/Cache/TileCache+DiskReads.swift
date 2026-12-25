@@ -11,12 +11,7 @@
 import Algorithms
 import Foundation
 import os
-
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 nonisolated extension TileCache {
 
@@ -67,7 +62,7 @@ nonisolated extension TileCache {
     /// The tile on disk *and still current*, ephemeral tier first. A durable
     /// tile past its TTL is left out so that the load can try to refresh it;
     /// ``durableImage(forKey:)`` is the fallback.
-    func freshDiskImage(forKey key: String) -> (image: TileImage, storedAt: Date)? {
+    func freshDiskImage(forKey key: String) -> (image: UIImage, storedAt: Date)? {
         let name = diskName(for: key)
         return [StorageTier.browsing, .durable].firstNonNil { tier in
             let file = directory(for: tier).appendingPathComponent(name)
@@ -82,7 +77,7 @@ nonisolated extension TileCache {
 
     /// The durable tile for `key` whatever its age, for a load about to draw it
     /// stale or to leave it as the tile.
-    func durableImage(forKey key: String) -> TileImage? {
+    func durableImage(forKey key: String) -> UIImage? {
         decodedTile(at: filePaths(forKey: key).durable)
     }
 
@@ -94,7 +89,7 @@ nonisolated extension TileCache {
         forKey key: String,
         reason: String,
         token: MutationToken
-    ) -> TileImage? {
+    ) -> UIImage? {
         guard let image = durableImage(forKey: key) else { return nil }
         guard publishStaleCoverage(image, forKey: key, token: token) else { return nil }
         #if DEBUG
@@ -121,10 +116,10 @@ nonisolated extension TileCache {
         return .loaded(stale)
     }
 
-    private func decodedTile(at file: URL) -> TileImage? {
+    private func decodedTile(at file: URL) -> UIImage? {
         do {
             let data = try Data(contentsOf: file)
-            guard let image = TileImage(data: data) else {
+            guard let image = UIImage(data: data) else {
                 Self.logger.error(
                     "Cached tile could not be decoded at \(file.path, privacy: .private)"
                 )

@@ -419,7 +419,6 @@ private extension MapSheetHikes {
                 .font(.headline)
             // The two on the map first, which this sentence has to point away
             // from the sheet to find.
-            #if os(iOS)
             Text("Tap \(recordIcon) on the map to record a hike, or \(makerIcon) to draw a trail.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -430,7 +429,6 @@ private extension MapSheetHikes {
                         draw a trail.
                         """
                 )
-            #endif
             Text("Have a GPX file? Tap \(importIcon) to import it.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -447,7 +445,6 @@ private extension MapSheetHikes {
         Text(Image(systemName: "square.and.arrow.down")).foregroundStyle(.tint)
     }
 
-    #if os(iOS)
     var recordIcon: Text {
         Text(Image(systemName: MapTrailDraftControlsView.recordSymbolName)).foregroundStyle(.red)
     }
@@ -456,7 +453,6 @@ private extension MapSheetHikes {
         // Primary, as the map's own button draws it.
         Text(Image(systemName: MapTrailDraftControlsView.symbolName)).foregroundStyle(.primary)
     }
-    #endif
 }
 
 // MARK: - The hike under way, over the community's

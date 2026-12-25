@@ -7,6 +7,7 @@
 
 import Foundation
 import MapKit
+import UIKit
 
 /// Raster tile overlay for the selected provider, served through ``TileCache``.
 ///
@@ -43,7 +44,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     }
 
     /// Synchronous memory hit, or nil. Used by the renderer's draw pass.
-    func cachedImage(at path: MKTileOverlayPath) -> TileImage? {
+    func cachedImage(at path: MKTileOverlayPath) -> UIImage? {
         cache.memoryImage(forKey: cacheKey(for: path))
     }
 

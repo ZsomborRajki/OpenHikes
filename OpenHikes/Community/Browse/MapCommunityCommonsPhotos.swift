@@ -59,7 +59,6 @@ extension MapView.Coordinator {
             return communityCommonsPhotoGroupView(for: group, on: mapView)
         }
         guard let photo = annotation as? CommunityCommonsPhotoAnnotation else { return nil }
-        #if os(iOS)
         let view = mapView.reusableView(
             CommonsPhotoPinView.self,
             for: photo,
@@ -70,13 +69,6 @@ extension MapView.Coordinator {
         view.accessibilityIdentifier = "community-commons-photo-pin"
         view.accessibilityHint = String(localized: "Opens the photo")
         return view
-        #else
-        return mapView.reusableView(
-            MKAnnotationView.self,
-            for: photo,
-            reuseIdentifier: CommunityCommonsPhotoAnnotation.reuseIdentifier
-        )
-        #endif
     }
 
     /// A group of the tab's photographs, or `nil` for a group of anything else.
@@ -87,7 +79,6 @@ extension MapView.Coordinator {
     ) -> MKAnnotationView? {
         let photos = CommunityCommonsPhotoAnnotation.photos(in: group)
         guard let newest = photos.first else { return nil }
-        #if os(iOS)
         let view = mapView.reusableView(
             CommonsPhotoPinView.self,
             for: group,
@@ -97,13 +88,6 @@ extension MapView.Coordinator {
         view.accessibilityIdentifier = "community-commons-photo-group"
         view.accessibilityHint = String(localized: "Opens the photos")
         return view
-        #else
-        return mapView.reusableView(
-            MKAnnotationView.self,
-            for: group,
-            reuseIdentifier: CommunityCommonsPhotoAnnotation.groupReuseIdentifier
-        )
-        #endif
     }
 
     /// Opens the screen of a pin that has one: the maker's own, a saved hike's

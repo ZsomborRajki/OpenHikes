@@ -11,6 +11,7 @@ import Algorithms
 import OpenHikesData
 import PhotosUI
 import SwiftUI
+import UIKit
 
 struct WalkSharePhotoStrip: View {
     let model: WalkShareEditorModel
@@ -154,21 +155,21 @@ private struct WalkShareStripTile<Content: View>: View {
 enum WalkSharePictureLoading {
     /// At the size the hike's screen shows it, or `nil` for one this device has
     /// no file for.
-    static func image(of photo: HikePhoto, in store: HikePhotoStore) async -> PhotoImage? {
+    static func image(of photo: HikePhoto, in store: HikePhotoStore) async -> UIImage? {
         guard case .ready(let loaded) = await HikePhotoLoader.display(for: photo, in: store) else { return nil }
-        return loaded.image
+        return loaded
     }
 
     /// At the size the store keeps its own, upright. One still in iCloud can
     /// take a long time to arrive.
-    static func image(from item: PhotosPickerItem) async -> PhotoImage? {
+    static func image(from item: PhotosPickerItem) async -> UIImage? {
         guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
         return await decode(data)
     }
 
     @concurrent
-    private static func decode(_ data: Data) async -> PhotoImage? {
+    private static func decode(_ data: Data) async -> UIImage? {
         PhotoDownsampling.image(from: data, maxPixelSize: HikePhotoStore.displayMaxPixelSize)
-            .map { PhotoImage(cgImage: $0) }
+            .map { UIImage(cgImage: $0) }
     }
 }

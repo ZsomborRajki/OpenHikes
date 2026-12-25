@@ -63,9 +63,7 @@ struct ProSupportView: View {
             // As App Store Connect and `OpenHikes.storekit` spell it, for a
             // customer matching it against a charge on their account.
             .navigationTitle("OpenHikes Pro")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     DismissButton()

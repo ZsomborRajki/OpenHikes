@@ -21,9 +21,7 @@ import OpenHikesData
 import SwiftData
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
     /// `Fixture.ridgeRoute` runs due north near Cupertino; these point a
@@ -104,10 +102,10 @@ extension MapCoordinatorTests {
         #expect(map.overlays.count { $0 is LibraryLinesOverlay } == 1)
         let renderer = try #require(coordinator.mapView(map, rendererFor: overlay) as? LibraryLinesRenderer)
         #expect(renderer.layerAlpha == MapView.Coordinator.libraryLineAlpha)
-        #expect(renderer.borderColor == MapView.Coordinator.defaultBorderColor)
+        let lightBorder = MapView.Coordinator.borderColor(RouteStyle.defaultBorder(onDarkMap: false))
+        #expect(renderer.borderColor == lightBorder)
     }
 
-    #if canImport(UIKit)
     /// Outlined as a shared hike's line is, so the two read alike on any
     /// map: white over a dark one, where black is all but the page's own
     /// colour. See `MapCoordinatorTests+LineOutlines.swift` for how the map
@@ -150,7 +148,6 @@ extension MapCoordinatorTests {
             renderer.borderColor?.components == Self.mapOutline(on: .dark)
         }
     }
-    #endif
 
     /// Faded like a shared hike, so the selected route is the one thing at
     /// full strength — and a little less faded, so the hiker's own read apart
@@ -319,7 +316,6 @@ extension MapCoordinatorTests {
 
     @Test("a tap on a library line finds its hike, and a tap away finds nothing")
     func aTapOnALibraryLineFindsItsHike() async throws {
-        #if os(iOS)
         let followed = try await followedLibrary([Self.ridge(), Self.ridge(east: Valley.eastOffset)])
         defer { followed.stop() }
         let coordinator = MapView.Coordinator()
@@ -332,13 +328,11 @@ extension MapCoordinatorTests {
         #expect(coordinator.routeTapTarget(at: onTheFirst, in: map) == .libraryHike(followed.hikeIDs[0]))
         let wellAway = point(atLongitude: Valley.wellAwayLongitude, in: map)
         #expect(coordinator.routeTapTarget(at: wellAway, in: map) == nil)
-        #endif
     }
 
     /// It is drawn on top, at full strength, in a colour the hiker chose.
     @Test("the selected route wins a tap where it crosses a library line")
     func theSelectedRouteWinsTheTap() async throws {
-        #if os(iOS)
         let followed = try await followedLibrary([Self.ridge()])
         defer { followed.stop() }
         let coordinator = MapView.Coordinator()
@@ -352,14 +346,12 @@ extension MapCoordinatorTests {
 
         let onBoth = point(atLongitude: Valley.longitude, in: map)
         #expect(coordinator.routeTapTarget(at: onBoth, in: map) == .drawnRoute)
-        #endif
     }
 
     /// Drawn over the library at full strength, so it is the line the hiker
     /// sees under their thumb where the two follow the same path.
     @Test("the open preview's line wins a tap where it runs over a library line")
     func thePreviewWinsTheTap() async throws {
-        #if os(iOS)
         let followed = try await followedLibrary([Self.ridge()])
         defer { followed.stop() }
         let previewed = CommunityListing.stub(id: "previewed")
@@ -376,7 +368,6 @@ extension MapCoordinatorTests {
 
         let onBoth = point(atLongitude: Valley.longitude, in: map)
         #expect(coordinator.routeTapTarget(at: onBoth, in: map) == .communityListing(previewed))
-        #endif
     }
 
     /// The live line cannot be tapped and is drawn over these, so a thumb on
@@ -384,7 +375,6 @@ extension MapCoordinatorTests {
     /// off the recording.
     @Test("a library line opens nothing while a recording is under way, and is still drawn")
     func noLibraryTapWhileRecording() async throws {
-        #if os(iOS)
         let followed = try await followedLibrary([Self.ridge()])
         defer { followed.stop() }
         let coordinator = MapView.Coordinator()
@@ -397,7 +387,6 @@ extension MapCoordinatorTests {
         #expect(coordinator.libraryMap.drawings.count == 1)
         recordingState.isLive = false
         #expect(coordinator.routeTapTarget(at: onTheLine, in: map) == .libraryHike(followed.hikeIDs[0]))
-        #endif
     }
 
     // MARK: - Helpers

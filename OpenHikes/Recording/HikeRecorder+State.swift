@@ -135,13 +135,11 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// the location daemon.
     private var appliedProfile: RecordingEnergyProfile?
 
-    #if os(iOS)
     /// The outstanding background activity session, held so it can be
     /// invalidated when recording stops. See ``startBackgroundActivitySession()``.
     private var backgroundSession: CLBackgroundActivitySession?
     /// Drains that session's diagnostics for as long as it is held.
     private var sessionDiagnostics: Task<Void, Never>?
-    #endif
 
     /// - Parameter movementWatch: the pause's client of the launch's
     ///   ``SignificantLocationRegistration``; `nil` where nothing else uses
@@ -175,11 +173,7 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     }
 
     var hasFullAccuracy: Bool {
-        #if os(iOS)
         manager.accuracyAuthorization == .fullAccuracy
-        #else
-        true
-        #endif
     }
 
     var sourceDelegate: CLLocationManagerDelegate? {
@@ -192,7 +186,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     }
 
     func requestTemporaryFullAccuracy() async {
-        #if os(iOS)
         guard manager.accuracyAuthorization == .reducedAccuracy else { return }
         do {
             try await manager.requestTemporaryFullAccuracyAuthorization(
@@ -203,7 +196,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
                 "Temporary full-accuracy request failed: \(error.localizedDescription, privacy: .public)"
             )
         }
-        #endif
     }
 
     func startRecordingUpdates(profile: RecordingEnergyProfile) {
@@ -217,11 +209,9 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         // ``RecordingEnergyPolicy`` widens the distance filter instead, which
         // never stops delivery.
         manager.pausesLocationUpdatesAutomatically = false
-        #if os(iOS)
         manager.allowsBackgroundLocationUpdates = true
         manager.showsBackgroundLocationIndicator = true
         startBackgroundActivitySession()
-        #endif
         apply(profile)
         manager.startUpdatingLocation()
     }
@@ -237,11 +227,9 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         stopMovementWatch()
         manager.stopUpdatingLocation()
         appliedProfile = nil
-        #if os(iOS)
         endBackgroundActivitySession()
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
-        #endif
     }
 
     /// Watches a pause by what this hiker's authorization allows.
@@ -255,7 +243,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// ``RecordingEnergyProfile/pausedWatch``, because an app that stops
     /// updating location is suspended and notices nothing.
     func startMovementWatch() {
-        #if os(iOS)
         guard movementWatch.isAlwaysAuthorized else {
             // Started, not merely reconfigured: a session recovered into a
             // pause has no feed running, and `apply` alone would never
@@ -269,7 +256,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         manager.allowsBackgroundLocationUpdates = false
         manager.showsBackgroundLocationIndicator = false
         movementWatch.startSignificantLocationUpdates()
-        #endif
     }
 
     /// Unconditional on purpose. Significant-change monitoring outlives the
@@ -289,7 +275,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
     /// it ends the real one. Without this the location pill stays up for a
     /// recording the app is not continuing.
     func releaseOrphanedBackgroundActivity() {
-        #if os(iOS)
         // A session this process holds belongs to a live recording, so it ends
         // with the location updates, never by itself.
         guard backgroundSession == nil else {
@@ -300,10 +285,8 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
         // would prompt for location at launch.
         guard authorization == .authorized else { return }
         CLBackgroundActivitySession().invalidate()
-        #endif
     }
 
-    #if os(iOS)
     /// Ends the session this process holds, if any, for a stop and a pause
     /// alike. The diagnostics task goes first: left running, it waits on a
     /// session that never reports again.
@@ -372,7 +355,6 @@ final class SystemRecordingLocationSource: RecordingLocationSource {
             )
         }
     }
-    #endif
 }
 
 nonisolated struct RecordingRecoverySummary: Equatable, Sendable {

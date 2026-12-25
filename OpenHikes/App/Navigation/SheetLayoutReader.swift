@@ -41,14 +41,9 @@ struct SheetLayoutReader: View {
     /// edge, and its last reading would still land on the map.
     var metrics: SheetMetrics
 
-    #if os(macOS)
-    /// macOS has no compact height. A wide window still takes the panel.
-    private var isCompactHeight: Bool { false }
-    #else
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isCompactHeight: Bool { verticalSizeClass == .compact }
-    #endif
 
     var body: some View {
         // The size of the root view's own space, which a background is laid

@@ -23,11 +23,7 @@
 
 import MapKit
 import os
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 /// The one overlay the library's lines are drawn in.
 nonisolated final class LibraryLinesOverlay: NSObject, MKOverlay, Sendable {
@@ -163,11 +159,7 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
         line.lineWidth = lineWidth * scale
         line.lineJoin = .round
         line.lineCap = .round
-        #if canImport(UIKit)
         line.strokeColor = UIColor(cgColor: color)
-        #else
-        line.strokeColor = NSColor(cgColor: color)
-        #endif
         let border = borderColor.map { color in
             RouteBorderLine.make(
                 for: polyline,

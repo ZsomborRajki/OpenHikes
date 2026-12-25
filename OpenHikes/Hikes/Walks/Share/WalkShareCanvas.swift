@@ -13,6 +13,7 @@
 //
 
 import SwiftUI
+import UIKit
 
 /// What a card says, fixed for as long as it is open. A value the export can
 /// carry off the main actor.
@@ -125,7 +126,7 @@ struct WalkShareCanvas<Picture: View, Frost: View, Box: View>: View {
 }
 
 struct WalkSharePhotoLayer: View {
-    let photo: PhotoImage
+    let photo: UIImage
     let frame: WalkSharePhotoFrame
     let size: CGSize
     /// The size the framing is worked out for, when `photo` is a smaller copy
@@ -134,7 +135,7 @@ struct WalkSharePhotoLayer: View {
 
     var body: some View {
         let drawn = frame.drawnSize(of: imageSize ?? photo.size, on: size)
-        Image(photoImage: photo)
+        Image(uiImage: photo)
             .resizable()
             .interpolation(.high)
             .frame(width: drawn.width, height: drawn.height)

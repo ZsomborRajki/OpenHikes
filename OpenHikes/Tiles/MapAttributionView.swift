@@ -15,7 +15,6 @@
 //
 
 import Foundation
-#if canImport(UIKit)
 import UIKit
 
 /// The attribution line, just above the sheet. Rebuilt only when the credits
@@ -172,4 +171,3 @@ final class MapAttributionView: UIView {
         ])
     }
 }
-#endif

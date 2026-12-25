@@ -21,7 +21,6 @@
 //  at the middle detent the 2D button comes to rest just under the status items
 //  there. The 2D button moves with the pill, which it is constrained to.
 
-#if os(iOS)
 import MapKit
 import UIKit
 
@@ -105,4 +104,3 @@ struct TrackingPillPlacement {
         inColumn.isActive = true
     }
 }
-#endif

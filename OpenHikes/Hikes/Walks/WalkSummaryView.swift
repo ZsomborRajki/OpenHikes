@@ -105,9 +105,7 @@ struct WalkSummaryView: View {
             }
         }
         .navigationTitle("Hike Summary")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 showOnMapButton(canDraw: stretches.canDraw)

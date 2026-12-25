@@ -54,9 +54,7 @@ struct LibraryTotalsView: View {
         }
         .fitsSidePanel()
         .navigationTitle("Totals")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .task(id: request) {
             await shown.follow(in: modelContext.container, calendar: request.calendar, reading: LibraryTotals.read)
         }

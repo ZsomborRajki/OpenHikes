@@ -18,11 +18,8 @@ import MapKit
 @testable import OpenHikes
 import RealModule
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// Close enough for MapKit to allow a tilt: it allows none from orbit.
     private static let flattenTiltDistance: CLLocationDistance = 3500
@@ -209,4 +206,3 @@ extension MapCoordinatorTests {
         )
     }
 }
-#endif

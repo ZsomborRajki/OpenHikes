@@ -11,9 +11,7 @@
 
 import Foundation
 import os
-#if canImport(UserNotifications)
 import UserNotifications
-#endif
 
 @MainActor
 final class SystemMovementReminderNotifier: MovementReminderNotifying {
@@ -26,16 +24,13 @@ final class SystemMovementReminderNotifier: MovementReminderNotifying {
     /// runs at every pause.
     private var hasRegisteredCategories = false
 
-    #if canImport(UserNotifications)
     private let center: any ReminderNotificationCenter
 
     init(center: any ReminderNotificationCenter = UNUserNotificationCenter.current()) {
         self.center = center
     }
-    #endif
 
     func authorize() async -> Bool {
-        #if canImport(UserNotifications)
         registerCategoriesIfNeeded()
         let status = await center.authorizationStatus()
         guard status == .notDetermined else { return Self.delivers(status) }
@@ -47,23 +42,15 @@ final class SystemMovementReminderNotifier: MovementReminderNotifying {
             )
             return false
         }
-        #else
-        return false
-        #endif
     }
 
     /// Registers no categories, because this runs on every return to the
     /// foreground, and nothing is posted before ``authorize()`` has run.
     func canPost() async -> Bool {
-        #if canImport(UserNotifications)
-        return Self.delivers(await center.authorizationStatus())
-        #else
-        return false
-        #endif
+        Self.delivers(await center.authorizationStatus())
     }
 
     @discardableResult func post(_ reminder: MovementReminder) async -> Bool {
-        #if canImport(UserNotifications)
         let content = UNMutableNotificationContent()
         content.title = reminder.title
         content.body = reminder.body
@@ -86,20 +73,14 @@ final class SystemMovementReminderNotifier: MovementReminderNotifying {
             )
             return false
         }
-        #else
-        return false
-        #endif
     }
 
     func withdraw(_ kind: MovementReminderKind) {
-        #if canImport(UserNotifications)
         let identifiers = [kind.notificationIdentifier]
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
-        #endif
     }
 
-    #if canImport(UserNotifications)
     /// `nil` for a reminder about what the hiker is doing right now, which a
     /// trigger could deliver after they have answered it. A time interval only
     /// for one posted ahead of its moment (``MovementReminder/delay``), which
@@ -143,5 +124,4 @@ final class SystemMovementReminderNotifier: MovementReminderNotifying {
         }
         center.setNotificationCategories(Set(categories))
     }
-    #endif
 }

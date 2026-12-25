@@ -8,9 +8,7 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// The appearance of the controls drawn over one map.
 nonisolated enum MapChrome: Equatable, Sendable {
@@ -37,7 +35,6 @@ nonisolated enum MapChrome: Equatable, Sendable {
         (colorScheme ?? phone) == .dark
     }
 
-    #if canImport(UIKit)
     /// What the map view overrides its own appearance with, for the UIKit
     /// controls inside it.
     var interfaceStyle: UIUserInterfaceStyle {
@@ -47,7 +44,6 @@ nonisolated enum MapChrome: Equatable, Sendable {
         case .system: .unspecified
         }
     }
-    #endif
 }
 
 extension MapBase {

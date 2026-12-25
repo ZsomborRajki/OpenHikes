@@ -11,14 +11,7 @@ import MapKit
 import Network
 import os
 import Synchronization
-
-#if canImport(UIKit)
 import UIKit
-typealias TileImage = UIImage
-#elseif canImport(AppKit)
-import AppKit
-typealias TileImage = NSImage
-#endif
 
 /// A renderer to tell once interactive fetching is allowed again. The call
 /// always lands on the main queue; `Sendable` because ``TileCache`` holds these
@@ -71,8 +64,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// One tile in memory: the decoded image, and what the tier needs to decide
     /// whether it may still be served and what it costs. An `NSObject` only so
     /// that a test can subclass ``MemoryCache``.
-    final class MemoryTile: NSObject {
-        let image: TileImage
+    final class MemoryTile: NSObject, Sendable {
+        let image: UIImage
         let storedAt: Date
         /// When this entry was admitted as stale: saved coverage past its age,
         /// or a tile drawn without all it needs, which is on no disk and counts
@@ -89,7 +82,7 @@ nonisolated final class TileCache: @unchecked Sendable {
         /// (``TileCache/decodedByteCost(of:)``).
         let byteCost: Int
 
-        init(image: TileImage, storedAt: Date, servedStaleAt: Date? = nil) {
+        init(image: UIImage, storedAt: Date, servedStaleAt: Date? = nil) {
             self.image = image
             self.storedAt = storedAt
             self.servedStaleAt = servedStaleAt
@@ -278,28 +271,16 @@ nonisolated final class TileCache: @unchecked Sendable {
 }
 
 /// One tile off the network: the bytes as served and the decoded image, on its
-/// way to whichever tier the caller chooses. At file scope so the conditional
-/// conformance below can name it.
-struct FetchedTile {
+/// way to whichever tier the caller chooses.
+struct FetchedTile: Sendable {
     let data: Data
-    let image: TileImage
+    let image: UIImage
     /// Drawn without all it needs, so filed in neither tier. See
     /// ``VectorTileClient/Drawing``.
     var isProvisional = false
     /// See ``TileCache/publishStaleCoverage(_:forKey:token:readAt:)``.
     var readAt = Date()
 }
-
-#if canImport(UIKit)
-// Checked, because `UIImage` is declared `NS_SWIFT_SENDABLE`.
-extension TileCache.MemoryTile: Sendable {}
-extension FetchedTile: Sendable {}
-#elseif canImport(AppKit)
-// `NSImage` is not, so unchecked: a tile is decoded before it is boxed and
-// never written to again. Nothing builds this today.
-extension TileCache.MemoryTile: @unchecked Sendable {}
-extension FetchedTile: @unchecked Sendable {}
-#endif
 
 nonisolated extension TileCache {
 
@@ -540,9 +521,9 @@ nonisolated extension TileCache {
         // by a raster one.
         switch await vectorTiles?.drawing(forKey: key) {
         case let .png(drawn):
-            if let image = TileImage(data: drawn) { return FetchedTile(data: drawn, image: image) }
+            if let image = UIImage(data: drawn) { return FetchedTile(data: drawn, image: image) }
         case let .provisional(drawn):
-            if let image = TileImage(data: drawn) { return FetchedTile(data: drawn, image: image, isProvisional: true) }
+            if let image = UIImage(data: drawn) { return FetchedTile(data: drawn, image: image, isProvisional: true) }
         case .unavailable where durableImage(forKey: key) != nil, .offline:
             return nil
         case .fallBack, .unavailable, nil:
@@ -581,7 +562,7 @@ nonisolated extension TileCache {
                 #endif
                 return nil
             }
-            guard let image = TileImage(data: data) else {
+            guard let image = UIImage(data: data) else {
                 #if DEBUG
                 let contentType = http.value(forHTTPHeaderField: "Content-Type") ?? "unknown"
                 let tileDecodeErr = "Tile \(key) failed: undecodable"

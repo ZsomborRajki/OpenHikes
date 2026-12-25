@@ -14,7 +14,6 @@ import Foundation
 @testable import OpenHikes
 import RealModule
 import Testing
-#if canImport(UIKit)
 import UIKit
 
 @Suite("Map attribution")
@@ -199,4 +198,3 @@ struct MapAttributionViewTests {
         #expect(label(in: view)?.text == attribution.compactText)
     }
 }
-#endif

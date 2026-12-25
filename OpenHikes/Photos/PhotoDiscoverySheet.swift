@@ -19,6 +19,7 @@ import Algorithms
 import Foundation
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct PhotoDiscoverySheet: View {
     let hike: Hike
@@ -31,9 +32,7 @@ struct PhotoDiscoverySheet: View {
         NavigationStack {
             content
                 .navigationTitle("Photos of This Hike")
-                #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                #endif
                 .toolbar { toolbarContent }
         }
         // Unless this presentation has had its answer: a rotation builds this
@@ -406,7 +405,7 @@ private struct DiscoveredPhotoTile: View {
     let controller: PhotoDiscoveryController
     let isSelected: Bool
 
-    @State private var image: PhotoImage?
+    @State private var image: UIImage?
 
     private static let size = PhotoTileMetrics.gridCellSize
     private static let cornerRadius = PhotoTileMetrics.cornerRadius
@@ -427,13 +426,13 @@ private struct DiscoveredPhotoTile: View {
                 .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
         }
         .task(id: match.id) {
-            showUnlessCancelled(await controller.thumbnail(for: match)) { image = $0?.image }
+            showUnlessCancelled(await controller.thumbnail(for: match)) { image = $0 }
         }
     }
 
     @ViewBuilder private var picture: some View {
         if let image {
-            Image(photoImage: image)
+            Image(uiImage: image)
                 .resizable()
                 .scaledToFill()
                 .frame(width: Self.size, height: Self.size)

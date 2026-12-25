@@ -13,7 +13,6 @@
 //  height is laid out exactly when that height changes.
 //
 
-#if os(iOS)
 import MapKit
 import UIKit
 
@@ -63,4 +62,3 @@ extension MapView {
         ])
     }
 }
-#endif

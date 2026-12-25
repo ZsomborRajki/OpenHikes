@@ -52,7 +52,6 @@ struct RouteTintTests {
     private static let paletteSaturation: CGFloat = 0.65
     private static let paletteBrightness: CGFloat = 0.85
 
-    #if canImport(UIKit)
     private static func hue(of color: Color) -> CGFloat {
         var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
         UIColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
@@ -64,7 +63,6 @@ struct RouteTintTests {
         UIColor(color).getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
         return Components(saturation: saturation, brightness: brightness, alpha: alpha)
     }
-    #endif
 
     /// The golden. A colour computed in one process, asserted in another.
     ///
@@ -100,7 +98,6 @@ struct RouteTintTests {
     /// quarter turn; a gradient would average almost nothing.
     @Test("consecutive relation ids land far apart on the wheel")
     func consecutiveIDsAreNotAGradient() {
-        #if canImport(UIKit)
         let hues = Self.curatedIDs(1_000_000...1_000_049).map { Self.hue(of: RouteTint.stable(for: $0)) }
         let gaps = zip(hues, hues.dropFirst()).map { first, second in
             let apart = abs(Double(first - second))
@@ -109,7 +106,6 @@ struct RouteTintTests {
         let mean = gaps.reduce(0, +) / Double(gaps.count)
 
         #expect(mean > Self.gradientFloor, "adjacent ids averaged \(mean) of a turn apart")
-        #endif
     }
 
     /// The point of the whole change, said as a hiker would notice it: a page
@@ -134,7 +130,6 @@ struct RouteTintTests {
     /// line drawn in one has to read over a satellite tile.
     @Test("every hue comes out at the palette's saturation and brightness")
     func everyHueIsLegible() {
-        #if canImport(UIKit)
         let degrees = 360
         for step in 0..<degrees {
             let parts = components(RouteTint.color(hue: Double(step) / Double(degrees)))
@@ -154,7 +149,6 @@ struct RouteTintTests {
             )
             #expect(parts.alpha == 1, "a route colour is never transparent on its own account")
         }
-        #endif
     }
 
     /// The random half is the same palette, so a hike imported from a file and
@@ -162,7 +156,6 @@ struct RouteTintTests {
     /// colour afterwards — which is the point of there being one file.
     @Test("a random tint is a colour of the same palette")
     func randomStaysInThePalette() {
-        #if canImport(UIKit)
         // The bundle's own SplitMix64, so a failure here is re-runnable
         // with `OPENHIKES_TEST_SEED` like every other sweep in the suite.
         var generator = SeededGenerator()
@@ -183,6 +176,5 @@ struct RouteTintTests {
                 "seed \(generator.seed) produced brightness \(parts.brightness)"
             )
         }
-        #endif
     }
 }

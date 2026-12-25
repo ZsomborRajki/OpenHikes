@@ -7,7 +7,6 @@
 //  the next.
 //
 
-#if os(iOS)
 import MapKit
 @testable import OpenHikes
 // What lets a suite set the state the touch system would.
@@ -45,4 +44,3 @@ final class PlacedPress: MapPressDrag {
 
     func takeAway() { state = .cancelled }
 }
-#endif

@@ -9,9 +9,7 @@
 
 import MapKit
 import OpenHikesShared
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView {
     final class Coordinator: NSObject, MKMapViewDelegate {
@@ -109,7 +107,6 @@ extension MapView {
         /// remembered so a control that comes up mid-drag arrives at it.
         var sheetAlpha: CGFloat = 1
 
-        #if canImport(UIKit)
         /// The glass pill the "my location" button stands in, not the
         /// `MKUserTrackingButton` inside it: it has the control's real size, which
         /// the clamp under the safe area measures, and the walk up the hierarchy
@@ -120,15 +117,11 @@ extension MapView {
         /// The one in its place when the hiker has refused location. Exactly one of
         /// the two is on screen.
         weak var refusedTrackingButton: UIButton?
-        #endif
-        #if os(iOS)
         /// Which edge the pill is held against: see `MapTrailingBarColumn.swift`.
         var trackingPillPlacement: TrackingPillPlacement?
-        #endif
 
         // MARK: 2D button
 
-        #if os(iOS)
         weak var flattenButton: UIView?
         /// Whether the button is up or on its way up, compared on every frame the
         /// camera moves so a fade starts only when the answer changes.
@@ -139,7 +132,6 @@ extension MapView {
         var junctionButton = JunctionButtonParts()
         var traceMap = TrailTraceMapParts()
         var activityCapsule = ActivityCapsuleParts()
-        #endif
 
         weak var sheetMetrics: SheetMetrics?
         /// The geometry the row of controls was last placed against, so an update
@@ -154,18 +146,14 @@ extension MapView {
 
         // MARK: Leading column
 
-        #if os(iOS)
         /// What holds each view of the column up, by the view: see
         /// ``applyLeadingColumn()``.
         var leadingColumnFeet: [ObjectIdentifier: NSLayoutConstraint] = [:]
         weak var photoControls: MapPhotoControlsView?
-        #endif
 
         // MARK: Attribution
 
-        #if canImport(UIKit)
         weak var attributionView: MapAttributionView?
-        #endif
 
         weak var photoCaptureController: PhotoCaptureController?
 
@@ -173,9 +161,7 @@ extension MapView {
         // The pill takes turns with the camera's in one slot, on the inverse
         // signal, so the two can never both draw.
 
-        #if os(iOS)
         weak var trailDraftControls: MapTrailDraftControlsView?
-        #endif
 
         weak var trailDraftController: TrailDraftController?
         /// One polyline a leg, since a leg is the thing that has a state.
@@ -211,10 +197,8 @@ extension MapView {
         var routeTrimMap = RouteTrimMapState()
         var tipCards = MapTipCardState()
 
-        #if canImport(UIKit)
         /// The press that moves a waypoint.
         var trailDraftDragRecognizer: MapPressDrag?
-        #endif
 
         /// The drag the last pass drew, so a restore knows which pin and which two
         /// lines to put back. The draft's untracked channel is the source.
@@ -269,13 +253,11 @@ extension MapView {
 
         weak var drawnRouteTap: DrawnRouteTap?
 
-        #if canImport(UIKit)
         /// The recognizer that answers a tap on any line drawn here, held so the
         /// delegate can tell it from the map's others.
         var routeTapRecognizer: UITapGestureRecognizer?
 
         weak var areaSearchControl: MapAreaSearchView?
-        #endif
 
         /// The distance, in points, within which the highlight dot and the "my
         /// location" puck overlap, about the size of either.
@@ -289,21 +271,12 @@ extension MapView {
         static let overlapFadedAlpha: CGFloat = 0.25
 
         /// Edge padding used whenever the map is fitted to the route.
-        #if os(macOS)
-        static let routeInsets = NSEdgeInsets(
-            top: routeInsetStandard,
-            left: routeInsetStandard,
-            bottom: routeInsetStandard,
-            right: routeInsetStandard
-        )
-        #else
         static let routeInsets = UIEdgeInsets(
             top: routeInsetTop,
             left: routeInsetStandard,
             bottom: routeInsetTop,
             right: routeInsetStandard
         )
-        #endif
 
         /// The room the side panel takes beyond the safe leading edge.
         var sidePanelInset: CGFloat = 0
@@ -445,7 +418,6 @@ private extension MapView.Coordinator {
     /// its own: a fix already in flight would be drawn after the app had gone
     /// away. `MapCoordinatorLifecycleTests` pins it.
     func startObservingScenePhaseIfNeeded() {
-        #if os(iOS) || os(visionOS)
         guard scenePhaseObservers.isEmpty else { return }
         let center = NotificationCenter.default
         scenePhaseObservers = [
@@ -461,7 +433,6 @@ private extension MapView.Coordinator {
                 tileOverlay?.cache.releaseDrawnTiles(outside: map.visibleMapRect)
             },
         ]
-        #endif
     }
 
     /// One catch-up pass for everything that arrived while the app was away: the
@@ -594,7 +565,6 @@ extension MapView.Coordinator {
         withdrawAreaSearchForCallout(open: false)
     }
 
-    #if canImport(UIKit)
     /// The way in from a shared hike's callout, which is closed first, or it
     /// would still stand when the hiker comes back to the map.
     func mapView(
@@ -606,13 +576,10 @@ extension MapView.Coordinator {
         mapView.deselectAnnotation(annotation, animated: true)
         community?.open(annotation.listing)
     }
-    #endif
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
         applyTerrainUnderTiles(on: mapView)
-        #if os(iOS)
         flattenButtonRegionDidSettle(on: mapView)
-        #endif
         // A place being added goes wherever the map came to rest under its pin.
         placePlacementRegionDidSettle(on: mapView)
         // Zooming changes the distance on screen between two fixed coordinates.
@@ -659,11 +626,7 @@ extension MapView.Coordinator {
                 || recordingChunkOverlays.contains(where: { $0 === polyline }) {
                 let renderer = BorderedPolylineRenderer(polyline: polyline)
                 outlineByTheMap(renderer, on: mapView)
-                #if os(macOS)
-                renderer.strokeColor = NSColor.systemRed.withAlphaComponent(Self.recordingAlpha)
-                #else
                 renderer.strokeColor = UIColor.systemRed.withAlphaComponent(Self.recordingAlpha)
-                #endif
                 renderer.lineWidth = Self.recordingWidth
                 renderer.lineDashPattern = [10, 6]
                 renderer.lineJoin = .round

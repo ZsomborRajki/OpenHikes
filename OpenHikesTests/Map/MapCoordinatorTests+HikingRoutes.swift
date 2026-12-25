@@ -22,13 +22,11 @@ extension MapCoordinatorTests {
         mapView(route: route, base: base, showsHikingRoutes: true, hikingRouteSquares: Self.routeSquares)
     }
 
-    #if os(iOS)
     /// What VoiceOver reads for the line: the canonical credits, carried by
     /// the one button inside it.
     private func spokenCredit(_ credit: MapAttributionView) -> String? {
         credit.subviews.lazy.compactMap { $0 as? UIButton }.first?.accessibilityLabel
     }
-    #endif
 
     /// The level's overlays, bottom first — the order they are drawn in.
     private func stack(_ map: MKMapView) -> [any MKOverlay] {
@@ -52,7 +50,6 @@ extension MapCoordinatorTests {
     /// built without them would have nothing to draw from.
     @Test("with no squares the switch puts no layer on, and the line still credits it")
     func noSquaresNoLayer() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard), showsHikingRoutes: true), coordinator)
         defer { detach(map) }
@@ -61,7 +58,6 @@ extension MapCoordinatorTests {
         #expect(stack(map).isEmpty)
         let credit = try #require(coordinator.attributionView)
         #expect(!credit.isHidden)
-        #endif
     }
 
     /// Apple's maps have no tile overlay of ours for the layer to sit on.
@@ -186,7 +182,6 @@ extension MapCoordinatorTests {
     /// layer over it is owed a credit all the same.
     @Test("the layer brings the credit line back over Apple's map")
     func layerIsCreditedOverTheSystemBaseMap() throws {
-        #if os(iOS)
         trailMaker.setHostScreenPresent(false)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard)), coordinator)
@@ -203,19 +198,16 @@ extension MapCoordinatorTests {
         mapView(base: .system(.standard)).update(map, coordinator)
         #expect(credit.isHidden, "and takes it away again")
         try expectColumn([maker], on: map, coordinator)
-        #endif
     }
 
     /// Both credit OpenStreetMap, and the line names a party once.
     @Test("over a raster map the line is the map's own credit, OpenStreetMap named once")
     func layerAddsNoSecondCreditOverARasterMap() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(layeredMapView(), coordinator)
         defer { detach(map) }
         let credit = try #require(coordinator.attributionView)
 
         #expect(spokenCredit(credit) == Self.osm.attribution.plainText)
-        #endif
     }
 }

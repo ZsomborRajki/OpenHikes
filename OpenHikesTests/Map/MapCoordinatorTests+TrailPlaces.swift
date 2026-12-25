@@ -16,11 +16,8 @@ import MapKit
 import OpenHikesData
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if canImport(UIKit)
 /// One of MapKit's recognizers, with a finger on the map or none.
 private final class HandGesture: UIGestureRecognizer {
     private let isAtWork: Bool
@@ -35,7 +32,6 @@ private final class HandGesture: UIGestureRecognizer {
         super.init(target: nil, action: nil)
     }
 }
-#endif
 
 extension MapCoordinatorTests {
     /// A north-running line inside the region ``makeMap(_:_:)`` frames.
@@ -62,7 +58,6 @@ extension MapCoordinatorTests {
 
     @Test("the draft's places are drawn while the maker is up and taken down when it goes")
     func placesAreDrawnWhileEditing() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -81,13 +76,11 @@ extension MapCoordinatorTests {
             coordinator.trailDraftPlaceAnnotations.isEmpty
         }
         #expect(!map.annotations.contains { $0 is TrailPlaceAnnotation })
-        #endif
     }
 
     /// The place sheet's *Remove* takes the pin with it.
     @Test("removing a place takes its pin off the map")
     func removingAPlaceTakesItsPin() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -101,7 +94,6 @@ extension MapCoordinatorTests {
 
         await settle(until: "the pin to go") { coordinator.trailDraftPlaceAnnotations.isEmpty }
         #expect(!map.annotations.contains { $0 is TrailPlaceAnnotation })
-        #endif
     }
 
     /// The other source, and the one a saved hike uses. A tap opens the
@@ -110,7 +102,6 @@ extension MapCoordinatorTests {
     /// taken off callouts for.
     @Test("a saved hike's place pin opens the place, with no callout")
     func savedPlacesOpenTheirScreen() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -135,7 +126,6 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.selectHikePlaceAnnotation(view, on: map))
         #expect(opened == [row.id])
-        #endif
     }
 
     /// MapKit would read the drawn subtitle, "km" and "mi" as letters.
@@ -157,7 +147,6 @@ extension MapCoordinatorTests {
     /// a place screen the hike does not have yet.
     @Test("a place found around a hike is drawn pale and opens its card")
     func candidatePinsArePaleAndOpenTheCard() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -185,13 +174,11 @@ extension MapCoordinatorTests {
         await settle(until: "the found place to be taken down") {
             coordinator.placesAroundMap.annotations.isEmpty
         }
-        #endif
     }
 
     /// The hike's own, the maker's and the pale ones alike.
     @Test("a place renamed, moved or given another kind changes its own pin alone")
     func aChangedPlaceChangesItsOwnPin() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -220,12 +207,10 @@ extension MapCoordinatorTests {
             #expect(coordinator.trailDraftPlaceAnnotations.contains { $0 === standing })
             #expect(map.annotations.count { $0 is TrailPlaceAnnotation } == rows.count)
         }
-        #endif
     }
 
     @Test("a found place that joins the hike takes its own pale pin off and leaves the others")
     func anAddedCandidateLeavesTheOthers() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -250,14 +235,12 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.placesAroundMap.annotations.first === standing)
         #expect(map.annotations.count { $0 is TrailPlaceAnnotation } == 1)
-        #endif
     }
 
     /// What keeps *Places Nearby* from moving a map the hiker has moved since
     /// it opened.
     @Test("a move of the map counts as the hiker's own only while a gesture on it is at work")
     func onlyAHandsMoveIsTheHikers() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = MKMapView()
         let around = TrailPlacesAround()
@@ -271,7 +254,6 @@ extension MapCoordinatorTests {
         content.addGestureRecognizer(HandGesture(isAtWork: true))
         coordinator.mapView(map, regionWillChangeAnimated: false)
         #expect(around.hikerMoves == 1)
-        #endif
     }
 
     @Test("a pin whose screen has gone opens nothing")
@@ -290,7 +272,6 @@ extension MapCoordinatorTests {
     /// and a tap that opens the place sheet on it.
     @Test("the maker's own places open the place sheet")
     func draftPlacesOpenTheSheet() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -307,14 +288,12 @@ extension MapCoordinatorTests {
         #expect(view.markerTintColor == UIColor(TrailPlaceSymbol.water.tint))
         #expect(coordinator.selectTrailDraftAnnotation(view, on: map))
         #expect(trailMaker.selection == .place(Self.spring.id))
-        #endif
     }
 
     /// The claim is handed back when the screen goes, which is what stops a
     /// hike's pins outliving the screen they belong to.
     @Test("a saved hike's places come off the map when its screen goes")
     func savedPlacesAreWithdrawn() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -334,7 +313,6 @@ extension MapCoordinatorTests {
             coordinator.hikePlaceAnnotations.isEmpty
         }
         #expect(!map.annotations.contains { $0 is TrailPlaceAnnotation })
-        #endif
     }
 
     /// A pop's animation runs before the leaving screen's `onDisappear`, so
@@ -342,7 +320,6 @@ extension MapCoordinatorTests {
     /// be detached — the reason ``PhotoMapPinController`` has the same pair.
     @Test("a saved hike's places come off while no screen is pushed")
     func savedPlacesFollowTheHostScreen() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -365,6 +342,5 @@ extension MapCoordinatorTests {
         await settle(until: "the hike's place to come back") {
             !coordinator.hikePlaceAnnotations.isEmpty
         }
-        #endif
     }
 }

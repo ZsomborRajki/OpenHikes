@@ -64,7 +64,6 @@ extension MapCoordinatorTests {
 
     @Test("there is no maker pill until the sheet says nothing is pushed")
     func trailDraftPillHiddenUntilOffered() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -73,14 +72,12 @@ extension MapCoordinatorTests {
         // Hidden as well as transparent: it sits over a map the hiker pans.
         #expect(pill.isHidden)
         #expect(pill.alpha == 0)
-        #endif
     }
 
     /// The sheet may say that nothing is pushed before a launch has built the
     /// map, so the first visibility pass has to come after the pill exists.
     @Test("a maker pill already on offer when the map is built is visible at once")
     func trailDraftPillVisibleOnFirstBuild() throws {
-        #if os(iOS)
         trailMaker.setHostScreenPresent(false)
 
         let coordinator = MapView.Coordinator()
@@ -92,12 +89,10 @@ extension MapCoordinatorTests {
         // correct it.
         #expect(!pill.isHidden)
         #expect(pill.alpha == 1)
-        #endif
     }
 
     @Test("the maker pill arrives and goes with the sheet's pushed screen")
     func trailDraftPillFollowsTheSheet() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -112,14 +107,12 @@ extension MapCoordinatorTests {
         // At once and not when the fade lands: until then the pill is still a
         // tap target.
         #expect(!pill.isUserInteractionEnabled)
-        #endif
     }
 
     /// Nothing in the app enforces this: two files offer the two pills, on
     /// opposite signals.
     @Test("the maker pill and the camera pill are never both on the map")
     func onePillAtATime() async throws {
-        #if os(iOS)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         let coordinator = MapView.Coordinator()
@@ -140,12 +133,10 @@ extension MapCoordinatorTests {
         await settle(until: "the camera pill to appear") { !camera.isHidden }
         await settle(until: "the maker pill to leave") { maker.alpha == 0 }
         #expect(!(maker.alpha > 0 && camera.alpha > 0))
-        #endif
     }
 
     @Test("the maker pill rides the sheet exactly as the camera pill does")
     func trailDraftPillSharesTheSlot() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -162,14 +153,12 @@ extension MapCoordinatorTests {
             offsets.insert((camera.frame.maxY - maker.frame.maxY).rounded())
         }
         #expect(offsets == [0], "the two pills do not occupy one slot")
-        #endif
     }
 
     // MARK: The canvas
 
     @Test("a press on the map drops a pin and changes nothing")
     func pressDropsAPin() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -200,12 +189,10 @@ extension MapCoordinatorTests {
         }
         #expect(map.annotations.contains { $0 is TrailDraftDroppedPin })
         #expect(trailMaker.draft.isEmpty, "a press alone must not draw")
-        #endif
     }
 
     @Test("a tap on the map closes the card and keeps the pin")
     func tapClosesTheCardAndKeepsThePin() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -228,12 +215,10 @@ extension MapCoordinatorTests {
         let view = try #require(coordinator.mapView(map, viewFor: pin))
         #expect(coordinator.selectTrailDraftAnnotation(view, on: map))
         #expect(trailMaker.selection == .droppedPin)
-        #endif
     }
 
     @Test("the sheet's Add Stop is what puts a point down")
     func addStopDraws() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -253,12 +238,10 @@ extension MapCoordinatorTests {
             coordinator.trailDraftDroppedPin == nil
         }
         #expect(!map.annotations.contains { $0 is TrailDraftDroppedPin })
-        #endif
     }
 
     @Test("removing the pin takes it off the map and closes its card")
     func removingThePin() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -273,12 +256,10 @@ extension MapCoordinatorTests {
         #expect(trailMaker.droppedPin == nil)
         await settle(until: "the dropped pin to be taken down") { coordinator.trailDraftDroppedPin == nil }
         #expect(!map.annotations.contains { $0 is TrailDraftDroppedPin })
-        #endif
     }
 
     @Test("a second press moves the pin rather than adding another")
     func aSecondPressReplacesThePin() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -297,12 +278,10 @@ extension MapCoordinatorTests {
         await settle(until: "the pin to move") { coordinator.trailDraftDroppedPin !== first }
 
         #expect(map.annotations.compactMap { $0 as? TrailDraftDroppedPin }.count == 1)
-        #endif
     }
 
     @Test("a tap or a press on the map does nothing while the maker is closed")
     func tapDropsNothingWhenClosed() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -315,12 +294,10 @@ extension MapCoordinatorTests {
         #expect(trailMaker.selection == nil)
         #expect(trailMaker.droppedPin == nil)
         #expect(trailMaker.draft.isEmpty)
-        #endif
     }
 
     @Test("a touch on a control over the map is the control's")
     func tapOnAControlDropsNothing() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -333,12 +310,10 @@ extension MapCoordinatorTests {
         #expect(!coordinator.handleTrailDraftTap(at: onTheButton, in: map))
         #expect(!coordinator.mayDropTrailDraftPin(at: onTheButton, in: map))
         #expect(trailMaker.selection == nil)
-        #endif
     }
 
     @Test("a tap on the draft's own pin opens the sheet on that stop")
     func tapOnADraftPinOpensItsSheet() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -368,12 +343,10 @@ extension MapCoordinatorTests {
         #expect(!coordinator.handleTrailDraftTap(at: point, in: map))
         #expect(coordinator.selectTrailDraftAnnotation(pin, on: map))
         #expect(trailMaker.selection == .stop(id))
-        #endif
     }
 
     @Test("a tap on another marker drops nothing")
     func tapOnAnotherMarkerDropsNothing() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -391,12 +364,10 @@ extension MapCoordinatorTests {
 
         #expect(!coordinator.handleTrailDraftTap(at: point, in: map))
         #expect(trailMaker.selection == nil)
-        #endif
     }
 
     @Test("the drawn route's own tap is suspended while the maker is up")
     func drawnRouteTapIsSuspended() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(route: Self.route())
         let map = makeMap(view, coordinator)
@@ -422,14 +393,12 @@ extension MapCoordinatorTests {
         #expect(coordinator.handleTrailDraftTap(at: onTheLine, in: map))
         #expect(trailMaker.selection == nil)
         #expect(trailMaker.droppedPin != nil)
-        #endif
     }
 
     // MARK: The line and the pins
 
     @Test("the draft is drawn while the maker is up and taken down when it goes")
     func draftIsDrawnWhileEditing() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -451,13 +420,11 @@ extension MapCoordinatorTests {
         }
         #expect(coordinator.trailDraftAnnotations.isEmpty)
         #expect(!map.annotations.contains { $0 is TrailDraftWaypointAnnotation })
-        #endif
     }
 
     /// An `MKPolyline` of one coordinate draws nothing.
     @Test("a single point is a pin with no line")
     func onePointDrawsNoLine() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -468,14 +435,12 @@ extension MapCoordinatorTests {
             coordinator.trailDraftAnnotations.count == 1
         }
         #expect(coordinator.trailDraftOverlays.isEmpty)
-        #endif
     }
 
     /// `rendererFor` has to ask the draft before every style of a hike's own
     /// line.
     @Test("the draft's line gets its own renderer")
     func draftHasItsOwnRenderer() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -491,12 +456,10 @@ extension MapCoordinatorTests {
 
         #expect(renderer is MKPolylineRenderer)
         #expect(!(renderer is DirectionalPolylineRenderer), "that is a hike's own line")
-        #endif
     }
 
     @Test("a waypoint pin is named by its stop, or by its place in the route")
     func waypointPinSpeaksLikeItsRow() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -529,6 +492,5 @@ extension MapCoordinatorTests {
         // VoiceOver does not read the digit inside a pin.
         #expect(named.title == "Lurdy Ház")
         #expect(named.subtitle?.contains("Stop 2") == true)
-        #endif
     }
 }

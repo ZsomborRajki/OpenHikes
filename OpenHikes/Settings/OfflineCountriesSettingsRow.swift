@@ -109,11 +109,7 @@ private struct SettingsOfflineCountries: View {
     @State private var list = OfflineCountriesListState()
 
     private static let ground: Color = {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
         Color(uiColor: .systemGroupedBackground)
-        #endif
     }()
 
     var body: some View {
@@ -122,9 +118,7 @@ private struct SettingsOfflineCountries: View {
             // there is none.
             .background(Self.ground)
             .navigationTitle("Offline Maps")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .onAppear { near = locationManager.coordinate }
             .task { await countries.refreshList() }
     }

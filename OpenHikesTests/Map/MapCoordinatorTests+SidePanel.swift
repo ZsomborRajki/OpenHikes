@@ -7,7 +7,6 @@ import Testing
 extension MapCoordinatorTests {
     @Test("side panel leaves controls in the unobscured safe area", arguments: [false, true])
     func sidePanelControlFrames(rightToLeft: Bool) throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let map = makeMap(view, coordinator)
@@ -37,12 +36,10 @@ extension MapCoordinatorTests {
         map.setNeedsLayout()
         map.layoutIfNeeded()
         #expect(guide.layoutFrame == safe, "portrait returns both edges")
-        #endif
     }
 
     @Test("route fitting clears the landscape panel", arguments: [false, true])
     func sidePanelRouteFit(rightToLeft: Bool) {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let map = makeMap(view, coordinator)
@@ -66,7 +63,6 @@ extension MapCoordinatorTests {
             #expect(point.x <= maximumX, "the fitted route must remain on screen")
             #expect(point.y >= 0 && point.y <= map.bounds.height)
         }
-        #endif
     }
 
     /// The panel's width is spent once, and the map beside it is used.
@@ -85,7 +81,6 @@ extension MapCoordinatorTests {
     /// beside the panel, and takes a real share of it rather than a sliver.
     @Test("a landscape fit uses the map beside the panel", arguments: [false, true])
     func sidePanelRouteFitUsesTheMapBesideIt(rightToLeft: Bool) {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let map = makeMap(view, coordinator)
@@ -120,7 +115,6 @@ extension MapCoordinatorTests {
             drawn.width >= besideThePanel * 0.5,
             "and should fill the map it was given, not a sliver of its far edge"
         )
-        #endif
     }
 
     /// `sheetTop(in:)` has a fallback for the first frames of a launch, before
@@ -132,7 +126,6 @@ extension MapCoordinatorTests {
     /// and `safeAreaInsets.bottom` is zero.
     @Test("a side panel puts the leading controls against the bottom of the map")
     func sidePanelDropsTheControlsToTheBottom() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView()
         let map = makeMap(view, coordinator)
@@ -167,7 +160,6 @@ extension MapCoordinatorTests {
             credit.frame.maxY < bottom,
             "and portrait leaves room for the sheet again"
         )
-        #endif
     }
 
     /// An iPad keeps the panel either way up, so turning it changes nothing
@@ -177,7 +169,6 @@ extension MapCoordinatorTests {
     /// points below the bottom edge, the record and trail buttons with it.
     @Test("a map that changes height beside the panel keeps its controls on its bottom edge")
     func sidePanelControlsFollowTheMapsHeight() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let map = makeMap(view, coordinator)
@@ -198,7 +189,6 @@ extension MapCoordinatorTests {
         #expect(tracking.constant == upright.width - map.safeAreaInsets.bottom - spacing)
         layOut(map)
         #expect(credit.frame.maxY == tracking.constant, "the row stays one row")
-        #endif
     }
 
     /// MapKit draws its logo and its Legal link on its own maps, at the foot
@@ -208,7 +198,6 @@ extension MapCoordinatorTests {
     /// and nowhere else.
     @Test("beside a panel, the row stands clear of the credit MapKit draws on its own map")
     func sidePanelRowClearsTheSystemCredit() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let onTiles = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let onAppleMaps = mapView(base: .system(.standard), sidePanelInset: MapSidePanelLayout.mapInset)
@@ -237,7 +226,6 @@ extension MapCoordinatorTests {
         sheetMetrics.topY = 700
         coordinator.applySheetTop(on: map)
         #expect(tracking.constant == 700 - spacing)
-        #endif
     }
 
     /// MapKit's own compass and scale are laid out against the map's margins,
@@ -249,7 +237,6 @@ extension MapCoordinatorTests {
     /// ever drawn underneath a panel is one the map does not have.
     @Test("MapKit's own controls are given margins that clear the panel")
     func builtInControlsClearThePanel() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView()
         let map = makeMap(view, coordinator)
@@ -266,6 +253,5 @@ extension MapCoordinatorTests {
 
         mapView().update(map, coordinator)
         #expect(map.directionalLayoutMargins.leading == inset, "and gives the edge back")
-        #endif
     }
 }

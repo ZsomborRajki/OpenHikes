@@ -66,7 +66,6 @@ extension MapCoordinatorTests {
     /// The maker is not up when a map is built, so neither is its pill.
     @Test("there is no place-search pill until the maker is up")
     func placeSearchPillHiddenUntilTheMakerIsUp() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -75,14 +74,12 @@ extension MapCoordinatorTests {
         #expect(pill.isHidden)
         #expect(pill.alpha == 0)
         #expect(!pill.isUserInteractionEnabled, "an invisible control still answers hit tests")
-        #endif
     }
 
     /// A map built while the maker is already open has to draw the pill on its
     /// first pass rather than waiting for a navigation that will not come.
     @Test("a map built while the maker is open offers the pill at once")
     func placeSearchPillVisibleOnFirstBuild() throws {
-        #if os(iOS)
         let maker = Self.drawingMaker()
 
         let coordinator = MapView.Coordinator()
@@ -93,7 +90,6 @@ extension MapCoordinatorTests {
         #expect(!pill.isHidden)
         #expect(pill.alpha == 1)
         #expect(pill.isUserInteractionEnabled)
-        #endif
     }
 
     /// A launch with no source withdraws it rather than offering a button that
@@ -101,7 +97,6 @@ extension MapCoordinatorTests {
     /// this launch cannot ask.
     @Test("a maker with no source is offered no pill")
     func placeSearchPillWithheldWithoutASource() throws {
-        #if os(iOS)
         let maker = TrailDraftController()
         maker.setHostScreenPresent(true)
         maker.setEditing(true)
@@ -112,7 +107,6 @@ extension MapCoordinatorTests {
         let pill = try #require(coordinator.areaSearchControl)
 
         #expect(pill.isHidden)
-        #endif
     }
 
     /// Above the ceiling a tap would ask nothing, so the pill dims and stays
@@ -121,7 +115,6 @@ extension MapCoordinatorTests {
     /// be reporting policy by absence.
     @Test("the pill is dimmed rather than withdrawn above the ceiling")
     func placeSearchPillDimsAboveTheCeiling() async throws {
-        #if os(iOS)
         let maker = Self.drawingMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -143,7 +136,6 @@ extension MapCoordinatorTests {
         await settle(until: "the pill to stop answering") { !pill.isEnabled }
 
         #expect(!pill.isHidden, "it stays where it is and says so by dimming")
-        #endif
     }
 
     /// The switch beside *Search This Area* turned off withdraws the pill
@@ -151,7 +143,6 @@ extension MapCoordinatorTests {
     /// on brings it back.
     @Test("the places switch withdraws the pill and brings it back")
     func thePlacesSwitchWithdrawsThePill() async throws {
-        #if os(iOS)
         let maker = Self.drawingMaker()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
@@ -166,12 +157,10 @@ extension MapCoordinatorTests {
         maker.setPlacesShown(true)
         await settle(until: "the pill to come back") { !pill.isHidden && pill.alpha == 1 }
         #expect(pill.isUserInteractionEnabled)
-        #endif
     }
 
     @Test("the same button belongs to the maker while drawing and to Community on return")
     func oneAreaSearchWhileDrawing() async throws {
-        #if os(iOS)
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
         browser.startBrowsing()
         let maker = Self.drawingMaker()
@@ -194,7 +183,6 @@ extension MapCoordinatorTests {
         #expect(button === areaSearchButton(in: pill, .community))
         #expect(pill.isUserInteractionEnabled)
         #expect(coordinator.isAreaSearchOffered)
-        #endif
     }
 
     // MARK: The places

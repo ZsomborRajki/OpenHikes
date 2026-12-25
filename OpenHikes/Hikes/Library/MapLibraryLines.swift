@@ -22,9 +22,7 @@ import Algorithms
 import MapKit
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One hike's line, and the polylines MapKit draws and a tap is measured
 /// against.
@@ -38,11 +36,7 @@ struct LibraryLineDrawing {
         // Opaque, as the hike's row tile is: the layer the lines are drawn in
         // fades them, and a hike's own alpha belongs to its selected line.
         let tint = (Color(hex: line.tintHex) ?? RouteStyle.defaultTint).opaque
-        #if os(macOS)
-        let color = NSColor(tint).cgColor
-        #else
         let color = UIColor(tint).cgColor
-        #endif
         rendered = LibraryLinesRenderer.Line(
             polylines: polylines,
             boundingMapRect: polylines.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) },
@@ -129,7 +123,6 @@ extension MapView.Coordinator {
 
 // MARK: - Tapping one
 
-#if canImport(UIKit)
 extension MapView.Coordinator {
     /// The hike whose line a tap at `point` landed on, if any: the nearest, and
     /// nothing while a recording is under way. ``routeTapTarget(at:in:)`` owns
@@ -143,4 +136,3 @@ extension MapView.Coordinator {
         return nearestLine(to: point, among: runs.map(\.polyline), in: mapView).map { runs[$0].hikeID }
     }
 }
-#endif

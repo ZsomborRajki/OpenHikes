@@ -160,7 +160,7 @@ nonisolated enum VectorTileFixture {
 
     /// Whether any pixel of a tile the cache gave is `hex`; no pixel is
     /// where it gave none.
-    static func image(_ image: TileImage?, has hex: String) throws -> Bool {
+    static func image(_ image: UIImage?, has hex: String) throws -> Bool {
         guard let image else { return false }
         return try self.image(try #require(image.cgImage), has: hex)
     }

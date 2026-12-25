@@ -16,6 +16,7 @@
 import Algorithms
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct HikePhotoSection: View {
     let hike: Hike
@@ -270,7 +271,7 @@ struct HikePhotoThumbnail: View {
     var body: some View {
         ZStack {
             if let picture {
-                Image(photoImage: picture)
+                Image(uiImage: picture)
                     .resizable()
                     .scaledToFill()
             } else {
@@ -280,7 +281,7 @@ struct HikePhotoThumbnail: View {
         .frame(width: size, height: size)
         .photoTileClip(cornerRadius: cornerRadius)
         .photoGallerySource(.hike(photo.id), image: picture, cornerRadius: cornerRadius) { found in
-            display = .ready(LoadedPhotoImage(image: found))
+            display = .ready(found)
         }
         // The button around the picture has no label of its own.
         .accessibilityElement()
@@ -290,9 +291,9 @@ struct HikePhotoThumbnail: View {
         }
     }
 
-    private var picture: PhotoImage? {
+    private var picture: UIImage? {
         guard case .ready(let loaded) = display else { return nil }
-        return loaded.image
+        return loaded
     }
 
     /// A glyph on a flat fill, never a spinner: a thumbnail already on disk
@@ -321,16 +322,5 @@ struct HikePhotoThumbnail: View {
         case .loading, .ready: label
         case .unavailable(let reason): reason.spoken(after: label)
         }
-    }
-}
-
-extension Image {
-    /// Bridges the platform image type the store decodes into.
-    init(photoImage: PhotoImage) {
-        #if canImport(UIKit)
-        self.init(uiImage: photoImage)
-        #elseif canImport(AppKit)
-        self.init(nsImage: photoImage)
-        #endif
     }
 }

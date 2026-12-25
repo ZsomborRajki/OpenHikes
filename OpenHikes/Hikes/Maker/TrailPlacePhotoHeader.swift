@@ -13,13 +13,14 @@
 
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct TrailPlacePhotoHeader: View {
     let photo: CommonsPhoto
     var accessibilityIdentifier = "trail-place-photo"
     let onOpen: () -> Void
 
-    @State private var image: PhotoImage?
+    @State private var image: UIImage?
 
     private static let height: CGFloat = 180
     private static let cornerRadius: CGFloat = 12
@@ -34,7 +35,7 @@ struct TrailPlacePhotoHeader: View {
                 .frame(height: Self.height)
                 .overlay {
                     if let image {
-                        Image(photoImage: image).resizable().scaledToFill().accessibilityHidden(true)
+                        Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
                     } else {
                         ProgressView()
                     }

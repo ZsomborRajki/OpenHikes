@@ -6,7 +6,6 @@
 //  first has landed.
 //
 
-#if os(iOS)
 @testable import OpenHikes
 import Testing
 import UIKit
@@ -90,4 +89,3 @@ struct MapControlFadeTests {
         #expect(!stage.control.isHidden)
     }
 }
-#endif

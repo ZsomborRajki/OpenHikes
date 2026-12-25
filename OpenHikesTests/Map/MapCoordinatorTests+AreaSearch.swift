@@ -15,9 +15,7 @@ import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
-#if os(iOS)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
     private static let pannedLatitude = 48.03
@@ -52,7 +50,6 @@ extension MapCoordinatorTests {
 
     @Test("the pill stays in the hierarchy until its fade-out has landed")
     func areaPillFadesOutRatherThanVanishing() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -74,12 +71,10 @@ extension MapCoordinatorTests {
 
         await settle(until: "the fade-out to land") { pill.isHidden }
         #expect(pill.alpha == 0)
-        #endif
     }
 
     @Test("a pill withdrawn for a callout is hidden, and comes back when the callout closes")
     func areaPillIsHiddenForACallout() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard), community: browser), coordinator)
@@ -95,12 +90,10 @@ extension MapCoordinatorTests {
         #expect(!pill.isHidden)
         #expect(pill.alpha == 1)
         #expect(pill.isUserInteractionEnabled)
-        #endif
     }
 
     @Test("a search that has answered leaves the pill where it is")
     func areaPillOutlivesItsAnswer() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -119,12 +112,10 @@ extension MapCoordinatorTests {
         #expect(browser.issuedRequests == 2, "precondition: the tap asked")
         #expect(!pill.isHidden, "an answered area is still an area worth asking about again")
         #expect(pill.isUserInteractionEnabled)
-        #endif
     }
 
     @Test("a rate-limited search captions the pill and leaves it answering")
     func aRateLimitedSearchCaptionsThePill() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser(curatedNotice: .outage(.rateLimited(retryAfter: 60)))
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -140,12 +131,10 @@ extension MapCoordinatorTests {
             "the published half is still askable, so the one control this tab has still works"
         )
         #expect(!pill.isHidden)
-        #endif
     }
 
     @Test("an empty area captions the pill and leaves it answering")
     func anEmptyAreaCaptionsThePill() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser(curatedNotice: .noTrailsHere)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -160,14 +149,12 @@ extension MapCoordinatorTests {
         }
         #expect(pill.isEnabled, "somewhere else is the answer, and the pill is how to ask")
         #expect(!pill.isHidden)
-        #endif
     }
 
     /// The transport holds its answer until the test lets it go, or the state
     /// would be over before it could be seen.
     @Test("the pill spins and stops answering while a search is out")
     func aSearchInFlightSpinsThePill() async throws {
-        #if os(iOS)
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let held = TestGate()
@@ -208,12 +195,10 @@ extension MapCoordinatorTests {
         held.open()
         await settle(until: "the pill to stop spinning") { !pill.isSearching }
         #expect(pill.isEnabled)
-        #endif
     }
 
     @Test("leaving the tab takes the caption with the pill")
     func leavingTheTabClearsTheCaption() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser(curatedNotice: .outage(.unavailable))
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -225,12 +210,10 @@ extension MapCoordinatorTests {
         browser.stopBrowsing()
 
         await settle(until: "the caption to be withdrawn") { pill.notice == nil }
-        #endif
     }
 
     @Test("above the ceiling the pill stays up and stops answering")
     func areaPillDimsAboveTheCeiling() async throws {
-        #if os(iOS)
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -243,10 +226,8 @@ extension MapCoordinatorTests {
 
         browser.regionDidSettle(communityRegion(latitude: 48.03))
         await settle(until: "the pill to answer again") { pill.isEnabled }
-        #endif
     }
 
-    #if os(iOS)
     @Test("A press started on Community cannot search or dismiss a caption on the next screen")
     func areaSearchPressBelongsToItsScreen() throws {
         var searches = 0
@@ -377,5 +358,4 @@ extension MapCoordinatorTests {
         await settle(until: "the pill to return") { pill.identifiers == .placesAround }
         #expect(!pill.isHidden)
     }
-    #endif
 }

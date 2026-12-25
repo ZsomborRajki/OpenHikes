@@ -10,7 +10,6 @@
 //  in the foreground, draws every fix of the same trace.
 //
 
-#if os(iOS)
 import CoreLocation
 import Foundation
 import MapKit
@@ -366,4 +365,3 @@ struct MapCoordinatorLifecycleTests {
         withExtendedLifetime((shading, coordinator)) { /* both outlive the map */ }
     }
 }
-#endif

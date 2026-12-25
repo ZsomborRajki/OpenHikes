@@ -7,7 +7,6 @@
 //  the whole of its fade.
 //
 
-#if os(iOS)
 @testable import OpenHikes
 import Testing
 import UIKit
@@ -102,4 +101,3 @@ extension MapControlFadeTests {
         #expect(control.isUserInteractionEnabled)
     }
 }
-#endif

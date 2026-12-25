@@ -14,9 +14,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct TrailDraftPreviewLayer {
     var selectedStop: UUID?
@@ -60,11 +58,7 @@ extension MapView.Coordinator {
     func trailDraftPreviewRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard polyline === trailDraftPreview.line else { return nil }
         let renderer = MKPolylineRenderer(polyline: polyline)
-        #if os(macOS)
-        renderer.strokeColor = NSColor(Color.accentColor)
-        #else
         renderer.strokeColor = Self.trailDraftTint(on: mapView)
-        #endif
         renderer.lineWidth = Self.trailDraftPreviewLineWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round
@@ -73,7 +67,6 @@ extension MapView.Coordinator {
         return renderer
     }
 
-    #if canImport(UIKit)
     func trailDraftPinTransform(for annotation: TrailDraftWaypointAnnotation) -> CGAffineTransform {
         guard annotation.waypointID == trailDraftPreview.selectedStop else { return .identity }
         let scale = Self.trailDraftSelectedPinScale
@@ -92,7 +85,4 @@ extension MapView.Coordinator {
         }
         UIView.animate(withDuration: Self.trailDraftPinResizeSeconds) { view.transform = transform }
     }
-    #else
-    private func resizeTrailDraftPin(_ id: UUID, on mapView: MKMapView) { /* no pins drawn by UIKit */ }
-    #endif
 }

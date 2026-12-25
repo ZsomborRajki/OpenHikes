@@ -6,7 +6,6 @@
 //  it whatever is up, each view on the next one down.
 //
 
-#if os(iOS)
 import MapKit
 import UIKit
 
@@ -86,4 +85,3 @@ extension MapView.Coordinator {
         leadingColumnFeet[key] = foot
     }
 }
-#endif

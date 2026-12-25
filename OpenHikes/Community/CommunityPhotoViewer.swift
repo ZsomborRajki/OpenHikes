@@ -19,6 +19,7 @@
 import CoreLocation
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct CommunityPhotoViewer: View {
     /// Every downloaded photograph of the hike, in strip order, as the strip
@@ -232,13 +233,13 @@ private struct CommunityPhotoPage: View {
     /// What this page is called. The viewer knows how many there are.
     let label: String
 
-    @State private var image: PhotoImage?
+    @State private var image: UIImage?
     @State private var didFinishDecoding = false
 
     @Environment(\.photoGallery) private var gallery
 
     /// The picture, or while it is decoded the one its tile already has of it.
-    private var picture: PhotoImage? {
+    private var picture: UIImage? {
         image ?? (didFinishDecoding ? nil : gallery?.sources.image(for: .file(photo.fileURL)))
     }
 

@@ -23,6 +23,7 @@ import Photos
 // PhotosUI, and is invisible without this import.
 import PhotosUI
 import Synchronization
+import UIKit
 
 /// What the library will let this app do.
 nonisolated enum PhotoLibraryAccess: Sendable {
@@ -75,7 +76,7 @@ protocol PhotoLibraryReading: Sendable {
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
-    ) async -> LoadedPhotoImage?
+    ) async -> UIImage?
 
     /// The asset's own bytes, EXIF included, for the copy written into the
     /// hike.
@@ -115,7 +116,6 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
     /// now be seen.
     @MainActor
     func presentLimitedLibraryPicker(from presenter: LimitedLibraryPresenter) async {
-        #if os(iOS)
         guard let controller = presenter.presentingViewController else {
             Self.logger.error(
                 "Limited-library picker skipped: nothing on screen to present it from."
@@ -128,7 +128,6 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
                 gate.resume(())
             }
         }
-        #endif
     }
 
     func assets(takenIn window: ClosedRange<Date>) async -> [PhotoLibraryAsset] {
@@ -139,7 +138,7 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
-    ) async -> LoadedPhotoImage? {
+    ) async -> UIImage? {
         guard let asset = Self.asset(localIdentifier) else { return nil }
         let options = PHImageRequestOptions()
         // The picture may only exist in iCloud, and the alternative is a grid
@@ -159,7 +158,7 @@ nonisolated struct PhotosLibraryReader: PhotoLibraryReading {
                 contentMode: .aspectFill,
                 options: options
             ) { image, _ in
-                gate.resume(image.map(LoadedPhotoImage.init))
+                gate.resume(image)
             }
         }
     }
