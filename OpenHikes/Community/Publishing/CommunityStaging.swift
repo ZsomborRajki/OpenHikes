@@ -24,38 +24,31 @@ nonisolated enum CommunityStaging {
     }
 
     /// The directory one visit to one listing downloads into.
-    ///
-    /// The session makes it unique, because
-    /// ``CommunityHikeView/discardDownloads(at:after:)`` removes whatever is at
-    /// this path: with one name for two visits, the first one's discard would
-    /// take the second one's photographs.
     static func previewDirectory(of listing: CommunityListing, in session: UUID) -> URL {
-        directory.appending(
-            path: "CommunityHike-\(listing.id)-\(session.uuidString)",
-            directoryHint: .isDirectory
-        )
+        entry("CommunityHike-\(listing.id)", for: session)
     }
 
-    /// The directory one attempt to share one hike stages into. One per
-    /// *attempt*, because a share killed in mid-upload leaves its directory
-    /// behind, and the next one must not stage among its files.
+    /// The directory one attempt to share one hike stages into.
     ///
     /// - Parameter attempt: Unique to this share. A suite passes its own.
     static func shareDirectory(of hikeID: UUID, attempt: UUID = UUID()) -> URL {
-        directory.appending(
-            path: "CommunityShare-\(hikeID.uuidString)-\(attempt.uuidString)",
-            directoryHint: .isDirectory
-        )
+        entry("CommunityShare-\(hikeID.uuidString)", for: attempt)
     }
 
     /// The directory one attempt to contribute one hike's photographs stages
-    /// into, unique for a share's reason. Its own name, for whoever looks at
-    /// `tmp` and asks what left it behind.
+    /// into.
     static func contributionDirectory(of hikeID: UUID, attempt: UUID = UUID()) -> URL {
-        directory.appending(
-            path: "CommunityPhotos-\(hikeID.uuidString)-\(attempt.uuidString)",
-            directoryHint: .isDirectory
-        )
+        entry("CommunityPhotos-\(hikeID.uuidString)", for: attempt)
+    }
+
+    /// The directory of one visit or one attempt, `id`, which no other may
+    /// share: ``CommunityHikeView/discardDownloads(at:after:)`` removes
+    /// whatever is at a visit's path, a later visit's photographs included, and
+    /// a share killed in mid-upload leaves files the next must not stage among.
+    ///
+    /// - Parameter name: What left it behind, for whoever looks at `tmp`.
+    private static func entry(_ name: String, for id: UUID) -> URL {
+        directory.appending(path: "\(name)-\(id.uuidString)", directoryHint: .isDirectory)
     }
 
     /// How long an entry is left alone before a later preview or share removes
@@ -66,12 +59,6 @@ nonisolated enum CommunityStaging {
     /// be downloading. So this has to outlast a download over the worst
     /// connection a hiker will wait through. Too long costs only space.
     private static let lifetime: TimeInterval = 6 * 3600
-
-    /// Removes everything staged before `cutoff`
-    /// (``StagedFiles/purge(in:before:)``).
-    static func purgeAbandoned(in parent: URL, before cutoff: Date) {
-        StagedFiles.purge(in: parent, before: cutoff)
-    }
 
     /// The photographs one upload carries, re-encoded into `directory`.
     ///
@@ -121,18 +108,12 @@ nonisolated enum CommunityStaging {
         return staged
     }
 
-    /// Removes everything an attempt staged, whatever happened. Off the main
-    /// actor and not waited for; what a kill leaves is ``sweep()``'s.
-    static func discard(_ directory: URL) {
-        StagedFiles.remove(directory)
-    }
-
     /// Sweeps the staging parent on the way into work that is about to stage
     /// something. Detached, because it must not hold up the fetch a hiker is
     /// waiting for.
     static func sweep() {
         Task.detached(priority: .utility) {
-            purgeAbandoned(in: directory, before: .now - lifetime)
+            StagedFiles.purge(in: directory, before: .now - lifetime)
         }
     }
 }

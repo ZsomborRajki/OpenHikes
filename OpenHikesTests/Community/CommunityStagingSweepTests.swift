@@ -98,7 +98,7 @@ struct CommunityStagingSweepTests {
         )
         let current = try Self.stage("CommunityHike-current", in: parent)
 
-        CommunityStaging.purgeAbandoned(in: parent, before: cutoff)
+        StagedFiles.purge(in: parent, before: cutoff)
 
         #expect(!FileManager.default.fileExists(atPath: abandoned.path))
         #expect(FileManager.default.fileExists(atPath: current.path))
@@ -129,7 +129,7 @@ struct CommunityStagingSweepTests {
         try Data("jpeg".utf8).write(
             to: slow.appending(path: "2.jpg", directoryHint: .notDirectory)
         )
-        CommunityStaging.purgeAbandoned(in: parent, before: cutoff)
+        StagedFiles.purge(in: parent, before: cutoff)
 
         #expect(FileManager.default.fileExists(atPath: slow.path))
     }
@@ -143,7 +143,7 @@ struct CommunityStagingSweepTests {
         let missing = FileManager.default.temporaryDirectory
             .appending(path: "absent-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-        CommunityStaging.purgeAbandoned(in: missing, before: .now)
+        StagedFiles.purge(in: missing, before: .now)
 
         #expect(!FileManager.default.fileExists(atPath: missing.path))
     }

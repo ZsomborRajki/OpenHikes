@@ -72,7 +72,7 @@ struct CommunitySharePhotoStrip: View {
 
     private func tile(_ photo: HikePhoto, choice: CommunitySharePhotoChoices.Choice) -> some View {
         Button {
-            toggle(photo)
+            Self.toggle(photo, in: &excluded)
         } label: {
             HikePhotoThumbnail(
                 photo: photo,
@@ -116,10 +116,6 @@ struct CommunitySharePhotoStrip: View {
                 ? "community-share-photo-tile-sent-\(photo.id.uuidString)"
                 : "community-share-photo-tile-\(photo.id.uuidString)"
         )
-    }
-
-    private func toggle(_ photo: HikePhoto) {
-        Self.toggle(photo, in: &excluded)
     }
 
     /// Strikes a photograph off, or puts it back. Static, for

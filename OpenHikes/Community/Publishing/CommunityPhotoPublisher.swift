@@ -60,7 +60,7 @@ nonisolated enum CommunityPhotoPublisher {
         guard !photos.isEmpty else { return .refused(.noPhotosToShare) }
 
         CommunityStaging.sweep()
-        defer { CommunityStaging.discard(workingDirectory) }
+        defer { StagedFiles.remove(workingDirectory) }
 
         let staged = await prepare(details, photos: photos, store: store)
         // An upload of nothing would still be a public record and a row in a
