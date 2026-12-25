@@ -36,6 +36,9 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     case nothingToShare
     /// The server refused a reviewer's action or the queue, because this
     /// account is not in the `reviewer` role in this environment.
+    ///
+    /// ``CloudKitCommunityTransport/takeDown(_:published:submissionID:)`` throws
+    /// it for a curated route's id too, which names nothing published.
     case notPermitted
     /// No Apple Account on the device, or iCloud is off for it. Raised by a
     /// write, and by the review queue, the one read that needs an account.
@@ -160,9 +163,10 @@ nonisolated struct CommunityTransport: Sendable {
 /// backend.
 ///
 /// These calls delete and write what they are given a name for, so the name is
-/// a submission's or that of a record published from one. A curated route has
-/// neither (``CommunityListing/submissionID``). Its identity goes along only as
-/// a value, in photographs offered to it (``CommunityPhotoTarget``).
+/// that of a submission, of its notice or of the record published from it. A
+/// curated route has none of them (``CommunityListing/submissionID``). Its
+/// identity goes along only as a value, in photographs offered to it
+/// (``CommunityPhotoTarget``).
 ///
 /// The reviewer's methods are here for everybody to call: what stops anyone
 /// else is the server's grant (``CommunitySchema``), which answers

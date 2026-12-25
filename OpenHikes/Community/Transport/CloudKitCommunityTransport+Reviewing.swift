@@ -396,12 +396,22 @@ nonisolated extension CloudKitCommunityTransport {
     /// nobody can find, never a published record that opens on nothing.
     /// Repeatable: a record already gone counts as deleted, so a second try
     /// reaches the submission the first could not delete.
+    ///
+    /// A hike named as a curated route is refused, because no published one is
+    /// (``CommunityListing/init(record:)``). A review notice can be, by whoever
+    /// sent it (``CommunityPendingSubmission/prospectiveListing``).
     @concurrent
     func takeDown(
         _ kind: CommunityUploadKind,
         published publishedID: String,
         submissionID: String
     ) async throws -> CommunityTakedownOutcome {
+        if kind == .route, CommunityIdentity.isCurated(publishedID) {
+            Self.logger.error(
+                "Refused to take down \(publishedID, privacy: .public): it is not a published hike."
+            )
+            throw CommunityFailure.notPermitted
+        }
         do {
             _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: publishedID))
         } catch let error where Self.isAlreadyGone(error) {
