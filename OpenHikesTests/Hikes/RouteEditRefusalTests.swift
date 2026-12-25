@@ -110,9 +110,9 @@ struct RouteEditRefusalTests {
         let window = try openEditor()
         defer { window.dismiss() }
 
-        try await window.pressOK(on: "This route can’t be edited yet.")
-
-        #expect(presentation.path == [.hike(hike)])
+        try await window.pressOK(on: "This route can’t be edited yet.", until: "the screen has closed") {
+            presentation.path == [.hike(hike)]
+        }
         await window.settle(until: "the hike's screen is on top") { window.openScreens == 2 }
     }
 
@@ -126,9 +126,9 @@ struct RouteEditRefusalTests {
         #expect(session.hasChanges, "precondition: a cut to save")
         session.refuse(.newerVersion)
 
-        try await window.pressOK(on: "This route can’t be edited yet.")
-
-        #expect(presentation.path == [.hike(hike)])
+        try await window.pressOK(on: "This route can’t be edited yet.", until: "the screen has closed") {
+            presentation.path == [.hike(hike)]
+        }
         #expect(session.isEnded)
         #expect(hike.route == RouteEditChecksTests.saved)
         #expect(hike.routeEditData == nil)
@@ -146,9 +146,9 @@ struct RouteEditRefusalTests {
         try edit(hike, as: .newerVersion)
         await window.settle(until: "the route is refused") { session.refusal == .newerVersion }
 
-        try await window.pressOK(on: "This route couldn’t be saved.")
-
-        #expect(presentation.path == [.hike(hike)])
+        try await window.pressOK(on: "This route couldn’t be saved.", until: "the screen has closed") {
+            presentation.path == [.hike(hike)]
+        }
     }
 
     @Test("OK on a change that was refused leaves the screen up")
@@ -158,7 +158,9 @@ struct RouteEditRefusalTests {
         let session = try await openedSession(in: window)
         session.refuse(.lineChanged)
 
-        try await window.pressOK(on: "This route couldn’t be saved.")
+        try await window.pressOK(on: "This route couldn’t be saved.", until: "the refusal is taken") {
+            session.refusal == nil
+        }
 
         #expect(presentation.path == [.hike(hike), .routeEdit(hike)])
         for other in [RouteEditRefusal.noMappedWay, .noOriginal, .notSaved, .tooMuchToKeep] {

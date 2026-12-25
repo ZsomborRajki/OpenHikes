@@ -24,7 +24,15 @@ extension HostedWindow {
 
     /// Does what a tap on *OK* does: runs the button's action, and takes the
     /// alert down. UIKit has no public way to tap an alert's button.
-    func pressOK(on title: String, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    ///
+    /// - Parameter condition: What *OK* came to. SwiftUI tells the view of the
+    ///   button and of the dismissal only after the alert is gone.
+    func pressOK(
+        on title: String,
+        until effect: Comment,
+        sourceLocation: SourceLocation = #_sourceLocation,
+        condition: @escaping @MainActor () -> Bool
+    ) async throws {
         typealias Handler = @convention(block) (UIAlertAction) -> Void
         await settle(until: "the alert is up: \(title)", sourceLocation: sourceLocation) { shownAlert?.title == title }
         let alert = try #require(shownAlert, sourceLocation: sourceLocation)
@@ -36,5 +44,6 @@ extension HostedWindow {
         await settle(until: "the alert is gone: \(title)", sourceLocation: sourceLocation) {
             alert.viewIfLoaded?.window == nil
         }
+        await settle(until: effect, sourceLocation: sourceLocation, condition: condition)
     }
 }
