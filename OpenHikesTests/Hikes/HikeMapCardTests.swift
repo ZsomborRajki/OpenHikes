@@ -92,7 +92,7 @@ struct HikeMapCardTests {
         #expect(measurements.asked.last == ["first", "second", "third"])
     }
 
-    @Test("a tile saved before a push over the screen is measured after Back")
+    @Test("tiles saved before a push over the screen and after Back are measured")
     func aPushAndBackStillMeasures() async throws {
         let window = try await hostMeasured()
         defer { window.dismiss() }
@@ -106,6 +106,12 @@ struct HikeMapCardTests {
         clock.advance(by: .seconds(5))
         await window.settle(until: "both tiles are measured") { measurements.answered == 2 }
         #expect(measurements.asked.last == ["first", "second"])
+
+        hike.autoSavedTileKeys.append("third")
+        await settleWait(in: window)
+        clock.advance(by: .seconds(5))
+        await window.settle(until: "a tile saved since is measured too") { measurements.answered == 3 }
+        #expect(measurements.asked.last == ["first", "second", "third"])
     }
 
     @Test("the size of deleted tiles is not kept for the next one saved, however late it comes")
