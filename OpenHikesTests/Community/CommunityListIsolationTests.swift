@@ -166,15 +166,20 @@ struct CommunityListIsolationTests {
                 RouteCoordinate(latitude: 47.64, longitude: 12.88),
             ],
         ])
-        let gate = TestGate()
-        defer { gate.open() }
-        transport.beforeOutlinesReturn = { await gate.wait() }
+        let (lineGate, nameGate) = (TestGate(), TestGate())
+        defer {
+            lineGate.open()
+            nameGate.open()
+        }
+        transport.beforeOutlinesReturn = { await lineGate.wait() }
         let names = StubAreaNames(answer: "Esztergom")
-        names.beforeNameReturns = { await gate.wait() }
+        names.beforeNameReturns = { await nameGate.wait() }
         let browser = CommunityBrowser(transport: transport, blockList: .scratch(), areaNames: names)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settleDelegateHop(until: "the line and the name to be asked for") { gate.waiting == 2 }
+        await settleDelegateHop(until: "the line and the name to be asked for") {
+            lineGate.isHolding && nameGate.isHolding
+        }
         browser.stopBrowsing()
         browser.titleSearch.search(matching: "ridge")
         await settleDelegateHop(until: "the search result") { !browser.titleSearch.matchingListings.isEmpty }
@@ -190,7 +195,8 @@ struct CommunityListIsolationTests {
             _ = sheet.nearbySuggestionsSection(imported: [:])
         }
         let result = ObservationCounter { _ = CommunityRowMark(listing: ridge, browser: browser).body }
-        gate.open()
+        lineGate.open()
+        nameGate.open()
         await settleRequests(of: browser)
         await settleDelegateHop(until: "the name to land") { browser.areaName == "Esztergom" }
         await map.settle()
