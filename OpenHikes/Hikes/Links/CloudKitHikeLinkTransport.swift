@@ -24,8 +24,7 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
     /// through it.
     private let account: any CommunityDatabase
 
-    /// What makes ``HikeLinkSharing/settleSeconds`` a bound rather than a
-    /// guess: a save that was sent is answered or abandoned within this.
+    /// Keep the request short enough to leave a margin in ``HikeLinkSharing/settleSeconds``.
     /// CloudKit's own default lets an operation run for days.
     static let publishTimeout: TimeInterval = 60
 
