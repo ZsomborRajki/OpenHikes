@@ -111,10 +111,16 @@ struct TrailPositionAgeTests {
         #expect(later.positionExpiresAt == nil)
     }
 
-    @Test("off the trail, what a walk says of the way ahead is as old as the payload")
+    @Test("off the trail, what a walk says of the way ahead is as old as its last match")
     func offTheTrailTheEstimateAgesToo() {
-        let walked = Self.snapshot(fix: false, walk: Self.walk(.active))
-        #expect(walked.positionExpiresAt == walked.updatedAt.addingTimeInterval(30 * 60))
+        var walked = Self.snapshot(fix: false, walk: Self.walk(.active))
+        #expect(
+            walked.positionExpiresAt == walked.updatedAt.addingTimeInterval(30 * 60),
+            "an older writer does not say when that was"
+        )
+        walked.walk?.matchedAt = Self.taken
+        #expect(walked.positionExpiresAt == Self.expiry)
+        #expect(!walked.droppingOldPosition(at: Self.expiry).knowsWayAhead)
         #expect(Self.snapshot(fix: false, walk: Self.walk(.paused)).positionExpiresAt == nil)
         #expect(Self.snapshot(fix: false).positionExpiresAt == nil)
     }

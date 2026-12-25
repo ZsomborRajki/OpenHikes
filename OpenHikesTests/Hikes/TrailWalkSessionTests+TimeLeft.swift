@@ -81,6 +81,23 @@ extension TrailWalkSessionTests {
         #expect(session.payload(for: walked.id)?.secondsLeft == left)
     }
 
+    /// The widget counts the age of the time left from it, and a hiker off the
+    /// trail has the payload written again and again.
+    @Test("a payload says when the walk last matched, however much later it is made")
+    func aPayloadIsAsOldAsItsMatch() throws {
+        let session = session()
+        let walked = hike()
+        walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 3)
+        let matched = clock.read()
+
+        clock.advance(by: 35 * 60)
+        session.recordOffRoute(hikeID: walked.id)
+
+        let payload = try #require(session.payload(for: walked.id))
+        #expect(payload.secondsLeft != nil)
+        #expect(payload.matchedAt == matched)
+    }
+
     @Test("no walk, no time left")
     func noWalkNoTimeLeft() {
         let session = session()

@@ -20,16 +20,17 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
 
     private static func followed(
         walk state: SharedTrailSnapshot.Walk.State? = nil,
-        secondsLeft: TimeInterval = 4 * 60 * 60
+        secondsLeft: TimeInterval = 4 * 60 * 60,
+        isOnTheTrail: Bool = true
     ) -> SharedTrailSnapshot {
         var trail = snapshot(
-            liveFix: SharedTrailSnapshot.LiveFix(
+            liveFix: isOnTheTrail ? SharedTrailSnapshot.LiveFix(
                 coordinate: .init(latitude: 47.6320, longitude: 12.8620),
                 distanceAlongRouteMeters: 2100,
                 offRouteMeters: 4,
                 timestamp: taken,
                 elevationMeters: 740
-            )
+            ) : nil
         )
         trail.walk = state.map { state in
             SharedTrailSnapshot.Walk(
@@ -101,33 +102,45 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         arguments: [-168, -160, -60] as [Double], [15, 25, 60, 240] as [Double]
     )
     func momentsComeInAnyOrder(weatherMinutes: Double, arrivalMinutes: Double) throws {
+        for isOnTheTrail in [true, false] {
+            let trail = Self.followed(walk: .active, secondsLeft: arrivalMinutes * 60, isOnTheTrail: isOnTheTrail)
+            try Self.expectMoments(of: trail, weatherMinutes: weatherMinutes, arrivalMinutes: arrivalMinutes)
+        }
+    }
+
+    private static func expectMoments(
+        of trail: SharedTrailSnapshot,
+        weatherMinutes: Double,
+        arrivalMinutes: Double
+    ) throws {
         defer { SharedStore.clearWeatherReading() }
-        let trail = Self.followed(walk: .active, secondsLeft: arrivalMinutes * 60)
         SharedStore.save(trail)
         let reading = try #require(
             SharedWeatherReading(
                 temperatureCelsius: 12,
-                capturedAt: Self.taken.addingTimeInterval(weatherMinutes * 60),
+                capturedAt: taken.addingTimeInterval(weatherMinutes * 60),
                 subject: .trail(hikeID: trail.hikeID)
             )
         )
         SharedStore.saveWeatherReading(reading)
-        let arrival = Self.taken.addingTimeInterval(arrivalMinutes * 60)
+        // An arrival goes with the position it was worked out from.
+        let arrival = min(taken.addingTimeInterval(arrivalMinutes * 60), tooOld)
+        let moments = Set([reading.expiresAt, arrival, tooOld]).sorted()
 
         for minutes in [10, 22, 45, 600] as [Double] {
-            let readAt = Self.taken.addingTimeInterval(minutes * 60)
-            // An arrival goes with the position it was worked out from.
-            let moments = [reading.expiresAt, Self.tooOld] + (readAt < Self.tooOld ? [arrival] : [])
+            let readAt = taken.addingTimeInterval(minutes * 60)
 
-            let entries = Self.timeline(readAt: readAt).entries
+            let entries = timeline(readAt: readAt).entries
 
-            #expect(entries.map(\.date) == [readAt] + Set(moments.filter { $0 > readAt }).sorted())
+            #expect(entries.map(\.date) == [readAt] + moments.filter { $0 > readAt })
             for entry in entries {
                 let drawn = try #require(entry.snapshot)
                 let footer = TrailWidgetFooter(trail: drawn, now: entry.date)
+                let detail = try Self.stats(of: entry).detail
                 #expect((entry.weather != nil) == (entry.date < reading.expiresAt), "\(entry.date)")
-                #expect((drawn.liveFix != nil) == (entry.date < Self.tooOld), "\(entry.date)")
-                #expect((footer?.arrival != nil) == (entry.date < min(arrival, Self.tooOld)), "\(entry.date)")
+                #expect(drawn.liveFix == (entry.date < tooOld ? trail.liveFix : nil), "\(entry.date)")
+                #expect((footer?.arrival != nil) == (entry.date < arrival), "\(entry.date)")
+                #expect((detail?.contains("arrive about") == true) == (entry.date < arrival), "\(entry.date)")
             }
         }
     }
