@@ -36,13 +36,17 @@ final class RecordingStopQuestion {
     private(set) var couldNotRead = false
     /// What the name alert's field says.
     var nameDraft = ""
-    /// The name the alert's field opened with, handed back to
-    /// ``HikeRecorder/stop(customName:offeredTitle:)``.
+    /// The name the alert's field opened with: the one the hike was given on
+    /// another device, or else ``suggestedTitle``.
     ///
     /// Taken in ``ask()`` and not where the alert is drawn:
     /// ``HikeRecorder/suggestedTitle()`` reads the live distance, and a body
     /// that read it would run on every accepted fix.
     private(set) var offeredTitle: String?
+    /// The app's name for the walk, handed back to
+    /// ``HikeRecorder/stop(customName:offeredTitle:)``. Never a given one: it
+    /// becomes the `title` that clearing a given name goes back to.
+    @ObservationIgnored private var suggestedTitle: String?
     /// The recording the question was asked about, which an answer acts on
     /// only while it is still under way. The watch or an intent can end it and
     /// start another while the question is up, and *Discard Recording* given
@@ -101,7 +105,7 @@ final class RecordingStopQuestion {
         guard isStillAsked() else { return }
         let customName = RecordingStopName.typed(nameDraft, over: offeredTitle)
         do {
-            let hike = try await recorder.stop(customName: customName, offeredTitle: offeredTitle)
+            let hike = try await recorder.stop(customName: customName, offeredTitle: suggestedTitle)
             endings.send(.recordingSaved(hikeID: hike.id))
             review?.ask(after: .recordingNamed)
         } catch {
@@ -151,7 +155,11 @@ final class RecordingStopQuestion {
     /// it opened must not mark the hike as named by hand: see
     /// ``RecordingStopName``.
     private func askForName() async {
-        let offered = await recorder.suggestedTitle() ?? recorder.currentHike?.title
+        suggestedTitle = await recorder.suggestedTitle() ?? recorder.currentHike?.title
+        // Fetched, because that is what brings another context's save into the
+        // draft, and iCloud's import is one.
+        let draft = recorder.sessionID.flatMap { try? recorder.recordingDraft(sessionID: $0) }
+        let offered = HikeTitle.bounded(draft?.customName) ?? suggestedTitle
         offeredTitle = offered
         nameDraft = offered ?? ""
         isAskingName = true

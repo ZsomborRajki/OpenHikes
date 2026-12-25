@@ -470,7 +470,8 @@ is promoted, and stamps the version at build time: the tags, not
     (`TrailRuns.hasWalkedLeg(arrivingAcrossPause:)`), asked of the journal and
     never of the live figures (`HikeRecorder.settledStopStep()`).
   - **The offered name opens selected, and its parts and their order are
-    the owner's decision** (`RecordingTitle`).
+    the owner's decision** (`RecordingTitle`). Only a name typed at Stop
+    replaces one the hike was given on another device.
   - **Every Stop asks the same first question** (`RecordingStopQuestion`).
     Siri, Control Center and the watch cannot ask, so
     `HikeIntentCoordinator.stopRecording()` ends an empty recording and leaves

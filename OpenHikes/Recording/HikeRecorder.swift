@@ -219,9 +219,9 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var startPlaceName: String?
     /// Whether that town has been asked for, answered or not.
     @ObservationIgnored var hasAskedForStartPlace = false
-    /// The name the stop alert opened with, which the save writes: see
-    /// ``stop(customName:offeredTitle:)``. Kept here so that a retried save
-    /// finds it too.
+    /// The app's name for the walk as the stop alert had it, which the save
+    /// writes: see ``stop(customName:offeredTitle:)``. Kept here so that a
+    /// retried save finds it too.
     @ObservationIgnored var offeredTitle: String?
     /// Whether a tap on Stop is still counting the walk's fixes, so that a
     /// second tap is not a second stop: see ``settledStopStep()``.
@@ -594,12 +594,13 @@ extension HikeRecorder {
     ///
     /// - Parameters:
     ///   - customName: The name the hiker typed, if any. A name field left as
-    ///     it opened is not one — see ``RecordingStopName``.
-    ///   - offeredTitle: The name the stop alert opened with, which the hike
-    ///     is saved under unless the hiker typed another. A name shown is a
-    ///     promise, and one worked out again at the save could differ: the
-    ///     town can answer, and the walk go on, while the alert is up. `nil`
-    ///     for a Stop that offered nothing, such as Siri's: see
+    ///     it opened is not one — see ``RecordingStopName`` — and with none the
+    ///     hike keeps a name it was given on another device.
+    ///   - offeredTitle: The app's name for the walk as the stop alert had it,
+    ///     which the hike is saved under unless the hiker gave it one. A name
+    ///     shown is a promise, and one worked out again at the save could
+    ///     differ: the town can answer, and the walk go on, while the alert is
+    ///     up. `nil` for a Stop that offered nothing, such as Siri's: see
     ///     ``suggestedTitle(forDistance:shape:startedAt:)``.
     @discardableResult func stop(
         customName: String? = nil,
