@@ -161,15 +161,12 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             listing: listing,
             route: route,
             trackDescription: Self.description(of: listing),
-            // From the files that were written, so the pins and the photographs
-            // pair.
-            photoPins: photos.map { _ in
-                CommunityPhotoPin(
-                    // The date is `nil` only for a curated route.
-                    capturedAt: listing.hikeDate ?? Self.hikeDate,
-                    coordinate: route.first?.clCoordinate
-                )
-            },
+            photoPins: Self.pins(
+                for: photos,
+                // The date is `nil` only for a curated route.
+                takenOn: listing.hikeDate ?? Self.hikeDate,
+                at: route.first?.clCoordinate
+            ),
             photoFileURLs: photos,
             photosOnRecord: photos.count
         )
@@ -221,9 +218,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             listing: pending.prospectiveListing,
             route: route,
             trackDescription: pending.trackDescription.isEmpty ? nil : pending.trackDescription,
-            photoPins: photos.map { _ in
-                CommunityPhotoPin(capturedAt: pending.hikeDate, coordinate: route.first?.clCoordinate)
-            },
+            photoPins: Self.pins(for: photos, takenOn: pending.hikeDate, at: route.first?.clCoordinate),
             photoFileURLs: photos,
             photosOnRecord: photos.count
         )
@@ -315,9 +310,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
             authorName: pending.authorName,
             authorID: pending.authorID,
             publishedAt: pending.noticedAt,
-            photoPins: photos.map { _ in
-                CommunityPhotoPin(capturedAt: pending.takenOn, coordinate: Self.photoCoordinate)
-            },
+            photoPins: Self.pins(for: photos, takenOn: pending.takenOn, at: Self.photoCoordinate),
             photoFileURLs: photos,
             photosOnRecord: photos.count
         )
@@ -498,9 +491,7 @@ nonisolated extension SeededCommunityTransport {
             authorName: contributorName,
             authorID: contributorAuthorID,
             publishedAt: publishedDate,
-            photoPins: files.map { _ in
-                CommunityPhotoPin(capturedAt: hikeDate, coordinate: contributedPhotoCoordinate)
-            },
+            photoPins: pins(for: files, takenOn: hikeDate, at: contributedPhotoCoordinate),
             photoFileURLs: files,
             photosOnRecord: files.count
         )
@@ -638,6 +629,15 @@ nonisolated private extension SeededCommunityTransport {
             written.append(url)
         }
         return written
+    }
+
+    /// A pin for each file that was written, so that the two pair.
+    static func pins(
+        for files: [URL],
+        takenOn date: Date,
+        at coordinate: CLLocationCoordinate2D?
+    ) -> [CommunityPhotoPin] {
+        files.map { _ in CommunityPhotoPin(capturedAt: date, coordinate: coordinate) }
     }
 }
 

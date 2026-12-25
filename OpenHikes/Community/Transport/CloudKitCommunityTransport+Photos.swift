@@ -173,36 +173,17 @@ nonisolated extension CloudKitCommunityTransport {
             withIntermediateDirectories: true
         )) != nil else { return nil }
 
-        let assets = record[CommunitySchema.PhotoSubmission.photos] as? [CKAsset] ?? []
-        // Not named `pins`, which would shadow the function below.
-        let decoded = decodePins(in: record, field: CommunitySchema.PhotoSubmission.photoPins)
-        let downloaded = copyPhotos(assets, into: directory)
-        guard !downloaded.isEmpty else { return nil }
-        if downloaded.count != assets.count {
-            logger.error(
-                """
-                Contributed photos \(entry.id, privacy: .private) kept \
-                \(downloaded.count) of \(assets.count).
-                """
-            )
-        }
+        let photos = downloadedPhotos(of: .photos, in: record, takenOn: entry.publishedAt, into: directory)
+        guard !photos.fileURLs.isEmpty else { return nil }
         return CommunityPhotoContribution(
             id: entry.id,
             photoSubmissionID: entry.photoSubmissionID,
             authorName: entry.authorName,
             authorID: entry.authorID,
             publishedAt: entry.publishedAt,
-            // Paired by index, on the terms of ``pins(_:for:of:takenOn:)``.
-            photoPins: pins(
-                decoded,
-                for: downloaded,
-                of: assets.count,
-                takenOn: entry.publishedAt
-            ),
-            photoFileURLs: downloaded.map(\.url),
-            // The record's count and not the survivors'
-            // (``CommunityReviewSubject/hasEveryPhoto``).
-            photosOnRecord: assets.count
+            photoPins: photos.pins,
+            photoFileURLs: photos.fileURLs,
+            photosOnRecord: photos.onRecord
         )
     }
 

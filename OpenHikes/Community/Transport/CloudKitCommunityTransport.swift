@@ -220,28 +220,15 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         // Empty is every way the file can fail to be a route worth opening.
         guard !route.isEmpty else { throw CommunityFailure.noLongerAvailable }
 
-        let pins = Self.decodePins(in: record)
-        let assets = record[CommunitySchema.Submission.photos] as? [CKAsset] ?? []
         // Again before the photographs: a copy started after the screen has
         // gone is a file nobody will collect.
         try Task.checkCancellation()
-        let downloaded = Self.copyPhotos(assets, into: directory)
-        if downloaded.count != assets.count {
-            Self.logger.error(
-                """
-                Shared hike \(listing.id, privacy: .private) kept \
-                \(downloaded.count) of \(assets.count) photos.
-                """
-            )
-        }
-        if pins.count != assets.count {
-            Self.logger.error(
-                """
-                Shared hike \(listing.id, privacy: .private) has \
-                \(pins.count) pins for \(assets.count) photos; dropping the pins.
-                """
-            )
-        }
+        let photos = Self.downloadedPhotos(
+            of: .route,
+            in: record,
+            takenOn: listing.hikeDate ?? .distantPast,
+            into: directory
+        )
 
         return CommunityHikeDetail(
             listing: listing,
@@ -253,16 +240,59 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
                 record[CommunitySchema.Submission.trackDescription] as? String,
                 to: .notes
             ),
-            photoPins: Self.pins(
-                pins,
-                for: downloaded,
-                of: assets.count,
-                takenOn: listing.hikeDate ?? .distantPast
-            ),
-            photoFileURLs: downloaded.map(\.url),
-            // The record's count and not the survivors'
-            // (``CommunityHikeDetail/photosOnRecord``).
-            photosOnRecord: assets.count
+            photoPins: photos.pins,
+            photoFileURLs: photos.fileURLs,
+            photosOnRecord: photos.onRecord
+        )
+    }
+
+    /// A submission's photographs, as they arrived on this device.
+    struct DownloadedPhotos {
+        /// One for each of ``fileURLs``, in that order.
+        var pins: [CommunityPhotoPin]
+        var fileURLs: [URL]
+        /// How many the record holds, whether or not they all arrived
+        /// (``CommunityReviewSubject/hasEveryPhoto``).
+        var onRecord: Int
+    }
+
+    /// Copies the photographs on a submission's record into `directory`, and
+    /// pairs each with its pin.
+    ///
+    /// A hike's screen says nothing of a photograph or of pins that were lost,
+    /// so the log has to.
+    ///
+    /// - Parameter date: What a photograph is dated once the pins are dropped
+    ///   (``pins(_:for:of:takenOn:)``).
+    static func downloadedPhotos(
+        of kind: CommunityUploadKind,
+        in record: CKRecord,
+        takenOn date: Date,
+        into directory: URL
+    ) -> DownloadedPhotos {
+        let assets = record[kind.photosField] as? [CKAsset] ?? []
+        let decoded = decodePins(in: record, field: kind.photoPinsField)
+        let copied = copyPhotos(assets, into: directory)
+        if copied.count != assets.count {
+            logger.error(
+                """
+                \(kind.submissionType, privacy: .public) \(record.recordID.recordName, privacy: .private) \
+                kept \(copied.count) of \(assets.count) photos.
+                """
+            )
+        }
+        if decoded.count != assets.count {
+            logger.error(
+                """
+                \(kind.submissionType, privacy: .public) \(record.recordID.recordName, privacy: .private) \
+                has \(decoded.count) pins for \(assets.count) photos; dropping the pins.
+                """
+            )
+        }
+        return DownloadedPhotos(
+            pins: pins(decoded, for: copied, of: assets.count, takenOn: date),
+            fileURLs: copied.map(\.url),
+            onRecord: assets.count
         )
     }
 
