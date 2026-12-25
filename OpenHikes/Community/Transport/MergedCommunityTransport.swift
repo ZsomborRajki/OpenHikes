@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The community list's two sources, CloudKit and OpenStreetMap, behind one
-//  ``CommunityTransporting``. Nothing above it asks two.
+//  ``CommunityReading``. Nothing above it asks two.
 //
 //  - **A published hike never loses its place to a curated one.** The limit is
 //    spent on CloudKit first, and curated routes fill what is left.
@@ -17,9 +17,7 @@
 //    answer replaces it. A curated route goes early only if it came with its
 //    line, because fetching one waits until the page's room is known.
 //  - **A curated listing never reaches CloudKit.** A call about one listing
-//    routes on its ``CommunityOrigin``, not on how its id is spelled. A takedown
-//    is handed only names, and refuses a curated route's: it would build record
-//    ids out of them and delete those.
+//    routes on its ``CommunityOrigin``, not on how its id is spelled.
 //
 
 import CoreLocation
@@ -28,10 +26,10 @@ import OpenHikesData
 import os
 
 /// The published hikes and the curated routes, as one list.
-nonisolated struct MergedCommunityTransport: CommunityTransporting {
+nonisolated struct MergedCommunityTransport: CommunityReading {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
-    let published: any CommunityTransporting
+    let published: any CommunityReading
     let curated: any CuratedTrailSourcing
     /// Where a curated route's heights come from. The default answers nothing,
     /// so that only the composition root can reach the tile server
@@ -118,91 +116,11 @@ nonisolated extension MergedCommunityTransport {
     }
 }
 
-// MARK: - Everything only a published hike has
+// MARK: - Photographs and heights
 
 nonisolated extension MergedCommunityTransport {
-    @concurrent
-    func submit(_ draft: CommunitySubmissionDraft) async throws -> String {
-        try await published.submit(draft)
-    }
-
-    /// Always CloudKit: a submission is one, whatever trail it came from.
-    @concurrent
-    func queueForReview(_ kind: CommunityUploadKind, submissionID: String) async throws {
-        try await published.queueForReview(kind, submissionID: submissionID)
-    }
-
-    @concurrent
-    func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String? {
-        try await published.publishedRecord(of: kind, submissionID: submissionID)
-    }
-
-    @concurrent
-    func holdsSubmission(_ submissionID: String) async throws -> Bool {
-        try await published.holdsSubmission(submissionID)
-    }
-
-    @concurrent
-    func reviewQueue() async throws -> CommunityReviewBatch {
-        try await published.reviewQueue()
-    }
-
-    @concurrent
-    func detail(
-        ofPending pending: CommunityPendingSubmission,
-        downloadingInto directory: URL
-    ) async throws -> CommunityHikeDetail {
-        try await published.detail(ofPending: pending, downloadingInto: directory)
-    }
-
-    @concurrent
-    func keepOnlyPhotos(
-        _ kept: [CommunityKeptPhoto],
-        of kind: CommunityUploadKind,
-        submissionID: String,
-        staging: URL
-    ) async throws {
-        try await published.keepOnlyPhotos(kept, of: kind, submissionID: submissionID, staging: staging)
-    }
-
-    @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws {
-        try await published.publish(pending)
-    }
-
-    @concurrent
-    func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
-        try await published.decline(kind, submissionID: submissionID)
-    }
-
-    /// Refuses a curated route, which has no records to delete (see the file's
-    /// header). ``CommunityHikeView`` does not offer the action for one; this
-    /// is the guard behind that.
-    @concurrent
-    func takeDown(
-        _ kind: CommunityUploadKind,
-        published publishedID: String,
-        submissionID: String
-    ) async throws -> CommunityTakedownOutcome {
-        if kind == .route, CommunityIdentity.isCurated(publishedID) {
-            Self.logger.error(
-                "Refused to take down \(publishedID, privacy: .public): it is not a published hike."
-            )
-            throw CommunityFailure.notPermitted
-        }
-        return try await published.takeDown(kind, published: publishedID, submissionID: submissionID)
-    }
-
-    // MARK: - Contributed photographs
-
-    // Always CloudKit, for a curated trail too: a contribution is a record in
-    // the public database whichever kind of trail it is about.
-
-    @concurrent
-    func submitPhotos(_ draft: CommunityPhotoDraft) async throws -> String {
-        try await published.submitPhotos(draft)
-    }
-
+    /// Always CloudKit, for a curated trail too: a contribution is a record in
+    /// the public database whichever kind of trail it is about.
     @concurrent
     func contributedPhotos(
         for listingID: String,
@@ -235,19 +153,6 @@ nonisolated extension MergedCommunityTransport {
     func filledHeights(of route: [RouteCoordinate], for listing: CommunityListing) async -> [RouteCoordinate] {
         guard listing.isCurated else { return route }
         return await elevation.filled(route)
-    }
-
-    @concurrent
-    func photos(
-        ofPending pending: CommunityPendingPhotos,
-        downloadingInto directory: URL
-    ) async throws -> CommunityPhotoContribution {
-        try await published.photos(ofPending: pending, downloadingInto: directory)
-    }
-
-    @concurrent
-    func publishPhotos(_ pending: CommunityPendingPhotos) async throws {
-        try await published.publishPhotos(pending)
     }
 }
 

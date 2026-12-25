@@ -26,7 +26,7 @@ enum CommunityPublicationCheck {
     /// ``forgetPublication(_:save:)`` acts on it.
     static func liveness(
         of hike: Hike,
-        transport: any CommunityTransporting
+        transport: any CommunityPublishing
     ) async throws -> Liveness {
         guard let submissionID = hike.communitySubmissionID,
               hike.communityListingID != nil

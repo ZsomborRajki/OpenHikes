@@ -34,7 +34,7 @@ import Foundation
 nonisolated enum CommunitySchema {
     /// What a hiker uploads: written once, then fetched by record name and
     /// never queried. The role's `WRITE` is what a reviewer's decline, takedown
-    /// and ``CommunityTransporting/keepOnlyPhotos(_:of:submissionID:staging:)``
+    /// and ``CommunityPublishing/keepOnlyPhotos(_:of:submissionID:staging:)``
     /// need.
     static let submissionType = "CommunityHikeSubmission"
     /// What a reviewer publishes, and the only hike type the browse path
@@ -243,7 +243,7 @@ nonisolated enum CommunitySchema {
         /// SORTABLE, the order of a search by name.
         static let publishedAt = "publishedAt"
         /// The submission's creator as CloudKit stamped it, which
-        /// ``CommunityTransporting/publish(_:)`` copies here. A block is keyed on
+        /// ``CommunityPublishing/publish(_:)`` copies here. A block is keyed on
         /// it, because a hiker types ``authorName`` freely and cannot choose
         /// this, and a listing without one is dropped
         /// (``CommunityListing/init(record:)``).

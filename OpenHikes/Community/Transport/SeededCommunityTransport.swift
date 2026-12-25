@@ -24,7 +24,7 @@ import OpenHikesData
 #if DEBUG
 
 /// A stand-in for the public database, seeded from the launch argument.
-nonisolated struct SeededCommunityTransport: CommunityTransporting {
+nonisolated struct SeededCommunityTransport: CommunityReading, CommunityPublishing {
     /// Which shape of database this launch wants.
     enum Scenario: String, CaseIterable {
         /// ``curated``, plus photographs from Wikimedia Commons along its

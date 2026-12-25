@@ -27,7 +27,7 @@ struct CommunityShareSheet: View {
     /// The hike's line, as the screen under this one read it, so that neither
     /// counting nor sending it decodes it on the main actor.
     let line: ShownLine
-    let transport: any CommunityTransporting
+    let transport: any CommunityPublishing
     /// Where the photo files are, and so which pictures this device can send.
     var store: HikePhotoStore = .shared
 
@@ -59,7 +59,7 @@ struct CommunityShareSheet: View {
     /// ``CommunityPublishingEligibility/photoTarget``.
     @State private var contributionTarget: CommunityPhotoTarget?
 
-    init(hike: Hike, line: ShownLine, transport: any CommunityTransporting, store: HikePhotoStore = .shared) {
+    init(hike: Hike, line: ShownLine, transport: any CommunityPublishing, store: HikePhotoStore = .shared) {
         self.hike = hike
         self.line = line
         self.transport = transport

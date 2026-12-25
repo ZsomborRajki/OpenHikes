@@ -15,7 +15,7 @@
 //  - A **photograph** is the submission's. Left out of the listing alone, it
 //    could still be fetched by anybody who opens the hike, so the record is
 //    rewritten, before the listing exists
-//    (``CommunityTransporting/keepOnlyPhotos(_:of:submissionID:staging:)``).
+//    (``CommunityPublishing/keepOnlyPhotos(_:of:submissionID:staging:)``).
 //
 //  **A failed action is reported here**, unlike the queue's failed load.
 //
@@ -32,7 +32,7 @@ struct CommunityReviewView: View {
     private static let routePointsWorthDrawing = 2
 
     let pending: CommunityPendingSubmission
-    let transport: any CommunityTransporting
+    let transport: any CommunityPublishing
     /// Written, never read: it puts this submission's route and photograph
     /// places on the map behind the sheet.
     let preview: CommunityMapPreview

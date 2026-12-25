@@ -38,7 +38,7 @@ final class CommunityTitleSearch {
     /// Where the map last came to rest, or `nil` before it has. Written on
     /// every pan, so nothing that draws may depend on it.
     @ObservationIgnored var region: MKCoordinateRegion?
-    @ObservationIgnored private let transport: (any CommunityTransporting)?
+    @ObservationIgnored private let transport: (any CommunityReading)?
     @ObservationIgnored private let blockList: CommunityBlockList
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The normalized words in the field. Changed only by
@@ -54,7 +54,7 @@ final class CommunityTitleSearch {
 
     /// - Parameter transport: `nil` for a launch that must not reach CloudKit,
     ///   which asks nothing.
-    init(transport: (any CommunityTransporting)?, blockList: CommunityBlockList) {
+    init(transport: (any CommunityReading)?, blockList: CommunityBlockList) {
         self.transport = transport
         self.blockList = blockList
     }

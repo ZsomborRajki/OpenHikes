@@ -22,7 +22,7 @@ import SwiftUI
 /// One contributed set, and the decision about it.
 struct CommunityPhotoReviewView: View {
     let pending: CommunityPendingPhotos
-    let transport: any CommunityTransporting
+    let transport: any CommunityPublishing
     /// Written, never read: it puts these photographs' places on the map behind
     /// the sheet.
     let preview: CommunityMapPreview

@@ -53,7 +53,7 @@ nonisolated enum CommunityPublisher {
     static func share(
         _ hike: Hike,
         authorName: String,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         excludingPhotos excluded: Set<UUID> = [],
         store: HikePhotoStore = .shared,
         line: SelectedLine.Line? = nil,

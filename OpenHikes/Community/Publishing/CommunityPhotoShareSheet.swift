@@ -25,7 +25,7 @@ struct CommunityPhotoShareSheet: View {
     /// The trail the photographs go on, as ``CommunityPublishingCheck``
     /// decided.
     let target: CommunityPhotoTarget
-    let transport: any CommunityTransporting
+    let transport: any CommunityPublishing
     /// Where the photo files are, and so which pictures this device can send.
     var store: HikePhotoStore = .shared
 
@@ -46,7 +46,7 @@ struct CommunityPhotoShareSheet: View {
     init(
         hike: Hike,
         target: CommunityPhotoTarget,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         store: HikePhotoStore = .shared
     ) {
         self.hike = hike
@@ -75,7 +75,7 @@ struct CommunityPhotoShareSheet: View {
     static func finish(
         _ hike: Hike,
         excluding excluded: Set<UUID>,
-        transport: any CommunityTransporting
+        transport: any CommunityPublishing
     ) async -> (outcome: CommunitySendOutcome, excluded: Set<UUID>) {
         let owed = hike.pendingCommunityPhotoQueueing
         let listed = hike.sentCommunityPhotos.first { $0.submissionID == owed }?.photoIDs

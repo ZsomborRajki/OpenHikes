@@ -34,7 +34,7 @@ nonisolated enum CommunityPhotoPublisher {
         _ hike: Hike,
         to target: CommunityPhotoTarget,
         authorName: String,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         excludingPhotos excluded: Set<UUID> = [],
         store: HikePhotoStore = .shared,
         save: (ModelContext) throws -> Void = { try $0.save() }

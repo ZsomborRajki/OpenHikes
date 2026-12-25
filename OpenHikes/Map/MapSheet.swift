@@ -240,7 +240,7 @@ struct MapSheet: View {
     /// see ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
     @ViewBuilder
     private func communityHikeDestination(_ listing: CommunityListing) -> some View {
-        if let transport = appModel.communityTransport {
+        if let transport = appModel.communityTransport?.reading {
             CommunityHikeView(
                 // Kept until the route is popped, so the screen a turn of the phone
                 // builds in the other host is the same visit.
@@ -347,7 +347,7 @@ private extension MapSheet {
             photoCapture: photoCapture,
             photoPins: photoPins,
             placePins: placePins,
-            communityTransport: appModel.communityTransport,
+            communityTransport: appModel.communityTransport?.publishing,
             hikeLinks: appModel.hikeLinks,
             watchLink: appModel.watchLink,
             savedHikes: appModel.savedHikes(in:),

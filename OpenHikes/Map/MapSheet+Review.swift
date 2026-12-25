@@ -15,7 +15,7 @@ extension MapSheet {
     func pendingSubmissionDestination(
         _ pending: CommunityPendingSubmission
     ) -> some View {
-        if let transport = appModel.communityTransport {
+        if let transport = appModel.communityTransport?.publishing {
             CommunityReviewView(
                 pending: pending,
                 transport: transport,
@@ -39,7 +39,7 @@ extension MapSheet {
     func pendingPhotosDestination(
         _ pending: CommunityPendingPhotos
     ) -> some View {
-        if let transport = appModel.communityTransport {
+        if let transport = appModel.communityTransport?.publishing {
             CommunityPhotoReviewView(
                 pending: pending,
                 transport: transport,

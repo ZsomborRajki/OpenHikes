@@ -36,7 +36,7 @@ struct CommunityHikeView: View {
     /// the screen a turn of the phone builds draws the same answer.
     let session: CommunityPreviewSession
     var listing: CommunityListing { session.listing }
-    let transport: any CommunityTransporting
+    let transport: any CommunityReading
     /// The hiker's own block list, written here and read by the lists behind
     /// this screen.
     let blockList: CommunityBlockList
@@ -668,7 +668,7 @@ extension CommunityHikeView {
     /// already ended.
     static func detail(
         of listing: CommunityListing,
-        from transport: any CommunityTransporting,
+        from transport: any CommunityReading,
         downloadingInto directory: URL
     ) async throws -> CommunityHikeDetail {
         let detail = try await transport.detail(for: listing, downloadingInto: directory)

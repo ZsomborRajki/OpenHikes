@@ -57,7 +57,7 @@ enum CommunityUploadCheck {
     @discardableResult static func refresh(
         _ kind: CommunityUploadKind,
         of hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> Bool {
         guard let submissionID = hike[keyPath: kind.submission],

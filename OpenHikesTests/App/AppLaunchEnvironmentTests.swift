@@ -153,6 +153,13 @@ struct AppLaunchEnvironmentTests {
         #expect(!AppLaunchEnvironment.usesLiveLocation)
     }
 
+    /// One value holds the half that reads and the half that writes, so `nil`
+    /// is neither.
+    @Test("this very launch is hosted, and therefore has no community backend")
+    func thisLaunchHasNoCommunityTransport() {
+        #expect(OpenHikesModel.makeCommunityTransport(retryDeadline: OverpassRetryDeadline()) == nil)
+    }
+
     /// The four factories behind it are the maker's routers, heights, places
     /// and ground.
     @Test("this very launch is hosted, and therefore asks no live service for the maker")

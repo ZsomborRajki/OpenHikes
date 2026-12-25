@@ -120,7 +120,7 @@ extension HikeDetailView {
     private func communityControl(
         _ tap: CommunityShareTap,
         _ appearance: CommunityShareButtonAppearance,
-        _ transport: any CommunityTransporting
+        _ transport: any CommunityPublishing
     ) -> some View {
         switch tap {
         case .shareForm:
@@ -179,7 +179,7 @@ extension HikeDetailView {
     /// nothing tells this device that a submission is gone: without it the hike
     /// would read *waiting for review* for ever, and refuse to be shared again.
     @ViewBuilder
-    private func waitingMenuItems(_ transport: any CommunityTransporting) -> some View {
+    private func waitingMenuItems(_ transport: any CommunityPublishing) -> some View {
         Button("Check Whether It’s Still Waiting", systemImage: "arrow.clockwise") {
             checkWhetherStillWaiting(.route, transport)
         }
@@ -195,7 +195,7 @@ extension HikeDetailView {
 
     /// ``waitingMenuItems(_:)`` about the photographs.
     @ViewBuilder
-    private func waitingPhotosMenuItems(_ transport: any CommunityTransporting) -> some View {
+    private func waitingPhotosMenuItems(_ transport: any CommunityPublishing) -> some View {
         waitingPhotosCheckButton(transport)
         Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark") {
             isWithdrawingPhotosFromCommunity = true
@@ -203,7 +203,7 @@ extension HikeDetailView {
         .accessibilityIdentifier("community-photo-withdraw-button")
     }
 
-    private func waitingPhotosCheckButton(_ transport: any CommunityTransporting) -> some View {
+    private func waitingPhotosCheckButton(_ transport: any CommunityPublishing) -> some View {
         Button("Check Whether Photos Are Still Waiting", systemImage: "arrow.clockwise") {
             checkWhetherStillWaiting(.photos, transport)
         }
@@ -283,7 +283,7 @@ extension HikeDetailView {
     @ViewBuilder
     private func publishedMenuItems(
         _ contribution: CommunityUploadState,
-        _ transport: any CommunityTransporting
+        _ transport: any CommunityPublishing
     ) -> some View {
         // The listing still shows the line before the edit: see ``RouteEdit``.
         if hike.isSharedCopyOutOfDate {
@@ -351,7 +351,7 @@ extension HikeDetailView {
     /// ``CommunityPublicationCheck/Liveness/notPublished`` says nothing: it
     /// means the hike stopped being published while the request was in flight,
     /// and the menu has already been rebuilt.
-    private func checkWhetherStillLive(_ transport: any CommunityTransporting) {
+    private func checkWhetherStillLive(_ transport: any CommunityPublishing) {
         Task {
             do {
                 switch try await CommunityPublicationCheck.liveness(
@@ -373,7 +373,7 @@ extension HikeDetailView {
     /// reason ``checkWhetherStillLive(_:)`` gives.
     private func checkWhetherStillWaiting(
         _ kind: CommunityUploadKind,
-        _ transport: any CommunityTransporting
+        _ transport: any CommunityPublishing
     ) {
         Task {
             do {

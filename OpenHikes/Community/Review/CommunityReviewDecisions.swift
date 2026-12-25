@@ -250,7 +250,7 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
     /// A throw leaves the review as it was, though perhaps not the submission
     /// (``publishedPhotoCount(of:rewritingWith:)``). Trying again is safe: a
     /// decision whose answer was lost is found and not made twice
-    /// (``CommunityTransporting/publish(_:)``).
+    /// (``CommunityPublishing/publish(_:)``).
     ///
     /// The reviewer may have gone back while it was out. The queue is told
     /// either way, of a failure too (``CommunityReviewQueue/outcomes``), and

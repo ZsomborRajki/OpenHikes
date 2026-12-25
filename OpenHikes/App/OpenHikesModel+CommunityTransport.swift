@@ -13,7 +13,7 @@ extension OpenHikesModel {
     /// The community list's backend: CloudKit and the curated routes, or `nil`
     /// under test, UI automation included. The public database has no sandbox,
     /// so a submission made from a test is a real one in a reviewer's queue.
-    /// `nil` takes the list and the share button away.
+    /// `nil` takes the list, the share button and the review queue away.
     ///
     /// The one way past is ``SeededCommunityTransport``, which a scenario
     /// names, with ``SeededCuratedTrailSource`` for the curated rows.
@@ -21,20 +21,22 @@ extension OpenHikesModel {
     /// `retryDeadline` is the launch's one Overpass deadline, so a `429` the
     /// curated search earns stops the place search and the trail graph too.
     /// See ``OverpassRetryDeadline``.
-    static func makeCommunityTransport(retryDeadline: OverpassRetryDeadline) -> (any CommunityTransporting)? {
+    static func makeCommunityTransport(retryDeadline: OverpassRetryDeadline) -> CommunityTransport? {
         #if DEBUG
         // Asked for by name, and the only way past the guard below.
         if let scenario = SeededCommunityTransport.Scenario(
             argument: AppLaunchEnvironment.launch.communityScenarioName
         ) {
             let seeded = SeededCommunityTransport(scenario: scenario)
-            guard scenario.servesCuratedTrails else { return seeded }
+            guard scenario.servesCuratedTrails else {
+                return CommunityTransport(reading: seeded, publishing: seeded)
+            }
             // Photographs for the scenario that asks for them and no other:
             // see ``SeededCommunityTransport/Scenario/commons``.
             let commons: any CommonsPhotoSourcing = scenario == .commons
                 ? SeededCommonsPhotoSource()
                 : DormantCommonsPhotoSource()
-            return MergedCommunityTransport(
+            let merged = MergedCommunityTransport(
                 published: seeded,
                 curated: SeededCuratedTrailSource(
                     showcase: scenario == .showcase,
@@ -45,11 +47,13 @@ extension OpenHikesModel {
                 elevation: SeededElevationSource(),
                 commons: commons
             )
+            return CommunityTransport(reading: merged, publishing: seeded)
         }
         #endif
         guard !AppLaunchEnvironment.isRunningTests else { return nil }
-        return MergedCommunityTransport(
-            published: CloudKitCommunityTransport(),
+        let cloudKit = CloudKitCommunityTransport()
+        let merged = MergedCommunityTransport(
+            published: cloudKit,
             // The one place a curated search is given the squares. Every other
             // ``CuratedTrailSource`` is built without them, so no suite can
             // reach the server through one.
@@ -69,5 +73,6 @@ extension OpenHikesModel {
             elevation: ElevationSquareLibrary.live,
             commons: makeLiveCommonsSource()
         )
+        return CommunityTransport(reading: merged, publishing: cloudKit)
     }
 }
