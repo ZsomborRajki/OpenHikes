@@ -233,7 +233,14 @@ struct OpenHikesView: View {
                 openInboundURL(url)
             }
             .task { await readNavigationRequests() }
-            .background { ActivityHaptics(recorder: appModel.hikeRecorder, walk: appModel.walkSession) }
+            .background {
+                ActivityHaptics(recorder: appModel.hikeRecorder, walk: appModel.walkSession)
+                ScreenWake(
+                    recorder: appModel.hikeRecorder,
+                    walk: appModel.walkSession,
+                    settings: appModel.storedSettings
+                )
+            }
             .onChange(of: photoCapture.cameraRequest) { _, _ in
                 Task { await presentCamera() }
             }

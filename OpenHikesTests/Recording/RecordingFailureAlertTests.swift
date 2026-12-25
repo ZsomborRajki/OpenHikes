@@ -49,9 +49,6 @@ struct RecordingFailureAlertTests {
             StackProbe(screens: screens, root: screen)
                 .recordingStopAlerts(MapControlModals(), from: .mapSheet, question: question)
                 .modelContainer(container)
-                // Where *Keep Screen On* is off, so the screen claims nothing
-                // of the app's display.
-                .defaultAppStorage(Scratch.defaults())
         )
     }
 

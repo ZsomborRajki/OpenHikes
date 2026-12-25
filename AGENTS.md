@@ -1248,10 +1248,10 @@ type it names has the reason. Do not weaken one without a measurement.
 - **Junction warnings spend what a recording spends, and only when asked**
   (`Hikes/Walks/Junctions/JunctionLocationFeed.swift`): a feed of its own,
   only with the switch on and a walk following a line that has junctions.
-- **The screen stays awake only on a claim, and only if asked**
-  (`General/ScreenWake.swift`). `SettingsSwitch.keepScreenAwake` is off by default.
-  `ScreenWakeCoordinator` counts claims and is the only writer of
-  `isIdleTimerDisabled`.
+- **The screen stays on only for a recording or a walk, only while the app is
+  in front, and only if asked** (`General/ScreenWake.swift`).
+  `SettingsSwitch.keepScreenAwake` is off by default, and `ScreenWake`, at the
+  root, is the only writer of `isIdleTimerDisabled`.
 - **A backgrounded recording draws nothing and ticks nothing.**
   `MapView.Coordinator` defers overlay work until the app returns, driven by
   `UIApplication` notifications rather than SwiftUI, and the 1 Hz

@@ -60,9 +60,9 @@ struct HikingSettings: View {
         }
     }
 
-    /// The footer says that this costs battery, and when it applies, because a
-    /// hiker who read it as "for the whole hike" would decline something they
-    /// want.
+    /// The footer says that this costs battery, and that OpenHikes has to be
+    /// open, because a hiker who read it as "for the whole hike" would decline
+    /// something they want.
     private var displaySection: some View {
         Section {
             Toggle("Keep the Screen On", isOn: $keepScreenAwake)

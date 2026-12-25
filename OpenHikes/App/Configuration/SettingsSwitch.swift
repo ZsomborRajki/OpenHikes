@@ -62,8 +62,8 @@ nonisolated struct SettingsSwitch: Sendable {
     /// Off, by the owner's decision: the warnings speak aloud, and keep the
     /// GPS on through a pocketed walk as a recording does.
     static let junctionWarnings = Self(key: "settings.junctionWarningsEnabled", initial: false)
-    /// Whether the screens a live hike is watched from may hold the display
-    /// awake. One of the three answers ``ScreenWakePolicy`` asks for.
+    /// Whether the display is kept on during a recording or a walk. One of the
+    /// three answers ``ScreenWakePolicy`` asks for.
     ///
     /// Off, because the display is the largest single consumer on the device.
     static let keepScreenAwake = Self(key: "settings.keepScreenAwake", initial: false)

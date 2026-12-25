@@ -175,9 +175,6 @@ struct HikeDetailView: View {
         // ``SwiftUICore/View/trailPhotoCaptureSubject(_:for:profile:tracker:)``.
         .trailPhotoCaptureSubject(photoCapture, for: hike, profile: { profile }, tracker: tracker)
         .offlineStorageAlert(deletionFailure: $storageDeletionFailure)
-        // For a hike being walked, not one being read. The read stays inside
-        // the closure, or this body gains `walkSession` as an input.
-        .keepsScreenAwake { walkSession.isWalking(hike.id) }
     }
 
     /// Laid out as an Apple Maps place card. A sheet at half height shows only
