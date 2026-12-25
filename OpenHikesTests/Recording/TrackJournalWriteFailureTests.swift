@@ -63,7 +63,7 @@ struct TrackJournalWriteFailureTests {
         #expect(actual.map(\.flags) == expected.map(\.flags), sourceLocation: sourceLocation)
     }
 
-    @Test("a journal that is not open takes neither a pause nor a fix")
+    @Test("a journal that is not open says so, to a pause and to a write")
     func notOpen() async throws {
         let journal = journal(in: try Scratch.folder(), faults: JournalFaults())
 
