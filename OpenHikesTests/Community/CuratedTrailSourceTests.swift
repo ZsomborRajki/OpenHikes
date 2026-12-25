@@ -574,6 +574,28 @@ extension CuratedTrailSourceTests {
         #expect(await relaunched.requestCount == 0)
     }
 
+    /// The row stays on screen for as long as the app does, and the system may
+    /// empty the caches folder whenever it likes.
+    @Test("a route drawn from the device still opens once its file is gone")
+    func aRouteDrawnFromDiskOutlivesItsFile() async throws {
+        let directory = Self.scratchDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let (first, _) = Self.makeSource(
+            [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
+            directory: directory
+        )
+        _ = try await Self.search(first)
+
+        let (second, relaunched) = Self.makeSource([], directory: directory)
+        let stored = await second.cachedTrails(near: Self.area, limit: 25)
+        let row = try #require(try await second.completed(stored).trails.first)
+        try FileManager.default.removeItem(at: directory)
+        let opened = try await second.trail(of: row.relationID)
+
+        #expect(opened?.route == row.route)
+        #expect(await relaunched.requestCount == 0)
+    }
+
     @Test("a rate limit does not discard the lines already in hand")
     func aRateLimitKeepsWhatIsAlreadyCached() async throws {
         let clock = TestClock()

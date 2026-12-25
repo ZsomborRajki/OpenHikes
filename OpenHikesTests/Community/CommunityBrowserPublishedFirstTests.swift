@@ -103,12 +103,15 @@ struct CommunityBrowserPublishedFirstTests {
         #expect(browser.routeLines.map(\.id) == ["trail"], "in the same pass as the row")
         #expect(browser.rowSketch(of: "trail") != nil)
 
+        // Another line for the same route, which must not replace the drawn one.
+        transport.broughtOutlines = ["trail": Self.outline.reversed()]
         await answerGate.open()
         await settleDelegateHop(until: "the published hikes' lines to be asked for") {
             !transport.recording.outlineRequests.isEmpty
         }
         #expect(browser.nearbyListings.map(\.id) == ["trail", "published"])
         #expect(browser.routeLines.map(\.id) == ["trail"])
+        #expect(browser.routeLines.first?.coordinates == Self.outline)
 
         await outlineGate.open()
         await settleRequests(of: browser)

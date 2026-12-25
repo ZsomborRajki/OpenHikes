@@ -366,6 +366,11 @@ extension CuratedTrailSource {
             guard gathered.refusal != nil, !isKnownAbsent(trail.relationID) else { return nil }
             return trail
         }
+        // A route read from disk for a refused search is not in memory yet, and
+        // its file can expire under the row it is drawn from.
+        for trail in answer where !trail.route.isEmpty {
+            cache(.trail(trail), for: trail.relationID)
+        }
         lastAnswer = answer
         return CuratedCompletion(
             trails: answer,
