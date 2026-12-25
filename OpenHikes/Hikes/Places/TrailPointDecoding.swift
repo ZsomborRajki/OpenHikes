@@ -18,7 +18,7 @@ import OpenHikesShared
 nonisolated enum TrailPointDecoding {
     /// Every place in an `out tags center` response, in Overpass's order. An
     /// element with the tags of several kinds in `symbols` is drawn as the
-    /// first of them: see ``TrailPointQuery/symbol(for:among:isArea:)``.
+    /// first of them: see ``TrailPointQuery/symbols(for:isArea:)``.
     static func found(
         in data: Data,
         showing symbols: Set<TrailPlaceSymbol> = Set(TrailPlaceSymbol.allCases)
@@ -58,7 +58,8 @@ nonisolated enum TrailPointDecoding {
         tags: [String: String],
         showing symbols: Set<TrailPlaceSymbol>
     ) -> TrailPlace? {
-        guard let symbol = TrailPointQuery.symbol(for: tags, among: symbols, isArea: type != "node"),
+        let kinds = TrailPointQuery.symbols(for: tags, isArea: type != "node")
+        guard let symbol = kinds.first(where: symbols.contains),
               Mercator.isRepresentable(latitude: latitude, longitude: longitude)
         else { return nil }
         let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -73,7 +74,8 @@ nonisolated enum TrailPointDecoding {
                 elementType: type,
                 elementID: id,
                 facts: TrailPlaceFact.facts(in: tags),
-                wikidata: TrailPlaceOSM.wikidataItem(fromTag: tags["wikidata"])
+                wikidata: TrailPlaceOSM.wikidataItem(fromTag: tags["wikidata"]),
+                kinds: kinds
             )
         )
     }

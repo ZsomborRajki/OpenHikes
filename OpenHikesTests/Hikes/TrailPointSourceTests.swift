@@ -115,7 +115,7 @@ struct TrailPointSourceTests {
 
     /// An element carrying two kinds' tags is drawn as the first kind the
     /// search asked for, so a switch turned off does not take the other kind
-    /// with it — see ``TrailPointQuery/symbol(for:among:isArea:)``.
+    /// with it — see ``TrailPointQuery/symbols(for:isArea:)``.
     @Test("an element is drawn as a kind the search asked for")
     func anElementIsDrawnAsAnAskedKind() async throws {
         let peak = """

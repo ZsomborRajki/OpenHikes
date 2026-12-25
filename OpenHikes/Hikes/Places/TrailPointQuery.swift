@@ -131,25 +131,19 @@ nonisolated enum TrailPointQuery {
         """
     }
 
-    /// Which symbol `tags` describes, or `nil` for an element that has none of
-    /// them, which a relation can bring with its members' tags.
+    /// Every symbol `tags` describe, and none for an element that has none of
+    /// the tags, which a relation can bring with its members'.
     ///
     /// In ``kinds`` order, because an element often carries several of the tags
-    /// and has to come back as the same symbol every time. Only the kinds asked
-    /// for compete: a peak also tagged a viewpoint is a viewpoint while
-    /// *Summits* is off.
+    /// and has to come back as the same symbol every time: it is drawn as the
+    /// first that is switched on (``TrailPlace/drawn(showing:)``).
     ///
     /// For an area, a way or a relation, only the kinds asked for as areas
-    /// compete, because no other filter could have brought it. That is also
-    /// what lets the squares answer as Overpass does: see
+    /// count, because no other filter could have brought it. That is also what
+    /// lets the squares answer as Overpass does: see
     /// ``PlaceSquareFile/isPlace(_:tags:)``.
-    static func symbol(
-        for tags: [String: String],
-        among symbols: Set<TrailPlaceSymbol> = Set(TrailPlaceSymbol.allCases),
-        isArea: Bool = false
-    ) -> TrailPlaceSymbol? {
-        kinds.first { kind in
-            symbols.contains(kind.symbol) && (!isArea || kind.includesAreas) && tags[kind.key] == kind.value
-        }?.symbol
+    static func symbols(for tags: [String: String], isArea: Bool = false) -> [TrailPlaceSymbol] {
+        let named = kinds.filter { kind in (!isArea || kind.includesAreas) && tags[kind.key] == kind.value }
+        return Array(named.map(\.symbol).uniqued())
     }
 }

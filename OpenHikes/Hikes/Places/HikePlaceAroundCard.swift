@@ -19,6 +19,8 @@ import SwiftUI
 
 struct HikePlaceAroundCard: View {
     let search: HikePlacesAroundSearch
+    /// The kinds switched on, which say what a found place is drawn as.
+    let filter: TrailPlaceFilter
     let hike: Hike
     /// The hike's line as its screens read it, or `nil` on a recording's.
     var line: ShownLine?
@@ -34,7 +36,7 @@ struct HikePlaceAroundCard: View {
     var body: some View {
         Group {
             if let id = search.selection,
-               let content = Content(id: id, hike: hike, line: line, rows: placeRows, search: search) {
+               let content = Content(id: id, hike: hike, line: line, rows: placeRows, search: search, filter: filter) {
                 HikePlaceAroundCardContent(
                     content: content,
                     hike: hike,
@@ -68,11 +70,18 @@ struct HikePlaceAroundCard: View {
         let isOnHike: Bool
 
         @MainActor
-        init?(id: UUID, hike: Hike, line: ShownLine?, rows: HikePlaceRows?, search: HikePlacesAroundSearch) {
+        init?(
+            id: UUID,
+            hike: Hike,
+            line: ShownLine?,
+            rows: HikePlaceRows?,
+            search: HikePlacesAroundSearch,
+            filter: TrailPlaceFilter
+        ) {
             if let held = hike.placeRow(id: id, on: line, preparedBy: rows) {
                 row = held
                 isOnHike = true
-            } else if let found = search.row(id) {
+            } else if let found = search.row(id, showing: filter.shown) {
                 row = found
                 isOnHike = false
             } else {

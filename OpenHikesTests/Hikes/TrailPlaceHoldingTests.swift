@@ -130,14 +130,14 @@ struct TrailPlaceHoldingTests {
         let hut = try #require(search.found.first { $0.place.name == "Hut" })
         let spring = try #require(search.found.first { $0.place.name == "Spring" })
 
-        #expect(try search.add(hut.id, to: hike, in: context))
+        #expect(try search.add(hut.id, showing: Self.everything, to: hike, in: context))
         #expect(Self.offered(by: search, beside: hike) == ["Spring"])
 
         let reopened = HikePlacesAroundSearch()
         await reopened.search(along: Spot.line, from: source, showing: Self.everything).value
         #expect(Self.offered(by: reopened, beside: hike) == ["Spring"])
 
-        #expect(try search.add(spring.id, to: hike, in: context))
+        #expect(try search.add(spring.id, showing: Self.everything, to: hike, in: context))
         #expect(Self.offered(by: search, beside: hike).isEmpty)
 
         try HikePlaceChange.remove(id: hut.id, from: hike, in: context)
@@ -169,7 +169,7 @@ struct TrailPlaceHoldingTests {
         #expect(Set(offered()) == ["Hut", "Spring"])
         let hut = try #require(session.search.found.first { $0.place.name == "Hut" })
 
-        #expect(try session.search.add(hut.id, to: hike, in: context))
+        #expect(try session.search.add(hut.id, showing: Self.everything, to: hike, in: context))
 
         #expect(offered() == ["Spring"])
     }

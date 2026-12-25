@@ -197,8 +197,8 @@ struct HikePlacesAroundSearchTests {
 
         #expect(search.found.map(\.id) == [Self.spring.id, Self.hut.id])
         #expect(search.askedAbout == [Self.hut.id], "the area's hut stands for the row already found")
-        #expect(search.row(sameHut.id) == nil)
-        #expect(search.row(Self.hut.id)?.place.osm?.elementID == 2)
+        #expect(search.row(sameHut.id, showing: Self.everything) == nil)
+        #expect(search.row(Self.hut.id, showing: Self.everything)?.place.osm?.elementID == 2)
     }
 
     @Test("an element an area answers with twice is one row, asked about under its first id")
@@ -210,8 +210,8 @@ struct HikePlacesAroundSearchTests {
 
         #expect(search.found.map(\.id) == [Self.hut.id, Self.summit.id])
         #expect(search.askedAbout == [Self.hut.id, Self.summit.id])
-        #expect(search.row(sameHut.id) == nil)
-        #expect(search.row(Self.summit.id)?.place.osm?.elementID == 3)
+        #expect(search.row(sameHut.id, showing: Self.everything) == nil)
+        #expect(search.row(Self.summit.id, showing: Self.everything)?.place.osm?.elementID == 3)
     }
 
     /// Cancelling keeps what was found, so what it is listed under is kept too.
@@ -225,6 +225,25 @@ struct HikePlacesAroundSearchTests {
 
         #expect(search.found.map(\.id) == [Self.spring.id, Self.summit.id])
         #expect(search.found.map(\.place.symbol) == [.water, .viewpoint])
+    }
+
+    /// A copy kept on the device knows only the kind it was drawn as.
+    @Test("a place found twice has the kinds of both answers", arguments: [true, false])
+    func sameElementHasTheKindsOfBothAnswers(isKeptCopyFirst: Bool) async {
+        let search = HikePlacesAroundSearch()
+        var peak = Self.summit
+        peak.osm?.kinds = [.summit, .viewpoint]
+        let kept = Self.place(3, latitude: 47.615, symbol: .viewpoint)
+        Self.receive([isKeptCopyFirst ? kept : peak], into: search)
+
+        await search.receiveArea([isKeptCopyFirst ? peak : kept], along: Line.route).value
+
+        let kinds = { (symbols: Set<TrailPlaceSymbol>) in
+            search.candidates(showing: symbols, held: []).map(\.place.symbol)
+        }
+        #expect(kinds(Self.everything) == [.summit])
+        #expect(kinds([.viewpoint]) == [.viewpoint])
+        #expect(kinds([.water]).isEmpty)
     }
 
     @Test("a place found before a search was cancelled is still one row when the next one answers for it")
@@ -324,7 +343,7 @@ struct HikePlacesAroundSearchTests {
         let search = await Self.searched()
         search.selection = Self.hut.id
 
-        let added = try search.add(Self.hut.id, to: hike, in: context)
+        let added = try search.add(Self.hut.id, showing: Self.everything, to: hike, in: context)
 
         #expect(added)
         #expect(hike.places.map(\.osm?.elementID) == [2])
@@ -342,11 +361,11 @@ struct HikePlacesAroundSearchTests {
         let saver = ScriptedModelContextSaver(failedSaveNumbers: [1])
 
         #expect(throws: HikePlaceRefusal.notAdded) {
-            try search.add(Self.spring.id, to: hike, in: context, save: saver.save)
+            try search.add(Self.spring.id, showing: Self.everything, to: hike, in: context, save: saver.save)
         }
         #expect(hike.places.isEmpty)
 
-        #expect(try search.add(Self.spring.id, to: hike, in: context, save: saver.save))
+        #expect(try search.add(Self.spring.id, showing: Self.everything, to: hike, in: context, save: saver.save))
         let reopened = ModelContext(context.container)
         #expect(try reopened.fetch(FetchDescriptor<TrailPoint>()).map(\.id) == [Self.spring.id])
     }

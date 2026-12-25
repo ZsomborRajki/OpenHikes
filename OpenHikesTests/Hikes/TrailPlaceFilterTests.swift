@@ -96,13 +96,14 @@ struct TrailPlaceFilterTests {
     }
 
     /// A place that claims no symbol has no switch to be turned off by.
-    @Test("a place with no symbol is always admitted")
-    func aPlaceWithNoSymbolIsAdmitted() {
+    @Test("a place with no symbol is always drawn")
+    func aPlaceWithNoSymbolIsDrawn() {
         let filter = TrailPlaceFilter(defaults: nil)
         filter.setShows(false, .water)
+        let bench = TrailPlace(latitude: 47.6, longitude: 12.9)
 
-        #expect(filter.admits(TrailPlace(latitude: 47.6, longitude: 12.9)))
-        #expect(!filter.admits(TrailPlace(latitude: 47.6, longitude: 12.9, symbol: .water)))
+        #expect(bench.drawn(showing: filter.shown) == bench)
+        #expect(TrailPlace(latitude: 47.6, longitude: 12.9, symbol: .water).drawn(showing: filter.shown) == nil)
     }
 
     // MARK: - The drawing it is applied to

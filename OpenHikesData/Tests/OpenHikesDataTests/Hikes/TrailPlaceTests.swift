@@ -13,6 +13,7 @@
 //
 
 import CoreLocation
+import Foundation
 @testable import OpenHikesData
 import RealModule
 import Testing
@@ -52,6 +53,22 @@ struct TrailPlaceTests {
     func placesWithNoSymbolDrawAPlainPin() {
         #expect(Self.place(Line.south).systemImageName == "mappin")
         #expect(Self.place(Line.south, symbol: .summit).systemImageName != "mappin")
+    }
+
+    /// They are a search's, and a drawing or a kept answer has the place as it
+    /// was drawn.
+    @Test("the kinds a search read are not written down with the place, nor saved on a hike")
+    func theKindsReadAreNotKept() throws {
+        var place = Self.place(Line.south)
+        place.symbol = .viewpoint
+        place.osm = TrailPlaceOSM(elementType: "node", elementID: 1, kinds: [.summit, .viewpoint])
+        var kept = place
+        kept.osm?.kinds = []
+
+        let written = try JSONDecoder().decode(TrailPlace.self, from: JSONEncoder().encode(place))
+
+        #expect(written == kept)
+        #expect(TrailPoint(hikeID: UUID(), place: place).place == kept)
     }
 
     /// The raw value is the stored id *and* the GPX `<sym>`, so it is the one
