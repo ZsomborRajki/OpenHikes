@@ -37,6 +37,18 @@ struct HikingRoutesStyleTests {
         #expect(HikingRoutesStyle.isDrawn(.regional, at: .region))
     }
 
+    @Test("local route lines and signs use the teal tested on Android")
+    func localRouteColors() {
+        let teal = HikingRoutesStyle.color("#006666")
+        for zoom in [12, 13, 14, 18] {
+            let strokes = HikingRoutesStyle.strokes(atZoom: zoom).filter { $0.draws(.local) }
+            #expect(strokes.contains { $0.color == teal })
+        }
+        #expect(HikingRoutesStyle.signFrame(of: .local) == teal)
+        #expect(HikingRoutesStyle.signFrame(of: .other) == teal)
+        #expect(HikingRoutesStyle.signFrame(of: .national) != teal)
+    }
+
     @Test("a regional route is drawn from zoom 10, and the long routes at every zoom")
     func longRoutesByZoom() {
         #expect(!Self.isStroked(.regional, at: 9))

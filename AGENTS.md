@@ -1577,8 +1577,9 @@ app draws it (`HikingRoutesRenderer`) from the `routes` squares.
 - **Names of their own.** A routes square is `routes1_z<zoom>_<row>_<col>`. The
   build writes `routes-manifest.json`, never `manifest.json`, which an older
   tool would take for the day hikes'.
-- **The look is Waymarked Trails', figure for figure** (`HikingRoutesStyle`),
-  from a style published under the GPL, and the caption on *Map Modes* credits
+- **The look follows Waymarked Trails** (`HikingRoutesStyle`), with local routes
+  in the same teal as on Android. The style is published under the GPL, and
+  the caption on *Map Modes* credits
   it (`HikingRoutesPicker`) in every language, by the owner's decision, for as
   long as the look stays.
 
