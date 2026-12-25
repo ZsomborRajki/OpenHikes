@@ -41,7 +41,7 @@ struct InterruptedWalkPanel: View {
             Text(WidgetFormat.length(meters: recovered.accumulator.distanceMeters))
                 .font(.title3.monospacedDigit())
                 .accessibilityLabel(WidgetFormat.length(meters: recovered.accumulator.distanceMeters, width: .wide))
-            Text("Recording stopped at \(recovered.lastRecordedAt, style: .time). Everything before then is kept.")
+            whatIsKept
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -54,6 +54,15 @@ struct InterruptedWalkPanel: View {
             .tint(.green)
             Button("Save Hike") { Task { await model.recorder.saveInterrupted() } }
             DiscardHikeButton(hidesRefusal: continueRefusal != nil)
+        }
+    }
+
+    @ViewBuilder private var whatIsKept: some View {
+        let end = recovered.lastRecordedAt
+        if recovered.isWhollyOnDisk {
+            Text("Recording stopped at \(end, style: .time). Everything before then is kept.")
+        } else {
+            Text("Recording stopped at \(end, style: .time). This watch couldn’t store it all, so save the hike now.")
         }
     }
 

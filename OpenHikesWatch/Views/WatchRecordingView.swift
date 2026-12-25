@@ -45,14 +45,6 @@ struct WatchRecordingView: View {
         }
         .navigationTitle("Record")
         .navigationBarTitleDisplayMode(.inline)
-        // Every phase change of the watch's own recording, by the table in
-        // `WatchRecordingHaptics.swift`.
-        .sensoryFeedback(trigger: model.recorder.phase) { old, new in
-            HapticMoment.walk(
-                from: old.hapticWalkState,
-                to: new.hapticWalkState
-            )?.feedback
-        }
         // The phone refused a command. The buttons that send one are disabled
         // until it answers, so nothing else on them says so.
         .sensoryFeedback(trigger: model.commandRefusal) { _, refusal in

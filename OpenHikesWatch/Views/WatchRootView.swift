@@ -71,6 +71,7 @@ struct WatchRootView: View {
         // Over every screen, because a junction comes whichever is up. A view
         // of its own, so the cue's read is not this body's.
         .overlay(alignment: .top) { JunctionCueBanner() }
+        .background { RecordingHaptics() }
         // The complication's tap. It shows the tab and presses nothing on it.
         .onOpenURL { url in
             guard TrailWidgetDeepLink.destination(from: url) == .recording else { return }

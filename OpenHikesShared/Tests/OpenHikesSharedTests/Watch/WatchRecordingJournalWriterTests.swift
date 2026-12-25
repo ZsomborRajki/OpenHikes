@@ -65,6 +65,21 @@ struct WatchRecordingJournalWriterTests {
         }
     }
 
+    @Test("A journal the disk would not remove goes on with the lines it had waiting")
+    func refusedCloseKeepsWaitingLines() throws {
+        try withWriter { writer in
+            try writer.begin(Fixture.header)
+            try writer.record(.fix(Fixture.fix(step: 0)), at: Fixture.time(step: 0))
+            try withNothingNewIn(writer.file.url.deletingLastPathComponent()) {
+                #expect(throws: (any Error).self) { try writer.close() }
+            }
+            // Carried on, after a Discard that did not take.
+            try writer.record(.fix(Fixture.fix(step: 1)), at: Fixture.time(step: 1))
+            try writer.flush()
+            #expect(try #require(try writer.file.recover()).accumulator.fixes.count == 2)
+        }
+    }
+
     @Test("A batch a failed write left waiting reaches disk with the next write")
     func failedWriteKeepsItsBatch() throws {
         try withWriter { writer in

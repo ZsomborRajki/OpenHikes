@@ -9,8 +9,12 @@
 //  what could be got wrong is in that table, where `HapticWalkStateTests`
 //  reaches it.
 //
+//  Played at the root, as the phone's are: a recording can end by itself with a
+//  trail's map on screen, which says nothing of it.
+//
 
 import OpenHikesShared
+import SwiftUI
 
 extension WatchRecorder.Phase {
     var hapticWalkState: HapticWalkState {
@@ -36,6 +40,24 @@ extension WatchRecorder.Phase {
         // who pressed Stop and dropped their wrist has to go back to it.
         case .unsaved, .failed: .failed
         }
+    }
+}
+
+/// Plays the moments of the watch's own recording, and draws nothing. A `View`,
+/// so that the root does not read the phase.
+struct RecordingHaptics: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .sensoryFeedback(trigger: model.recorder.phase) { old, new in
+                HapticMoment.walk(
+                    from: old.hapticWalkState,
+                    to: new.hapticWalkState
+                )?.feedback
+            }
     }
 }
 
