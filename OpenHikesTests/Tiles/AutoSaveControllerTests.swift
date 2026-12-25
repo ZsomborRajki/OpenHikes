@@ -219,6 +219,29 @@ struct AutoSaveControllerTests {
         #expect(hike.autoSavedTileKeys == [key])
     }
 
+    /// The ridge runs due north, so a tile east of it is outside the route's own
+    /// box, and only the buffer lets it in.
+    @Test("tiles beside the trail are saved as far as the buffer reaches")
+    func savesBesideTheTrail() async throws {
+        let controller = makeController()
+        let hike = Fixture.hike(in: context)
+        controller.hikeSelectionChanged(to: hike)
+        await controller.waitForActivation()
+
+        let trail = hike.route[2].clCoordinate
+        let metersPerDegree = 111_320 * cos(trail.latitude * .pi / 180)
+        let z = 17
+        let y = SlippyTileMath.tileY(trail.latitude, z: z)
+        for (key, east) in [("autosave-beside/near@2.0", 800.0), ("autosave-beside/far@2.0", 6000.0)] {
+            let x = SlippyTileMath.tileX(trail.longitude + east / metersPerDegree, z: z)
+            try sandbox.browse(key: key)
+            await offMain { sandbox.store.considerPersisting(key: key, z: z, x: x, y: y) }
+        }
+
+        controller.flushPendingKeys()
+        #expect(hike.autoSavedTileKeys == ["autosave-beside/near@2.0"])
+    }
+
     /// The drain is what turns "saved on disk" into "recorded on the hike".
     /// Until it runs the tiles exist with nothing pointing at them, which is
     /// why the delete path flushes before it reads any manifest.

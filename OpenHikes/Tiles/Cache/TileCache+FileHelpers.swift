@@ -138,13 +138,13 @@ nonisolated extension TileCache {
             try FileManager.default.removeItem(at: url)
             return true
         } catch {
-            guard !Self.isMissingFileError(error) else { return false }
             logFileError(error, operation: operation, url: url)
             return false
         }
     }
 
-    /// The path is private because a tile's name is its square.
+    /// Says nothing about a file that is not there. The path is private because
+    /// a tile's name is its square.
     func logFileError(
         _ error: Error,
         operation: String,

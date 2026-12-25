@@ -175,8 +175,8 @@ struct AutoSaveLifecycleTests {
     /// would decline every tile for the rest of the session, silently, with
     /// the switch still on.
     ///
-    /// It also must not resume by re-activating: `beginActiveHike` installs an
-    /// empty corridor, which rejects everything until the rebuild lands.
+    /// It also must not resume by re-activating: `beginActiveHike` takes the
+    /// corridor away, which rejects everything until the rebuild lands.
     @Test("returning to the foreground resumes saving for the hike already selected", arguments: [false, true])
     func returningResumesSaving(selectedAgain: Bool) async throws {
         let context = try Fixture.modelContext()

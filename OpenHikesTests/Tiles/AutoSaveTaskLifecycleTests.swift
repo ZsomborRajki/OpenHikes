@@ -72,9 +72,9 @@ struct AutoSaveTaskLifecycleTests {
         )
     }
 
-    /// The negative half of the pair below. `hikeSelectionChanged` installs the
-    /// empty corridor synchronously and arms the activation task; the release
-    /// then happens with no suspension in between, so the task's continuation —
+    /// The negative half of the pair below. `hikeSelectionChanged` has
+    /// installed the hike with no corridor and armed the activation task; the
+    /// release then happens with no suspension in between, so the continuation —
     /// which resumes on the main actor this test is holding — cannot have
     /// published anything yet. From there `activationTask`'s `guard let self`
     /// is the whole contract, whether the `isolated deinit` has already

@@ -23,7 +23,7 @@ nonisolated extension AutoSaveTileStore {
     /// is rather than off the main actor between them.
     func setActiveHike(id: UUID, route: [CLLocationCoordinate2D], knownKeys: Set<String>) {
         beginActiveHike(id: id, knownKeys: knownKeys)
-        updateCorridor(TileCorridor(route: route, bufferMeters: Self.corridorBufferMeters), for: id)
+        updateCorridor(TileBoundingBox(route: route)?.padded(byMeters: Self.corridorBufferMeters), for: id)
     }
 }
 

@@ -49,7 +49,7 @@ struct SlippyTileMathTests {
     }
 
     /// A point inside a tile has to resolve back to that tile — otherwise a
-    /// corridor built from tile edges (see `TileCorridor.overlaps`) would be
+    /// corridor built from tile edges (see `TileBoundingBox.contains`) would be
     /// testing a different patch of ground than the one being saved.
     ///
     /// Sampled at tile centers rather than corners on purpose: a coordinate

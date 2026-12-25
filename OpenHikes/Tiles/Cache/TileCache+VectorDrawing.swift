@@ -50,14 +50,6 @@ nonisolated extension TileCache {
             || countryTiles?.redraws(key, drawnAt: storedAt) == true
     }
 
-    /// Whether a saved copy of `key` can be drawn, current or not, which a
-    /// failing tile server leaves as the tile
-    /// (``VectorTileClient/Drawing/unavailable``). Reads the file, so asked off
-    /// the main thread and only then.
-    func hasSavedCopy(ofKey key: String) -> Bool {
-        durableImage(forKey: key) != nil
-    }
-
     /// Whether a downloaded country holds the tile `key` names, which auto-save
     /// asks before it keeps one. Reads outlines and the archives' directories,
     /// never a tile. See ``OfflineCountryArchives/holds(_:deepest:)``.

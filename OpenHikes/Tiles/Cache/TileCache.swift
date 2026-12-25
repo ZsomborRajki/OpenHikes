@@ -523,7 +523,7 @@ nonisolated extension TileCache {
             if let image = TileImage(data: drawn) { return FetchedTile(data: drawn, image: image) }
         case let .provisional(drawn):
             if let image = TileImage(data: drawn) { return FetchedTile(data: drawn, image: image, isProvisional: true) }
-        case .unavailable where hasSavedCopy(ofKey: key), .offline:
+        case .unavailable where durableImage(forKey: key) != nil, .offline:
             return nil
         case .fallBack, .unavailable, nil:
             break
