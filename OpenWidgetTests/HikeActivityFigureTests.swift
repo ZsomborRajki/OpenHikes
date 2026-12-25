@@ -3,7 +3,8 @@
 //  OpenWidgetTests
 //
 //  How the Live Activity's figures are laid out: the small ones on one line, each
-//  of them whole or left out, under a headline at its full size.
+//  of them whole or left out, under a headline at its full size, and what a refused
+//  Resume and a long status may take of the room.
 //
 
 @testable import OpenHikesShared
@@ -96,5 +97,80 @@ struct HikeActivityFigureTests {
             .frame(height: drawn.size.height, alignment: .top)
             .clipped()
         #expect(try drawn.pngData() == Self.image(of: roomy, width: width).pngData())
+    }
+
+    /// A figure cut short loses its last digit, "12:3…", and then two that differ in
+    /// that digit alone are drawn the same.
+    @Test("both headline figures are whole beside a refused Resume", arguments: widths, typeSizes)
+    func refusedResumeLeavesTheFiguresWhole(width: CGFloat, typeSize: DynamicTypeSize) throws {
+        func picture(meters: Double, seconds: TimeInterval) throws -> Data? {
+            let state = State(
+                distanceMeters: meters,
+                runState: .paused,
+                elapsedSeconds: seconds,
+                controlRefusal: .needsPreciseLocation
+            )
+            return try Self.image(of: Self.banner(state, typeSize: typeSize), width: width).pngData()
+        }
+        let shown = try picture(meters: 123_400, seconds: 45_296)
+        #expect(try shown != picture(meters: 125_400, seconds: 45_296))
+        #expect(try shown != picture(meters: 123_400, seconds: 45_297))
+    }
+
+    /// With no limit, the sentence makes the largest text's panel as tall as the system
+    /// allows, and taller in a language where it is longer.
+    @Test("a refused Resume makes the banner no taller", arguments: widths, typeSizes)
+    func refusalKeepsTheBannerToItsHeight(width: CGFloat, typeSize: DynamicTypeSize) throws {
+        func height(_ refusal: HikeActivityControlRefusal?) throws -> CGFloat {
+            let state = State(
+                distanceMeters: 4200,
+                elevationGainMeters: 320,
+                runState: .paused,
+                controlRefusal: refusal
+            )
+            return try Self.image(of: Self.banner(state, typeSize: typeSize), width: width).size.height
+        }
+        #expect(try height(.needsPreciseLocation) <= height(nil))
+    }
+
+    private static func controls(_ refusal: HikeActivityControlRefusal?, saysRefusal: Bool) throws -> CGSize {
+        try image(of: HikeActivityControls(
+            subject: recording.subject,
+            state: State(distanceMeters: 4200, runState: .paused, controlRefusal: refusal),
+            tint: .green,
+            saysRefusal: saysRefusal
+        )).size
+    }
+
+    /// Between the headline figures, the opened island has no width for the sentence.
+    @Test("a refused Resume widens the buttons by its sentence's width at most, and not at all without it")
+    func refusalKeepsToItsWidth() throws {
+        let buttons = try Self.controls(nil, saysRefusal: false)
+        #expect(try Self.controls(.needsPreciseLocation, saysRefusal: false) == buttons)
+        #expect(try Self.controls(.needsPreciseLocation, saysRefusal: true).width <= HikeActivityLayout.refusalWidth)
+    }
+
+    /// The Smart Stack's cell, and the banner beside a refused Resume's sentence on the
+    /// narrowest phone and on an iPhone 18 Pro.
+    nonisolated private static let headerWidths: [CGFloat] = [140, 161, 192]
+
+    @Test("a status is whole, on one line", arguments: headerWidths, typeSizes)
+    func statusKeepsToItsLine(width: CGFloat, typeSize: DynamicTypeSize) throws {
+        func header(_ status: String?) throws -> UIImage {
+            var presentation = Self.recording.presentation(for: State(distanceMeters: 4200), isStale: false)
+            presentation.title = "Morning walk around the lake"
+            presentation.statusLabel = status
+            let row = HikeActivityHeader(presentation: presentation, tint: .green)
+                .environment(\.dynamicTypeSize, typeSize)
+            return try Self.image(of: row, width: width)
+        }
+        let line = try header(nil).size.height
+        for status in ["Paused", "Szüneteltetve", "Az útvonalon kívül"] {
+            let shown = try header(status)
+            // The capsule and the glyphs differ by a few points; a second line is ten or more.
+            #expect(shown.size.height < line + 6, "\(status)")
+            // One that runs off the edge loses its last letter.
+            #expect(try shown.pngData() != header(status.dropLast() + "o").pngData(), "\(status)")
+        }
     }
 }

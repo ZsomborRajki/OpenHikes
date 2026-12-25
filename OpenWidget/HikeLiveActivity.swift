@@ -54,7 +54,7 @@ struct HikeLiveActivity: Widget {
         return DynamicIsland {
             DynamicIslandExpandedRegion(.leading) {
                 HikeActivityFigure(
-                    value: presentation.primaryValue,
+                    value: Text(presentation.primaryValue),
                     caption: presentation.primaryCaption
                 )
             }
@@ -65,7 +65,15 @@ struct HikeLiveActivity: Widget {
                 expandedCenter(for: context)
             }
             DynamicIslandExpandedRegion(.bottom) {
-                expandedBottom(presentation, tint: tint)
+                VStack(alignment: .leading, spacing: 6) {
+                    expandedBottom(presentation, tint: tint)
+                    HikeActivityRefusal(
+                        subject: context.attributes.subject,
+                        state: context.state,
+                        lineLimit: HikeActivityLayout.expandedRefusalLineLimit
+                    )
+                }
+                .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
             }
         } compactLeading: {
             Image(systemName: presentation.symbolName)
@@ -117,7 +125,6 @@ struct HikeLiveActivity: Widget {
             }
             HikeActivityMetricRow(metrics: presentation.metrics)
         }
-        .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
         .accessibilityValue(presentation.accessibilityValue)
@@ -131,7 +138,8 @@ struct HikeLiveActivity: Widget {
         HikeActivityControls(
             subject: context.attributes.subject,
             state: context.state,
-            tint: context.attributes.tint
+            tint: context.attributes.tint,
+            saysRefusal: false
         )
     }
 }

@@ -30,32 +30,24 @@ enum HikeActivityLayout {
     /// Keeps the first chip's glyph out of the corner the system cuts off the
     /// expanded island's bottom region.
     static let expandedBottomPadding: Double = 8
-    /// How far a figure may shrink before it truncates: "12.3 km" and "123 km"
-    /// share one slot.
-    static let figureScaleFloor: Double = 0.7
-    /// The same for the clock, which past a day is wider than any of them.
-    static let clockScaleFloor: Double = 0.5
+    /// How far a headline figure may shrink. Low enough that none truncates, on the
+    /// narrowest phone and at the largest text: "123 km" and "12:34:56" beside a
+    /// refused Resume's sentence.
+    static let figureScaleFloor: Double = 0.5
     /// The same for a status in the title's place.
     static let statusScaleFloor: Double = 0.5
-    /// The least of a title worth drawing beside a status, about eight letters.
-    static let leastTitleWidth: CGFloat = 60
-}
-
-/// The running clock, which the system ticks at no cost to the update budget.
-/// Its digits are monospaced so that the row keeps its width.
-struct HikeActivityElapsed: View {
-    let start: Date
-
-    var body: some View {
-        Text(countingUpFrom: start)
-            .font(.title2.weight(.semibold))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(HikeActivityLayout.clockScaleFloor)
-            // VoiceOver would read a number that changes under it. The element's
-            // value has the elapsed time as words.
-            .accessibilityHidden(true)
-    }
+    /// The least of a title worth drawing beside a status, about five letters.
+    static let leastTitleWidth: CGFloat = 40
+    /// What a refusal's sentence has under the banner's buttons: a width that leaves
+    /// the headline figures theirs, and as many lines as make the panel no taller.
+    static let refusalWidth: CGFloat = 130
+    static let refusalLineLimit = 3
+    /// In the opened island it has one. The system draws nothing below 160 points,
+    /// which at the largest text is where that line ends.
+    static let expandedRefusalLineLimit = 1
+    /// How far the sentence shrinks to be whole in those lines, in the languages it is
+    /// longest in.
+    static let refusalScaleFloor: Double = 0.5
 }
 
 /// The glyph, the title and the status, on one line: the banner has no height
@@ -68,7 +60,7 @@ struct HikeActivityHeader: View {
 
     var body: some View {
         Group {
-            if presentation.statusOutranksTitle, let statusLabel = presentation.statusLabel {
+            if let statusLabel = presentation.statusLabel {
                 ViewThatFits(in: .horizontal) {
                     titled
                     titled(idealWidth: HikeActivityLayout.leastTitleWidth)
@@ -100,8 +92,8 @@ struct HikeActivityHeader: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
                     .background(.fill.tertiary, in: Capsule())
-                    // The title gives way, or the sentence breaks into lines.
-                    .fixedSize(horizontal: presentation.statusOutranksTitle, vertical: false)
+                    // The title gives way, or the status breaks into lines.
+                    .fixedSize(horizontal: true, vertical: false)
             }
             Spacer(minLength: 0)
         }
@@ -133,23 +125,31 @@ struct HikeActivityHeader: View {
     }
 }
 
-/// One large number over its caption, for both headline figures.
+/// One large number over its caption, for both headline figures. Hidden from
+/// VoiceOver, which would read a ticking clock as it changes: the element's value
+/// has every figure as words.
 struct HikeActivityFigure: View {
-    let value: String
-    let caption: String
-    var alignment: HorizontalAlignment = .leading
+    let value: Text
+    /// `nil` where the surface has no line to spare for it.
+    let caption: String?
+    var isTrailing = false
 
     var body: some View {
-        VStack(alignment: alignment, spacing: 0) {
-            Text(value)
+        VStack(alignment: isTrailing ? .trailing : .leading, spacing: 0) {
+            value
                 .font(.title2.weight(.semibold))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(HikeActivityLayout.figureScaleFloor)
-            Text(caption)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                // On the system's panels, and in no hosted render, a ticking clock
+                // takes all the width it is offered and starts at its leading edge.
+                .multilineTextAlignment(isTrailing ? .trailing : .leading)
+            if let caption {
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .accessibilityHidden(true)
     }
@@ -166,23 +166,13 @@ struct HikeActivitySecondaryFigure: View {
     var body: some View {
         switch presentation.secondary {
         case .clock(let start):
-            if captionsClock {
-                VStack(alignment: .trailing, spacing: 0) {
-                    HikeActivityElapsed(start: start)
-                    Text("Elapsed")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityHidden(true)
-            } else {
-                HikeActivityElapsed(start: start)
-            }
-        case let .figure(value, caption):
             HikeActivityFigure(
-                value: value,
-                caption: caption,
-                alignment: .trailing
+                value: Text(countingUpFrom: start),
+                caption: captionsClock ? String(localized: "Elapsed") : nil,
+                isTrailing: true
             )
+        case let .figure(value, caption):
+            HikeActivityFigure(value: Text(value), caption: caption, isTrailing: true)
         case nil:
             EmptyView()
         }
@@ -241,22 +231,24 @@ struct HikeActivityControls: View {
     let subject: HikeActivityAttributes.Subject
     let state: HikeActivityAttributes.ContentState
     let tint: Color
-
-    private var isDrawn: Bool {
-        subject.isRecording && state.runState != .finished
-    }
+    /// The opened island gives the sentence a line of its own: under the buttons it
+    /// takes the width of the headline figures at either side.
+    var saysRefusal = true
 
     var body: some View {
-        if isDrawn {
+        if state.takesControls(for: subject) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     control
                     stop
                 }
-                if let refusal = state.controlRefusal {
-                    Text(Self.wording(for: refusal))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                if saysRefusal {
+                    HikeActivityRefusal(
+                        subject: subject,
+                        state: state,
+                        lineLimit: HikeActivityLayout.refusalLineLimit
+                    )
+                    .frame(maxWidth: HikeActivityLayout.refusalWidth, alignment: .leading)
                 }
             }
         }
@@ -290,6 +282,25 @@ struct HikeActivityControls: View {
             .tint(.red)
         }
     }
+}
+
+/// What the last tap on one of the panel's buttons could not do. Drawn only with the
+/// buttons, and outside the combined element as they are.
+struct HikeActivityRefusal: View {
+    let subject: HikeActivityAttributes.Subject
+    let state: HikeActivityAttributes.ContentState
+    let lineLimit: Int
+
+    var body: some View {
+        if state.takesControls(for: subject), let refusal = state.controlRefusal {
+            Text(Self.wording(for: refusal))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(HikeActivityLayout.refusalScaleFloor)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 
     /// What a refusal says. The payload carries the case and never the sentence,
     /// which would cost its 4 KB on every update.
@@ -299,6 +310,12 @@ struct HikeActivityControls: View {
         case .notRecording: "That hike isn’t recording any more."
         case .failed: "OpenHikes couldn’t do that."
         }
+    }
+}
+
+private extension HikeActivityAttributes.ContentState {
+    func takesControls(for subject: HikeActivityAttributes.Subject) -> Bool {
+        subject.isRecording && runState != .finished
     }
 }
 
@@ -345,7 +362,7 @@ struct HikeActivitySummary: View {
 
             HStack(alignment: .firstTextBaseline) {
                 HikeActivityFigure(
-                    value: presentation.primaryValue,
+                    value: Text(presentation.primaryValue),
                     caption: presentation.primaryCaption
                 )
                 Spacer(minLength: isSmall ? 8 : 12)
