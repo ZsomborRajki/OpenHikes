@@ -363,9 +363,10 @@ extension MapView {
         }
 
         /// Centers the map on the user's first fix, once. A route on the map owns
-        /// the viewport, and the chance is spent rather than saved. A map asked to
-        /// follow the hiker already goes to that fix by itself, and `setRegion`
-        /// would end the following.
+        /// the viewport, and so does a places screen, which frames the map itself
+        /// and leaves one the hiker has moved where it is. The chance is spent
+        /// rather than saved. A map asked to follow the hiker already goes to that
+        /// fix by itself, and `setRegion` would end the following.
         ///
         /// The one camera move that does not go through the focus area. Every other
         /// one is asked for by something that also puts the sheet at its middle
@@ -375,7 +376,8 @@ extension MapView {
         private func centerOnUser(_ coordinate: CLLocationCoordinate2D?, on mapView: MKMapView) {
             guard let coordinate, !hasHandledFirstFix else { return }
             hasHandledFirstFix = true
-            guard routeID == nil, mapView.userTrackingMode == .none else { return }
+            guard routeID == nil, mapView.userTrackingMode == .none,
+                  placesAroundMap.around?.isActive != true else { return }
             let region = MKCoordinateRegion(
                 center: coordinate,
                 latitudinalMeters: Self.initialCenterMeters,

@@ -259,18 +259,18 @@ extension MapCoordinatorTests {
     func onlyAHandsMoveIsTheHikers() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
+        let map = MKMapView()
+        let around = TrailPlacesAround()
+        coordinator.placesAroundMap.around = around
         let content = try #require(map.subviews.first)
-        let before = placePins.around.hikerMoves
 
         content.addGestureRecognizer(HandGesture(isAtWork: false))
         coordinator.mapView(map, regionWillChangeAnimated: true)
-        #expect(placePins.around.hikerMoves == before, "the app's own move, or a fix the map follows")
+        #expect(around.hikerMoves == 0, "the app's own move, or a fix the map follows")
 
         content.addGestureRecognizer(HandGesture(isAtWork: true))
         coordinator.mapView(map, regionWillChangeAnimated: false)
-        #expect(placePins.around.hikerMoves == before + 1)
+        #expect(around.hikerMoves == 1)
         #endif
     }
 
