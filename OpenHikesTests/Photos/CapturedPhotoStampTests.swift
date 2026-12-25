@@ -155,7 +155,6 @@ struct CapturedPhotoStampTests {
     func archivedFileCarriesTimeAndPlace() async throws {
         let sandbox = PhotoStoreSandbox()
         let output = Scratch.path()
-        defer { try? FileManager.default.removeItem(at: output) }
         let context = try Fixture.modelContext()
         let photo = try await capture(for: Fixture.hike(in: context), in: sandbox)
         let archive = HikeArchive(
