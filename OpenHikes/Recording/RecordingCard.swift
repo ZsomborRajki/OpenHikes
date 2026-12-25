@@ -37,36 +37,27 @@ struct RecordingCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The phases whose decision does not fit in the bar.
+    /// The phases whose decision does not fit in the bar. A failure with no
+    /// save to retry is ``RecordingView``'s alert.
     @ViewBuilder private var phaseContent: some View {
         switch recorder.phase {
-        case .failed(let failure):
-            if recorder.canRetrySave {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(failure.errorDescription ?? String(localized: "The hike could not be saved."))
-                        .font(.headline)
-                    if let suggestion = failure.recoverySuggestion {
-                        Text(suggestion)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button("Retry Save") {
-                        Task { await question.retrySave() }
-                    }
-                    .prominentGlassButtonStyle()
-                    .accessibilityIdentifier("recording-retry-save")
-                    discardButton
+        case .failed(let failure) where recorder.canRetrySave:
+            VStack(alignment: .leading, spacing: 12) {
+                Text(failure.errorDescription ?? String(localized: "The hike could not be saved."))
+                    .font(.headline)
+                if let suggestion = failure.recoverySuggestion {
+                    Text(suggestion)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else if recorder.isActive {
-                discardButton
-            } else {
-                Button("Try Again") {
-                    recorder.dismissFailure()
+                Button("Retry Save") {
+                    Task { await question.retrySave() }
                 }
                 .prominentGlassButtonStyle()
-                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("recording-retry-save")
+                discardButton
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .unreadableJournal(let discardRefused):
             unreadableContent(discardRefused: discardRefused)
         default:
