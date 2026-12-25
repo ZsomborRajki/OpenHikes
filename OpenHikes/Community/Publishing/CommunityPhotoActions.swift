@@ -36,6 +36,9 @@ struct CommunityPhotoActions: View {
     @Binding var isTakingDown: Bool
     /// The gallery the photograph is in, left once it is hidden or removed.
     let gallery: PhotoGallery?
+    /// Every photograph of this contribution's in the gallery, which go
+    /// together.
+    let photographs: Set<PhotoGallerySource>
 
     @State private var isReporting = false
     @State private var isConfirmingBlock = false
@@ -142,19 +145,19 @@ extension CommunityPhotoActions {
     }
 
     /// Deletes the contribution and its submission, then leaves the gallery
-    /// where it is still on this photograph: the reviewer may have closed it,
-    /// and be looking at another hike's.
+    /// where it is on one of these photographs: the reviewer may have closed
+    /// it, and be looking at another hike's.
     ///
     /// The server refuses it to anybody but a reviewer. What failed is
     /// ``CommunityReviewQueue/outcomes``' to say, and the gallery stays for it,
     /// because its menu can ask again.
     func takeDown() {
-        let page = gallery?.page
         isTakingDown = true
         Task {
             let outcome = await review.takeDown(contribution)
             isTakingDown = false
-            if outcome == .complete, gallery?.page == page { gallery?.close(.withItsPhotograph) }
+            guard outcome == .complete, let page = gallery?.page, photographs.contains(page) else { return }
+            gallery?.close(.withItsPhotograph)
         }
     }
 }

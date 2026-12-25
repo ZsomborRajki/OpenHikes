@@ -21,8 +21,10 @@ struct CommunityLateReviewAnswerTests {
         credit: "Aino",
         authorID: "author-1"
     )
-    private static let photograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-1/photo-0.jpeg"))
-    private static let otherHikesPhotograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-2/photo-0.jpeg"))
+    nonisolated private static let photograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-1/photo-0.jpeg"))
+    nonisolated private static let nextPhotograph = PhotoGallerySource.file(URL(filePath: "/tmp/visit-1/photo-1.jpeg"))
+    nonisolated private static let otherHikesPhotograph = PhotoGallerySource
+        .file(URL(filePath: "/tmp/visit-2/photo-0.jpeg"))
 
     private let transport = StubCommunityTransport()
     private let queue: CommunityReviewQueue
@@ -60,7 +62,8 @@ struct CommunityLateReviewAnswerTests {
             blockList: .scratch(),
             review: queue,
             isTakingDown: .constant(false),
-            gallery: gallery
+            gallery: gallery,
+            photographs: [Self.photograph, Self.nextPhotograph]
         )
         .takeDown()
     }
@@ -195,18 +198,20 @@ struct CommunityLateReviewAnswerTests {
         #expect(queue.outcomes.isEmpty)
     }
 
-    @Test("photographs taken down close their own gallery, and no other", arguments: [false, true])
-    func photographsTakenDownCloseTheirOwnGallery(afterBack: Bool) async {
+    @Test("photographs taken down close a gallery on one of them, and no other", arguments: [
+        photograph, nextPhotograph, otherHikesPhotograph,
+    ])
+    func photographsTakenDownCloseTheirOwnGallery(openOn page: PhotoGallerySource) async {
         takeThePhotographsDown()
         await requestGoesOut()
 
-        if afterBack {
+        if page != Self.photograph {
             gallery.close()
-            gallery.open(at: Self.otherHikesPhotograph) { EmptyView() }
+            gallery.open(at: page) { EmptyView() }
         }
         await answer(about: Self.photographs.photoSubmissionID)
 
-        #expect(gallery.page == (afterBack ? Self.otherHikesPhotograph : nil))
+        #expect(gallery.page == (page == Self.otherHikesPhotograph ? page : nil))
         #expect(queue.outcomes.isEmpty)
     }
 }
