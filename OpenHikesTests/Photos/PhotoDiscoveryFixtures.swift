@@ -186,13 +186,13 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
     let calls = Mutex(Calls())
     /// Holds the permission prompt open.
     private let accessGate: TestGate?
-    /// Holds a fetch under way.
+    /// Holds the first fetch, and no later one.
     private let fetchGate: TestGate?
-    /// Held at the first asset an import reads, so a test can act part-way
-    /// through the copy. One-shot: every later read goes straight through.
+    /// Holds an import at an asset it reads, so a test can act part-way
+    /// through the copy.
     private let dataGate: TestGate?
     /// The one asset ``dataGate`` holds, so that those before it have landed.
-    /// `nil` holds whichever is read first.
+    /// `nil` holds each.
     private let dataGateIdentifier: String?
     private let state: Mutex<State>
 
@@ -237,11 +237,12 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
     func currentAccess() -> PhotoLibraryAccess { access }
 
     func assets(takenIn window: ClosedRange<Date>) async -> [PhotoLibraryAsset] {
-        calls.withLock { calls in
+        let isFirst = calls.withLock { calls in
             calls.fetches += 1
             calls.lastWindow = window
+            return calls.fetches == 1
         }
-        await fetchGate?.wait()
+        if isFirst { await fetchGate?.wait() }
         let assets = state.withLock(\.assets)
         return answersEveryWindow ? assets : assets.filter { window.contains($0.createdAt) }
     }

@@ -17,45 +17,27 @@ import Testing
 
 extension HikeDetailLineTests {
     /// The screen's build of its line, which once armed holds the next result
-    /// back until opened, whether or not its run has been cancelled.
+    /// back until released, whether or not its run has been cancelled.
     nonisolated private final class HeldPreparation: Sendable {
-        private struct State {
-            var isArmed = false
-            var waiting: CheckedContinuation<Void, Never>?
-        }
-
-        private let state = Mutex(State())
-
-        /// Whether the held build is done and waiting.
-        var isHolding: Bool { state.withLock { $0.waiting != nil } }
+        let gate = TestGate()
+        private let isArmed = Mutex(false)
 
         func arm() {
-            state.withLock { $0.isArmed = true }
+            isArmed.withLock { $0 = true }
         }
 
         @concurrent
         func prepare(_ read: SelectedLine.Read) async throws(CancellationError) -> HikeDetailPreparedContent {
-            let holds = state.withLock { state in
-                defer { state.isArmed = false }
-                return state.isArmed
+            let holds = isArmed.withLock { isArmed in
+                defer { isArmed = false }
+                return isArmed
             }
             guard holds else { return try await HikeDetailPreparation.prepare(reading: read) }
             // Of its own task, so that a cancelled run has a result to be late with.
             let built = await Task { try? await HikeDetailPreparation.prepare(reading: read) }.value
-            await withCheckedContinuation { continuation in
-                state.withLock { $0.waiting = continuation }
-            }
+            await gate.wait()
             guard let built else { throw CancellationError() }
             return built
-        }
-
-        /// Lets the held result go. Safe to call again.
-        func open() {
-            let waiting = state.withLock { state in
-                defer { state.waiting = nil }
-                return state.waiting
-            }
-            waiting?.resume()
         }
     }
 
@@ -122,7 +104,7 @@ extension HikeDetailLineTests {
     @Test("while a newer line is built the graph goes, and the figures and the segments stay")
     func theFiguresStayWhileANewerLineIsBuilt() async throws {
         let held = HeldPreparation()
-        defer { held.open() }
+        defer { held.gate.release() }
         let (hike, window, capture) = try await opened(preparing: held) { hike in
             Self.followOff(hike)
             hike.tintHex = "#FF00FF"
@@ -133,13 +115,13 @@ extension HikeDetailLineTests {
 
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
-        await window.settle(until: "the new line's build is held") { held.isHolding }
+        await window.settle(until: "the new line's build is held") { held.gate.isHolding }
 
         #expect(try Self.tintedPixels(of: window) == 0, "the old line's graph is gone")
         #expect(Self.trailhead(of: capture) == nil, "and so is its profile")
         #expect(try Self.cardHeight(in: window) == height, "the old line's figures and segments are still up")
 
-        held.open()
+        held.gate.release()
         await window.settle(until: "the new line's profile is there") {
             Self.isOnMovedRoute(Self.trailhead(of: capture))
         }
@@ -150,7 +132,7 @@ extension HikeDetailLineTests {
     @Test("while a newer line is built no fix is matched against the old one")
     func noFixIsMatchedAgainstTheOldLine() async throws {
         let held = HeldPreparation()
-        defer { held.open() }
+        defer { held.gate.release() }
         let (hike, window, _) = try await opened(preparing: held, configure: Self.followOff)
         defer { window.dismiss() }
         try #require(model.walkSession.start(
@@ -161,7 +143,7 @@ extension HikeDetailLineTests {
 
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
-        await window.settle(until: "the new line's build is held") { held.isHolding }
+        await window.settle(until: "the new line's build is held") { held.gate.isHolding }
         // Follow turned on matches the latest fix at once, here one on the old
         // line. The pin it clears first says that it has run.
         let onTheOldLine = CLLocation(
@@ -183,7 +165,7 @@ extension HikeDetailLineTests {
     @Test("a result that comes late for an older line is not shown, and does not replace a newer one")
     func aLateResultIsDropped() async throws {
         let held = HeldPreparation()
-        defer { held.open() }
+        defer { held.gate.release() }
         let hike = Fixture.hike(in: container.mainContext, route: Self.pausedRoute, configure: Self.followOff)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
@@ -191,17 +173,17 @@ extension HikeDetailLineTests {
         held.arm()
         let window = try host(hike, withHikesList: false, photoCapture: capture, preparing: held.prepare)
         defer { window.dismiss() }
-        await window.settle(until: "the first line's build is held") { held.isHolding }
+        await window.settle(until: "the first line's build is held") { held.gate.isHolding }
 
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
         await window.settle(until: "the newer line is on screen") { Self.isOnMovedRoute(self.highlight.coordinate) }
 
         // The late result, and then a third line's build, which is held only
         // once the late one has been taken or dropped.
-        held.open()
+        held.gate.release()
         held.arm()
         try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 1))
-        await window.settle(until: "the third line's build is held") { held.isHolding }
+        await window.settle(until: "the third line's build is held") { held.gate.isHolding }
         #expect(Self.isOnMovedRoute(highlight.coordinate), "the late result put no pin on the first line")
         #expect(Self.trailhead(of: capture) == nil, "and is not on screen")
     }

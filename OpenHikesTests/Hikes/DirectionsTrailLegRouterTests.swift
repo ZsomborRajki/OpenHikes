@@ -213,44 +213,28 @@ struct DirectionsTrailLegRouterTests {
 
     @Test("a transport that answers after cancellation cannot publish or cache its route")
     func lateTransportAnswer() async {
-        let gate = CalculationGate()
+        let calls = HeldCalls()
         let router = DirectionsTrailLegRouter(mode: .cycling) { ends, _ in
-            await gate.calculate(ends)
+            await calls.calculate(ends)
         }
         let request = Task { await router.route(Self.ends) }
-        await gate.waitUntilStarted()
+        await settleDelegateHop(until: "the first calculation is out") { calls.gate.isHolding }
         request.cancel()
-        await gate.release()
+        calls.gate.open()
         #expect(await request.value == nil)
         #expect(await router.route(Self.ends)?.snap == .snapped)
-        #expect(await gate.count == 2)
+        #expect(await calls.count == 2)
     }
 
-    private actor CalculationGate {
-        var count = 0
-        private var waiting: CheckedContinuation<Void, Never>?
-        private var started: CheckedContinuation<Void, Never>?
+    /// A transport whose first calculation is held until the test opens it.
+    private actor HeldCalls {
+        let gate = TestGate()
+        private(set) var count = 0
 
         func calculate(_ ends: TrailLegEnds) async -> [DirectionsTrailLegRouter.Answer] {
             count += 1
-            if count == 1 {
-                await withCheckedContinuation { continuation in
-                    waiting = continuation
-                    started?.resume()
-                    started = nil
-                }
-            }
+            if count == 1 { await gate.wait() }
             return [.init(coordinates: ends.straightCoordinates)]
-        }
-
-        func waitUntilStarted() async {
-            guard waiting == nil else { return }
-            await withCheckedContinuation { started = $0 }
-        }
-
-        func release() {
-            waiting?.resume()
-            waiting = nil
         }
     }
 

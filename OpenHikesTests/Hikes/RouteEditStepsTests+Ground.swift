@@ -17,42 +17,18 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
-import Synchronization
 import Testing
 
 /// A router that answers only once a suite lets it, so a handle can be
 /// moved while a path is being found. Its answer is the straight leg,
 /// snapped.
 nonisolated private final class HeldRouter: TrailLegRouting {
-    private struct State {
-        var isOpen = false
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
-
-    /// Whether a question is waiting for its answer.
-    var isAsked: Bool { state.withLock { !$0.waiting.isEmpty } }
+    let gate = TestGate()
 
     @concurrent
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
-        await withCheckedContinuation { continuation in
-            let isOpen = state.withLock { held in
-                if !held.isOpen { held.waiting.append(continuation) }
-                return held.isOpen
-            }
-            if isOpen { continuation.resume() }
-        }
+        await gate.wait()
         return TrailLegRoute(coordinates: [ends.start, ends.end], distanceMeters: 0, snap: .snapped)
-    }
-
-    func answer() {
-        let waiting = state.withLock { held in
-            held.isOpen = true
-            defer { held.waiting = [] }
-            return held.waiting
-        }
-        waiting.forEach { $0.resume() }
     }
 }
 
@@ -67,9 +43,9 @@ extension RouteEditStepsTests {
         let session = await visit(hike, in: context, router: router)
 
         let closing = Task { await session.closeLoop() }
-        await settleDelegateHop(until: "the way home is asked for") { router.isAsked }
+        await settleDelegateHop(until: "the way home is asked for") { router.gate.isHolding }
         session.move(.end, to: Self.distances[8])
-        router.answer()
+        router.gate.open()
         await closing.value
 
         #expect(session.steps.isEmpty)
@@ -97,9 +73,9 @@ extension RouteEditStepsTests {
         let router = HeldRouter()
         let routed = await visit(hike, in: context, router: router)
         let pulling = Task { await routed.reroute(stretch, through: via) }
-        await settleDelegateHop(until: "the way through the spot is asked for") { router.isAsked }
+        await settleDelegateHop(until: "the way through the spot is asked for") { router.gate.isHolding }
         routed.move(.start, to: Self.distances[1])
-        router.answer()
+        router.gate.open()
         #expect(await pulling.value == false)
         #expect(routed.steps.isEmpty)
         #expect(routed.startMeters == Self.distances[1])
@@ -232,11 +208,11 @@ extension RouteEditStepsTests {
         let session = await visit(recorded, in: context, router: router)
 
         let closing = Task { await session.closeLoop() }
-        await settleDelegateHop(until: "the way home is asked for") { router.isAsked }
+        await settleDelegateHop(until: "the way home is asked for") { router.gate.isHolding }
         #expect(session.isMakingStep)
         #expect(!session.canMakeSteps)
         await session.choose(.gps, forCheck: 1)
-        router.answer()
+        router.gate.open()
         await closing.value
 
         #expect(!session.isMakingStep)

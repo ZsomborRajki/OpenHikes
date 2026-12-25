@@ -14,7 +14,6 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 import SwiftData
-import Synchronization
 import Testing
 
 /// Fixes the suite hands in, and whether the guide asked for any.
@@ -73,21 +72,16 @@ private actor OpeningJunctionGraph: TrailGraphProviding {
     private let graph: TrailGraph
     private var isOpen = false
     private var isKept = false
-    private var waiting: CheckedContinuation<Void, Never>?
-    /// Whether a read is waiting on the network, for the suite to wait on.
-    nonisolated private let waitingFlag = Mutex(false)
+    let gate = TestGate()
 
     init(graph: TrailGraph) {
         self.graph = graph
     }
 
-    nonisolated var hasAReadWaiting: Bool { waitingFlag.withLock { $0 } }
-
     /// The downloads open: the read waiting on the network fails.
     func open() {
         isOpen = true
-        waiting?.resume()
-        waiting = nil
+        gate.open()
     }
 
     nonisolated func region(containing _: CLLocationCoordinate2D) -> TrailGraphRegion? {
@@ -99,10 +93,7 @@ private actor OpeningJunctionGraph: TrailGraphProviding {
             isKept = true
             return
         }
-        await withCheckedContinuation { continuation in
-            waiting = continuation
-            waitingFlag.withLock { $0 = true }
-        }
+        await gate.wait()
         throw URLError(.notConnectedToInternet)
     }
 
@@ -335,7 +326,7 @@ struct JunctionGuideTests {
         let guide = guide(for: session, graph: graph)
         _ = startWalking(session)
         guide.toggle()
-        await settleDelegateHop(until: "the walk's read waits on the network") { graph.hasAReadWaiting }
+        await settleDelegateHop(until: "the walk's read waits on the network") { graph.gate.isHolding }
 
         await graph.open()
         guide.downloadsDidChange()

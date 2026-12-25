@@ -301,7 +301,7 @@ struct CommunityShareFormTests {
 
     @Test("the form shows what is going up until the send fails, and then what another device changed meanwhile")
     func followsAgainAfterAFailedSend() async throws {
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeSubmissionReturns = { _ in await gate.wait() }
         transport.submissionResult = .failure(.unreachable)
         let (window, stack, nameField) = try await openFilledForm(line: await readLine())
@@ -318,7 +318,7 @@ struct CommunityShareFormTests {
         let shown = Set(Self.texts(in: window.window))
         #expect(shown.isSuperset(of: [shownName, Self.otherNotes]), "the fields show \(shown)")
 
-        await gate.open()
+        gate.open()
         await window.settle(until: "the fields show what the hike has") {
             let texts = Self.texts(in: window.window)
             return texts.contains("Renamed again") && !texts.contains(Self.otherNotes)

@@ -146,18 +146,18 @@ struct OfflineCountriesLaunchTests {
             try store.write(pending: [OfflineCountryStore.Pending(country: new, roles: [.basemap])])
             try basemap.write(to: store.stagedURL(for: newFile))
             let downloader = StubCountryDownloader()
-            downloader.holdsListing = true
+            downloader.listingGate.close()
             let countries = countries(store, server: StubCountryServer(nil), downloader: downloader)
 
             let launch = Task { await countries.start() }
             await settleDelegateHop(until: "the launch waits on the session's tasks") {
-                !downloader.waitingForListing.isEmpty
+                downloader.listingGate.isHolding
             }
             #expect(countries.isInstalled("SI"))
             countries.delete("SI")
             #expect(!countries.isInstalled("SI"))
             #expect(downloader.cancelled == ["SI"])
-            downloader.releaseListing()
+            downloader.listingGate.open()
             await launch.value
 
             #expect(!countries.isInstalled("SI"))
@@ -186,7 +186,7 @@ struct OfflineCountriesLaunchTests {
             let pending = OfflineCountryStore.Pending(country: withTrails, roles: [.trails])
             try store.write(pending: [pending])
             let downloader = StubCountryDownloader()
-            downloader.holdsListing = true
+            downloader.listingGate.close()
             let trailsKey = OfflineCountryDownloadKey(country: "SI", build: withTrails.build, role: .trails)
             downloader.stillRunning = [trailsKey: 3]
             let server = StubCountryServer(OfflineCountryFixture.manifest([withTrails]))
@@ -194,11 +194,11 @@ struct OfflineCountriesLaunchTests {
 
             let launch = Task { await countries.start() }
             await settleDelegateHop(until: "the launch waits on the session's tasks") {
-                !downloader.waitingForListing.isEmpty
+                downloader.listingGate.isHolding
             }
             await countries.refreshList()
             #expect(downloader.requests.isEmpty)
-            downloader.releaseListing()
+            downloader.listingGate.open()
             await launch.value
 
             #expect(countries.downloads["SI"]?.files.map(\.role) == [.trails])

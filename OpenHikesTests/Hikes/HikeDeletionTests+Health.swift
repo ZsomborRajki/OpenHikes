@@ -187,12 +187,12 @@ extension HikeDeletionTests {
                 filingInto: container
             )
         }
-        await writer.untilWriting()
+        await settleDelegateHop(until: "Health to be writing") { writer.gate.isHolding }
         try HikeDeletion.delete([hike], workouts: writer)
         await settleDelegateHop(until: "the deletion to ask while the write is held") {
             writer.deleted == [hikeID]
         }
-        writer.finish()
+        writer.gate.open()
         _ = await export.value
 
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
@@ -223,9 +223,9 @@ extension HikeDeletionTests {
                 filingInto: container
             )
         }
-        await writer.untilWriting()
+        await settleDelegateHop(until: "Health to be writing") { writer.gate.isHolding }
         let markedOnDisk = HikeLocalState.existing(for: hikeID, in: ModelContext(container))?.wroteToHealth
-        writer.finish()
+        writer.gate.open()
         _ = await export.value
 
         #expect(markedOnDisk == true)
@@ -282,23 +282,16 @@ extension HikeDeletionTests {
 }
 
 /// A writer whose `write` stays suspended until the test lets it answer, so a
-/// deletion can land at a known point inside it — a handshake, not a race.
+/// deletion can land at a known point inside it.
 /// `WatchWalkHealthExportTests` holds a walk from the watch to the same race.
 @MainActor
 final class HeldWorkoutWriter: HikeWorkoutWriting {
     /// The hikes a deletion asked Health to take back, in the order it asked.
     private(set) var deleted: [UUID] = []
-    private var hasEntered = false
-    private var entered: CheckedContinuation<Void, Never>?
-    private var held: CheckedContinuation<Void, Never>?
+    let gate = TestGate()
 
     func write(_ request: HikeWorkoutRequest) async {
-        hasEntered = true
-        entered?.resume()
-        entered = nil
-        // Parked in the same main-actor turn as the resume above, so `held`
-        // is set before the test can reach `finish()`.
-        await withCheckedContinuation { held = $0 }
+        await gate.wait()
     }
 
     func deleteWorkout(of hikeID: UUID) {
@@ -307,17 +300,5 @@ final class HeldWorkoutWriter: HikeWorkoutWriting {
 
     func deleteWorkoutToReplace(of hikeID: UUID) {
         Issue.record("a deletion asked to replace a workout")
-    }
-
-    /// Returns once `write` has been entered and is waiting.
-    func untilWriting() async {
-        guard !hasEntered else { return }
-        await withCheckedContinuation { entered = $0 }
-    }
-
-    /// Lets the held `write` answer.
-    func finish() {
-        held?.resume()
-        held = nil
     }
 }

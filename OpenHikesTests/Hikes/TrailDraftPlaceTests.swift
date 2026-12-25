@@ -141,7 +141,7 @@ struct TrailDraftPlaceTests {
         let draft = Self.drawn(rankedBy: rankings.rank)
         let spring = TrailPlace(coordinate: Self.coordinate(Line.middle), name: "Spring")
         draft.addPlaces([spring])
-        await settleDelegateHop(until: "the ranking to be under way") { rankings.begun == [["Spring"]] }
+        await settleDelegateHop(until: "the ranking to be under way") { rankings.gate.isHolding }
 
         draft.removePlace(id: spring.id)
         draft.addPlaces([TrailPlace(coordinate: Self.coordinate(Line.north - 0.001), name: "Hut")])
@@ -149,11 +149,12 @@ struct TrailDraftPlaceTests {
         await settleDelegateHop()
         #expect(rankings.begun == [["Spring"]])
 
-        rankings.letGo()
-        await settleDelegateHop(until: "the next ranking to begin") { rankings.begun == [["Spring"], ["Hut"]] }
+        rankings.gate.release()
+        await settleDelegateHop(until: "the next ranking to begin") { rankings.gate.isHolding }
+        #expect(rankings.begun == [["Spring"], ["Hut"]])
         #expect(draft.placeRows.isEmpty, "the overtaken ranking has ended, and nothing of it was shown")
 
-        rankings.letGo()
+        rankings.gate.release()
         await settleDelegateHop(until: "the newest ranking to land") {
             draft.placeRows.map(\.place.name) == ["Hut"]
         }
@@ -167,11 +168,11 @@ struct TrailDraftPlaceTests {
             let draft = Self.drawn(rankedBy: rankings.rank)
             released = draft
             draft.addPlaces([TrailPlace(coordinate: Self.coordinate(Line.middle), name: "Spring")])
-            await settleDelegateHop(until: "the ranking to be under way") { !rankings.begun.isEmpty }
+            await settleDelegateHop(until: "the ranking to be under way") { rankings.gate.isHolding }
         }
 
         #expect(released == nil)
-        rankings.letGo()
+        rankings.gate.open()
     }
 
     /// With no line there is nothing to measure against, and the rows are the
@@ -243,33 +244,16 @@ struct TrailDraftPlaceTests {
 
 /// Ranks as the app does, each time once the test lets it go.
 nonisolated private final class HeldRankings: Sendable {
-    private struct State {
-        var begun: [[String]] = []
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state = Mutex(State())
+    let gate = TestGate()
+    private let names = Mutex<[[String]]>([])
 
     /// The names of the places of every ranking begun.
-    var begun: [[String]] { state.withLock { $0.begun } }
+    var begun: [[String]] { names.withLock(\.self) }
 
     @concurrent
     func rank(_ places: [TrailPlace], along legs: [TrailLeg]) async -> [TrailPlaceRow] {
-        await withCheckedContinuation { continuation in
-            state.withLock { state in
-                state.begun.append(places.map(\.name))
-                state.waiting.append(continuation)
-            }
-        }
+        names.withLock { $0.append(places.map(\.name)) }
+        await gate.wait()
         return await TrailPlaceOrder.rows(places, along: legs)
-    }
-
-    /// Lets the rankings under way answer. One begun later is held in turn.
-    func letGo() {
-        let waiting = state.withLock { state in
-            defer { state.waiting = [] }
-            return state.waiting
-        }
-        waiting.forEach { $0.resume() }
     }
 }

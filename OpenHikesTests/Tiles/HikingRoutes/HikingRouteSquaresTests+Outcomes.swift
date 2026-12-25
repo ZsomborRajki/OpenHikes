@@ -72,11 +72,11 @@ extension HikingRouteSquaresTests {
         )
 
         await Self.bringIn([Self.square], from: library)
-        await settleDelegateHop(until: "the wait has begun") { backOff.isWaiting }
+        await settleDelegateHop(until: "the wait has begun") { backOff.gate.isHolding }
 
         #expect(backOff.waited == [request.wait])
         #expect(!library.holdsAll([Self.square]))
-        backOff.release()
+        backOff.gate.open()
 
         let nextLaunch = StubTrailCellDatabase()
         await Self.bringIn([Self.square], from: Self.library(nextLaunch, directory: directory, clock: clock.read))

@@ -221,7 +221,7 @@ struct CommunityStagingTests {
         let ridge = Fixture.hike(in: context, title: "Pilis Ridge", route: Fixture.ridgeRoute)
         let loop = Fixture.hike(in: context, title: "Dobogókő", route: Fixture.loopRoute)
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         let uploads = Mutex<[Upload]>([])
         transport.beforeSubmissionReturns = { draft in
             if let upload = Self.stage(draft) {
@@ -272,7 +272,7 @@ struct CommunityStagingTests {
             #expect(document.route.first?.latitude == upload.draft.route.first?.latitude)
         }
 
-        await gate.open()
+        gate.open()
         let ridgeOutcome = await first.value
         let loopOutcome = await second.value
         #expect(ridgeOutcome == .submitted)

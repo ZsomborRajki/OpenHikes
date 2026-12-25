@@ -48,7 +48,7 @@ private final class BorderPlaceNames: WeatherPlaceNaming {
 @MainActor
 private final class HeldPlaceNames: WeatherPlaceNaming {
     private let answer: WeatherPlaceDescription
-    private var held: [CheckedContinuation<Void, Never>] = []
+    let gate = TestGate()
     private(set) var asked: [CLLocationCoordinate2D] = []
 
     init(_ answer: WeatherPlaceDescription) {
@@ -57,14 +57,8 @@ private final class HeldPlaceNames: WeatherPlaceNaming {
 
     func place(at coordinate: CLLocationCoordinate2D) async -> WeatherPlaceDescription? {
         asked.append(coordinate)
-        await withCheckedContinuation { held.append($0) }
+        await gate.wait()
         return Task.isCancelled ? nil : answer
-    }
-
-    func answerAll() {
-        let waiting = held
-        held = []
-        waiting.forEach { $0.resume() }
     }
 }
 
@@ -317,7 +311,7 @@ extension WeatherPlaceLookupTests {
         #expect(manager.placeQuestion != opened, "precondition: the key moved, so the sheet restarts its lookup")
         opening.cancel()
         let restarted = Task.immediate { @MainActor in await manager.resolvePlace() }
-        names.answerAll()
+        names.gate.release()
         await opening.value
         await restarted.value
 

@@ -172,7 +172,7 @@ struct RouteEditWorkoutTests {
         let trimmed = Array(Self.route[0...6])
 
         let trim = try RouteEditWorkout.replace(harness.hike, with: trimmed, distanceMeters: 660, through: health)
-        await writer.untilWriting()
+        await settleDelegateHop(until: "the trim's workout is being written") { writer.gate.isHolding }
         let revert = try RouteEditWorkout.replace(
             harness.hike,
             with: Self.route,
@@ -180,7 +180,7 @@ struct RouteEditWorkoutTests {
             through: health
         )
         let after = harness.queue.enqueue(for: harness.hike.id) { writer.note() }
-        writer.finish()
+        writer.gate.open()
         await after.value
         await trim.value
         await revert.value
@@ -202,19 +202,12 @@ private final class HeldReplacementWriter: HikeWorkoutWriting {
     private(set) var answered: [Answer] = []
     /// What had answered when a suite last called ``note()``.
     private(set) var noted: [Answer] = []
-    private var isHolding = true
-    private var entered: CheckedContinuation<Void, Never>?
-    private var held: CheckedContinuation<Void, Never>?
-    private var hasEntered = false
+    let gate = TestGate()
+    private var writes = 0
 
     func write(_ request: HikeWorkoutRequest) async {
-        if isHolding {
-            isHolding = false
-            hasEntered = true
-            entered?.resume()
-            entered = nil
-            await withCheckedContinuation { held = $0 }
-        }
+        writes += 1
+        if writes == 1 { await gate.wait() }
         answered.append(.wrote(request.route))
     }
 
@@ -225,18 +218,6 @@ private final class HeldReplacementWriter: HikeWorkoutWriting {
     func deleteWorkoutToReplace(of hikeID: UUID) async {
         await Task.yield()
         answered.append(.deleted)
-    }
-
-    /// Returns once the first write has been entered and is waiting.
-    func untilWriting() async {
-        guard !hasEntered else { return }
-        await withCheckedContinuation { entered = $0 }
-    }
-
-    /// Lets the held write answer.
-    func finish() {
-        held?.resume()
-        held = nil
     }
 
     func note() {

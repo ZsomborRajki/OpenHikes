@@ -33,10 +33,8 @@ nonisolated final class CommonsRefetchStub: Sendable {
     private let refusing = Mutex(false)
     private let refusingDownloads = Mutex(false)
     private let holdsFirstQuestion: Bool
-    private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
-    /// Whether downloads are held, and the ones waiting for
-    /// ``releaseDownloads()``.
-    private let heldDownloads: Mutex<(isHolding: Bool, waiting: [CheckedContinuation<Void, Never>])>
+    private let questionGate = TestGate()
+    private let downloadGate: TestGate
 
     /// - Parameters:
     ///   - holdingFirstQuestion: Whether the first file-details question
@@ -45,7 +43,7 @@ nonisolated final class CommonsRefetchStub: Sendable {
     ///     ``releaseDownloads()`` before it arrives.
     init(holdingFirstQuestion: Bool = false, holdingDownloads: Bool = false) {
         holdsFirstQuestion = holdingFirstQuestion
-        heldDownloads = Mutex((isHolding: holdingDownloads, waiting: []))
+        downloadGate = TestGate(isOpen: !holdingDownloads)
     }
 
     /// A small JPEG, the format every Commons copy is saved in.
@@ -104,10 +102,10 @@ nonisolated final class CommonsRefetchStub: Sendable {
     }
 
     /// Whether the first question is out and being held.
-    var isHoldingQuestion: Bool { held.withLock { $0 != nil } }
+    var isHoldingQuestion: Bool { questionGate.isHolding }
 
     /// How many thumbnail downloads are out and being held.
-    var heldDownloadCount: Int { heldDownloads.withLock { $0.waiting.count } }
+    var heldDownloadCount: Int { downloadGate.waiting }
 
     func gone(_ name: String) { goneNames.withLock { _ = $0.insert(name) } }
 
@@ -124,21 +122,10 @@ nonisolated final class CommonsRefetchStub: Sendable {
 
     func refuseDownloads(_ refuse: Bool) { refusingDownloads.withLock { $0 = refuse } }
 
-    func answerHeldQuestion() {
-        held.withLock { continuation in
-            continuation?.resume()
-            continuation = nil
-        }
-    }
+    func answerHeldQuestion() { questionGate.open() }
 
     /// Lets every held download arrive, and every later one through at once.
-    func releaseDownloads() {
-        let released = heldDownloads.withLock { held in
-            defer { held = (isHolding: false, waiting: []) }
-            return held.waiting
-        }
-        for continuation in released { continuation.resume() }
-    }
+    func releaseDownloads() { downloadGate.open() }
 
     var transport: CommonsPhotoRefetch.Transport {
         { [self] request in
@@ -148,31 +135,14 @@ nonisolated final class CommonsRefetchStub: Sendable {
                 return requests.count
             }
             guard url.host() == "commons.wikimedia.org" else {
-                await holdIfAsked()
+                await downloadGate.wait()
                 return refusingDownloads.withLock { $0 } ? (Data(), Self.notFound) : (Self.thumbnail, Self.answered)
             }
-            if holdsFirstQuestion, count == 1 {
-                await withCheckedContinuation { continuation in
-                    held.withLock { $0 = continuation }
-                }
-            }
+            if holdsFirstQuestion, count == 1 { await questionGate.wait() }
             if refusing.withLock({ $0 }) { return (Data(), Self.unavailable) }
             let names = Self.names(in: url)
             if Self.isRevisionLookup(url) { return (revisions(of: names.first ?? ""), Self.answered) }
             return (answer(naming: names), Self.answered)
-        }
-    }
-
-    /// Waits for ``releaseDownloads()`` while downloads are held. Joined
-    /// under the lock the release empties, so a download is either held
-    /// before the release or never held.
-    private func holdIfAsked() async {
-        await withCheckedContinuation { continuation in
-            let isHeld = heldDownloads.withLock { held in
-                if held.isHolding { held.waiting.append(continuation) }
-                return held.isHolding
-            }
-            if !isHeld { continuation.resume() }
         }
     }
 

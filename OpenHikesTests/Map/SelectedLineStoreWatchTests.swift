@@ -256,16 +256,16 @@ struct SelectedLineStoreWatchTests {
         let held = HeldStoreCheck()
         let stage = try await stage(making: held.making)
         let moved = Edit.moved.route
-        held.arm()
+        held.gate.close()
 
         try await Self.saveElsewhere(stage.hike.id, in: stage.container) { $0.replaceRoute(with: moved) }
-        await settleDelegateHop(until: "the check is in flight") { held.arrived == 1 }
+        await settleDelegateHop(until: "the check is in flight") { held.gate.waiting == 1 }
         if lettingGo {
             stage.watch.stopFollowing()
         } else {
             stage.watch.follow(stage.neighbor, since: .now)
         }
-        held.open()
+        held.gate.open()
         await settle(stage, after: stage.checked)
 
         #expect(stage.looks.count == 0)

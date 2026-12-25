@@ -12,10 +12,10 @@ import Foundation
 import Testing
 
 /// Overpass answering from a script, one answer a request, with the last one
-/// held until the test releases it.
+/// held until the test opens its gate.
 private actor HeldLastOverpass {
+    let gate = TestGate()
     private var answers: [OverpassHTTPResponse]
-    private let gate = AsyncGate()
 
     init(_ answers: [OverpassHTTPResponse]) {
         self.answers = answers
@@ -25,10 +25,6 @@ private actor HeldLastOverpass {
         let answer = answers.removeFirst()
         if answers.isEmpty { await gate.wait() }
         return answer
-    }
-
-    func release() async {
-        await gate.open()
     }
 }
 
@@ -96,7 +92,7 @@ struct OverpassTrailGraphReadTests {
                 await provider.waiterCount(for: region) == 2
             }
         }
-        await overpass.release()
+        overpass.gate.open()
         _ = await fetching.result
         return try await reading.value
     }

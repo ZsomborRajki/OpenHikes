@@ -128,7 +128,7 @@ extension HikeRecorderTests {
         let sensorStarts = source.startCount
 
         await hikeRecorder.resume()
-        await sharedStore.releaseReads()
+        sharedStore.gate.open()
         await discarding.value
 
         #expect(hikeRecorder.phase == .idle)
@@ -152,31 +152,16 @@ extension HikeRecorderTests {
 /// A widget's store whose reads of its queued fixes wait until let go, which
 /// holds a Discard in its first wait: the merge a fix started.
 private actor HeldFixReadSharedStateStore: RecordingSharedStateStoring {
-    private var heldReads: [CheckedContinuation<Void, Never>] = []
-    private var holdsReads = true
+    let gate = TestGate()
 
     func save(_ snapshot: SharedRecordingSnapshot, reloadWidget: Bool) { /* no-op stub */ }
 
     func clear(sessionID: UUID?) { /* no-op stub */ }
 
     func pendingFixes(for sessionID: UUID) async -> [SharedRecordingFix] {
-        if holdsReads {
-            await withCheckedContinuation { continuation in
-                heldReads.append(continuation)
-            }
-        }
+        await gate.wait()
         return []
     }
 
     func removePendingFixes(ids: Set<UUID>) { /* no-op stub */ }
-
-    /// Answers every read held, and every read after, with no fixes.
-    func releaseReads() {
-        holdsReads = false
-        let held = heldReads
-        heldReads = []
-        for continuation in held {
-            continuation.resume()
-        }
-    }
 }

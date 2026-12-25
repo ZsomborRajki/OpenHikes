@@ -67,8 +67,8 @@ nonisolated final class StubTrailStopGround: TrailStopGroundReading, Sendable {
         answers.withLock { $0.trail = trail }
     }
 
-    /// Holds the next question about a path until the gate is opened. Its answer
-    /// is what the graph said as it was asked.
+    /// Holds the questions about a path at `gate`. An answer is what the graph
+    /// said as it was asked.
     func holdTrail(at gate: TestGate) {
         answers.withLock { $0.trailGate = gate }
     }

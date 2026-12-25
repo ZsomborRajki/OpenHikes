@@ -98,7 +98,7 @@ extension CommunityCuratedScopeTests {
     @Test("a search is in flight until both halves have come back")
     func searchingSpansBothHalves() async {
         let transport = StubCommunityTransport()
-        let held = AsyncGate()
+        let held = TestGate()
         let browser = await browsing(transport)
         #expect(!browser.isSearching)
 
@@ -106,7 +106,8 @@ extension CommunityCuratedScopeTests {
         browser.searchVisibleArea()
         #expect(browser.isSearching, "the question is open until it is answered")
 
-        await held.open()
+        await settleDelegateHop(until: "the question to be out") { held.isHolding }
+        held.open()
         await settleRequests(of: browser)
         #expect(!browser.isSearching)
     }
@@ -117,7 +118,7 @@ extension CommunityCuratedScopeTests {
     @Test("a tap while a search is out spends nothing")
     func aTapDuringASearchIsRefused() async {
         let transport = StubCommunityTransport()
-        let held = AsyncGate()
+        let held = TestGate()
         let browser = await browsing(transport)
         transport.beforeListingsReturn = { await held.wait() }
         browser.searchVisibleArea()
@@ -126,7 +127,8 @@ extension CommunityCuratedScopeTests {
         browser.searchVisibleArea()
 
         #expect(browser.issuedRequests == issued)
-        await held.open()
+        await settleDelegateHop(until: "the question to be out") { held.isHolding }
+        held.open()
         await settleRequests(of: browser)
     }
 }

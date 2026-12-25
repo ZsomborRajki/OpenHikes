@@ -47,13 +47,13 @@ extension MergedCommunityTransportTests {
     )
     func publishedTitleFirst() async throws {
         let merged = Self.wimbachAndListing
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.overpass.beforeTitleReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.titleAnswer(merged) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         #expect(early.withLock { $0 } == [["listing-a"]], "once, with the published rows only")
@@ -68,13 +68,13 @@ extension MergedCommunityTransportTests {
     )
     func curatedTitleFirst() async throws {
         let merged = Self.wimbachAndListing
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.cloudKit.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.titleAnswer(merged) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         let wimbach = CommunityIdentity.curated(relationID: Relation.wimbach)

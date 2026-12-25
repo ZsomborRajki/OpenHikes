@@ -46,7 +46,7 @@ extension HikeDetailLineTests {
     @Test("a measurement of a line replaced while it was out is not stored for the new line")
     func aReplacedLinesMeasurementIsNotStored() async throws {
         let graph = HeldTrailGraph(Self.ridgePath)
-        defer { graph.open() }
+        defer { graph.gate.open() }
         defer { lineFetches.open() }
         // The premise: the ridge is surveyed, and the moved line is not.
         let ridge = await Self.measured(Fixture.ridgeRoute)
@@ -78,7 +78,7 @@ extension HikeDetailLineTests {
         // to the main actor, which the round trips after it let run: dropped,
         // as it should be, it leaves nothing to wait for by name. Kept, it
         // is stored before the new line lands, and the wait below runs out.
-        graph.open()
+        graph.gate.open()
         await window.settle(until: "the ridge's graph has been handed back") { graph.answered == 1 }
         await settleDelegateHop()
         lineFetches.open()
@@ -98,8 +98,8 @@ extension HikeDetailLineTests {
 /// until the test opens it, so the line it measures can be replaced while the
 /// answer is out.
 nonisolated private final class HeldTrailGraph: TrailGraphProviding {
+    let gate = TestGate()
     private let graph: TrailGraph
-    private let gate = Mutex<(isOpen: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
     private let counts = Mutex((asked: 0, answered: 0))
 
     init(_ graph: TrailGraph) {
@@ -121,25 +121,8 @@ nonisolated private final class HeldTrailGraph: TrailGraphProviding {
             counts.asked += 1
             return counts.asked == 1
         }
-        if isFirst {
-            await withCheckedContinuation { continuation in
-                let isOpen = gate.withLock { state in
-                    if !state.isOpen { state.waiting.append(continuation) }
-                    return state.isOpen
-                }
-                if isOpen { continuation.resume() }
-            }
-        }
+        if isFirst { await gate.wait() }
         counts.withLock { $0.answered += 1 }
         return graph
-    }
-
-    func open() {
-        let waiting = gate.withLock { state in
-            state.isOpen = true
-            defer { state.waiting = [] }
-            return state.waiting
-        }
-        for continuation in waiting { continuation.resume() }
     }
 }

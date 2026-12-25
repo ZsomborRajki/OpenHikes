@@ -32,13 +32,13 @@ extension MergedCommunityTransportTests {
             published: [Self.published("listing-a", metersNorth: Offset.near)],
             curated: [Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest)]
         )
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.overpass.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.answer(merged) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         #expect(early.withLock { $0 } == [["listing-a"]], "once, with the published rows only")
@@ -60,13 +60,13 @@ extension MergedCommunityTransportTests {
             published: [Self.published("listing-a", metersNorth: Offset.near)],
             curated: [Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest)]
         )
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.cloudKit.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.answer(merged) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         #expect(
@@ -96,13 +96,13 @@ extension MergedCommunityTransportTests {
                 Self.trail(Relation.almbach, named: "Almbachklamm", metersNorth: Offset.farthest),
             ]
         )
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.cloudKit.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.answer(merged, limit: 2) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         let trails = [Relation.wimbach, Relation.almbach].map { CommunityIdentity.curated(relationID: $0) }
@@ -128,13 +128,13 @@ extension MergedCommunityTransportTests {
                 Self.lineless(Self.trail(Relation.almbach, named: "Almbachklamm", metersNorth: Offset.near)),
             ]
         )
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.cloudKit.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[[String]]>([])
 
         let answer = try await Self.answer(merged) { rows in
             early.withLock { $0.append(rows.map(\.id)) }
-            await gate.open()
+            gate.open()
         }
 
         #expect(

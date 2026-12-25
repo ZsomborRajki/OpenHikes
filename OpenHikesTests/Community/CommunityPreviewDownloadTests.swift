@@ -57,7 +57,7 @@ struct CommunityPreviewDownloadTests {
     @Test("a download still running holds the directory open")
     func anUnfinishedDownloadDelaysTheRemoval() async throws {
         let directory = try downloadDirectory()
-        let gate = AsyncGate()
+        let gate = TestGate()
         let download = Task { await gate.wait() }
 
         CommunityHikeView.discardDownloads(at: directory, after: [download, nil])
@@ -65,7 +65,7 @@ struct CommunityPreviewDownloadTests {
         await settleDelegateHop(until: "the discard to have had a chance to run")
         #expect(exists(directory), "the directory went while a download was still writing into it")
 
-        await gate.open()
+        gate.open()
         await settleRemoval(of: directory)
         #expect(!exists(directory))
     }
@@ -73,7 +73,7 @@ struct CommunityPreviewDownloadTests {
     @Test("an import still running holds the directory open")
     func anUnfinishedImportDelaysTheRemoval() async throws {
         let directory = try downloadDirectory()
-        let gate = AsyncGate()
+        let gate = TestGate()
         let importing = Task { await gate.wait() }
 
         CommunityHikeView.discardDownloads(at: directory, after: [nil, importing])
@@ -81,7 +81,7 @@ struct CommunityPreviewDownloadTests {
         await settleDelegateHop(until: "the discard to have had a chance to run")
         #expect(exists(directory))
 
-        await gate.open()
+        gate.open()
         await settleRemoval(of: directory)
         #expect(!exists(directory))
     }
@@ -89,18 +89,19 @@ struct CommunityPreviewDownloadTests {
     @Test("the directory outlives whichever finishes first")
     func bothMustFinishBeforeTheRemoval() async throws {
         let directory = try downloadDirectory()
-        let downloadGate = AsyncGate()
-        let importGate = AsyncGate()
+        let downloadGate = TestGate()
+        let importGate = TestGate()
         let download = Task { await downloadGate.wait() }
         let importing = Task { await importGate.wait() }
 
         CommunityHikeView.discardDownloads(at: directory, after: [download, importing])
 
-        await downloadGate.open()
+        await settleDelegateHop(until: "both to be under way") { downloadGate.isHolding && importGate.isHolding }
+        downloadGate.open()
         await settleDelegateHop(until: "the discard to have had a chance to run")
         #expect(exists(directory), "one of the two finishing is not enough")
 
-        await importGate.open()
+        importGate.open()
         await settleRemoval(of: directory)
         #expect(!exists(directory))
     }
@@ -127,7 +128,7 @@ struct CommunityPreviewDownloadTests {
         )
         // Held where the real transport copies photographs, past its last
         // cancellation check.
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeDetailReturns = { await gate.wait() }
 
         let load = Task {
@@ -142,7 +143,7 @@ struct CommunityPreviewDownloadTests {
         }
 
         load.cancel()
-        await gate.open()
+        gate.open()
 
         await #expect(throws: CancellationError.self) {
             try await load.value
@@ -173,11 +174,12 @@ struct CommunityPreviewDownloadTests {
         let photo = try photograph(in: reopened)
 
         // The download the hiker backed out of, still going.
-        let gate = AsyncGate()
+        let gate = TestGate()
         let stranded = Task { await gate.wait() }
         CommunityHikeView.discardDownloads(at: left, after: [stranded, nil])
 
-        await gate.open()
+        await settleDelegateHop(until: "the download to be under way") { gate.isHolding }
+        gate.open()
         await settleRemoval(of: left)
         #expect(
             exists(photo),

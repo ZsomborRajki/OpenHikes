@@ -165,7 +165,7 @@ extension MapCoordinatorTests {
         #if os(iOS)
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
-        let held = AsyncGate()
+        let held = TestGate()
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
@@ -187,7 +187,7 @@ extension MapCoordinatorTests {
             "a second tap cannot answer sooner, only queue another Overpass pass"
         )
 
-        await held.open()
+        held.open()
         await settle(until: "the pill to stop spinning") { !pill.isSearching }
         #expect(pill.isEnabled)
         #endif

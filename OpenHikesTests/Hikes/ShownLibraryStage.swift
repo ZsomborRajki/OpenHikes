@@ -106,17 +106,9 @@ nonisolated final class FailingLibraryReads<Value: Equatable & Sendable>: Sendab
 /// A read that takes the library as it stands and then waits to be let go
 /// before it answers, or fails: a long library, read across a save.
 nonisolated final class HeldLibraryReads<Value: Equatable & Sendable>: Sendable {
-    private struct Gate {
-        var isLetGo = false
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
+    let gate = TestGate()
     private let reading: ShownLibrary<Value>.Reading
-    private let gate = Mutex(Gate())
     private let fails: Bool
-
-    /// How many reads have taken the library and are waiting.
-    var holding: Int { gate.withLock { $0.waiting.count } }
 
     /// - Parameter failing: Whether a read fails once it is let go.
     init(_ reading: @escaping ShownLibrary<Value>.Reading, failing: Bool = false) {
@@ -131,31 +123,9 @@ nonisolated final class HeldLibraryReads<Value: Equatable & Sendable>: Sendable 
         calendar: Calendar
     ) async throws -> ShownLibrary<Value>.Read {
         let read = try await reading(container, date, calendar)
-        await withCheckedContinuation { continuation in
-            let isLetGo = gate.withLock { gate in
-                if !gate.isLetGo { gate.waiting.append(continuation) }
-                return gate.isLetGo
-            }
-            if isLetGo { continuation.resume() }
-        }
+        await gate.wait()
         if fails { throw ReadFailure() }
         return read
-    }
-
-    /// Lets the reads waiting now answer. One begun later is held in turn.
-    func open() {
-        let waiting = gate.withLock { gate in
-            defer { gate.waiting = [] }
-            return gate.waiting
-        }
-        waiting.forEach { $0.resume() }
-    }
-
-    /// Lets every read answer, now and from here on, so no task is left
-    /// waiting when a test ends.
-    func letGo() {
-        gate.withLock { $0.isLetGo = true }
-        open()
     }
 }
 

@@ -531,47 +531,6 @@ struct SeededGenerator: RandomNumberGenerator {
     }
 }
 
-/// A one-shot gate: whoever reaches it waits there until a test opens it.
-/// Unlike a sleep or a count of yields, it does not depend on how busy the
-/// machine is.
-nonisolated final class TestGate: Sendable {
-    private enum State {
-        case idle
-        case opened
-        case waiting(CheckedContinuation<Void, Never>)
-    }
-
-    private let state = Mutex(State.idle)
-
-    var isHolding: Bool {
-        state.withLock { state in
-            if case .waiting = state { true } else { false }
-        }
-    }
-
-    /// Returns at once if the gate has been opened, so a flow that reaches it
-    /// late is not held forever.
-    func wait() async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let passStraightThrough = state.withLock { state -> Bool in
-                guard case .idle = state else { return true }
-                state = .waiting(continuation)
-                return false
-            }
-            if passStraightThrough { continuation.resume() }
-        }
-    }
-
-    func open() {
-        let held = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            defer { state = .opened }
-            guard case let .waiting(continuation) = state else { return nil }
-            return continuation
-        }
-        held?.resume()
-    }
-}
-
 /// Keeps one operation resident in a ``SerialAsyncQueue``'s buffer, for a
 /// subject that drains the queue repeatedly and has to find it busy each time.
 ///

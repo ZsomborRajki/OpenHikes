@@ -22,7 +22,7 @@ struct TaskChainTests {
     func keepsTheOrder() async {
         let chain = TaskChain()
         let log = Log()
-        let gate = AsyncGate()
+        let gate = TestGate()
         chain.append {
             log.lines.append("first began")
             await gate.wait()
@@ -34,7 +34,7 @@ struct TaskChainTests {
         await settleDelegateHop(until: "the first piece to be suspended") { !log.lines.isEmpty }
         // Time enough for a second piece that did not wait to have run.
         await settleDelegateHop()
-        await gate.open()
+        gate.open()
         await chain.settle()
 
         #expect(log.lines == ["first began", "first ended", "second", "third"])
@@ -44,8 +44,8 @@ struct TaskChainTests {
     func settlesWorkAppendedByWork() async {
         let chain = TaskChain()
         let log = Log()
-        let outerGate = AsyncGate()
-        let innerGate = AsyncGate()
+        let outerGate = TestGate()
+        let innerGate = TestGate()
         chain.append {
             await outerGate.wait()
             chain.append {
@@ -63,11 +63,11 @@ struct TaskChainTests {
 
         // Waiting before there is an inner piece to see.
         await settleDelegateHop(until: "the wait to begin") { log.lines == ["waiting"] }
-        await outerGate.open()
+        outerGate.open()
         await settleDelegateHop(until: "the inner piece to be suspended") { log.lines.contains("inner began") }
         // Time enough for a wait that ended with the outer piece to have returned.
         await settleDelegateHop()
-        await innerGate.open()
+        innerGate.open()
         await waiter.value
 
         #expect(log.lines == ["waiting", "outer ended", "inner began", "inner ended", "settled"])
@@ -115,7 +115,7 @@ struct TaskChainTests {
         var chain: TaskChain? = TaskChain()
         weak let released = chain
         let log = Log()
-        let gate = AsyncGate()
+        let gate = TestGate()
         chain?.append {
             await gate.wait()
             log.lines.append("first")
@@ -124,7 +124,8 @@ struct TaskChainTests {
         chain = nil
         #expect(released == nil, "waiting work does not keep the chain")
 
-        await gate.open()
+        await settleDelegateHop(until: "the first piece to be held") { gate.isHolding }
+        gate.open()
         await last?.value
 
         #expect(log.lines == ["first", "second"])

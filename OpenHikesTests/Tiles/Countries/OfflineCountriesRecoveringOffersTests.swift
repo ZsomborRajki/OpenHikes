@@ -47,7 +47,7 @@ struct OfflineCountriesRecoveringOffersTests {
         /// Lets the session answer, and the launch finish.
         @MainActor
         func release() async {
-            downloader.releaseListing()
+            downloader.listingGate.open()
             await launch.value
         }
     }
@@ -60,7 +60,7 @@ struct OfflineCountriesRecoveringOffersTests {
         stillRunning: [OfflineCountryDownloadKey: Int64] = [:]
     ) async -> HeldLaunch {
         let downloader = StubCountryDownloader()
-        downloader.holdsListing = true
+        downloader.listingGate.close()
         downloader.stillRunning = stillRunning
         let countries = OfflineCountries(
             store: store,
@@ -71,7 +71,7 @@ struct OfflineCountriesRecoveringOffersTests {
         )
         let launch = Task { await countries.start() }
         await settleDelegateHop(until: "the launch waits on the session's tasks") {
-            !downloader.waitingForListing.isEmpty
+            downloader.listingGate.isHolding
         }
         await countries.refreshList()
         return HeldLaunch(countries: countries, downloader: downloader, launch: launch)

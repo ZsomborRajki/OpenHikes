@@ -74,9 +74,9 @@ struct SquareReaderTests {
     )
     func anAnswerToBeConfirmed(isConfirmed: Bool) async throws {
         try await Self.withStore { store in
-            let (gate, opener) = AsyncStream.makeStream(of: Void.self)
+            let gate = TestGate()
             let database = StubTrailCellDatabase(confirmation: Task {
-                for await _ in gate { break }
+                await gate.wait()
                 return isConfirmed
             })
 
@@ -84,7 +84,7 @@ struct SquareReaderTests {
             #expect(reading.files == ["sea": nil])
             #expect(store.value(named: "sea") == nil)
 
-            opener.yield()
+            gate.open()
             await reading.laterWrite?.value
             #expect(store.value(named: "sea") == (isConfirmed ? Data() : nil))
         }

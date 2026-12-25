@@ -79,7 +79,7 @@ struct CommunityReviewQueueTests {
     func anAbandonedRequestIsAskedAgain() async {
         let transport = StubCommunityTransport()
         transport.pendingResult = .success(.hikes([.stub()]))
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeQueueReturns = { await gate.wait() }
         let queue = CommunityReviewQueue(transport: transport)
 
@@ -92,7 +92,7 @@ struct CommunityReviewQueueTests {
         }
         // Opened before the second selection, so that its request is not held
         // too.
-        await gate.open()
+        gate.open()
         queue.startBrowsing()
         await settle(queue)
 
@@ -217,7 +217,7 @@ struct CommunityReviewQueueTests {
         queue.startBrowsing()
         await settle(queue)
 
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeQueueReturns = { await gate.wait() }
         transport.pendingResult = .success(CommunityReviewBatch(hikes: [hike, other], photographs: [photographs]))
         queue.refresh()
@@ -225,7 +225,7 @@ struct CommunityReviewQueueTests {
         queue.forget(hike)
         queue.forget(photographs)
         #expect(queue.waiting.isEmpty)
-        await gate.open()
+        gate.open()
         await settle(queue)
 
         #expect(queue.waiting == .hikes([other]), "and what arrived meanwhile is shown")
@@ -260,7 +260,7 @@ struct CommunityReviewQueueTests {
         let transport = StubCommunityTransport()
         transport.pendingResult = .success(.hikes([.stub()]))
         let queue = CommunityReviewQueue(transport: transport)
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeQueueReturns = { await gate.wait() }
 
         queue.startBrowsing()
@@ -274,7 +274,7 @@ struct CommunityReviewQueueTests {
         await settleDelegateHop(until: "both requests reached the transport") {
             transport.recording.queueRequests == 2
         }
-        await gate.open()
+        gate.open()
         await settle(queue)
 
         #expect(transport.recording.queueRequests == 2)

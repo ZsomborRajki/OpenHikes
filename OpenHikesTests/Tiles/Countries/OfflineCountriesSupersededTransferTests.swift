@@ -123,7 +123,7 @@ struct OfflineCountriesSupersededTransferTests {
             let country = OfflineCountryFixture.country(bytes: basemap)
             try store.write(pending: [OfflineCountryStore.Pending(country: country, roles: [.basemap])])
             let downloader = StubCountryDownloader()
-            downloader.holdsListing = true
+            downloader.listingGate.close()
             let countries = OfflineCountries(
                 store: store,
                 server: StubCountryServer(nil),
@@ -134,12 +134,12 @@ struct OfflineCountriesSupersededTransferTests {
 
             let launch = Task { await countries.start() }
             await settleDelegateHop(until: "the launch waits on the session's tasks") {
-                !downloader.waitingForListing.isEmpty
+                downloader.listingGate.isHolding
             }
             #expect(countries.cancel("SI"))
             countries.download(country)
             let replacement = try #require(countries.downloads["SI"])
-            downloader.releaseListing()
+            downloader.listingGate.open()
             await launch.value
 
             #expect(countries.downloads["SI"] === replacement, "the launch took none of it over")

@@ -340,7 +340,7 @@ final class WatchRecordingMirrorTests {
         )
         link.isReachable = true
         mirror.reachabilityChanged(to: true)
-        await settleDelegateHop(until: "the loop's first read is held") { reads.isHolding }
+        await settleDelegateHop(until: "the loop's first read is held") { reads.gate.isHolding }
         link.isReachable = false
         mirror.reachabilityChanged(to: false)
 
@@ -349,7 +349,7 @@ final class WatchRecordingMirrorTests {
         // still comes back into range. The mirror's code after a read runs
         // before anything else on the main actor, so the read having
         // returned is that code having run.
-        reads.release()
+        reads.gate.open()
         await settleDelegateHop(until: "the held read has come back") { reads.answered == 1 }
         link.isReachable = true
         mirror.reachabilityChanged(to: true)
@@ -418,7 +418,7 @@ extension WatchRecordingMirrorTests {
     @MainActor
     private final class HeldReads {
         private let answer: WatchPhoneRecording
-        private var held: CheckedContinuation<Void, Never>?
+        let gate = TestGate()
         private var reads = 0
         /// How many reads have returned.
         private(set) var answered = 0
@@ -427,18 +427,11 @@ extension WatchRecordingMirrorTests {
             self.answer = answer
         }
 
-        var isHolding: Bool { held != nil }
-
         func read() async -> WatchPhoneRecording {
             reads += 1
-            if reads == 1 { await withCheckedContinuation { held = $0 } }
+            if reads == 1 { await gate.wait() }
             answered += 1
             return answer
-        }
-
-        func release() {
-            held?.resume()
-            held = nil
         }
     }
 

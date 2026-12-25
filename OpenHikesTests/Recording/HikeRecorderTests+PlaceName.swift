@@ -26,16 +26,15 @@ final class StubRecordingPlaceNaming: RecordingPlaceNaming {
     /// What every question is answered with. `nil` is a lookup that failed or
     /// found nothing — the recorder is told the same either way.
     var city: String?
-    /// When set, an answer waits for ``releaseAnswers()``: a geocoder still
-    /// thinking when the walk ends.
-    var holdsAnswers = false
+    /// Closed, every answer waits: a geocoder still thinking when the walk
+    /// ends.
+    let gate = TestGate(isOpen: true)
     /// Every coordinate asked about, in order.
     private(set) var askedCoordinates: [CLLocationCoordinate2D] = []
     /// How many answers have been handed back. The recorder takes an answer in
     /// the same turn it arrives in, so once this moves the answer has been
     /// kept or dropped — which is what lets a test prove it was dropped.
     private(set) var answerCount = 0
-    private var heldAnswers: [CheckedContinuation<Void, Never>] = []
 
     init(city: String?) {
         self.city = city
@@ -43,21 +42,9 @@ final class StubRecordingPlaceNaming: RecordingPlaceNaming {
 
     func cityName(at coordinate: CLLocationCoordinate2D) async -> String? {
         askedCoordinates.append(coordinate)
-        if holdsAnswers {
-            await withCheckedContinuation { continuation in
-                heldAnswers.append(continuation)
-            }
-        }
+        await gate.wait()
         answerCount += 1
         return city
-    }
-
-    func releaseAnswers() {
-        let held = heldAnswers
-        heldAnswers = []
-        for continuation in held {
-            continuation.resume()
-        }
     }
 }
 
@@ -185,7 +172,7 @@ extension HikeRecorderTests {
     @Test("an answer that lands after its walk was discarded names nothing")
     func aLateAnswerNamesNothing() async throws {
         let places = StubRecordingPlaceNaming(city: "Budapest")
-        places.holdsAnswers = true
+        places.gate.close()
         let recorder = makeRecorder(placeNames: places)
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
@@ -194,13 +181,12 @@ extension HikeRecorderTests {
         }
         await recorder.discard()
 
-        places.releaseAnswers()
+        places.gate.open()
         await settleDelegateHop(until: "the late answer to land") {
             places.answerCount == 1
         }
         #expect(await recorder.suggestedTitle() == nil)
 
-        places.holdsAnswers = false
         places.city = "Szentendre"
         await recorder.start()
         source.deliver(fix(latitude: 47.67))
@@ -251,7 +237,7 @@ extension HikeRecorderTests {
     @Test("a stop alert left as it opened saves the name it showed, though the town answers while it is up")
     func anUntouchedStopAlertSavesTheNameItShowed() async throws {
         let places = StubRecordingPlaceNaming(city: "Budapest")
-        places.holdsAnswers = true
+        places.gate.close()
         let recorder = makeRecorder(placeNames: places)
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
@@ -265,7 +251,7 @@ extension HikeRecorderTests {
         #expect(await recorder.suggestedTitle() == nil)
         let shown = try #require(recorder.currentHike?.title)
 
-        places.releaseAnswers()
+        places.gate.open()
         await settleStartPlace(of: recorder)
         // The field still says what it opened with, which is how the alert
         // hands it over — see ``RecordingStopName``.

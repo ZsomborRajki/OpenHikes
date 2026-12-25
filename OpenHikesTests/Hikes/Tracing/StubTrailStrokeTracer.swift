@@ -25,54 +25,25 @@ nonisolated final class StubTrailStrokeTracer: TrailStrokeTracing {
         let followingPaths: Bool
     }
 
-    private struct State {
-        var asked: [Asked] = []
-        var isHolding: Bool
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
-    private let state: Mutex<State>
+    let gate: TestGate
+    private let strokes = Mutex<[Asked]>([])
 
     init(holding: Bool = false) {
-        state = Mutex(State(isHolding: holding))
+        gate = TestGate(isOpen: !holding)
     }
 
     /// The way under the finger where the stroke was to follow paths, and
     /// otherwise the stops it is kept as.
     @concurrent
     func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace {
-        await withCheckedContinuation { continuation in
-            // Counted and held under one lock, so a release cannot fall
-            // between the two and leave this stroke waiting for good.
-            let goesThrough = state.withLock { state in
-                state.asked.append(Asked(stroke: stroke, followingPaths: followingPaths))
-                guard state.isHolding else { return true }
-                state.waiting.append(continuation)
-                return false
-            }
-            if goesThrough { continuation.resume() }
-        }
+        strokes.withLock { $0.append(Asked(stroke: stroke, followingPaths: followingPaths)) }
+        await gate.wait()
         return followingPaths ? .asDrawn(stroke) : .loose(stroke)
     }
 
-    var asked: [Asked] { state.withLock(\.asked) }
+    var asked: [Asked] { strokes.withLock(\.self) }
     var askedCount: Int { asked.count }
 
     /// Lets everything waiting through, and stops holding the next stroke.
-    func release() {
-        let held = state.withLock { state in
-            state.isHolding = false
-            defer { state.waiting = [] }
-            return state.waiting
-        }
-        for continuation in held { continuation.resume() }
-    }
-
-    /// Lets the oldest waiting stroke through and keeps holding the rest.
-    func releaseOne() {
-        let next = state.withLock { state in
-            state.waiting.isEmpty ? nil : state.waiting.removeFirst()
-        }
-        next?.resume()
-    }
+    func release() { gate.open() }
 }

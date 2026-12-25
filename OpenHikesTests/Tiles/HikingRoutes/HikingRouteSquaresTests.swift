@@ -23,78 +23,30 @@ import Testing
 /// A tile server whose answer waits until the case lets it go, the way a
 /// request over one bar of signal does.
 nonisolated private final class HeldBackDatabase: TrailCellFetching, Sendable {
-    private struct Gate {
-        var isOpen = false
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
+    let gate = TestGate()
     private let answers: StubTrailCellDatabase
-    private let gate = Mutex(Gate())
 
     init(answers: StubTrailCellDatabase) {
         self.answers = answers
     }
 
-    /// Whether a request is out and waiting.
-    var isWaiting: Bool { gate.withLock { !$0.waiting.isEmpty } }
-
-    func release() {
-        let waiting = gate.withLock { gate in
-            gate.isOpen = true
-            defer { gate.waiting = [] }
-            return gate.waiting
-        }
-        for continuation in waiting {
-            continuation.resume()
-        }
-    }
-
     @concurrent
     func fetch(cellsNamed names: [String]) async throws -> TrailCellFetch {
-        await withCheckedContinuation { continuation in
-            let isOpen = gate.withLock { gate in
-                if !gate.isOpen { gate.waiting.append(continuation) }
-                return gate.isOpen
-            }
-            if isOpen { continuation.resume() }
-        }
+        await gate.wait()
         return try await answers.fetch(cellsNamed: names)
     }
 }
 
 /// A back-off that lasts until the case lets it go.
 nonisolated final class HeldBackPause: Sendable {
-    private struct Gate {
-        var waited: [TimeInterval] = []
-        var waiting: [CheckedContinuation<Void, Never>] = []
-        var isOpen = false
-    }
+    let gate = TestGate()
+    private let delays = Mutex<[TimeInterval]>([])
 
-    private let gate = Mutex(Gate())
-
-    var isWaiting: Bool { gate.withLock { !$0.waiting.isEmpty } }
-    var waited: [TimeInterval] { gate.withLock { $0.waited } }
-
-    func release() {
-        let waiting = gate.withLock { gate in
-            gate.isOpen = true
-            defer { gate.waiting = [] }
-            return gate.waiting
-        }
-        for continuation in waiting {
-            continuation.resume()
-        }
-    }
+    var waited: [TimeInterval] { delays.withLock(\.self) }
 
     func wait(_ delay: TimeInterval) async {
-        await withCheckedContinuation { continuation in
-            let isOpen = gate.withLock { gate in
-                gate.waited.append(delay)
-                if !gate.isOpen { gate.waiting.append(continuation) }
-                return gate.isOpen
-            }
-            if isOpen { continuation.resume() }
-        }
+        delays.withLock { $0.append(delay) }
+        await gate.wait()
     }
 }
 
@@ -260,8 +212,8 @@ struct HikingRouteSquaresTests {
 
         #expect(library.drawable([Self.square]).count == 1, "the kept square is in before the request answers")
         #expect(!library.holdsAll([Self.neighbor]))
-        await settleDelegateHop(until: "the request for the other square is out") { slow.isWaiting }
-        slow.release()
+        await settleDelegateHop(until: "the request for the other square is out") { slow.gate.isHolding }
+        slow.gate.open()
         await settleDelegateHop(until: "the other square is in") { library.holdsAll([Self.neighbor]) }
     }
 
@@ -302,7 +254,7 @@ struct HikingRouteSquaresTests {
         await Self.bringIn([Self.neighbor], from: library)
         database.fail(with: URLError(.notConnectedToInternet))
         await Self.bringIn([Self.square], from: library)
-        await settleDelegateHop(until: "the back-off is being waited out") { backOff.isWaiting }
+        await settleDelegateHop(until: "the back-off is being waited out") { backOff.gate.isHolding }
 
         let refused = Mutex(0)
         let whole = Mutex(0)
@@ -312,7 +264,7 @@ struct HikingRouteSquaresTests {
         #expect(refused.withLock { $0 } == 0, "the tile waits out the back-off")
 
         clock.advance(by: HikingRouteSquares.failedRetry)
-        backOff.release()
+        backOff.gate.open()
         await settleDelegateHop(until: "the refused tile is told") { refused.withLock { $0 } == 1 }
         #expect(backOff.waited == [HikingRouteSquares.failedRetry])
         #expect(whole.withLock { $0 } == 0, "a tile that has its squares is left as it is")
@@ -336,10 +288,10 @@ struct HikingRouteSquaresTests {
         let library = Self.library(slow)
         let told = Mutex(0)
         #expect(library.request([Self.square], for: Self.tile) { told.withLock { $0 += 1 } })
-        await settleDelegateHop(until: "the request is out") { slow.isWaiting }
+        await settleDelegateHop(until: "the request is out") { slow.gate.isHolding }
         #expect(library.request([Self.square], for: Self.tile) { told.withLock { $0 += 1 } })
 
-        slow.release()
+        slow.gate.open()
         await settleDelegateHop(until: "the square is in") { library.holdsAll([Self.square]) }
         await settleDelegateHop(until: "the tile is told") { told.withLock { $0 } > 0 }
         #expect(told.withLock { $0 } == 1)
