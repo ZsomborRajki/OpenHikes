@@ -18,7 +18,6 @@
 //  be in its strip.
 //
 
-import OpenHikesShared
 import SwiftUI
 
 /// The menu a contributed photograph carries, and the sheets behind it.
@@ -35,18 +34,12 @@ struct CommunityPhotoActions: View {
     /// Whether a takedown is out. The gallery's, which stays on the photograph
     /// until it is answered.
     @Binding var isTakingDown: Bool
-    /// Leaves the gallery, because what it shows has just been hidden or
-    /// removed.
-    let onLeave: () -> Void
+    /// The gallery the photograph is in, left once it is hidden or removed.
+    let gallery: PhotoGallery?
 
     @State private var isReporting = false
     @State private var isConfirmingBlock = false
     @State private var isConfirmingTakeDown = false
-    @State private var takeDownFailure: CommunityFailure?
-    /// What was left over when a take-down unlisted the photographs and could
-    /// not delete the submission behind them. Apart from ``takeDownFailure``,
-    /// which says that nothing was removed.
-    @State private var unlistedCleanupFailure: CommunityFailure?
 
     var body: some View {
         Menu {
@@ -116,18 +109,7 @@ struct CommunityPhotoActions: View {
             isn’t touched.
             """)
         }
-        .communityFailureAlert("Couldn’t take them down", failure: $takeDownFailure)
-        .unlistedCleanupAlert(failure: $unlistedCleanupFailure) { failure in
-            // This menu is the only way back to the submission: once the
-            // photographs are unlisted, a reopened gallery has no page for
-            // them.
-            Text("""
-            The photos are off the hike for everybody, but the copy stored with their \
-            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
-            To finish, take them down again before leaving this photo — once you leave, \
-            the app can’t reach that copy.
-            """)
-        }
+        .communityReviewOutcomeAlert(in: review, about: contribution.photoSubmissionID)
     }
 }
 
@@ -150,48 +132,29 @@ private extension CommunityPhotoActions {
 
 // MARK: - Doing it
 
-private extension CommunityPhotoActions {
+/// Not private, so that a suite can take photographs down as the button does.
+extension CommunityPhotoActions {
     /// Hides this contributor, then leaves the gallery, the one screen still
     /// showing them.
-    func block() {
+    private func block() {
         blockList.block(contribution.authorID, name: contribution.credit)
-        onLeave()
+        gallery?.close(.withItsPhotograph)
     }
 
-    /// Deletes the contribution and its submission, then leaves, unless the
-    /// second delete failed.
+    /// Deletes the contribution and its submission, then leaves the gallery
+    /// where it is still on this photograph: the reviewer may have closed it,
+    /// and be looking at another hike's.
     ///
-    /// The server refuses it to anybody but a reviewer. A throw means that
-    /// nothing was removed, so the screen stays and says so. After
-    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` the photographs
-    /// are off the hike for everybody and the submission is still there. The
-    /// screen stays for that too, because its menu is the only way to ask
-    /// again, and a second try goes straight to the part that failed.
+    /// The server refuses it to anybody but a reviewer. What failed is
+    /// ``CommunityReviewQueue/outcomes``' to say, and the gallery stays for it,
+    /// because its menu can ask again.
     func takeDown() {
+        let page = gallery?.page
         isTakingDown = true
         Task {
-            let outcome: CommunityTakedownOutcome?
-            do {
-                outcome = try await review.takeDown(contribution)
-            } catch {
-                isTakingDown = false
-                takeDownFailure = CommunityFailure(error)
-                HapticMoment.outcomeFailed.play()
-                return
-            }
+            let outcome = await review.takeDown(contribution)
             isTakingDown = false
-            switch outcome {
-            case .complete:
-                // Here, because success is this screen going away.
-                HapticMoment.outcomeSucceeded.play()
-                onLeave()
-            case .unlisted(let cleanupFailure):
-                unlistedCleanupFailure = cleanupFailure
-                HapticMoment.outcomeFailed.play()
-            case nil:
-                // A decision about the same photographs was already out.
-                break
-            }
+            if outcome == .complete, gallery?.page == page { gallery?.close(.withItsPhotograph) }
         }
     }
 }

@@ -137020,114 +137020,114 @@
         }
       }
     },
-    "The hike no longer appears for anybody, but the copy stored with its submission couldn’t be deleted. %@ To finish, take it down again before leaving this hike — once you leave, the app can’t reach that copy." : {
+    "The hike no longer appears for anybody, but the copy stored with its submission couldn’t be deleted. %@ To finish, take it down again before you close the app." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Túra se už nikomu nezobrazuje, ale kopii uloženou s jejím příspěvkem se nepodařilo smazat. %@ Chcete-li to dokončit, zrušte zveřejnění znovu, než tuto túru opustíte – po odchodu už aplikace na tuto kopii nedosáhne."
+            "value" : "Túra se už nikomu nezobrazuje, ale kopii uloženou s jejím příspěvkem se nepodařilo smazat. %@ Chcete-li to dokončit, zrušte zveřejnění znovu, než aplikaci zavřete."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Wanderung wird für niemanden mehr angezeigt, aber die mit ihrer Einreichung gespeicherte Kopie konnte nicht gelöscht werden. %@ Entferne sie zum Abschließen erneut, bevor du diese Wanderung verlässt – danach kann die App diese Kopie nicht mehr erreichen."
+            "value" : "Die Wanderung wird für niemanden mehr angezeigt, aber die mit ihrer Einreichung gespeicherte Kopie konnte nicht gelöscht werden. %@ Entferne sie zum Abschließen erneut, bevor du die App beendest."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Η πεζοπορία δεν εμφανίζεται πλέον σε κανέναν, αλλά δεν ήταν δυνατή η διαγραφή του αντιγράφου που φυλάσσεται με την υποβολή της. %@ Για να ολοκληρωθεί, αφαιρέστε την ξανά πριν φύγετε από αυτήν την πεζοπορία – μόλις φύγετε, η εφαρμογή δεν μπορεί να φτάσει σε εκείνο το αντίγραφο."
+            "value" : "Η πεζοπορία δεν εμφανίζεται πλέον σε κανέναν, αλλά δεν ήταν δυνατή η διαγραφή του αντιγράφου που φυλάσσεται με την υποβολή της. %@ Για να ολοκληρωθεί, αφαιρέστε την ξανά πριν κλείσετε την εφαρμογή."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La excursión ya no aparece para nadie, pero no se ha podido eliminar la copia guardada con su envío. %@ Para terminar, vuelve a retirarla antes de salir de esta excursión: cuando salgas, la app ya no podrá acceder a esa copia."
+            "value" : "La excursión ya no aparece para nadie, pero no se ha podido eliminar la copia guardada con su envío. %@ Para terminar, vuelve a retirarla antes de cerrar la app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La randonnée n’est plus visible pour personne, mais la copie conservée avec sa soumission n’a pas pu être supprimée. %@ Pour terminer, retirez-la à nouveau avant de quitter cette randonnée – ensuite, l’app ne pourra plus accéder à cette copie."
+            "value" : "La randonnée n’est plus visible pour personne, mais la copie conservée avec sa soumission n’a pas pu être supprimée. %@ Pour terminer, retirez-la à nouveau avant de fermer l’app."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tura se više nikome ne prikazuje, ali kopija pohranjena uz njezinu prijavu nije se mogla obrisati. %@ Kako biste dovršili, ponovno je uklonite prije nego što napustite ovu turu – kad odete, aplikacija više ne može doći do te kopije."
+            "value" : "Tura se više nikome ne prikazuje, ali kopija pohranjena uz njezinu prijavu nije se mogla obrisati. %@ Kako biste dovršili, ponovno je uklonite prije nego što zatvorite aplikaciju."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A túra senkinek sem jelenik meg többé, de a beküldésével tárolt másolatot nem sikerült törölni. %@ A befejezéshez távolítsa el újra, mielőtt elhagyja ezt a túrát – ha elhagyja, az app többé nem éri el azt a másolatot."
+            "value" : "A túra senkinek sem jelenik meg többé, de a beküldésével tárolt másolatot nem sikerült törölni. %@ A befejezéshez távolítsa el újra, mielőtt bezárja az appot."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’escursione non compare più per nessuno, ma non è stato possibile eliminare la copia conservata con il suo invio. %@ Per completare, ritirala di nuovo prima di lasciare questa escursione: dopo che l’hai lasciata, l’app non può più raggiungere quella copia."
+            "value" : "L’escursione non compare più per nessuno, ma non è stato possibile eliminare la copia conservata con il suo invio. %@ Per completare, ritirala di nuovo prima di chiudere l’app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このハイキングは誰にも表示されなくなりましたが、投稿と一緒に保存されたコピーを削除できませんでした。%@ 完了するには、このハイキングを離れる前にもう一度取り下げてください。離れると、アプリはそのコピーにアクセスできなくなります。"
+            "value" : "このハイキングは誰にも表示されなくなりましたが、投稿と一緒に保存されたコピーを削除できませんでした。%@ 完了するには、アプリを終了する前にもう一度取り下げてください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De wandeling verschijnt voor niemand meer, maar de kopie die bij de inzending is bewaard, kon niet worden verwijderd. %@ Haal ze opnieuw offline voordat je deze wandeling verlaat om dit af te ronden – zodra je weggaat, kan de app die kopie niet meer bereiken."
+            "value" : "De wandeling verschijnt voor niemand meer, maar de kopie die bij de inzending is bewaard, kon niet worden verwijderd. %@ Haal ze om dit af te ronden opnieuw offline voordat je de app sluit."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wędrówka nie jest już widoczna dla nikogo, ale kopii przechowywanej z wysłaną wędrówką nie udało się usunąć. %@ Aby dokończyć, wycofaj ją ponownie, zanim opuścisz tę wędrówkę – potem aplikacja nie będzie mieć dostępu do tej kopii."
+            "value" : "Wędrówka nie jest już widoczna dla nikogo, ale kopii przechowywanej z wysłaną wędrówką nie udało się usunąć. %@ Aby dokończyć, wycofaj ją ponownie, zanim zamkniesz aplikację."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A trilha não aparece mais para ninguém, mas a cópia armazenada com o envio não pôde ser apagada. %@ Para concluir, retire-a novamente antes de sair desta trilha — depois que você sair, o app não consegue acessar essa cópia."
+            "value" : "A trilha não aparece mais para ninguém, mas a cópia armazenada com o envio não pôde ser apagada. %@ Para concluir, retire-a novamente antes de fechar o app."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A caminhada já não aparece para ninguém, mas não foi possível apagar a cópia armazenada com o envio. %@ Para concluir, volte a retirá-la antes de sair desta caminhada — depois de sair, a aplicação não consegue aceder a essa cópia."
+            "value" : "A caminhada já não aparece para ninguém, mas não foi possível apagar a cópia armazenada com o envio. %@ Para concluir, volte a retirá-la antes de fechar a aplicação."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drumeția nu mai apare pentru nimeni, dar copia stocată împreună cu trimiterea ei nu a putut fi ștearsă. %@ Pentru a finaliza, retrageți-o din nou înainte de a părăsi această drumeție – după ce ieșiți, aplicația nu mai poate accesa acea copie."
+            "value" : "Drumeția nu mai apare pentru nimeni, dar copia stocată împreună cu trimiterea ei nu a putut fi ștearsă. %@ Pentru a finaliza, retrageți-o din nou înainte de a închide aplicația."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поход больше никому не показывается, но копию, сохраненную с его заявкой, удалить не удалось. %@ Чтобы завершить, снимите его с публикации еще раз, прежде чем закрыть этот поход, — потом приложение не сможет добраться до этой копии."
+            "value" : "Поход больше никому не показывается, но копию, сохраненную с его заявкой, удалить не удалось. %@ Чтобы завершить, снимите его с публикации еще раз, прежде чем закрыть приложение."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vandringen visas inte längre för någon, men kopian som lagrats med dess bidrag kunde inte raderas. %@ Slutför genom att ta ned den igen innan du lämnar den här vandringen – när du har lämnat den kan appen inte nå den kopian."
+            "value" : "Vandringen visas inte längre för någon, men kopian som lagrats med dess bidrag kunde inte raderas. %@ Slutför genom att ta ned den igen innan du stänger appen."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yürüyüş artık kimseye görünmüyor, ancak gönderisiyle birlikte saklanan kopya silinemedi. %@ İşlemi bitirmek için bu yürüyüşten ayrılmadan önce onu yeniden yayından kaldırın – ayrıldığınızda uygulama o kopyaya ulaşamaz."
+            "value" : "Yürüyüş artık kimseye görünmüyor, ancak gönderisiyle birlikte saklanan kopya silinemedi. %@ İşlemi bitirmek için uygulamayı kapatmadan önce onu yeniden yayından kaldırın."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Похід більше ніхто не бачить, але копію, збережену з його заявкою, не вдалося видалити. %@ Щоб завершити, зніміть його з публікації ще раз, перш ніж закрити цей похід — щойно ви його закриєте, програма не матиме доступу до цієї копії."
+            "value" : "Похід більше ніхто не бачить, але копію, збережену з його заявкою, не вдалося видалити. %@ Щоб завершити, зніміть його з публікації ще раз, перш ніж закрити програму."
           }
         }
       }
@@ -138812,114 +138812,114 @@
         }
       }
     },
-    "The photos are off the hike for everybody, but the copy stored with their submission couldn’t be deleted. %@ To finish, take them down again before leaving this photo — once you leave, the app can’t reach that copy." : {
+    "The photos are off the hike for everybody, but the copy stored with their submission couldn’t be deleted. %@ To finish, take them down again before you close the app." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotky už u túry nikdo nevidí, ale kopii uloženou s jejich příspěvkem se nepodařilo smazat. %@ Chcete-li to dokončit, zrušte jejich zveřejnění znovu, než tuto fotku opustíte – po odchodu už aplikace na tuto kopii nedosáhne."
+            "value" : "Fotky už u túry nikdo nevidí, ale kopii uloženou s jejich příspěvkem se nepodařilo smazat. %@ Chcete-li to dokončit, zrušte jejich zveřejnění znovu, než aplikaci zavřete."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Fotos sind für alle von der Wanderung entfernt, aber die mit ihrer Einreichung gespeicherte Kopie konnte nicht gelöscht werden. %@ Entferne sie zum Abschließen erneut, bevor du dieses Foto verlässt – danach kann die App diese Kopie nicht mehr erreichen."
+            "value" : "Die Fotos sind für alle von der Wanderung entfernt, aber die mit ihrer Einreichung gespeicherte Kopie konnte nicht gelöscht werden. %@ Entferne sie zum Abschließen erneut, bevor du die App beendest."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Οι φωτογραφίες αφαιρέθηκαν από την πεζοπορία για όλους, αλλά δεν ήταν δυνατή η διαγραφή του αντιγράφου που φυλάσσεται με την υποβολή τους. %@ Για να ολοκληρωθεί, αφαιρέστε τες ξανά πριν φύγετε από αυτήν τη φωτογραφία – μόλις φύγετε, η εφαρμογή δεν μπορεί να φτάσει σε εκείνο το αντίγραφο."
+            "value" : "Οι φωτογραφίες αφαιρέθηκαν από την πεζοπορία για όλους, αλλά δεν ήταν δυνατή η διαγραφή του αντιγράφου που φυλάσσεται με την υποβολή τους. %@ Για να ολοκληρωθεί, αφαιρέστε τες ξανά πριν κλείσετε την εφαρμογή."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las fotos ya no aparecen en la excursión para nadie, pero no se ha podido eliminar la copia guardada con su envío. %@ Para terminar, vuelve a retirarlas antes de salir de esta foto: cuando salgas, la app ya no podrá acceder a esa copia."
+            "value" : "Las fotos ya no aparecen en la excursión para nadie, pero no se ha podido eliminar la copia guardada con su envío. %@ Para terminar, vuelve a retirarlas antes de cerrar la app."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les photos sont retirées de la randonnée pour tout le monde, mais la copie conservée avec leur soumission n’a pas pu être supprimée. %@ Pour terminer, retirez-les à nouveau avant de quitter cette photo – ensuite, l’app ne pourra plus accéder à cette copie."
+            "value" : "Les photos sont retirées de la randonnée pour tout le monde, mais la copie conservée avec leur soumission n’a pas pu être supprimée. %@ Pour terminer, retirez-les à nouveau avant de fermer l’app."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotografije su uklonjene s ture za sve, ali kopija pohranjena uz njihovu prijavu nije se mogla obrisati. %@ Kako biste dovršili, ponovno ih uklonite prije nego što napustite ovu fotografiju – kad odete, aplikacija više ne može doći do te kopije."
+            "value" : "Fotografije su uklonjene s ture za sve, ali kopija pohranjena uz njihovu prijavu nije se mogla obrisati. %@ Kako biste dovršili, ponovno ih uklonite prije nego što zatvorite aplikaciju."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A fotók mindenki számára lekerültek a túráról, de a beküldésükkel tárolt másolatot nem sikerült törölni. %@ A befejezéshez távolítsa el őket újra, mielőtt elhagyja ezt a fotót – ha elhagyja, az app többé nem éri el azt a másolatot."
+            "value" : "A fotók mindenki számára lekerültek a túráról, de a beküldésükkel tárolt másolatot nem sikerült törölni. %@ A befejezéshez távolítsa el őket újra, mielőtt bezárja az appot."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le foto sono state tolte dall’escursione per tutti, ma non è stato possibile eliminare la copia conservata con il loro invio. %@ Per completare, ritirale di nuovo prima di lasciare questa foto: dopo che l’hai lasciata, l’app non può più raggiungere quella copia."
+            "value" : "Le foto sono state tolte dall’escursione per tutti, ma non è stato possibile eliminare la copia conservata con il loro invio. %@ Per completare, ritirale di nuovo prima di chiudere l’app."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これらの写真はすべての人に対してハイキングから外されましたが、投稿と一緒に保存されたコピーを削除できませんでした。%@ 完了するには、この写真を離れる前にもう一度取り下げてください。離れると、アプリはそのコピーにアクセスできなくなります。"
+            "value" : "これらの写真はすべての人に対してハイキングから外されましたが、投稿と一緒に保存されたコピーを削除できませんでした。%@ 完了するには、アプリを終了する前にもう一度取り下げてください。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De foto’s zijn voor iedereen van de wandeling gehaald, maar de kopie die bij hun inzending is bewaard, kon niet worden verwijderd. %@ Haal ze opnieuw offline voordat je deze foto verlaat om dit af te ronden – zodra je weggaat, kan de app die kopie niet meer bereiken."
+            "value" : "De foto’s zijn voor iedereen van de wandeling gehaald, maar de kopie die bij hun inzending is bewaard, kon niet worden verwijderd. %@ Haal ze om dit af te ronden opnieuw offline voordat je de app sluit."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zdjęcia zniknęły z wędrówki u wszystkich, ale kopii przechowywanej z wysłanymi zdjęciami nie udało się usunąć. %@ Aby dokończyć, wycofaj je ponownie, zanim opuścisz to zdjęcie – potem aplikacja nie będzie mieć dostępu do tej kopii."
+            "value" : "Zdjęcia zniknęły z wędrówki u wszystkich, ale kopii przechowywanej z wysłanymi zdjęciami nie udało się usunąć. %@ Aby dokończyć, wycofaj je ponownie, zanim zamkniesz aplikację."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As fotos saíram da trilha para todos, mas a cópia armazenada com o envio não pôde ser apagada. %@ Para concluir, retire-as novamente antes de sair desta foto — depois que você sair, o app não consegue acessar essa cópia."
+            "value" : "As fotos saíram da trilha para todos, mas a cópia armazenada com o envio não pôde ser apagada. %@ Para concluir, retire-as novamente antes de fechar o app."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "As fotografias saíram da caminhada para todos, mas não foi possível apagar a cópia armazenada com o envio. %@ Para concluir, volte a retirá-las antes de sair desta fotografia — depois de sair, a aplicação não consegue aceder a essa cópia."
+            "value" : "As fotografias saíram da caminhada para todos, mas não foi possível apagar a cópia armazenada com o envio. %@ Para concluir, volte a retirá-las antes de fechar a aplicação."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pozele nu mai apar la drumeție pentru nimeni, dar copia stocată împreună cu trimiterea lor nu a putut fi ștearsă. %@ Pentru a finaliza, retrageți-le din nou înainte de a părăsi această poză – după ce ieșiți, aplicația nu mai poate accesa acea copie."
+            "value" : "Pozele nu mai apar la drumeție pentru nimeni, dar copia stocată împreună cu trimiterea lor nu a putut fi ștearsă. %@ Pentru a finaliza, retrageți-le din nou înainte de a închide aplicația."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фото убраны из похода для всех, но копию, сохраненную с их заявкой, удалить не удалось. %@ Чтобы завершить, снимите их с публикации еще раз, прежде чем уйти с этого фото, — потом приложение не сможет добраться до этой копии."
+            "value" : "Фото убраны из похода для всех, но копию, сохраненную с их заявкой, удалить не удалось. %@ Чтобы завершить, снимите их с публикации еще раз, прежде чем закрыть приложение."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bilderna är borta från vandringen för alla, men kopian som lagrats med deras bidrag kunde inte raderas. %@ Slutför genom att ta ned dem igen innan du lämnar den här bilden – när du har lämnat den kan appen inte nå den kopian."
+            "value" : "Bilderna är borta från vandringen för alla, men kopian som lagrats med deras bidrag kunde inte raderas. %@ Slutför genom att ta ned dem igen innan du stänger appen."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotoğraflar herkes için yürüyüşten kaldırıldı, ancak gönderileriyle birlikte saklanan kopya silinemedi. %@ İşlemi bitirmek için bu fotoğraftan ayrılmadan önce onları yeniden yayından kaldırın – ayrıldığınızda uygulama o kopyaya ulaşamaz."
+            "value" : "Fotoğraflar herkes için yürüyüşten kaldırıldı, ancak gönderileriyle birlikte saklanan kopya silinemedi. %@ İşlemi bitirmek için uygulamayı kapatmadan önce onları yeniden yayından kaldırın."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Фото вилучено з походу для всіх, але копію, збережену з їхньою заявкою, не вдалося видалити. %@ Щоб завершити, зніміть їх з публікації ще раз, перш ніж закрити це фото — щойно ви його закриєте, програма не матиме доступу до цієї копії."
+            "value" : "Фото вилучено з походу для всіх, але копію, збережену з їхньою заявкою, не вдалося видалити. %@ Щоб завершити, зніміть їх з публікації ще раз, перш ніж закрити програму."
           }
         }
       }

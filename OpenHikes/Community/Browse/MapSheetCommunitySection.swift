@@ -231,10 +231,12 @@ extension MapSheetHikes {
             }
     }
 
-    /// Submissions waiting for a person, above the published ones. Absent for
-    /// everybody whose queue is empty, which is everybody who is not a
-    /// reviewer: the server decides that. See ``CommunityReviewQueue``.
+    /// Submissions waiting for a person, above the published ones, under what
+    /// the last decisions left to say. Absent for everybody whose queue is
+    /// empty, which is everybody who is not a reviewer: the server decides
+    /// that. See ``CommunityReviewQueue``.
     @ViewBuilder var reviewSection: some View {
+        CommunityReviewOutcomeSection(queue: review)
         if !review.waiting.isEmpty {
             Section {
                 ForEach(review.waiting.hikes) { pending in
@@ -276,12 +278,8 @@ extension MapSheetHikes {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(
-                    pending.authorName.isEmpty
-                        ? String(localized: "Photos for a trail")
-                        : String(localized: "Photos from \(pending.authorName)")
-                )
-                .font(.body)
+                Text(CommunityUploadKind.photos.reviewTitle(pending.authorName))
+                    .font(.body)
                 Text(
                     pending.isCurated
                         ? String(

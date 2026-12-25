@@ -137,7 +137,7 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
     // MARK: - A takedown that half failed
 
     /// The photographs are off the hike and the copy behind them is not
-    /// deleted, which only the menu of the page still open can do.
+    /// deleted, which the menu of the page still open can do.
     @MainActor
     func testAHalfFailedTakedownIsFinishedFromThePageItLeftOpen() {
         let app = launchCommunity(scenario: .reviewingCutShort)
@@ -167,6 +167,31 @@ nonisolated final class CommunityPhotoUITests: XCTestCase {
         XCTAssertTrue(
             communityPhotoTile(at: 0, in: app).waitForNonExistence(timeout: UITestTimeout.navigation),
             "the hike should be left without the photographs"
+        )
+    }
+
+    /// The page and the hike are left before it is finished, so the
+    /// *Community* list has to offer it.
+    @MainActor
+    func testAHalfFailedTakedownIsFinishedFromTheCommunityList() {
+        let app = launchCommunity(scenario: .reviewingCutShort)
+        selectCommunityTab(in: app)
+        openCommunityHike(titled: SeededHike.lakeTitle, in: app)
+        tapWhenReady(communityPhotoTile(at: 0, in: app))
+
+        takeThePhotographsDown(in: app)
+        let notice = app.alerts["Taken down, but not deleted"]
+        tapWhenReady(notice.buttons["OK"])
+        XCTAssertTrue(waitUntil { !notice.exists }, "OK should close the notice")
+        closePhotoGallery(in: app)
+        popScreen(in: app)
+
+        let finish = element("community-review-finish-takedown", in: app)
+        XCTAssertTrue(scrollUntilVisible(finish, in: app), "the list should say what is left to delete")
+        finish.tap()
+        XCTAssertTrue(
+            finish.waitForNonExistence(timeout: UITestTimeout.existence),
+            "a takedown that is finished should leave the list"
         )
     }
 

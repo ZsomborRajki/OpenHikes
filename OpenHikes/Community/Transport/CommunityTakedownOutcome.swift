@@ -8,9 +8,10 @@
 //  A takedown is two deletes, and the first is what hikers see: once the
 //  published record is gone, so is the hike, for everybody. So a failure of the
 //  second is a result and not a throw, which would read as *nothing was
-//  removed*. It has to reach the screen, because nothing else leads back to the
-//  submission, which anybody who holds its record name can still read. A
-//  failure *before* the first delete is a throw: nothing has changed.
+//  removed*. ``CommunityReviewQueue/outcomes`` keeps it, because nothing else
+//  leads back to the submission, which anybody who holds its record name can
+//  still read. A failure *before* the first delete is a throw: nothing has
+//  changed.
 //
 //  The order is
 //  ``CloudKitCommunityTransport/takeDown(_:published:submissionID:)``'s.

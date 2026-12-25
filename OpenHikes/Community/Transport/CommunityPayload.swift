@@ -317,6 +317,8 @@ nonisolated struct CommunityRouteLine: Identifiable, Hashable, Sendable {
 
 /// A published hike's full contents, fetched when one is opened.
 nonisolated struct CommunityHikeDetail: Sendable, CommunityReviewSubject {
+    static let uploadKind = CommunityUploadKind.route
+
     var listing: CommunityListing
     var route: [RouteCoordinate]
     /// The places the author marked along the route, checked and bounded

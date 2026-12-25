@@ -25,7 +25,6 @@
 
 import Foundation
 import OpenHikesData
-import OpenHikesShared
 import os
 import SwiftData
 import SwiftUI
@@ -59,8 +58,8 @@ struct CommunityHikeView: View {
     var onOpenPhoto: ([CommunityGalleryPhoto], Int) -> Void = { _, _ in /* no-op default */ }
     /// Whether this screen is still on the navigation stack while it is
     /// disappearing: pushed over or turned, rather than left. Injected, because
-    /// SwiftUI reports all of them the same way. It decides only whether the
-    /// map's line goes.
+    /// SwiftUI reports all of them the same way. It decides whether the map's
+    /// line goes, and whether a takedown that has landed leaves.
     var remainsPushed: () -> Bool = { false }
     /// The walking graph behind the Surface and Difficulty sections. `nil`
     /// leaves both absent and asks nothing.
@@ -130,15 +129,7 @@ struct CommunityHikeView: View {
             behind it are deleted for good. This can’t be undone.
             """)
         }
-        .communityFailureAlert("Couldn’t take it down", failure: Bindable(session).takeDownFailure)
-        .unlistedCleanupAlert(failure: Bindable(session).unlistedCleanupFailure) { failure in
-            Text("""
-            The hike no longer appears for anybody, but the copy stored with its \
-            submission couldn’t be deleted. \(failure.recoverySuggestion ?? failure.localizedDescription) \
-            To finish, take it down again before leaving this hike — once you leave, \
-            the app can’t reach that copy.
-            """)
-        }
+        .communityReviewOutcomeAlert(in: review, about: listing.submissionID)
         .onAppear {
             // `try?`: this only decides which button is drawn. A store that
             // cannot answer offers *Save*, and the import refuses.
@@ -291,42 +282,6 @@ private extension CommunityHikeView {
             : String(localized: "Block \(listing.authorName)?")
     }
 
-    /// Unlists this hike for everybody and deletes what is behind it.
-    ///
-    /// The row is taken off the list here, by
-    /// ``CommunityBrowser/forgetTakenDown(_:)``: nothing filters a deleted hike
-    /// when it is read, as a block does.
-    ///
-    /// A throw means nothing was removed, and the screen says so and stays.
-    /// ``CommunityTakedownOutcome/complete`` leaves.
-    /// ``CommunityTakedownOutcome/unlisted(cleanupFailure:)`` stays too: the
-    /// submission is still there, and this menu is the only way to ask again,
-    /// because the listing can no longer be opened.
-    func takeDown() {
-        // The item is drawn only for a reviewer, who always has a queue.
-        guard let review else { return }
-        Task {
-            guard let outcome = await session.takeDown(in: review) else {
-                // The transport threw, and
-                // ``CommunityPreviewSession/takeDownFailure`` says so, or a
-                // decision about the submission was already out.
-                if session.takeDownFailure != nil { HapticMoment.outcomeFailed.play() }
-                return
-            }
-            // Either way the listing is gone.
-            browser.forgetTakenDown(listing)
-            switch outcome {
-            case .complete:
-                HapticMoment.outcomeSucceeded.play()
-                onBlock()
-            case .unlisted:
-                // ``CommunityPreviewSession/unlistedCleanupFailure`` says what
-                // is left.
-                HapticMoment.outcomeFailed.play()
-            }
-        }
-    }
-
     /// Blocks the author and leaves, because what is on this screen is now
     /// hidden everywhere else.
     func block() {
@@ -335,6 +290,29 @@ private extension CommunityHikeView {
         // it lands. See ``performImport(_:)``.
         session.wasAuthorBlocked = true
         onBlock()
+    }
+}
+
+/// Not private, so that a suite can take a hike down as the button does.
+extension CommunityHikeView {
+    /// Unlists this hike for everybody and deletes what is behind it.
+    ///
+    /// The row is taken off the list here, by
+    /// ``CommunityBrowser/forgetTakenDown(_:)``: nothing filters a deleted hike
+    /// when it is read, as a block does.
+    ///
+    /// Leaves once both are gone, unless the reviewer has gone back and may be
+    /// on another screen. What failed is ``CommunityReviewQueue/outcomes``' to
+    /// say, and an unfinished takedown stays for its menu to finish.
+    func takeDown() {
+        // The item is drawn only for a reviewer, who always has a queue.
+        guard let review else { return }
+        Task {
+            guard let outcome = await review.takeDown(listing) else { return }
+            // Either way the listing is gone.
+            browser.forgetTakenDown(listing)
+            if outcome == .complete, remainsPushed() { onBlock() }
+        }
     }
 }
 

@@ -105,6 +105,8 @@ nonisolated struct CommunityPendingPhotos: Identifiable, Hashable, Sendable {
 /// downloaded and ready to draw. One value per *contribution*, because the
 /// credit, the author and the two record names are the set's.
 nonisolated struct CommunityPhotoContribution: Identifiable, Hashable, Sendable, CommunityReviewSubject {
+    static let uploadKind = CommunityUploadKind.photos
+
     /// The `CommunityPhotoContribution` record's name, which a takedown deletes
     /// and a report quotes.
     var id: String

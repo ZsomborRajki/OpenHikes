@@ -32,6 +32,7 @@ OpenHikes/Community/CommunityPhotoTile.swift
 OpenHikes/Community/CommunityPhotoViewer.swift
 OpenHikes/Community/Review/CommunityReportSheet.swift
 OpenHikes/Community/Review/CommunityReviewChrome.swift
+OpenHikes/Community/Review/CommunityReviewOutcomeViews.swift
 OpenHikes/Community/Review/CommunityReviewPhotoStrip.swift
 OpenHikes/Community/Review/CommunityReviewRow.swift
 OpenHikes/Community/Review/CommunityReviewSections.swift

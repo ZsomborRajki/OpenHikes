@@ -78,7 +78,7 @@ struct CommunityReviewView: View {
                 “waiting for review” until they check.
                 """,
                 isConfirmingDecline: Bindable(decisions).isConfirmingDecline,
-                decisionFailure: Bindable(decisions).decisionFailure,
+                queue: decisions.queue,
                 begin: { decisions.begin(loading: download, thenShowing: showOnMap) },
                 remainsPushed: remainsPushed,
                 decline: { decline() }

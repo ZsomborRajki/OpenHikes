@@ -233,6 +233,28 @@ struct CommunityListIsolationTests {
         #expect(list.count == 0, "nothing joined the queue or left it")
     }
 
+    @Test("an answer left on the queue builds its own lines and not the list")
+    func anAnswerStaysWithItsLines() async throws {
+        let queue = CommunityReviewQueue(transport: nil)
+        let sheet = try hikes(over: CommunityBrowser(transport: nil, blockList: .scratch()), reviewing: queue)
+        let list = ObservationCounter { _ = sheet.communityList }
+        let lines = ObservationCounter { _ = CommunityReviewOutcomeSection(queue: queue).body }
+
+        queue.keep(CommunityReviewOutcome(
+            kind: .route,
+            submissionID: "submission-1",
+            name: "Pilis Ridge",
+            ending: .undecided,
+            failure: .unreachable
+        ))
+        await settleDelegateHop(until: "the lines see the answer") { lines.count == 1 }
+        queue.markOutcomeRead(about: "submission-1")
+        await settleDelegateHop(until: "the lines see it read") { lines.count == 2 }
+
+        await list.settle()
+        #expect(list.count == 0)
+    }
+
     @Test("rows that land do build the list again")
     func rowsReachTheList() async throws {
         let transport = StubCommunityTransport()
