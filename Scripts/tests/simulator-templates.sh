@@ -19,18 +19,16 @@ fi
 # A listing that cannot be read, or that simctl failed after printing, is one
 # with nothing in it, which the script that asked says. Failing instead would
 # end that script without a word.
-listed='{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0"}],
-    "devicetypes":[{"name":"iPhone 18 Pro","identifier":"phone"}]}'
+listed='{"runtimes":[{"identifier":"com.apple.CoreSimulator.SimRuntime.iOS-27-0"}]}'
 for listing in "" "not a listing" '{"runtimes": [{"ident' "{}" "$listed"; do
     printf '%s' "$listing" > "$work/listing-unreadable.json"
     listing_fails=""
     [[ "$listing" != "$listed" ]] || listing_fails=1
-    STUB_LISTING_FAILS="$listing_fails" STUB_RUNTIMES="$work/listing-unreadable.json" STUB_DEVICE_TYPES="$work/listing-unreadable.json" \
+    STUB_LISTING_FAILS="$listing_fails" STUB_RUNTIMES="$work/listing-unreadable.json" \
         run_script "the simulator listings find nothing in one they cannot read ($listing)" \
         bash -c 'set -euo pipefail; source "$1"
             runtime="$(newest_simulator_runtime iOS "iPhone 18 Pro")"
-            identifier="$(simulator_device_type_identifier "iPhone 18 Pro")"
-            echo "found [$runtime$identifier]"' _ \
+            echo "found [$runtime]"' _ \
         "$repository_root/Scripts/lib/simulator-templates.sh"
     check 0 output+ "found []"
 done

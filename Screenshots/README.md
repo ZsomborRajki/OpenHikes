@@ -52,20 +52,8 @@ they set up the device the frames assume.
 
 **The simulator** is the script's own, one for each device type, and starts
 clean, because a tile cache, a photo library or a location left by an earlier
-run shows in a frame. To shoot on a pool device instead, take it with a fresh
-owner for each batch, since `--prepared-device` expects an empty photo library:
-
-```sh
-export OPENHIKES_SIM_POOL_PREFIX='OpenHikes Capture'
-export OPENHIKES_SIM_POOL_DEVICE_TYPE='iPhone 18 Pro Max'
-owner="screenshots-$$"
-udid="$(Scripts/sim-pool.sh acquire --owner "$owner" --owner-pid "$$")"
-trap 'Scripts/sim-pool.sh release --owner "$owner"' EXIT
-Scripts/screenshots.sh --prepared-device "$udid" --pool-owner "$owner"
-```
-
-Pass `--device-type` as well when the pool's type is not the 6.9" iPhone. The
-caller releases the device, which also shuts it down.
+run shows in a frame. Use `--device` to give it a dedicated name. If you
+pass the UDID of an existing simulator, the script erases it in place.
 
 **One set, in English and in dark appearance, serves the listing in every
 language.** The scripts pin the locale to `en_IE`, the English one that is

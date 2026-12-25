@@ -150,10 +150,6 @@ Options:
   --device <name>    Simulator name to create and reuse (default:
                      "$(screenshot_default_device '')", with Duo or iPad
                      after it for those device types)
-  --prepared-device <udid>
-                    Use a freshly acquired pool device without erasing it.
-                    The caller owns its pool claim and releases it afterwards.
-  --pool-owner <id>  Owner passed to sim-pool acquire (default: session/checkout)
   --device-type <t>  iPhone 18 Pro Max (default), $screenshot_tablet_type
                      or $screenshot_duo_type. A Duo is opened first and shot on its
                      inner display, on its side the way it opens, 2853 x 2007
@@ -232,10 +228,7 @@ reset_screenshot_device() {
 # clean device: the frames pick photographs by their position in it, so a
 # half-filled one cannot be added to.
 prepare_screenshot_device() {
-    if [[ "$prepared_device" == false ]]; then
-        reset_screenshot_device
-    fi
-    # `bootstatus -b` also boots a shutdown device; a pooled one is already up.
+    reset_screenshot_device
     xcrun simctl bootstatus "$udid" -b >/dev/null
 
     xcrun simctl status_bar "$udid" override \
@@ -491,8 +484,6 @@ screenshots_main() {
     photo_dir="$repository_root/Screenshots/Stamped"
     derived_data="$repository_root/DerivedData/Screenshots"
     keep_device=false
-    prepared_device=false
-    pool_owner=""
     skip_photos=false
     retry=true
     local requested=()
@@ -503,19 +494,8 @@ screenshots_main() {
             --output) require_value "$1" "${2:-}"; output_root="$2"; shift 2 ;;
             --clean) clean_output=true; shift ;;
             --photos) require_value "$1" "${2:-}"; photo_dir="$2"; shift 2 ;;
-            --device) require_value "$1" "${2:-}"; device_name="$2"; prepared_device=false; shift 2 ;;
-            --prepared-device)
-                require_value "$1" "${2:-}"
-                device_name="$2"
-                if ! [[ "$device_name" =~ ^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$ ]]; then
-                    echo "--prepared-device needs a pool device’s UDID." >&2
-                    exit 2
-                fi
-                prepared_device=true
-                shift 2
-                ;;
+            --device) require_value "$1" "${2:-}"; device_name="$2"; shift 2 ;;
             --device-type) require_value "$1" "${2:-}"; device_type="$2"; shift 2 ;;
-            --pool-owner) require_value "$1" "${2:-}"; pool_owner="$2"; shift 2 ;;
             --derived-data) require_value "$1" "${2:-}"; derived_data="$2"; shift 2 ;;
             --no-photos) skip_photos=true; shift ;;
             --no-retry) retry=false; shift ;;
@@ -559,14 +539,6 @@ screenshots_main() {
     fi
 
     udid="$(resolve_simulator_udid "$device_name" 2>/dev/null || true)"
-    if [[ "$prepared_device" == true && -z "$udid" ]]; then
-        echo "No available prepared iOS simulator with UDID $device_name." >&2
-        exit 2
-    fi
-    if [[ "$prepared_device" == true ]]; then
-        OPENHIKES_SIM_POOL_DEVICE_TYPE="$device_type" "$repository_root/Scripts/sim-pool.sh" \
-            validate "$udid" ${pool_owner:+--owner "$pool_owner"} || exit 2
-    fi
     output_dir="$(screenshot_output_directory "$output_root" "$device_type" "$screenshot_locale")" || exit $?
     device_pinned=false
     if [[ "$device_name" =~ ^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$ ]]; then
@@ -574,10 +546,6 @@ screenshots_main() {
     fi
 
     if ! prepare_screenshot_device; then
-        if [[ "$prepared_device" == true ]]; then
-            echo "The photo library could not be filled; acquire a clean pool device before retrying." >&2
-            exit 1
-        fi
         echo "Starting over from a clean device." >&2
         prepare_screenshot_device || { echo "The photo library could not be filled." >&2; exit 1; }
     fi
@@ -651,7 +619,7 @@ screenshots_main() {
     done
     echo "Logs and result bundles: $screenshot_log_dir"
 
-    if [[ "$keep_device" == false && "$prepared_device" == false ]]; then
+    if [[ "$keep_device" == false ]]; then
         xcrun simctl shutdown "$udid"
     fi
 
