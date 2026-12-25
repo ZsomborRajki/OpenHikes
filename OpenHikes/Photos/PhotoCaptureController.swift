@@ -80,9 +80,9 @@ final class PhotoCaptureController {
     /// Every screen's claim, the deepest in force — see ``ScreenClaims``.
     @ObservationIgnored private var claims = ScreenClaims<Subject>()
     var subject: Subject? { claims.active?.payload }
-    /// The one library import in flight, held so it can be cancelled.
+    /// The last library import, held so it can be cancelled, which does nothing
+    /// to one that has finished.
     @ObservationIgnored private var importTask: Task<Void, Never>?
-    @ObservationIgnored private var importToken = 0
     /// Whether the sheet still has a screen pushed that a photo could be filed
     /// under. See ``setHostScreenPresent(_:)``.
     @ObservationIgnored private var hasHostScreen = true
@@ -143,13 +143,7 @@ final class PhotoCaptureController {
     /// handle would run that view's body.
     func runLibraryImport(_ body: @escaping @MainActor () async -> Void) {
         importTask?.cancel()
-        importToken &+= 1
-        let token = importToken
-        importTask = Task { [weak self] in
-            await body()
-            guard let self, importToken == token else { return }
-            importTask = nil
-        }
+        importTask = Task { await body() }
     }
 
     /// Stops an import that no longer has anywhere to land. Driven by
