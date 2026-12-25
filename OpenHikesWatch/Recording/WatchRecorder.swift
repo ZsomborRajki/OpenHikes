@@ -702,23 +702,10 @@ extension WatchRecorder {
         // answer, and passes `paused` as false.
         let autoPaused = paused && recovered.wasAutoPaused && autoPause.isEnabled
         // The outage is a pause, so the next fix opens a new leg. Written down
-        // too, so a second interruption replays the same break, and dated to
-        // when the recording stopped, which is still what one before the next
-        // fix has to say.
+        // too, so a second interruption replays the same break.
         accumulator.pause()
         window = clock.window
-        let stoppedAt = recovered.lastRecordedAt
-        journaling { journal in
-            // As the app's, so that a second relaunch takes it up too. It takes
-            // nothing back: no kept fix is later than `stoppedAt`.
-            if autoPaused {
-                try journal.record(.autoPaused(stoppedAt), at: now)
-            } else if paused {
-                try journal.record(.paused(stoppedAt), at: now)
-            } else {
-                try journal.record(.paused(stoppedAt), .resumed(now), at: now)
-            }
-        }
+        journaling { try $0.carryOn(recovered, paused: paused, autoPaused: autoPaused, at: now) }
         stats.reset()
         stats.update(from: snapshot)
         locations.startUpdatingLocation()

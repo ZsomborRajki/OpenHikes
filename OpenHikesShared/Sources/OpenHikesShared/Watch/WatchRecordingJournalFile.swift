@@ -35,15 +35,18 @@ public struct WatchRecordingJournalFile: Sendable {
     ///
     /// A write that throws is cut back to where it started. Half a batch left
     /// on disk would be a torn line with the retry after it, and a recovery
-    /// stops at the first line that does not decode.
+    /// stops at the first line that does not decode. The disk can refuse that
+    /// cut, or ``recover()``'s, so nothing is written behind a torn line until
+    /// it is gone.
     public func append(_ entries: [WatchRecordingJournalEntry]) throws {
         guard !entries.isEmpty else { return }
         // Opened before anything is encoded: with no file the writer retries at
         // every line, and would encode a growing backlog only to be refused.
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
         var data = Data()
         for entry in entries { data.append(try entry.line()) }
+        try cutTornTail(of: handle)
         let end = try handle.seekToEnd()
         do {
             try handle.write(contentsOf: data)
@@ -51,6 +54,18 @@ public struct WatchRecordingJournalFile: Sendable {
             try? handle.truncate(atOffset: end)
             throw error
         }
+    }
+
+    /// Cuts the journal back to its last whole line, if it does not end in one.
+    private func cutTornTail(of handle: FileHandle) throws {
+        let end = try handle.seekToEnd()
+        guard end > 0 else { return }
+        try handle.seek(toOffset: end - 1)
+        guard try handle.read(upToCount: 1)?.first != WatchRecordingJournalEntry.newline else { return }
+        guard let replayed = WatchRecoveredRecording.replaying(try Data(contentsOf: url)) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        try handle.truncate(atOffset: UInt64(replayed.validByteCount))
     }
 
     /// The recording this journal holds, with a torn tail cut off so that the
@@ -147,6 +162,29 @@ public struct WatchRecordingJournalWriter: Sendable {
         }
         try file.append(buffer.pending)
         buffer.written()
+    }
+
+    /// Writes down that a recording is carried on, with the time nothing
+    /// observed as a pause.
+    ///
+    /// The pause is dated to when the recording stopped and not to `now`, so
+    /// that one that ends again before its next fix still ends there.
+    public mutating func carryOn(
+        _ recovered: WatchRecoveredRecording,
+        paused: Bool,
+        autoPaused: Bool,
+        at now: Date
+    ) throws {
+        let stoppedAt = recovered.lastRecordedAt
+        // As the app's, so that a second relaunch takes it up too. It takes
+        // nothing back: no kept fix is later than `stoppedAt`.
+        if autoPaused {
+            try record(.autoPaused(stoppedAt), at: now)
+        } else if paused {
+            try record(.paused(stoppedAt), at: now)
+        } else {
+            try record(.paused(stoppedAt), .resumed(now), at: now)
+        }
     }
 
     /// Hands over a recording that ended by itself, once every line of it is on
