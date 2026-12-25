@@ -41,28 +41,19 @@ started on the branch <name>.
 
 Options:
   --branch <name>   The head branch whose runs are superseded (required)
-  --repo <owner/name>
-                    The repository, when not the checkout in the working
-                    directory
   --spare-workflow <name>
                     Leave the runs of this workflow alone: the one calling
                     this script, whose own run is listed for the branch
   --created-before <time>
                     Leave alone the runs created after this UTC time, written
                     as GitHub writes one (2026-10-30T07:49:09Z)
-  --limit <n>       How many of the branch's most recent runs to look at
-                    (default 100)
-  --dry-run         Print what would be cancelled and cancel nothing
   -h, --help        Show this help
 EOF
 }
 
 branch=""
-repo=""
 spared_workflow=""
 created_before=""
-limit=100
-dry_run=false
 show_help=false
 
 # Every argument is checked, and --help is answered only once the whole line has
@@ -74,11 +65,6 @@ while [[ $# -gt 0 ]]; do
             branch="$2"
             shift 2
             ;;
-        --repo)
-            require_value "$1" "${2:-}"
-            repo="$2"
-            shift 2
-            ;;
         --spare-workflow)
             require_value "$1" "${2:-}"
             spared_workflow="$2"
@@ -88,15 +74,6 @@ while [[ $# -gt 0 ]]; do
             require_value "$1" "${2:-}"
             created_before="$2"
             shift 2
-            ;;
-        --limit)
-            require_value "$1" "${2:-}"
-            limit="$2"
-            shift 2
-            ;;
-        --dry-run)
-            dry_run=true
-            shift
             ;;
         -h|--help)
             show_help=true
@@ -121,11 +98,6 @@ if [[ -z "$branch" ]]; then
     exit 2
 fi
 
-if [[ ! "$limit" =~ ^[0-9]+$ ]] || (( limit < 1 )); then
-    echo "error: --limit takes a positive whole number, not '$limit'." >&2
-    exit 2
-fi
-
 # Only GitHub's own spelling is taken, because the comparison below is of the
 # digits alone, and they order correctly only in that layout.
 timestamp_pattern='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
@@ -140,13 +112,7 @@ if ! command -v gh > /dev/null 2>&1; then
     exit 2
 fi
 
-# gh's `run` subcommands read this. `repo view` does not: it reads the
-# checkout's remotes whatever GH_REPO says, so the repository is named to it
-# outright.
-[[ -z "$repo" ]] || export GH_REPO="$repo"
-
-default_branch="$(gh repo view ${repo:+"$repo"} --json defaultBranchRef \
-    --jq '.defaultBranchRef.name')"
+default_branch="$(gh repo view --json defaultBranchRef --jq '.defaultBranchRef.name')"
 if [[ -z "$default_branch" ]]; then
     echo "error: could not read the repository's default branch." >&2
     exit 2
@@ -161,7 +127,7 @@ fi
 # One line per run: its id, its status, the event that started it, when, and its
 # workflow. The status is read here because `gh run list` filters on one status
 # at a time, and a run waiting for a runner has any of four.
-runs="$(gh run list --branch "$branch" --limit "$limit" \
+runs="$(gh run list --branch "$branch" --limit 100 \
     --json databaseId,status,event,createdAt,workflowName \
     --jq '.[] | [.databaseId, .status, .event, .createdAt, .workflowName]
         | @tsv')"
@@ -175,12 +141,6 @@ while IFS=$'\t' read -r id status event created_at workflow; do
     [[ -z "$spared_workflow" || "$workflow" != "$spared_workflow" ]] || continue
     if [[ -n "$created_before" \
         && "${created_at//[^0-9]/}" > "${created_before//[^0-9]/}" ]]; then
-        continue
-    fi
-
-    if [[ "$dry_run" == true ]]; then
-        echo "Would cancel $workflow run $id ($status) on $branch."
-        cancelled=$(( cancelled + 1 ))
         continue
     fi
 
