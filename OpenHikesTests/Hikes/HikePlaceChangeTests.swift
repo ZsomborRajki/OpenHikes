@@ -3,8 +3,9 @@
 //  OpenHikesTests
 //
 //  Adding, editing and removing a hike's place by hand when the store
-//  refuses the save (#719): the hike is put back as it was, an unrelated
-//  pending edit survives, and trying again commits the change once.
+//  refuses the save: the hike is put back as it was, an unrelated pending edit
+//  survives, and trying again commits the change once. And editing one that
+//  another device changes meanwhile.
 //
 //  Each test reads the outcome back through a fresh `ModelContext` on the same
 //  container, which is what the store holds after a relaunch rather than what
@@ -49,15 +50,30 @@ struct HikePlaceChangeTests {
         in context: ModelContext,
         save: HikePlaceChange.Save
     ) throws(HikePlaceRefusal) {
-        try HikePlaceChange.edit(
-            id: place.id,
-            on: hike,
-            name: "Cave",
-            symbol: .viewpoint,
-            note: "Wet",
-            in: context,
-            save: save
-        )
+        let draft = HikePlaceDraft(editing: place)
+        draft.name = "Cave"
+        draft.symbol = .viewpoint
+        draft.note = "Wet"
+        try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context, save: save)
+    }
+
+    /// What the store holds after `typing` in *Edit Place*, while another device
+    /// changes all three of the place's answers.
+    private func placeChangedElsewhere(typing: (HikePlaceDraft) -> Void) throws -> TrailPlace {
+        let (hike, context) = try hike()
+        let place = Self.own()
+        try HikePlaceChange.add(place, to: hike, in: context)
+        let draft = HikePlaceDraft(editing: place)
+        typing(draft)
+        let row = try #require(hike.trailPoints?.first)
+        row.name = "Named elsewhere"
+        row.symbolID = TrailPlaceSymbol.summit.rawValue
+        row.note = "Noted elsewhere"
+        try context.save()
+
+        try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context)
+
+        return try #require(try stored(in: context).first?.place)
     }
 
     @Test("a refused add takes the place back, and adding again commits it once")
@@ -120,6 +136,66 @@ struct HikePlaceChangeTests {
         #expect(kept.name == "Cave")
         #expect(kept.symbol == .viewpoint)
         #expect(kept.note == "Wet")
+    }
+
+    @Test("each answer the hiker changed is saved alone, and an emptied one is a change")
+    func editSavesOnlyWhatChanged() throws {
+        let renamed = try placeChangedElsewhere { $0.name = "Cave" }
+        #expect(renamed.name == "Cave" && renamed.symbol == .summit && renamed.note == "Noted elsewhere")
+
+        let rekinded = try placeChangedElsewhere { $0.symbol = .viewpoint }
+        #expect(rekinded.name == "Named elsewhere" && rekinded.symbol == .viewpoint)
+        #expect(rekinded.note == "Noted elsewhere")
+
+        let annotated = try placeChangedElsewhere { $0.note = "Wet" }
+        #expect(annotated.name == "Named elsewhere" && annotated.symbol == .summit && annotated.note == "Wet")
+
+        let emptied = try placeChangedElsewhere { draft in
+            draft.name = ""
+            draft.symbol = nil
+            draft.note = " "
+        }
+        #expect(emptied.name.isEmpty && emptied.symbol == nil && emptied.note.isEmpty)
+    }
+
+    @Test("answers left alone, put back or with a space at their end are no change")
+    func unchangedAnswersAreNotSaved() throws {
+        let own = Self.own()
+        for ending in [nil, "", " "] {
+            let kept = try placeChangedElsewhere { draft in
+                guard let ending else { return }
+                draft.name = "Cave"
+                draft.name = own.name + ending
+                draft.symbol = .viewpoint
+                draft.symbol = own.symbol
+                draft.note = "Wet"
+                draft.note = own.note + ending
+            }
+            #expect(kept.name == "Named elsewhere" && kept.symbol == .summit && kept.note == "Noted elsewhere")
+        }
+    }
+
+    /// It reads as no kind here, which is what the form then opens with.
+    @Test("a kind only a later build knows outlives a rename, and a refused change of it")
+    func unknownKindIsKept() throws {
+        let laterKind = "Via Ferrata"
+        let (hike, context) = try hike()
+        let place = Self.own()
+        try HikePlaceChange.add(place, to: hike, in: context)
+        let row = try #require(hike.trailPoints?.first)
+        row.symbolID = laterKind
+        let draft = HikePlaceDraft(editing: row.place)
+        draft.name = "Cave"
+
+        try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context)
+        #expect(row.name == "Cave" && row.symbolID == laterKind)
+
+        draft.symbol = .camp
+        let saver = ScriptedModelContextSaver(failedSaveNumbers: [1])
+        #expect(throws: HikePlaceRefusal.notEdited) {
+            try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context, save: saver.save)
+        }
+        #expect(row.name == "Cave" && row.symbolID == laterKind)
     }
 
     @Test("a refused removal puts the place and its photographs back, and a later save keeps them")

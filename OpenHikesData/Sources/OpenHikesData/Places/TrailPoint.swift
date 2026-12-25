@@ -96,13 +96,13 @@ extension TrailPoint {
         )
     }
 
-    /// Writes the three things a hiker may change about a place they made: see
-    /// ``Hike/editPlace(id:name:symbol:note:)`` for who may.
-    public func apply(name: String, symbol: TrailPlaceSymbol?, note: String) {
-        if self.name != name { self.name = name }
-        let symbolID = symbol?.rawValue ?? ""
-        if self.symbolID != symbolID { self.symbolID = symbolID }
-        if self.note != note { self.note = note }
+    /// Writes the three columns a hiker may change about a place they made, and
+    /// leaves one given as `nil`: see ``Hike/editPlace(id:name:symbolID:note:)``
+    /// for who may.
+    public func apply(name: String?, symbolID: String?, note: String?) {
+        if let name, self.name != name { self.name = name }
+        if let symbolID, self.symbolID != symbolID { self.symbolID = symbolID }
+        if let note, self.note != note { self.note = note }
     }
 }
 
@@ -176,20 +176,23 @@ extension Hike {
         return others.contains { $0.osm.map(osm.isSameElement(as:)) == true }
     }
 
-    /// Renames, re-kinds and re-describes one of the hiker's own places,
-    /// answering whether anything was written. Refuses a place from
-    /// OpenStreetMap: see ``TrailPlace/isHikersOwn``.
+    /// Renames, re-kinds and re-describes one of the hiker's own places, as far
+    /// as each is given, answering whether this hike has it. Refuses a place
+    /// from OpenStreetMap: see ``TrailPlace/isHikersOwn``.
+    ///
+    /// - Parameter symbolID: As ``TrailPoint/symbolID`` has it, so empty takes
+    ///   the kind off.
     @discardableResult public func editPlace(
         id: UUID,
-        name: String,
-        symbol: TrailPlaceSymbol?,
-        note: String
+        name: String?,
+        symbolID: String?,
+        note: String?
     ) -> Bool {
         guard let row = trailPoints?.first(where: { $0.id == id }), row.place.isHikersOwn else { return false }
         row.apply(
-            name: BoundedText.boundedOrEmpty(name, to: .title),
-            symbol: symbol,
-            note: BoundedText.boundedOrEmpty(note, to: .notes)
+            name: name.map { BoundedText.boundedOrEmpty($0, to: .title) },
+            symbolID: symbolID,
+            note: note.map { BoundedText.boundedOrEmpty($0, to: .notes) }
         )
         return true
     }

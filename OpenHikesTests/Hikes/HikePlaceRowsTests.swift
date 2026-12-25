@@ -136,7 +136,7 @@ struct HikePlaceRowsTests {
         _ = rows.rows(of: hike)
         let renamed = try #require(hike.places.first)
 
-        #expect(hike.editPlace(id: renamed.id, name: "Spring", symbol: .water, note: "Cold"))
+        #expect(hike.editPlace(id: renamed.id, name: "Spring", symbolID: TrailPlaceSymbol.water.rawValue, note: "Cold"))
         var photo = HikePhoto()
         photo.placeID = renamed.id
         hike.addPhoto(photo)

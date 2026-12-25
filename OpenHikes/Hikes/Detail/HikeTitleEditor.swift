@@ -41,8 +41,7 @@ struct HikeTitleEditor: View {
     }
 
     private func commit() {
-        hike.customName = HikeTitle.bounded(interaction.titleDraft)
+        interaction.finishRenaming(hike)
         isFieldFocused = false
-        interaction.isEditingTitle = false
     }
 }

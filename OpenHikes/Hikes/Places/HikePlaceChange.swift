@@ -72,25 +72,29 @@ enum HikePlaceChange {
         return true
     }
 
-    /// Changes one of the hiker's own places and saves it: see
-    /// ``Hike/editPlace(id:name:symbol:note:)``. A refused save writes back
-    /// what the place said before.
+    /// Changes what `draft` changed of one of the hiker's own places and saves
+    /// it: see ``Hike/editPlace(id:name:symbolID:note:)``. A refused save writes
+    /// that back, from the columns, because a kind only a later build knows
+    /// reads as none.
     static func edit(
         id: UUID,
         on hike: Hike,
-        name: String,
-        symbol: TrailPlaceSymbol?,
-        note: String,
+        to draft: HikePlaceDraft,
         in context: ModelContext,
         save: Save = { try $0.save() }
     ) throws(HikePlaceRefusal) {
         guard let row = hike.trailPoints?.first(where: { $0.id == id }) else { return }
-        let before = row.place
-        guard hike.editPlace(id: id, name: name, symbol: symbol, note: note) else { return }
+        let before = (name: row.name, symbolID: row.symbolID, note: row.note)
+        guard hike.editPlace(
+            id: id,
+            name: draft.changedName,
+            symbolID: draft.changedSymbolID,
+            note: draft.changedNote
+        ) else { return }
         do {
             try save(context)
         } catch {
-            row.apply(name: before.name, symbol: before.symbol, note: before.note)
+            row.apply(name: before.name, symbolID: before.symbolID, note: before.note)
             logger.error("A place could not be edited: \(error.localizedDescription, privacy: .public)")
             throw .notEdited
         }

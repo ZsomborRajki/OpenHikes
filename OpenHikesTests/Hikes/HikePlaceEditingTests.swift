@@ -110,7 +110,7 @@ struct HikePlaceEditingTests {
         let hut = Self.hut()
         hike.replacePlaces(with: [hut], in: context)
 
-        #expect(hike.editPlace(id: hut.id, name: "Mine", symbol: .camp, note: "x") == false)
+        #expect(hike.editPlace(id: hut.id, name: "Mine", symbolID: TrailPlaceSymbol.camp.rawValue, note: "x") == false)
         #expect(hike.places.first?.name == "Kärlingerhaus")
         #expect(hike.places.first?.symbol == .shelter)
     }
@@ -121,7 +121,7 @@ struct HikePlaceEditingTests {
         let own = Self.own()
         hike.replacePlaces(with: [own], in: context)
 
-        #expect(hike.editPlace(id: own.id, name: "  Ford  ", symbol: nil, note: " High after rain "))
+        #expect(hike.editPlace(id: own.id, name: "  Ford  ", symbolID: "", note: " High after rain "))
         let edited = try #require(hike.places.first)
         #expect(edited.name == "Ford")
         #expect(edited.symbol == nil)

@@ -63,15 +63,21 @@ struct HikeRenameTests {
 
     // MARK: Commit logic
 
-    /// The whole of what ``HikeTitleEditor`` does to the draft when a rename is
-    /// committed, rather than a copy of it.
+    /// *Rename* and Return, with `draft` typed over something else in between,
+    /// or nothing typed.
     ///
-    /// It used to be a copy — the rule was spelled out inline in the view, so
-    /// a test could only restate it and hope the two stayed the same. Now that
-    /// ``HikeTitle/bounded(_:)`` owns the rule, this drives the shipping one
-    /// and the assertions below are about the app rather than about this file.
-    private func applyRename(to hike: Hike, draft: String) {
-        hike.customName = HikeTitle.bounded(draft)
+    /// - Parameter elsewhere: What another device calls the hike meanwhile.
+    private func applyRename(to hike: Hike, draft: String?, elsewhere: String? = nil) {
+        let interaction = HikeDetailInteraction()
+        interaction.startRenaming(hike)
+        #expect(interaction.isEditingTitle && interaction.titleDraft == hike.displayTitle)
+        if let draft {
+            interaction.titleDraft = "Typed first"
+            interaction.titleDraft = draft
+        }
+        if let elsewhere { hike.customName = elsewhere }
+        interaction.finishRenaming(hike)
+        #expect(!interaction.isEditingTitle)
     }
 
     @Test("committing a non-empty draft sets customName")
@@ -106,6 +112,40 @@ struct HikeRenameTests {
         applyRename(to: hike, draft: "  Sunrise Walk  ")
         #expect(hike.customName == "Sunrise Walk")
         #expect(hike.displayTitle == "Sunrise Walk")
+    }
+
+    @Test(
+        "a field left alone, typed back or with a space at its end keeps a name from another device",
+        arguments: [nil, "Ridge Loop", "Ridge Loop "]
+    )
+    func unchangedDraftKeepsANewerName(draft: String?) {
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
+        applyRename(to: hike, draft: draft, elsewhere: "Renamed elsewhere")
+        #expect(hike.displayTitle == "Renamed elsewhere")
+    }
+
+    @Test("a changed name wins over one from another device, an emptied one too")
+    func changedDraftWins() {
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
+        hike.customName = "Old Custom Name"
+        applyRename(to: hike, draft: "Ridge with Anna", elsewhere: "Renamed elsewhere")
+        #expect(hike.customName == "Ridge with Anna")
+        applyRename(to: hike, draft: "", elsewhere: "Renamed elsewhere")
+        #expect(hike.customName == nil)
+    }
+
+    /// Any write to a mirrored column is a sync, one of the same value too.
+    @Test("a rename that changes nothing writes nothing", arguments: ["Ridge Loop", ""])
+    func unchangedDraftWritesNothing(draft: String) throws {
+        let context = try Fixture.modelContext()
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
+        context.insert(hike)
+        try context.save()
+
+        applyRename(to: hike, draft: draft)
+
+        #expect(hike.customName == nil, "the hike's own title is not a custom name")
+        #expect(!context.hasChanges)
     }
 
     /// The rename field is one of the two places a person's own text becomes a
