@@ -23,11 +23,12 @@ import Testing
 @MainActor
 @Suite("Trail place address after cancellation", .timeLimit(.minutes(1)))
 struct TrailPlaceAddressTests {
-    /// A geocoder that answers from memory, holding the question about one
-    /// spot, once it has been asked, until its gate opens.
+    /// A geocoder that answers from memory, holding the first question about
+    /// one spot until its gate opens. A second goes through, so that one asked
+    /// by mistake fails its test instead of hanging it.
     private final class HeldNaming: TrailStopNaming {
         let gate = TestGate()
-        private let held: Double
+        private var held: Double?
         private let addresses: [Double: String]
 
         init(addresses: [Double: String], holding held: Double) {
@@ -36,7 +37,10 @@ struct TrailPlaceAddressTests {
         }
 
         func mapItem(at coordinate: CLLocationCoordinate2D) async -> MKMapItem? {
-            if coordinate.latitude == held { await gate.wait() }
+            if coordinate.latitude == held {
+                held = nil
+                await gate.wait()
+            }
             guard #available(iOS 26.0, *), let address = addresses[coordinate.latitude] else { return nil }
             return MKMapItem(
                 location: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude),

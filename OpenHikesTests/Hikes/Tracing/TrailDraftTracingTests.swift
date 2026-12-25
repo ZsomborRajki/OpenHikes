@@ -77,7 +77,9 @@ struct TrailDraftTracingTests {
         maker.trace(Self.first)
         maker.trace(Self.second)
         #expect(Self.held(maker) == [Self.first, Self.second])
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
+        await settleDelegateHop(until: "the first line alone to be asked about") {
+            tracer.askedCount == 1 && tracer.gate.isHolding
+        }
 
         tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
@@ -115,7 +117,9 @@ struct TrailDraftTracingTests {
         maker.trace(Self.first)
         maker.trace(Self.first)
         let ids = maker.draft.heldLines.map(\.id)
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
+        await settleDelegateHop(until: "the first line alone to be asked about") {
+            tracer.askedCount == 1 && tracer.gate.isHolding
+        }
 
         tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
@@ -161,7 +165,9 @@ struct TrailDraftTracingTests {
         let maker = Self.maker(tracer: tracer)
         maker.trace(Self.first)
         maker.trace(Self.second)
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
+        await settleDelegateHop(until: "the first line alone to be asked about") {
+            tracer.askedCount == 1 && tracer.gate.isHolding
+        }
         #expect(maker.beginDrag(ofWaypointAt: 0))
         tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
