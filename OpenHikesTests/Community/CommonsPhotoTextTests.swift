@@ -102,6 +102,15 @@ struct CommonsPhotoTextTests {
             CommonsText.link("http://creativecommons.org/licenses/by/2.0/")?.absoluteString
                 == "http://creativecommons.org/licenses/by/2.0/"
         )
+        #expect(
+            CommonsText.link(" //creativecommons.org/licenses/by/4.0/\n")?.absoluteString
+                == "https://creativecommons.org/licenses/by/4.0/"
+        )
+        #expect(
+            CommonsText.link("HTTP://creativecommons.org/licenses/by/2.0/")?.absoluteString
+                == "HTTP://creativecommons.org/licenses/by/2.0/"
+        )
+        #expect(CommonsText.link("httpx://creativecommons.org/licenses/by/2.0/") == nil)
         #expect(CommonsText.link("javascript:alert(1)") == nil)
         #expect(CommonsText.link("   ") == nil)
     }
