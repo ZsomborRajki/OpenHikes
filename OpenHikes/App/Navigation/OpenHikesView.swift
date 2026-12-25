@@ -155,7 +155,7 @@ struct OpenHikesView: View {
             recordingTrace: appModel.hikeRecorder.trace,
             sheetMetrics: sheetMetrics,
             base: activeBase,
-            tileLayer: TileLayer.shown(isOn: showsHikingRoutes),
+            showsHikingRoutes: showsHikingRoutes,
             hikingRouteSquares: appModel.hikingRouteSquares,
             mapController: mapController,
             drawnRouteTap: drawnRouteTap,

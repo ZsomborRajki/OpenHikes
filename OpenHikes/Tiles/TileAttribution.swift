@@ -42,6 +42,12 @@ nonisolated struct TileAttribution: Hashable, Sendable {
         }
     }
 
+    /// The hiking routes', over whichever map is selected. OpenStreetMap alone,
+    /// because a credit on the map names whose data is shown: the look is
+    /// Waymarked Trails', which the caption under its pictures says
+    /// (``HikingRoutesPicker``).
+    static let hikingRoutes = Self([.openStreetMap])
+
     let credits: [Credit]
 
     init(_ credits: [Credit]) {
@@ -100,11 +106,11 @@ nonisolated struct TileAttribution: Hashable, Sendable {
     /// it, then every other source the sheet shows a picture of, the two
     /// *Hiking Routes* pictures included.
     static func mapModes(selected: TileProvider, showsHikingRoutes: Bool, cards: [TileProvider]) -> Self {
-        let routesPictures = [TileProvider.openStreetMap.attribution, TileLayer.hikingRoutes.attribution]
+        let routesPictures = [TileProvider.openStreetMap.attribution, .hikingRoutes]
         let pictured = cards.map(\.attribution) + routesPictures
         let drawn = drawn(
             base: selected.attribution,
-            layer: TileLayer.shown(isOn: showsHikingRoutes)?.attribution
+            layer: showsHikingRoutes ? .hikingRoutes : nil
         ) ?? selected.attribution
         return drawn.including(previews: pictured)
     }

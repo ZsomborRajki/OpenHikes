@@ -112,7 +112,7 @@ struct MapAttributionViewTests {
     @Test("a single credit opens its licence directly")
     func singleCreditOpensDirectly() {
         let (view, opened) = makeView()
-        view.update(with: TileLayer.hikingRoutes.attribution)
+        view.update(with: .hikingRoutes)
 
         let target = button(in: view)
         #expect(target?.menu == nil)

@@ -55,9 +55,9 @@ struct MapView: MapViewRepresentable, Equatable {
     /// own maps. Changed on the same `MKMapView` either way.
     var base: MapBase
 
-    /// The hiking routes over that map, Apple's included, and beneath every
-    /// line, or `nil` while they are switched off.
-    var tileLayer: TileLayer?
+    /// Whether the hiking routes are drawn over that map, Apple's included, and
+    /// beneath every line.
+    var showsHikingRoutes: Bool
 
     /// Where the layer's squares come from, or `nil` for a launch that may
     /// fetch none, which is every suite.
@@ -175,7 +175,7 @@ struct MapView: MapViewRepresentable, Equatable {
         #endif
 
         applyTileSource(to: mapView, coordinator)
-        applyTileLayer(to: mapView, coordinator)
+        applyHikingRoutes(to: mapView, coordinator)
 
         addControls(to: mapView, coordinator)
 
@@ -477,7 +477,7 @@ struct MapView: MapViewRepresentable, Equatable {
         applyBuiltInControlMargins(to: mapView)
         #endif
         applyTileSource(to: mapView, coordinator)
-        applyTileLayer(to: mapView, coordinator)
+        applyHikingRoutes(to: mapView, coordinator)
         updateRoute(mapView, coordinator)
         // After `updateRoute`, which sets the `routeID` that decides whether the
         // first fix may move the map. Only the first call starts anything.
@@ -505,8 +505,8 @@ struct MapView: MapViewRepresentable, Equatable {
 extension MapView {
     /// Puts the hiking-route layer on, takes it off, and credits it either
     /// way. No-op while nothing about it changed.
-    private func applyTileLayer(to mapView: MKMapView, _ coordinator: Coordinator) {
-        guard coordinator.applyTileLayer(tileLayer, squares: hikingRouteSquares, on: mapView) else { return }
+    private func applyHikingRoutes(to mapView: MKMapView, _ coordinator: Coordinator) {
+        guard coordinator.applyHikingRoutes(showsHikingRoutes, squares: hikingRouteSquares, on: mapView) else { return }
         #if os(iOS)
         // Over Apple's map the line comes back for the layer's credits alone.
         coordinator.attributionView?.update(with: drawnAttribution)
@@ -517,7 +517,7 @@ extension MapView {
     /// Everything the line on the map has to credit: the selected map's
     /// parties, then the layer's, each once.
     private var drawnAttribution: TileAttribution? {
-        TileAttribution.drawn(base: base.tileSource?.attribution, layer: tileLayer?.attribution)
+        TileAttribution.drawn(base: base.tileSource?.attribution, layer: showsHikingRoutes ? .hikingRoutes : nil)
     }
 }
 
@@ -559,7 +559,7 @@ extension MapView {
             && lhs.recordingTrace === rhs.recordingTrace
             && lhs.sheetMetrics === rhs.sheetMetrics
             && lhs.base == rhs.base
-            && lhs.tileLayer == rhs.tileLayer
+            && lhs.showsHikingRoutes == rhs.showsHikingRoutes
             && lhs.hikingRouteSquares === rhs.hikingRouteSquares
             && lhs.mapController === rhs.mapController
             && lhs.drawnRouteTap === rhs.drawnRouteTap

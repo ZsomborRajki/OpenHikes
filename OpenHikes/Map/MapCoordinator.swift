@@ -92,7 +92,9 @@ extension MapView {
         /// `MapCoordinator+TerrainUnderTiles.swift`.
         var tilesOnTerrain = false
         var layerOverlay: HikingRoutesOverlay?
-        var tileLayerKey: String?
+        /// The hiking-routes switch the map was last given. `nil`, before the first
+        /// pass, is not off.
+        var appliedHikingRoutes: Bool? // swiftlint:disable:this discouraged_optional_boolean
         /// The style the line is drawn in, kept current by `observeRouteStyle` and
         /// read by `rendererFor`.
         var routeTint: Color = RouteStyle.defaultTint

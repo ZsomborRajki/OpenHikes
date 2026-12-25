@@ -87,7 +87,7 @@ struct MapCoordinatorTests {
     func mapView(
         route: DisplayedRoute? = nil,
         base: MapBase = .tiles(osm),
-        tileLayer: TileLayer? = nil,
+        showsHikingRoutes: Bool = false,
         // A stub's squares, never the server's.
         hikingRouteSquares: HikingRouteSquares? = nil,
         sidePanelInset: CGFloat = 0,
@@ -110,7 +110,7 @@ struct MapCoordinatorTests {
             recordingTrace: recordingTrace,
             sheetMetrics: sheetMetrics,
             base: base,
-            tileLayer: tileLayer,
+            showsHikingRoutes: showsHikingRoutes,
             hikingRouteSquares: hikingRouteSquares,
             mapController: mapController,
             drawnRouteTap: drawnRouteTap,

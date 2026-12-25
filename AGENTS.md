@@ -916,7 +916,7 @@ is promoted, and stamps the version at build time: the tags, not
 - **Respect provider policy.** OpenStreetMap's tiles are never
   bulk-downloaded: the OpenHikes map is kept by country (*The offline
   countries*), and the openstreetmap.org card by auto-save alone. The hiking
-  routes are a `TileLayer`, and stay out of `TileProvider.all`.
+  routes stay out of `TileProvider.all`.
 - **No map needs an API key or is sold**, by the owner's decision. A choice
   stored for a map that is not in `TileProvider.all` reads as the default, and
   the launch deletes what was saved of it, so a map taken off that list loses

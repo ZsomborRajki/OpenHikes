@@ -35,7 +35,7 @@ struct PreviewAttributionTests {
     func selectedMapLeads(selected: TileProvider, showsHikingRoutes: Bool) throws {
         let drawn = try #require(TileAttribution.drawn(
             base: selected.attribution,
-            layer: TileLayer.shown(isOn: showsHikingRoutes)?.attribution
+            layer: showsHikingRoutes ? .hikingRoutes : nil
         ))
         let footer = Self.footer(selected: selected, showsHikingRoutes: showsHikingRoutes)
         let leading = Array(footer.credits.prefix(drawn.credits.count))

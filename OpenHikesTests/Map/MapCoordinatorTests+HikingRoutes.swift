@@ -1,5 +1,5 @@
 //
-//  MapCoordinatorTests+TileLayer.swift
+//  MapCoordinatorTests+HikingRoutes.swift
 //  OpenHikesTests
 //
 //  The hiking-route layer's place in the map's one overlay level: over the
@@ -13,15 +13,13 @@ import MapKit
 import Testing
 
 extension MapCoordinatorTests {
-    static let routesLayer = TileLayer.hikingRoutes
-
     /// Squares from a stub and kept nowhere: a map under test may ask for
     /// them as it lays out, and must reach neither the tile server nor the app's
     /// `Caches`.
     static let routeSquares = HikingRouteSquares(server: StubTrailCellDatabase(), directory: nil)
 
     func layeredMapView(route: DisplayedRoute? = nil, base: MapBase = .tiles(osm)) -> MapView {
-        mapView(route: route, base: base, tileLayer: Self.routesLayer, hikingRouteSquares: Self.routeSquares)
+        mapView(route: route, base: base, showsHikingRoutes: true, hikingRouteSquares: Self.routeSquares)
     }
 
     #if os(iOS)
@@ -56,7 +54,7 @@ extension MapCoordinatorTests {
     func noSquaresNoLayer() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(base: .system(.standard), tileLayer: Self.routesLayer), coordinator)
+        let map = makeMap(mapView(base: .system(.standard), showsHikingRoutes: true), coordinator)
         defer { detach(map) }
 
         #expect(coordinator.layerOverlay == nil)
@@ -95,6 +93,29 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.layerOverlay === installed)
         #expect(stack(map).count == 2)
+    }
+
+    /// Without squares, so that the layer on the map cannot be what answers.
+    @Test("the first pass is a change with the switch off too, and after it only a flip is", arguments: [false, true])
+    func onlyAFlipIsAChange(isShown: Bool) {
+        let coordinator = MapView.Coordinator()
+        let map = MKMapView()
+
+        #expect(coordinator.applyHikingRoutes(isShown, squares: nil, on: map), "not asked yet is not off")
+        #expect(!coordinator.applyHikingRoutes(isShown, squares: nil, on: map))
+        #expect(coordinator.applyHikingRoutes(!isShown, squares: nil, on: map))
+        #expect(!coordinator.applyHikingRoutes(!isShown, squares: nil, on: map))
+    }
+
+    /// `.equatable()` runs no update for a map that compares equal.
+    @Test("a map with the switch flipped is not equal to the one before it")
+    func flippedSwitchIsUnequal() {
+        let view = mapView()
+        var next = view
+        #expect(next == view)
+
+        next.showsHikingRoutes.toggle()
+        #expect(next != view)
     }
 
     @Test("switching the layer off takes it off and leaves the map's tiles")
