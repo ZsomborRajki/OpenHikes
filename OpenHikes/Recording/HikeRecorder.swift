@@ -130,6 +130,7 @@ final class HikeRecorder: NSObject {
     /// phone sleeps, as it may all through a pause, and a change of the date
     /// does not move them.
     @ObservationIgnored let uptime: @Sendable () -> TimeInterval
+    @ObservationIgnored let journalRetryDelay: Duration
     @ObservationIgnored var sessionID: UUID? {
         didSet { releaseStartWaiters() }
     }
@@ -229,6 +230,8 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var liveMatchNeedsRun = false
     @ObservationIgnored var pendingPreparedSave: PendingPreparedSave?
     @ObservationIgnored let journalQueue = SerialAsyncQueue()
+    /// The one retry waiting: see ``retryFailedJournalWrite()``.
+    @ObservationIgnored var journalRetryTask: Task<Void, Never>?
     @ObservationIgnored var pendingFixMergeTask: Task<Void, Never>?
     /// The recovery pass of a launch that recovers automatically, or the last
     /// ``retryRecovery()``, held so that a caller that switches on ``phase``
@@ -346,6 +349,7 @@ final class HikeRecorder: NSObject {
             // `CLOCK_MONOTONIC` follows the corrections of the wall clock.
             TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / TimeInterval(NSEC_PER_SEC)
         },
+        journalRetryDelay: Duration = .seconds(5),
         autoPausePolicy: AutoPausePolicy = .standard,
         autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)? = nil,
         automaticallyRecovers: Bool = !AppLaunchEnvironment.isRunningTests
@@ -380,6 +384,7 @@ final class HikeRecorder: NSObject {
         }
         self.clock = clock
         self.uptime = uptime
+        self.journalRetryDelay = journalRetryDelay
         autoPause = RecordingAutoPause(watch: AutoPauseWatch(policy: autoPausePolicy))
         self.autoPauseEvidence = autoPauseEvidence
         super.init()

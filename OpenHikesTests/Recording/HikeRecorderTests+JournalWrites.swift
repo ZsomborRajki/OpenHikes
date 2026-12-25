@@ -97,6 +97,59 @@ extension HikeRecorderTests {
         expectRoute(of: try await hikeRecorder.stop(), through: 0..<5)
     }
 
+    /// Waits for the retry of a recorder whose retry has no delay.
+    private func settleRetry(of hikeRecorder: HikeRecorder) async {
+        await hikeRecorder.journalQueue.drain()
+        await hikeRecorder.journalRetryTask?.value
+        await hikeRecorder.journalQueue.drain()
+    }
+
+    @Test("a fix whose write failed is written with no other fix coming", arguments: [true, false])
+    func failedFixIsTriedAgain(takenByTheWidget: Bool) async throws {
+        let faults = JournalFaults()
+        let store = StubRecordingSharedStateStore()
+        let hikeRecorder = makeRecorder(
+            sharedStateStore: store,
+            openJournalHandle: faults.open,
+            journalRetryDelay: .zero
+        )
+        await hikeRecorder.start()
+        await deliverFixes(0..<2, to: hikeRecorder)
+        await hikeRecorder.pendingFixMergeTask?.value
+        let sessionID = try #require(hikeRecorder.sessionID)
+
+        faults.shortenNextWrite(keeping: TrackJournal.recordByteCount / 2)
+        if takenByTheWidget {
+            await store.setPendingFixes([widgetFix(2, of: sessionID)])
+            hikeRecorder.schedulePendingWidgetFixMerge()
+        } else {
+            await deliverFixes(2..<3, to: hikeRecorder)
+        }
+        await hikeRecorder.pendingFixMergeTask?.value
+        await settleRetry(of: hikeRecorder)
+
+        #expect(faults.takeShortWrite() == nil, "precondition: a write failed")
+        #expect(hikeRecorder.storageNotice == nil)
+        let onDisk = try #require(try await TrackJournal(directory: directory).loadSession())
+        #expect(onDisk.points.map(\.latitude) == (0..<3).map(latitude))
+    }
+
+    @Test("a disk that stays full is asked once more for a fix, and not until it takes it")
+    func fullDiskIsAskedOnceMore() async {
+        let faults = JournalFaults()
+        let hikeRecorder = makeRecorder(openJournalHandle: faults.open, journalRetryDelay: .zero)
+        await hikeRecorder.start()
+        await deliverFixes(0..<2, to: hikeRecorder)
+        faults.refuseWrites()
+
+        await deliverFixes(2..<3, to: hikeRecorder)
+        await settleRetry(of: hikeRecorder)
+
+        #expect(faults.refusedByteCounts.count == 2)
+        #expect(hikeRecorder.journalRetryTask == nil)
+        #expect(hikeRecorder.storageNotice != nil)
+    }
+
     @Test("a disk that is full until Stop loses no fix, and Stop fails until there is room")
     func fullUntilStop() async throws {
         let faults = JournalFaults()
