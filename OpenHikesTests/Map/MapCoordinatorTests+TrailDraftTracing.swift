@@ -145,7 +145,7 @@ extension MapCoordinatorTests {
         #expect(!draw.isEnabled)
         #expect(!coordinator.mayBeginTraceStroke(at: spot, in: map))
 
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to draw") { draw.isEnabled }
         #expect(coordinator.mayBeginTraceStroke(at: spot, in: map))
         // Nothing of the map's is switched off for it: two fingers are
@@ -153,7 +153,7 @@ extension MapCoordinatorTests {
         #expect(map.isScrollEnabled)
         #expect(map.isZoomEnabled)
 
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to pan again") { !draw.isEnabled }
         #expect(!coordinator.mayBeginTraceStroke(at: spot, in: map))
         #endif
@@ -166,7 +166,7 @@ extension MapCoordinatorTests {
         let map = makerMap(coordinator)
         defer { detach(map) }
         let draw = try #require(coordinator.traceMap.drawRecognizer)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to draw") { draw.isEnabled }
         coordinator.beginTraceStroke(at: CGPoint(x: 200, y: 400), on: map)
 
@@ -222,7 +222,7 @@ extension MapCoordinatorTests {
         let map = makerMap(coordinator)
         defer { detach(map) }
         let draw = try #require(coordinator.traceMap.drawRecognizer)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to draw") { draw.isEnabled }
         let x = map.bounds.midX
 
@@ -245,7 +245,7 @@ extension MapCoordinatorTests {
         let map = makerMap(coordinator)
         defer { detach(map) }
         let draw = try #require(coordinator.traceMap.drawRecognizer)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to draw") { draw.isEnabled }
         let x = map.bounds.midX
 
@@ -266,7 +266,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         let press = try #require(map.gestureRecognizers?.first { $0 is TrailDraftPinDropRecognizer })
         let draw = try #require(coordinator.traceMap.drawRecognizer)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to draw") { draw.isEnabled }
         #expect(!coordinator.isTracingStroke)
 
@@ -287,7 +287,7 @@ extension MapCoordinatorTests {
         let map = makerMap(coordinator)
         defer { detach(map) }
         let glass = try #require(coordinator.traceMap.glass)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         await settle(until: "the button to come up") { !glass.isHidden && glass.isUserInteractionEnabled }
         map.setNeedsLayout()
         map.layoutIfNeeded()
@@ -305,7 +305,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         let from = map.convert(CGPoint(x: map.bounds.midX, y: 500), toCoordinateFrom: map)
         let to = map.convert(CGPoint(x: map.bounds.midX, y: 200), toCoordinateFrom: map)
 
@@ -329,7 +329,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
 
         coordinator.beginTraceStroke(at: CGPoint(x: 200, y: 400), on: map)
         coordinator.extendTraceStroke(to: CGPoint(x: 204, y: 403), on: map)
@@ -348,7 +348,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator, maker: maker)
         defer { detach(map) }
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
 
         drawUpTheMiddle(coordinator, on: map)
         #expect(maker.draft.legs.map(\.snap) == [.routing])

@@ -22,7 +22,7 @@ import Foundation
 @Observable
 final class TrailDraftTracing {
     /// Whether a finger on the maker's map draws a line.
-    private(set) var isOn = false
+    var isOn = false
 
     @ObservationIgnored private let tracer: (any TrailStrokeTracing)?
     @ObservationIgnored private var reader: Task<Void, Never>?
@@ -31,17 +31,6 @@ final class TrailDraftTracing {
     ///   a suite, where every stroke is kept as the stops it passes.
     init(tracer: (any TrailStrokeTracing)? = nil) {
         self.tracer = tracer
-    }
-
-    /// The draw button's tap.
-    func toggle() {
-        isOn.toggle()
-    }
-
-    /// Stops taking strokes: what the maker closing does, so that the next
-    /// opening pans.
-    func turnOff() {
-        isOn = false
     }
 
     /// Finds the paths of the lines `maker` holds, and of those drawn while it

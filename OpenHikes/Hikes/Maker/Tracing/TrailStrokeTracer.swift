@@ -58,7 +58,6 @@ actor TrailStrokeTracer: TrailStrokeTracing {
     }
 
     func trace(_ stroke: TrailStroke, followingPaths: Bool) async -> TrailTrace {
-        guard stroke.isALine else { return TrailTrace(pieces: []) }
         let pieces = await pieces(for: stroke, followingPaths: followingPaths)
         // Only a stretch on a path is cut at a place, so a line with none has
         // no use for them.

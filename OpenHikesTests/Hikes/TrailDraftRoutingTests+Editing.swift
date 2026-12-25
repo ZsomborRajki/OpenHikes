@@ -310,8 +310,8 @@ extension TrailDraftRoutingTests {
 
         maker.removeStop(id: maker.draft.waypoints[0].id)
 
-        #expect(store.load().waypoints.count == 3)
-        #expect(store.load().waypoints.first?.latitude == Trail.second)
+        #expect(store.load()?.waypoints.count == 3)
+        #expect(store.load()?.waypoints.first?.latitude == Trail.second)
     }
 
     /// And a drag is written down **once**, when it lands. A store write per
@@ -326,9 +326,9 @@ extension TrailDraftRoutingTests {
 
         #expect(maker.beginDrag(ofWaypointAt: 1))
         maker.dragWaypoint(to: Self.place(Trail.elsewhere))
-        #expect(store.load().waypoints.last?.latitude == Trail.second)
+        #expect(store.load()?.waypoints.last?.latitude == Trail.second)
 
         #expect(maker.endDrag())
-        #expect(store.load().waypoints.last?.latitude == Trail.elsewhere)
+        #expect(store.load()?.waypoints.last?.latitude == Trail.elsewhere)
     }
 }

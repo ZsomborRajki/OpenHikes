@@ -245,7 +245,6 @@ extension MapView.Coordinator {
     }
 
     private func installTraceRecognizer(on mapView: MKMapView) {
-        guard traceMap.drawRecognizer == nil else { return }
         let draw = TrailStrokeRecognizer(target: nil, action: nil)
         // The delegate every recognizer on this map shares, which says what
         // waits for each.
@@ -334,9 +333,7 @@ extension MapView.Coordinator {
             points.map { mapView.convert($0, toCoordinateFrom: mapView) },
             reachMeters: Self.traceReachMeters(around: points, on: mapView)
         )
-        guard stroke.isALine else { return }
-        controller.trace(stroke)
-        HapticMoment.targetHit.play()
+        if controller.trace(stroke) { HapticMoment.targetHit.play() }
     }
 
     func clearTraceStroke() {
@@ -387,7 +384,7 @@ extension MapView {
             label: String(localized: "Draw Route"),
             identifier: "map-draw-route-button"
         ) { [weak coordinator] in
-            coordinator?.trailDraftController?.tracing.toggle()
+            coordinator?.trailDraftController?.tracing.isOn.toggle()
         }
         parts.button.configuration?.baseForegroundColor = .label
         parts.button.accessibilityHint = String(

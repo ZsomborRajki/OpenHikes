@@ -185,7 +185,7 @@ struct TrailDraftControllerTests {
 
         maker.appendWaypoint(at: Self.coordinate(Line.south))
 
-        #expect(store.load().waypoints.count == 1)
+        #expect(store.load()?.waypoints.count == 1)
     }
 
     @Test("a draft left behind comes back when the maker is opened again")
@@ -233,7 +233,7 @@ struct TrailDraftControllerTests {
         maker.discard()
 
         #expect(maker.draft.isEmpty)
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
     }
 
     /// A discard followed by a reopen finds nothing, which is the other half
@@ -285,7 +285,7 @@ struct TrailDraftControllerTests {
         await search.value
 
         #expect(maker.draft.isEmpty)
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
     }
 
     /// Small enough to be a searchable area.

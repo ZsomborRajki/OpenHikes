@@ -106,14 +106,14 @@ struct TrailStopStepTests {
 
         #expect(maker.draft.slots == [.open(.start), .point(index: 0, id: id)])
         #expect(maker.draft.role(ofWaypointAt: 0) == .end)
-        #expect(store.load().startIsOpen, "written down with the drawing")
+        #expect(store.load()?.startIsOpen == true, "written down with the drawing")
         #expect(!Self.step(0, .down, in: maker), "the destination is already the last row")
 
         #expect(Self.step(0, .up, in: maker))
 
         #expect(maker.draft.slots == [.point(index: 0, id: id), .open(.end)])
         #expect(maker.draft.role(ofWaypointAt: 0) == .start)
-        #expect(!store.load().startIsOpen)
+        #expect(store.load()?.startIsOpen == false)
     }
 
     @Test("a loop stays closed while its stops are stepped, back to whichever is first")

@@ -74,12 +74,9 @@ extension MapView.Coordinator {
     /// still where the thumb is.
     @discardableResult func dropTrailDraftPin(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let controller = trailDraftController, controller.isEditing else { return false }
-        let leg = trailDraftLegIndex(at: point, in: mapView).flatMap { index in
-            trailDraftLegs.indices.contains(index) ? trailDraftLegs[index].ends : nil
-        }
         controller.dropPin(TrailDraftDroppedPinSpot(
             coordinate: mapView.convert(point, toCoordinateFrom: mapView),
-            leg: leg
+            leg: trailDraftLeg(at: point, in: mapView)
         ))
         HapticMoment.pinDropped.play()
         return true
@@ -199,11 +196,9 @@ extension MapView.Coordinator {
     /// one does not.
     static let pinDropPressDuration: TimeInterval = 0.5
 
-    /// Adds the press that drops a pin. Idempotent: a second one would drop two
-    /// pins for one press.
+    /// Adds the press that drops a pin, once a map: a second would drop two pins
+    /// for one press.
     func installTrailDraftPinDrop(on mapView: MKMapView) {
-        let installed = mapView.gestureRecognizers ?? []
-        guard !installed.contains(where: { $0 is TrailDraftPinDropRecognizer }) else { return }
         let recognizer = TrailDraftPinDropRecognizer(
             target: self,
             action: #selector(handleTrailDraftPinDrop(_:))

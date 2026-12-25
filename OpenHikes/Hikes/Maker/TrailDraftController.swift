@@ -251,7 +251,7 @@ final class TrailDraftController {
             // passes, so the drawing reopens on its shape. Drawing goes off,
             // because every opening pans.
             giveUpOnHeldLines()
-            tracing.turnOff()
+            tracing.isOn = false
             // A search in flight has no screen left to add to.
             finder.clear()
             // The photographs already found stay: a hiker who opens a hike over
@@ -335,7 +335,7 @@ final class TrailDraftController {
         onLineWithin reach: Double? = nil
     ) {
         guard isEditing else { return }
-        let index = legIndex(of: leg)
+        let index = draft.legIndex(of: leg)
         editLine { draft.addStop(coordinate, named: Self.bounded(name), preferringLeg: index, onLineWithin: reach) }
     }
 
@@ -561,10 +561,13 @@ extension TrailDraftController {
     /// (``TrailDraft/hold(_:)``), so Save, Back and the end of the launch keep
     /// it. What it came to then replaces it, joined to the route as the route
     /// is by then (``TrailDraft/settleFoundLines()``).
-    func trace(_ stroke: TrailStroke) {
-        guard isEditing, tracing.isOn, stroke.isALine else { return }
+    ///
+    /// Answers whether the stroke was taken: one too short to be a line is not.
+    @discardableResult func trace(_ stroke: TrailStroke) -> Bool {
+        guard isEditing, tracing.isOn, stroke.isALine else { return false }
         traceLine { draft.hold(stroke) }
         tracing.readHeldLines(of: self)
+        return true
     }
 
     /// Takes what a held line was found to be.
@@ -714,11 +717,6 @@ extension TrailDraftController {
         editLine { draft.setReturnsToStart(returns) }
     }
 
-    /// Where a leg stands in the line now, or `nil` for one that has gone.
-    func legIndex(of ends: TrailLegEnds?) -> Int? {
-        ends.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
-    }
-
     /// The line the map draws dashed while a card that would add to the route
     /// is up: the leg *Add Stop* or *Close Loop* would draw.
     var stopPreview: [RouteCoordinate] {
@@ -756,7 +754,7 @@ extension TrailDraftController {
     private func restoreIfNeeded() {
         // Only into an empty draft: coming back within a launch finds the line
         // in memory, and the copy on disk must not replace it.
-        guard draft.isEmpty, let stored = store?.load(), !stored.isEmpty else { return }
+        guard draft.isEmpty, let stored = store?.load() else { return }
         draft.replace(with: stored)
     }
 }

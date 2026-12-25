@@ -36,7 +36,7 @@ struct TrailDraftControllerTraceTests {
     ) -> TrailDraftController {
         let maker = TrailDraftController(store: store, router: router, tracing: TrailDraftTracing(tracer: tracer))
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         return maker
     }
 
@@ -109,7 +109,7 @@ struct TrailDraftControllerTraceTests {
         maker.trace(stroke)
         await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
 
-        let stored = store.load()
+        let stored = try #require(store.load())
         #expect(stored.waypoints.count == 2)
         #expect(stored.chosenLegs.map(\.coordinates) == [stroke.coordinates])
     }
@@ -128,7 +128,7 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.draft.heldLines.isEmpty)
         // The bend is a stop, so the shape outlives the line.
         #expect(maker.draft.waypoints.count == 3)
-        #expect(store.load().waypoints.count == 3)
+        #expect(store.load()?.waypoints.count == 3)
         let isWaiting = maker.draft.legs.contains(where: \.snap.isRouting)
         #expect(!isWaiting, "nothing is left waiting for an answer that will not be taken")
 
@@ -137,7 +137,7 @@ struct TrailDraftControllerTraceTests {
         // lines put there.
         tracer.release()
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         maker.trace(Self.stroke([Self.north, Ground.onRidge(47.7150)]))
         await settleDelegateHop(until: "the later line to reach its paths") { maker.draft.heldLines.isEmpty }
 
@@ -182,8 +182,8 @@ struct TrailDraftControllerTraceTests {
         #expect(maker.draft.legs.first?.coordinates == stroke.coordinates)
         // Written down as its stops, with no way chosen: the line is the
         // finger's until its paths are found.
-        #expect(store.load().waypoints.count == 2)
-        #expect(store.load().chosenLegs.isEmpty)
+        #expect(store.load()?.waypoints.count == 2)
+        #expect(store.load()?.chosenLegs.isEmpty == true)
         // And the router is not asked about a leg the tracer is reading.
         await settleDelegateHop(until: "the stroke to be asked about") { tracer.askedCount == 1 }
         #expect(await router.askedCount() == 0)
@@ -241,7 +241,7 @@ struct TrailDraftControllerTraceTests {
             tracing: TrailDraftTracing(tracer: tracer)
         )
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
         maker.trace(stroke)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
@@ -315,7 +315,7 @@ struct TrailDraftControllerTraceTests {
         let stroke = Self.stroke([Self.south, Ground.onRidge(47.7050, eastMeters: 80), Self.north])
         maker.trace(stroke)
         await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
-        try #require(store.load().chosenLegs.map(\.coordinates) == [stroke.coordinates])
+        try #require(store.load()?.chosenLegs.map(\.coordinates) == [stroke.coordinates])
         maker.setEditing(false)
 
         let noAnswer = StubTrailLegRouter(answering: .unmapped(.noPathBetween))
@@ -338,7 +338,7 @@ struct TrailDraftControllerTraceTests {
             tracing: TrailDraftTracing(tracer: tracer)
         )
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         let pathStart = try #require(Ground.ridgeLatitudes.first)
         let pathEnd = try #require(Ground.ridgeLatitudes.last)
         let pin = Ground.onRidge(pathStart, eastMeters: 260)
@@ -361,7 +361,7 @@ struct TrailDraftControllerTraceTests {
     @Test("a stroke is not taken while the maker is closed")
     func closedMakerTakesNoStroke() {
         let maker = TrailDraftController(tracing: TrailDraftTracing(tracer: StubTrailStrokeTracer()))
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
 
         maker.trace(Self.stroke([Self.south, Self.north]))
 

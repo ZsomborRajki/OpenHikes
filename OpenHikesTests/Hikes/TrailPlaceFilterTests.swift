@@ -119,12 +119,12 @@ struct TrailPlaceFilterTests {
         let spring = TrailPlace(coordinate: Self.coordinate(Line.south), name: "Spring", symbol: .water)
         maker.draft.addPlaces([hut, spring])
         maker.appendWaypoint(at: Self.coordinate(Line.south))
-        #expect(store.load().places.count == 2)
+        #expect(store.load()?.places.count == 2)
 
         maker.setShowsPlaces(false, of: .shelter)
 
         #expect(maker.draft.places.map(\.name) == ["Spring"])
-        #expect(store.load().places.map(\.name) == ["Spring"])
+        #expect(store.load()?.places.map(\.name) == ["Spring"])
         #expect(!maker.finder.filter.shows(.shelter))
     }
 
@@ -179,7 +179,7 @@ struct TrailPlaceFilterTests {
         maker.setPlacesShown(false)
 
         #expect(maker.draft.places.map(\.name) == ["Hut"])
-        #expect(store.load().places.map(\.name) == ["Hut"])
+        #expect(store.load()?.places.map(\.name) == ["Hut"])
         #expect(maker.finder.filter.shows(.shelter), "the kinds are left as they were")
     }
 

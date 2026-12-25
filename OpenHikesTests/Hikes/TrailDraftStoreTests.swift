@@ -47,7 +47,7 @@ struct TrailDraftStoreTests {
     @Test("nothing drawn is nothing stored")
     func emptyStoreLoadsNothing() throws {
         let store = TrailDraftStore(context: try context())
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
     }
 
     @Test("a draft comes back with its points")
@@ -60,7 +60,7 @@ struct TrailDraftStoreTests {
             snapsToPaths: true
         ))
 
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.waypoints.map(\.latitude) == [Line.south, Line.north])
     }
@@ -78,7 +78,7 @@ struct TrailDraftStoreTests {
             snapsToPaths: false
         ))
 
-        #expect(!TrailDraftStore(context: context).load().snapsToPaths)
+        #expect(TrailDraftStore(context: context).load()?.snapsToPaths == false)
     }
 
     /// A lone destination resumes as a destination, with its start field
@@ -93,7 +93,7 @@ struct TrailDraftStoreTests {
             startIsOpen: true
         ))
 
-        #expect(TrailDraftStore(context: context).load().startIsOpen)
+        #expect(TrailDraftStore(context: context).load()?.startIsOpen == true)
     }
 
     /// And a place keeps what OpenStreetMap said about it, which is what its
@@ -118,15 +118,7 @@ struct TrailDraftStoreTests {
             snapsToPaths: true
         ))
 
-        #expect(TrailDraftStore(context: context).load().places.first?.osm == spring.osm)
-    }
-
-    /// And a store with nothing in it answers the way a new draft starts,
-    /// which is what makes ``StoredTrailDraft/nothing`` the right empty
-    /// answer rather than a second kind of default.
-    @Test("an empty store answers the way a new draft begins")
-    func emptyStoreFollowsPaths() throws {
-        #expect(TrailDraftStore(context: try context()).load().snapsToPaths)
+        #expect(TrailDraftStore(context: context).load()?.places.first?.osm == spring.osm)
     }
 
     /// The ordering is the trail. A store that came back with the points in
@@ -141,7 +133,7 @@ struct TrailDraftStoreTests {
             snapsToPaths: true
         ))
 
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.waypoints.map(\.latitude) == latitudes)
     }
@@ -163,7 +155,7 @@ struct TrailDraftStoreTests {
             snapsToPaths: true
         ))
 
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.waypoints.map(\.name) == ["Lurdy Ház", "Gellért-hegy"])
     }
@@ -181,7 +173,7 @@ struct TrailDraftStoreTests {
         context.insert(record)
         try context.save()
 
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.waypoints.count == 2)
         #expect(restored.waypoints.map(\.name) == ["", ""])
@@ -199,7 +191,7 @@ struct TrailDraftStoreTests {
         context.insert(record)
         try context.save()
 
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.waypoints.count == 2)
         #expect(restored.waypoints.map(\.name) == ["", ""])
@@ -218,7 +210,7 @@ struct TrailDraftStoreTests {
         store.save(.drawing(waypoints: Self.waypoints([Line.north]), places: [], snapsToPaths: true))
 
         #expect(try context.fetch(FetchDescriptor<TrailDraftRecord>()).count == 1)
-        #expect(store.load().waypoints.map(\.latitude) == [Line.north])
+        #expect(store.load()?.waypoints.map(\.latitude) == [Line.north])
     }
 
     @Test("clearing leaves no row behind")
@@ -233,7 +225,7 @@ struct TrailDraftStoreTests {
 
         store.clear()
 
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
         #expect(try context.fetch(FetchDescriptor<TrailDraftRecord>()).isEmpty)
     }
 
@@ -241,7 +233,7 @@ struct TrailDraftStoreTests {
     func clearingNothing() throws {
         let store = TrailDraftStore(context: try context())
         store.clear()
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
     }
 
     /// A row with no points and nothing at all read the same to the maker, so
@@ -253,7 +245,7 @@ struct TrailDraftStoreTests {
         let store = TrailDraftStore(context: context)
         store.save(.drawing(waypoints: [], places: [], snapsToPaths: true))
 
-        #expect(store.load().isEmpty)
+        #expect(store.load() == nil)
     }
 }
 
@@ -278,7 +270,7 @@ extension TrailDraftStoreTests {
             places: [place],
             snapsToPaths: true
         ))
-        let restored = TrailDraftStore(context: context).load()
+        let restored = try #require(TrailDraftStore(context: context).load())
 
         #expect(restored.places.count == 1)
         #expect(restored.places.first?.id == place.id, "a place keeps its identity")
@@ -301,7 +293,7 @@ extension TrailDraftStoreTests {
             snapsToPaths: true
         ))
 
-        #expect(!TrailDraftStore(context: context).load().isEmpty)
+        #expect(TrailDraftStore(context: context).load() != nil)
     }
 
     /// A loop is a fact about the route rather than a point of it, so it is a
@@ -317,13 +309,13 @@ extension TrailDraftStoreTests {
             snapsToPaths: true,
             returnsToStart: true
         ))
-        #expect(store.load().returnsToStart)
+        #expect(store.load()?.returnsToStart == true)
 
         store.save(.drawing(
             waypoints: Self.waypoints([Line.south, 47.6320, Line.north]),
             places: [],
             snapsToPaths: true
         ))
-        #expect(!store.load().returnsToStart, "the same row, rewritten open")
+        #expect(store.load()?.returnsToStart == false, "the same row, rewritten open")
     }
 }

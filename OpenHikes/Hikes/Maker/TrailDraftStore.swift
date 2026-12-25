@@ -33,20 +33,6 @@ nonisolated struct StoredTrailDraft: Equatable, Sendable {
     var chosenLegs: [TrailLegChoice]
     /// See ``TrailDraft/returnsToStart``.
     var returnsToStart: Bool
-
-    /// Either on its own is a drawing worth coming back to.
-    var isEmpty: Bool { waypoints.isEmpty && places.isEmpty }
-
-    /// No drawing to come back to, with everything as a new draft starts.
-    static let nothing = Self(
-        waypoints: [],
-        places: [],
-        snapsToPaths: true,
-        travelMode: .hiking,
-        startIsOpen: false,
-        chosenLegs: [],
-        returnsToStart: false
-    )
 }
 
 extension TrailDraft {
@@ -74,11 +60,12 @@ struct TrailDraftStore {
         self.context = context
     }
 
-    /// The stored draft, and empty when nothing has been drawn or the read
-    /// failed.
-    func load() -> StoredTrailDraft {
+    /// The drawing to come back to, be it points or places alone, or `nil` when
+    /// there is none or the read failed.
+    func load() -> StoredTrailDraft? {
         do {
-            guard let record = try existingRecord() else { return .nothing }
+            guard let record = try existingRecord(),
+                  !record.waypoints.isEmpty || !record.places.isEmpty else { return nil }
             // Read only when there is exactly one name per point: a name
             // matched by index to the wrong point is worse than none
             // (``TrailDraftRecord/waypointNames``).
@@ -102,7 +89,7 @@ struct TrailDraftStore {
             )
         } catch {
             log("load", error)
-            return .nothing
+            return nil
         }
     }
 

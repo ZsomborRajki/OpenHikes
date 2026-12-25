@@ -106,7 +106,7 @@ extension MapCoordinatorTests {
         let (map, host) = try makeMap(showing: activity.capsule, coordinator)
         defer { detach(map) }
         trailMaker.setEditing(true)
-        trailMaker.tracing.toggle()
+        trailMaker.tracing.isOn.toggle()
         let gaps = try gaps(in: host, on: map)
         let above = CGPoint(x: gaps[0].x, y: host.convert(host.bounds, to: map).minY - 1)
         #expect(coordinator.mayBeginTraceStroke(at: above, in: map), "precondition: a finger draws beside it")

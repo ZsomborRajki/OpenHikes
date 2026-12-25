@@ -73,7 +73,7 @@ extension MapCoordinatorTests {
 
         // The middle of the map is the middle of the line.
         let onTheLeg = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-        #expect(coordinator.trailDraftLegIndex(at: onTheLeg, in: map) == 0)
+        #expect(coordinator.trailDraftLeg(at: onTheLeg, in: map) == trailMaker.draft.legs.first?.ends)
 
         // The pin remembers the leg by its ends, and *Add Stop* puts the point
         // into it: see ``TrailDraftDroppedPinSpot/leg``.
@@ -102,7 +102,7 @@ extension MapCoordinatorTests {
 
         // No line drawn at all, so nothing can be pressed on.
         let anywhere = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-        #expect(coordinator.trailDraftLegIndex(at: anywhere, in: map) == nil)
+        #expect(coordinator.trailDraftLeg(at: anywhere, in: map) == nil)
         #expect(coordinator.dropTrailDraftPin(at: anywhere, in: map))
         let spot = try #require(trailMaker.droppedPin)
         #expect(spot.leg == nil)
@@ -117,7 +117,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
 
         let far = CGPoint(x: map.bounds.maxX - 10, y: map.bounds.midY)
-        #expect(coordinator.trailDraftLegIndex(at: far, in: map) == nil)
+        #expect(coordinator.trailDraftLeg(at: far, in: map) == nil)
         #endif
     }
 

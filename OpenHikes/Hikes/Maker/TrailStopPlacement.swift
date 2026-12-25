@@ -46,6 +46,11 @@ extension TrailDraft {
     /// the trail is said to touch a place at all.
     static let onLineMeters = TrailPlaceAnchor.touchedOffRouteMeters
 
+    /// Where a leg stands in the line now, or `nil` for one that has gone.
+    func legIndex(of ends: TrailLegEnds?) -> Int? {
+        ends.flatMap { ends in legs.firstIndex { $0.ends == ends } }
+    }
+
     /// Where a stop at `coordinate` would go. See the file header.
     ///
     /// - Parameter preferredLeg: the leg a press landed on. Ignored when out of

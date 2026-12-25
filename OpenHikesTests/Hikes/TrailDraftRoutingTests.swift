@@ -398,6 +398,6 @@ struct TrailDraftRoutingTests {
 
         maker.setSnapsToPaths(false)
 
-        #expect(!store.load().snapsToPaths)
+        #expect(store.load()?.snapsToPaths == false)
     }
 }

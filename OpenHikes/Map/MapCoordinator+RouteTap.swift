@@ -187,12 +187,14 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     // maker suspends the lines, not the views over the map: a shared hike's pin
     // still opens its callout, and Back returns to the draft.
 
-    /// Which leg of the drawn line a tap landed on, if any. Measured against the
-    /// polylines on the map, which are what the hiker aimed at, and the nearest
-    /// wins where a trail doubles back.
-    func trailDraftLegIndex(at point: CGPoint, in mapView: MKMapView) -> Int? {
-        guard trailDraftController?.isEditing == true else { return nil }
-        return nearestLine(to: point, among: trailDraftOverlays, in: mapView)
+    /// The ends of the leg of the drawn line a tap landed on, if any. Measured
+    /// against the polylines on the map, which are what the hiker aimed at, and
+    /// the nearest wins where a trail doubles back.
+    func trailDraftLeg(at point: CGPoint, in mapView: MKMapView) -> TrailLegEnds? {
+        guard trailDraftController?.isEditing == true,
+              let index = nearestLine(to: point, among: trailDraftOverlays, in: mapView),
+              trailDraftLegs.indices.contains(index) else { return nil }
+        return trailDraftLegs[index].ends
     }
 
     /// The index of the line a tap at `point` landed on, the nearest within

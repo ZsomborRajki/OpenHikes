@@ -38,10 +38,9 @@ extension MapView.Coordinator {
     /// How far the finger may drift before the press is abandoned as a pan.
     static let waypointGrabAllowableMovement: CGFloat = 10
 
-    /// Adds the recognizer that moves a waypoint. Idempotent: a second one
-    /// would answer the gesture with two drags.
+    /// Adds the recognizer that moves a waypoint, once a map: a second would
+    /// answer the gesture with two drags.
     func installTrailDraftDrag(on mapView: MKMapView) {
-        guard trailDraftDragRecognizer == nil else { return }
         let recognizer = UILongPressGestureRecognizer(
             target: self,
             action: #selector(handleTrailDraftDrag(_:))
