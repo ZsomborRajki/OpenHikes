@@ -83,18 +83,7 @@ extension HikeRecorderTests {
     @Test("discarding a recovered recording ends the panel it adopted")
     func discardingARecoveredRecordingEndsTheAdoptedActivity() async throws {
         let recoveredSessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: recoveredSessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.pause(at: clock.now)
-        try await journal.close()
+        try await leaveJournal(.paused, of: recoveredSessionID)
 
         let harness = orphanHarness(
             leftBehind: .recording(sessionID: recoveredSessionID)
@@ -142,17 +131,7 @@ extension HikeRecorderTests {
     @Test("resuming a recovered recording reclaims the panel rather than sweeping it")
     func resumingARecoveredRecordingSweepsNothing() async throws {
         let recoveredSessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: recoveredSessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        try await leaveJournal(of: recoveredSessionID)
 
         let harness = orphanHarness(
             leftBehind: .recording(sessionID: recoveredSessionID)

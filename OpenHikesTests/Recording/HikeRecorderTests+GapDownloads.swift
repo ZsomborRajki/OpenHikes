@@ -224,18 +224,11 @@ extension HikeRecorderTests {
         server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares()
         let provider = cornerGapProvider(server: server, downloads: downloads, overpass: GapOverpass())
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        for (index, end) in [CornerGap.before, CornerGap.after].enumerated() {
-            if index > 0 { clock.advance(by: 3600) }
-            try await journal.append(RecordingPoint(
-                latitude: end.latitude,
-                longitude: end.longitude,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            ))
-        }
-        try await journal.finish(at: clock.now)
+        try await leaveJournal(
+            .finished,
+            fixes: [CornerGap.before, CornerGap.after].map { ($0.latitude, $0.longitude) },
+            every: 3600
+        )
         let recorder = makeRecorder(
             trailGraphProvider: provider,
             trailGraphNetworkDecision: { _ in .denied("no connection") }

@@ -397,26 +397,7 @@ extension HikeRecorderTests {
     @Test("a completed journal is saved on the next launch")
     func completedJournalIsRecovered() async throws {
         let sessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: sessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        clock.advance(by: 10)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.6302,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.finish(at: clock.now)
+        let journal = try await leaveJournal(.finished, of: sessionID, fixes: [(47.63, 12.86), (47.6302, 12.86)])
 
         let hikeRecorder = makeRecorder()
         await hikeRecorder.recoverOpenSession()

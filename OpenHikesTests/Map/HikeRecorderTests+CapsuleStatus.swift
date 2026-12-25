@@ -45,9 +45,7 @@ extension HikeRecorderTests {
 
     @Test("the capsule speaks no figures of a recording that cannot be read")
     func unreadableRecordingHasNoFigures() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.close()
+        let journal = try await leaveJournal(fixes: [])
         try setJournalVersion(2, of: journal)
         let recorder = makeRecorder()
         let walk = TrailWalkSession(context: container.mainContext)

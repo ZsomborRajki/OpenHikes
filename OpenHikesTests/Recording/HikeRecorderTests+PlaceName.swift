@@ -202,16 +202,7 @@ extension HikeRecorderTests {
     /// wherever the phone happens to be when it wakes.
     @Test("a recovered walk asks again about the point it started at")
     func aRecoveredWalkAsksAboutItsStart() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(latitude: 47.5, longitude: 19.05, timestamp: clock.now, horizontalAccuracy: 8)
-        )
-        clock.advance(by: 60)
-        try await journal.append(
-            RecordingPoint(latitude: 47.501, longitude: 19.05, timestamp: clock.now, horizontalAccuracy: 8)
-        )
-        try await journal.close()
+        try await leaveJournal(fixes: [(47.5, 19.05), (47.501, 19.05)], every: 60)
 
         let places = StubRecordingPlaceNaming(city: "Budapest")
         let recorder = makeRecorder(placeNames: places)

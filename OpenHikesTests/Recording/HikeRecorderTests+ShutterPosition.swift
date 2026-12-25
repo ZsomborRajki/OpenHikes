@@ -130,15 +130,8 @@ extension HikeRecorderTests {
     @Test("a recovered recording places a shutter by the fixes it recovered")
     func recoveredFixesPlaceAnEarlierShutter() async throws {
         let shutter = clock.now
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: shutter)
-        for latitude in [47.63, 47.6302, 47.6304] {
-            try await journal.append(
-                RecordingPoint(latitude: latitude, longitude: 12.86, timestamp: clock.now, horizontalAccuracy: 8)
-            )
-            clock.advance(by: 10)
-        }
-        try await journal.close()
+        try await leaveJournal(fixes: [(47.63, 12.86), (47.6302, 12.86), (47.6304, 12.86)])
+        clock.advance(by: 10)
 
         let hikeRecorder = makeRecorder()
         await hikeRecorder.recoverOpenSession()

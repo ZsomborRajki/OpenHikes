@@ -121,26 +121,7 @@ extension HikeRecorderTests {
     /// ``PreparedRecording/recordedSeconds``.
     @Test("time a recovered recording waits for the hiker is not walking")
     func recoveredSessionDoesNotBankItsWaitAsActiveTime() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        clock.advance(by: 60)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.631,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        try await leaveJournal(fixes: [(47.63, 12.86), (47.631, 12.86)], every: 60)
 
         // Ten minutes dead, then an hour waiting for the hiker: too old to
         // resume automatically, so the hiker is asked.
