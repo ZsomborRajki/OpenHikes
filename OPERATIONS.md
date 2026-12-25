@@ -198,10 +198,11 @@ archive of them stays listed until then (*The elevation squares* in
 
 Builds v1.5-1 to v1.7-1 read the squares as `CuratedTrailCell` records, under
 the same names (*Persisted identifiers* in `AGENTS.md`), and nothing later
-does. `Scripts/trail-cells.sh upload` refreshes them, and `prune` takes a set
-down once those builds are gone: it marks the set's manifest incomplete first,
-so they fall back to Overpass, deletes the squares, and deletes the manifest
-record last, because it is the only list of them. Both record types were added
+does. Leave these copies in place without refreshing them. Once those builds
+are gone, `Scripts/trail-cells.sh prune` takes a set down. It marks the set's
+manifest incomplete first so those builds fall back to Overpass, deletes the
+squares, and deletes the manifest record last because it is the only list
+of them. Both record types were added
 by schema import before the first upload, for the reason *A new field arrives
 indexed* in `AGENTS.md` gives.
 

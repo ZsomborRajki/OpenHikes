@@ -9,16 +9,14 @@
 //  the phone. A script has nobody signed in, so it signs each request itself:
 //  the key is an ECDSA P-256 pair whose public half is entered in the CloudKit
 //  Console, under the container's *Tokens & Keys*, and whose private half
-//  never leaves the machine that uploads. Apple's reference says a request
+//  stays on this machine. Apple's reference says a request
 //  made with one accesses the public database "as the developer who created
 //  the key", which is what lets it write record types only the `reviewer`
 //  role may write — see `CommunitySchema`. `whoami` prints the account a key
 //  acts as, for checking that against the role's members.
 //
 //  What is signed is the date, the SHA-256 of the body and the path, joined
-//  with colons; the signature and the date travel as headers. Nothing here is
-//  specific to trail squares: it is lookup, modify and the three steps an
-//  asset takes — ask for a URL, send the bytes, save the receipt on a record.
+//  with colons. The signature and the date travel as headers.
 //
 
 import CryptoKit
@@ -62,7 +60,7 @@ struct ServerKey: Sendable {
 /// One container's public database in one environment.
 struct PublicDatabase: Sendable {
     static let defaultEndpoint = "https://api.apple-cloudkit.com"
-    /// The most operations, names or tokens one request may carry.
+    /// The most operations or names one request may carry.
     static let batchLimit = 200
     private static let attempts = 4
 
@@ -73,6 +71,59 @@ struct PublicDatabase: Sendable {
 
     func subpath(_ operation: String) -> String {
         "/database/1/\(container)/\(environment)/public/\(operation)"
+    }
+}
+
+// MARK: - Command line
+
+extension PublicDatabase {
+    static func whoAmI(_ options: inout Options) async throws {
+        let database = try Target(&options).database(&options)
+        try options.finish()
+        print(try await database.caller())
+    }
+
+    /// The headers a request would carry, for checking a key against the
+    /// Console without sending anything — and for the script tests, which
+    /// verify the signature with openssl.
+    static func sign(_ options: inout Options) throws {
+        let key = try ServerKey(id: try options.required("--key-id"), pemFile: try options.required("--key-file"))
+        let subpath = try options.required("--subpath")
+        let bodyFile = try options.value("--body-file")
+        let stamp = try options.required("--date")
+        try options.finish()
+        guard let date = ISO8601DateFormatter().date(from: stamp) else {
+            throw UsageError(description: "--date '\(stamp)' is not an ISO 8601 date.")
+        }
+        let body = try bodyFile.map { try Data(contentsOf: URL(fileURLWithPath: $0)) } ?? Data()
+        for (name, value) in try key.headers(forBody: body, subpath: subpath, at: date).sorted(by: { $0.key < $1.key }) {
+            print("\(name): \(value)")
+        }
+    }
+
+    /// Which database a command is about.
+    struct Target {
+        var container: String
+        var environment: String
+        var endpoint: String
+
+        init(_ options: inout Options) throws {
+            environment = try options.required("--environment")
+            guard ["development", "production"].contains(environment) else {
+                throw UsageError(description: "--environment is development or production, not '\(environment)'.")
+            }
+            container = try options.required("--container")
+            endpoint = try options.value("--endpoint") ?? PublicDatabase.defaultEndpoint
+        }
+
+        func database(_ options: inout Options) throws -> PublicDatabase {
+            PublicDatabase(
+                endpoint: endpoint,
+                container: container,
+                environment: environment,
+                key: try ServerKey(id: try options.required("--key-id"), pemFile: try options.required("--key-file"))
+            )
+        }
     }
 }
 
@@ -107,32 +158,6 @@ extension PublicDatabase {
             }
         }
         return refused
-    }
-
-    /// Sends `bytes` as the asset one field of one record will hold, and
-    /// answers the receipt a modify sets that field to.
-    func uploadAsset(_ bytes: Data, to uploadURL: String) async throws -> AssetReceipt {
-        guard let url = URL(string: uploadURL) else {
-            throw CloudKitError(description: "CloudKit answered an upload URL that is not one: \(uploadURL)")
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.httpBody = bytes
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        let answer: AssetUploadResponse = try await send(request, describing: "uploading an asset")
-        return answer.singleFile
-    }
-
-    /// The URLs to send the assets of `fields` to, by record name.
-    func uploadURLs(for fields: [TokenRequest.Token]) async throws -> [String: String] {
-        var urls: [String: String] = [:]
-        for batch in fields.chunked(into: Self.batchLimit) {
-            let response: TokenResponse = try await post("assets/upload", TokenRequest(tokens: batch))
-            for token in response.tokens {
-                urls[token.recordName] = token.url
-            }
-        }
-        return urls
     }
 
     /// The account this key acts as.
@@ -301,48 +326,12 @@ struct LookupRequest: Encodable {
     var desiredKeys: [String]
 }
 
-struct TokenRequest: Encodable {
-    struct Token: Encodable {
-        var recordType: String
-        var recordName: String
-        var fieldName: String
-    }
-
-    var tokens: [Token]
-}
-
-struct TokenResponse: Decodable {
-    struct Token: Decodable {
-        var recordName: String
-        var fieldName: String
-        var url: String
-    }
-
-    var tokens: [Token]
-}
-
-struct AssetUploadResponse: Decodable {
-    var singleFile: AssetReceipt
-}
-
-/// What the asset store answers an upload with, passed back as the field's
-/// value exactly as it came.
-struct AssetReceipt: Codable, Sendable {
-    var wrappingKey: String?
-    var fileChecksum: String
-    var receipt: String
-    var referenceChecksum: String?
-    var size: Int
-}
-
 struct ModifyRequest: Encodable {
     var operations: [Operation]
 }
 
 struct Operation: Encodable, Sendable {
-    /// `forceReplace`, `forceUpdate` and `forceDelete` are the three this
-    /// tool sends: it is the only writer of these records, so there is no
-    /// other change for a conflict to protect.
+    /// Pruning updates the manifest before it deletes any records.
     var operationType: String
     var record: Record
 
@@ -352,35 +341,9 @@ struct Operation: Encodable, Sendable {
         var fields: [String: Field]?
     }
 
-    enum Field: Encodable, Sendable {
-        case text(String)
-        case integer(Int64)
-        case timestamp(Date)
-        case asset(AssetReceipt)
-
-        private enum CodingKeys: String, CodingKey {
-            case value, type
-        }
-
-        func encode(to encoder: Encoder) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            switch self {
-            case .text(let text):
-                try container.encode(text, forKey: .value)
-                try container.encode("STRING", forKey: .type)
-            case .integer(let number):
-                try container.encode(number, forKey: .value)
-                try container.encode("INT64", forKey: .type)
-            case .timestamp(let date):
-                // Milliseconds since 1970, which is how the service spells a
-                // date.
-                try container.encode(Int64((date.timeIntervalSince1970 * 1000).rounded()), forKey: .value)
-                try container.encode("TIMESTAMP", forKey: .type)
-            case .asset(let receipt):
-                try container.encode(receipt, forKey: .value)
-                try container.encode("ASSETID", forKey: .type)
-            }
-        }
+    struct Field: Encodable, Sendable {
+        var value: Int64
+        let type = "INT64"
     }
 }
 

@@ -26,10 +26,10 @@ struct SquareWriter {
     var cells: [BuildManifest.Cell] { written.sorted { $0.name < $1.name } }
 
     /// Writes one square, and answers what the manifest says of it. One past
-    /// what an asset upload takes is not written, and throws
+    /// the grid's size limit is not written, and throws
     /// `BuildError.cellTooLarge`.
     ///
-    /// - Parameter items: How many routes, places or trails it holds.
+    /// - Parameter items: How many routes or places it holds.
     @discardableResult
     mutating func write(_ file: some PackedFile, named name: String, items: Int) throws -> BuildManifest.Cell {
         let encoded = file.encoded()

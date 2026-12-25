@@ -21,7 +21,7 @@
 //  3. The manifest is deleted last, so there is still a list to carry on from.
 //
 //  A name the manifest lists that is not one of its own set's squares is left
-//  alone, as `upload` leaves one. A set with no manifest changes nothing.
+//  alone. A set with no manifest changes nothing.
 //
 
 import Foundation
@@ -42,14 +42,14 @@ enum Prune {
 
     /// The sets by the names the command takes: the tile server's list names
     /// for the three that have one, and the trail graph's.
-    static let datasets: [String: Upload.Dataset] = [
+    static let datasets: [String: Dataset] = [
         SquareArchive.trails.listName: .dayHikes,
         SquareArchive.routes.listName: .hikingRoutes,
         SquareArchive.places.listName: .places,
-        TrailGraphSquareBuild.manifestKind: .trailGraph,
+        BuildManifest.legacyGraphKind: .trailGraph,
     ]
 
-    static func plan(remote: Upload.Remote, dataset: Upload.Dataset) -> Plan {
+    static func plan(remote: Remote, dataset: Dataset) -> Plan {
         var plan = Plan()
         guard remote.manifestExists else { return plan }
         let present = Set(remote.digests.keys)
@@ -64,10 +64,8 @@ enum Prune {
         let isDryRun = options.flag("--dry-run")
         let isConfirmed = options.flag("--yes")
         let savedRemote = try options.value("--against")
-        let target = try Upload.Target(&options)
-        // A remote state read from a file is what the script tests plan
-        // against, as `upload`'s do. It needs no key, because it sends
-        // nothing.
+        let target = try PublicDatabase.Target(&options)
+        // The script tests plan against a saved state without a key or a connection.
         let database = savedRemote == nil ? try target.database(&options) : nil
         let setName = try options.positional("a set: \(datasets.keys.sorted().joined(separator: ", "))")
         try options.finish()
@@ -77,12 +75,12 @@ enum Prune {
         }
         let manifest = dataset.manifestRecordName
 
-        let remote: Upload.Remote
+        let remote: Remote
         if let savedRemote {
             guard isDryRun else { throw UsageError(description: "--against only plans; pass --dry-run.") }
-            remote = try JSONDecoder().decode(Upload.Remote.self, from: Data(contentsOf: URL(fileURLWithPath: savedRemote)))
+            remote = try JSONDecoder().decode(Remote.self, from: Data(contentsOf: URL(fileURLWithPath: savedRemote)))
         } else if let database {
-            remote = try await Upload.remoteState(of: database, manifest: manifest, names: [])
+            remote = try await remoteState(of: database, manifest: manifest)
         } else {
             return
         }
@@ -105,7 +103,7 @@ enum Prune {
             print("Dry run: nothing was changed.")
             return
         }
-        try Upload.confirm(changing: true, in: database.environment, isConfirmed: isConfirmed)
+        try confirm(in: database.environment, isConfirmed: isConfirmed)
         try await apply(plan, manifest: manifest, to: database)
         print("Done: deleted \(plan.delete.count) squares and \(manifest).")
     }
@@ -122,7 +120,7 @@ enum Prune {
                     record: Operation.Record(
                         recordType: CommunitySchema.trailManifestType,
                         recordName: manifest,
-                        fields: [CommunitySchema.TrailManifest.complete: .integer(0)]
+                        fields: [CommunitySchema.TrailManifest.complete: .init(value: 0)]
                     )
                 ),
             ]), while: "marking the manifest")
@@ -142,6 +140,116 @@ enum Prune {
     }
 
     private static func check(_ refused: [String: String], while what: String) throws {
-        try Upload.check(refused, while: what, done: "deleted", command: "prune")
+        guard let first = refused.sorted(by: { $0.key < $1.key }).first else { return }
+        throw CloudKitError(description: "\(refused.count) records were refused while \(what); the first is "
+            + "\(first.key) — \(first.value). What was deleted before this stays deleted, and running the "
+            + "prune again carries on from there.")
+    }
+
+    /// Production is changed only by somebody who said so: with `--yes`, or
+    /// by typing the word at a terminal.
+    private static func confirm(in environment: String, isConfirmed: Bool) throws {
+        guard environment == "production", !isConfirmed else { return }
+        guard isatty(STDIN_FILENO) != 0 else {
+            throw UsageError(description: "changing production needs --yes when nobody is at the terminal.")
+        }
+        print("This changes PRODUCTION, which builds 1.5 to 1.7 read. "
+            + "Type production to go on: ", terminator: "")
+        guard readLine() == "production" else {
+            throw CloudKitError(description: "not confirmed; nothing was changed.")
+        }
+    }
+}
+
+// MARK: - Reading what is there
+
+extension Prune {
+    enum Dataset {
+        case dayHikes
+        case hikingRoutes
+        case places
+        case trailGraph
+
+        var manifestRecordName: String {
+            switch self {
+            case .dayHikes: TrailCellGrid.manifestRecordName
+            case .hikingRoutes: RouteSquareGrid.manifestRecordName
+            case .places: PlaceSquareGrid.manifestRecordName
+            case .trailGraph: TrailGraphSquareGrid.manifestRecordName
+            }
+        }
+
+        /// Whether `name` is one of this set's squares: a name its own grid
+        /// reads back as one.
+        func owns(_ name: String) -> Bool {
+            switch self {
+            case .dayHikes: TrailCellGrid.cell(named: name) != nil
+            case .hikingRoutes: RouteSquareGrid.square(named: name) != nil
+            case .places: PlaceSquareGrid.square(named: name) != nil
+            case .trailGraph: TrailGraphSquareGrid.square(named: name) != nil
+            }
+        }
+
+        /// What the app does once these squares are not the whole world.
+        var withoutTheWorld: String {
+            switch self {
+            case .dayHikes: "send every search back to Overpass"
+            case .hikingRoutes: "leave the hiking-routes layer drawing nothing"
+            case .places: "send every place search back to Overpass"
+            case .trailGraph: "send every trail graph region back to Overpass"
+            }
+        }
+    }
+
+    struct Remote: Decodable {
+        var manifestExists = false
+        /// Whether the manifest there says the squares are the whole world.
+        var complete = false
+        /// The record names the manifest there lists.
+        var listed: Set<String> = []
+        /// The digest of every square that has a record, by record name.
+        var digests: [String: String] = [:]
+    }
+
+    static func remoteState(of database: PublicDatabase, manifest manifestName: String) async throws -> Remote {
+        var remote = Remote()
+        let manifestAnswer = try await database.lookup(
+            [manifestName],
+            desiredKeys: [CommunitySchema.TrailManifest.complete, CommunitySchema.TrailManifest.cells]
+        )[manifestName]
+        switch manifestAnswer {
+        case .found(let fields):
+            remote.manifestExists = true
+            if case .number(let complete) = fields[CommunitySchema.TrailManifest.complete] {
+                remote.complete = complete == 1
+            }
+            if case .asset(let list) = fields[CommunitySchema.TrailManifest.cells] {
+                let text = String(decoding: try await database.download(list), as: UTF8.self)
+                remote.listed = Set(text.split(separator: "\n").map(String.init))
+            }
+        case .failed(let reason):
+            throw CloudKitError(description: "reading the manifest failed — \(reason)")
+        case .missing, nil:
+            break
+        }
+
+        let candidates = remote.listed.sorted()
+        let answers = try await database.lookup(candidates, desiredKeys: [CommunitySchema.TrailCell.digest])
+        for (name, answer) in answers {
+            switch answer {
+            case .found(let fields):
+                if case .text(let digest) = fields[CommunitySchema.TrailCell.digest] {
+                    remote.digests[name] = digest
+                } else {
+                    // A record with no digest still exists.
+                    remote.digests[name] = ""
+                }
+            case .failed(let reason):
+                throw CloudKitError(description: "reading \(name) failed — \(reason)")
+            case .missing:
+                continue
+            }
+        }
+        return remote
     }
 }

@@ -250,15 +250,6 @@ run_script "trail-cells build-routes simplifies a way across the date line as th
     "$trail_cells" inspect "$dateline_squares/cells/routes1_z7_18_89.cell"
 check 0 output+ "scale 10000, 1 routes, 1 lines, 2 points"
 
-# The layer's squares are planned against the layer's own manifest: an empty
-# database means every square is sent and nothing of the day hikes' is read.
-printf '%s\n' '{ "manifestExists": false, "complete": false, "listed": [], "digests": {} }' \
-    > "$cells_work/routes-remote.json"
-run_script "trail-cells upload plans the hiking-routes layer's squares under its own manifest" \
-    "$trail_cells" upload "$routes_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-check 0 \
-    output+ "iCloud.tappium.com.OpenHikes, development, routes1_manifest: 7 squares to upload, 0 to delete, 0 unchanged."
-
 # The places' build files what a place search would have been handed: a node
 # of any kind, and a way or a relation only of a kind mapped as an area. Node 4
 # is a guidepost and node 5 has no tags; way 11 is a car park drawn as an area,
@@ -358,130 +349,15 @@ check 0 \
     output- "relation/44" \
     output- "survey"
 
-run_script "trail-cells upload plans the places' squares under their own manifest" \
-    "$trail_cells" upload "$places_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-check 0 \
-    output+ "iCloud.tappium.com.OpenHikes, development, places1_manifest: 3 squares to upload, 0 to delete, 0 unchanged."
-
-# The trail graph's build files every trail that may be walked, whole, with its
-# nodes' ids, under every square its box touches, and names it after the first
-# hiking route it is part of. Way 301 is private, way 303 is a road, which only
-# the maker routes over, and way 304 runs out of the extract; way 302 reaches
-# west over a square's edge, so it is filed under both squares, and a cycle
-# route names nothing.
 cat > "$cells_work/graph-relations.opl" <<'GRAPH'
 r200 Tname=Zugspitzweg,route=hiking Mw300@,w301@
 r201 Tname=Alpine%20%Route,route=hiking Mw300@
 r202 Tref=E4,route=hiking Mw302@
 r203 Tname=Velo,route=bicycle Mw300@
 GRAPH
-cat > "$cells_work/graph-ways.opl" <<'GRAPH'
-w300 Thighway=path,name=Local%20%Path,surface=gravel,source=survey Nn1x12.86y47.63,n2x12.86y47.631
-w301 Thighway=track,access=private Nn2x12.86y47.631,n3x12.87y47.632
-w302 Thighway=footway,access=private,foot=designated Nn3x12.87y47.632,n4x12.65y47.632
-w303 Thighway=residential Nn5x12.86y47.63,n6x12.861y47.63
-w304 Thighway=path Nn7xy,n8x12.86y47.63
-GRAPH
-graph_squares="$cells_work/graph"
-STUB_OSMIUM_WAYS="$cells_work/graph-ways.opl" \
-    STUB_OSMIUM_RELATIONS="$cells_work/graph-relations.opl" \
-    run_script "trail-cells build-graph asks osmium for the trails and the hiking routes, and files every trail it may walk" \
-    "$trail_cells" build-graph "$cells_work/extract.osm.pbf" --out "$graph_squares" --world
-if expect_status 0 \
-    && expect_contains "$calls" \
-        "osmium tags-filter $cells_work/extract.osm.pbf r/route=hiking w/highway=bridleway,cycleway,footway,path,steps,track,via_ferrata -o $graph_squares.work/graph.osm.pbf --overwrite" \
-        "the recorded calls" \
-    && expect_absent "$calls" "-o $graph_squares.work/nodes.opl" "the recorded calls" \
-    && expect_contains "$output" "Filed 2 trails (4 nodes) in 2 squares" "the summary" \
-    && expect_contains "$output" "left out 1 that may not be walked" "the summary" \
-    && expect_contains "$output" "left out 1 running out of the extract" "the summary" \
-    && expect_contains "$output" "Marked complete" "the summary"; then
-    graph_manifest="$(cat "$graph_squares/graph-manifest.json")"
-    if [[ "$(ls "$graph_squares/cells")" != $'graph1_z10_547_357.cell\ngraph1_z10_548_357.cell' ]]; then
-        fail "the squares are not the ones the trails touch" "$(ls "$graph_squares/cells")"
-    elif [[ "$graph_manifest" != *'"kind" : "graph"'* || -e "$graph_squares/manifest.json" ]]; then
-        fail "the manifest does not say it is the trail graph's, or was written where the day hikes' goes" \
-            "$graph_manifest"
-    elif [[ -e "$graph_squares.spool" ]]; then
-        fail "the spool was left behind"
-    else
-        pass
-    fi
-fi
 
-# What the app reads a region out of, held to Overpass's graph in
-# TrailGraphSquareLibraryTests: the ways by id with every node's id and
-# position, the six tags an edge keeps and no other, and the first hiking
-# route's name.
-graph_expected='{"scale":1000000,"ways":[{"highway":"path","id":300,"nodes":[[1,47630000,12860000],[2,47631000,12860000]],"tags":{"hikingRoute":"Alpine Route","name":"Local Path","surface":"gravel"}},{"highway":"footway","id":302,"nodes":[[3,47632000,12870000],[4,47632000,12650000]],"tags":{"access":"private","hikingRoute":"E4"}}]}'
-run_script "trail-cells inspect reads back the trails a square was built from" \
-    "$trail_cells" inspect "$graph_squares/cells/graph1_z10_548_357.cell" --json
-if expect_status 0; then
-    if [[ "$output" == "$graph_expected" ]]; then
-        pass
-    else
-        fail "the square does not hold the trails" "$output"
-    fi
-fi
-
-run_script "trail-cells upload plans the trail graph's squares under their own manifest" \
-    "$trail_cells" upload "$graph_squares" --environment development --dry-run --against "$cells_work/routes-remote.json"
-check 0 \
-    output+ "iCloud.tappium.com.OpenHikes, development, graph1_manifest: 2 squares to upload, 0 to delete, 0 unchanged."
-
-# Trails across the date line, as OpenStreetMap writes them: way 500 steps east
-# from 179.5° to −179.5°, way 501 west from −179.5° to 179.5°, and way 502 runs
-# from 178° to 179.9° before it steps across. Read the short way, each is filed
-# under every square it crosses, the ones no node of it is in among them, and
-# none is at Greenwich.
-: > "$cells_work/graph-dateline-relations.opl"
-cat > "$cells_work/graph-dateline-ways.opl" <<'GRAPH'
-w500 Thighway=path Nn500x179.5y0.01,n501x-179.5y0.01
-w501 Thighway=path Nn502x-179.5y-0.01,n503x179.5y-0.01
-w502 Thighway=path Nn504x178y-16.8,n505x179.9y-16.8,n506x-179.9y-16.8
-GRAPH
-graph_dateline_squares="$cells_work/graph-dateline"
-STUB_OSMIUM_WAYS="$cells_work/graph-dateline-ways.opl" \
-    STUB_OSMIUM_RELATIONS="$cells_work/graph-dateline-relations.opl" \
-    run_script "trail-cells build-graph files a trail across the date line under every square it crosses, and none at Greenwich" \
-    "$trail_cells" build-graph "$cells_work/extract.osm.pbf" --out "$graph_dateline_squares" --world
-graph_dateline_expected="$(printf 'graph1_z10_%s.cell\n' 1022_511 1023_511 0_511 1_511 1022_512 1023_512 0_512 1_512 \
-    1018_560 1019_560 1020_560 1021_560 1022_560 1023_560 0_560 | LC_ALL=C sort)"
-if expect_status 0 && expect_contains "$output" "Filed 3 trails (7 nodes) in 15 squares" "the summary"; then
-    graph_dateline_files="$(ls "$graph_dateline_squares/cells" | LC_ALL=C sort)"
-    if [[ "$graph_dateline_files" == *graph1_z10_512_* ]]; then
-        fail "a trail across the date line was filed at Greenwich" "$graph_dateline_files"
-    elif [[ "$graph_dateline_files" != "$graph_dateline_expected" ]]; then
-        fail "the squares are not every one the trails cross" "$graph_dateline_files"
-    else
-        pass
-    fi
-fi
-
-# A square the step across the line passes through holds the trail whole, as
-# a square holds any trail that crosses one of its regions.
-run_script "trail-cells build-graph keeps a trail whole in a square its step across the date line reaches" \
-    "$trail_cells" inspect "$graph_dateline_squares/cells/graph1_z10_1023_511.cell" --json
-if expect_status 0; then
-    if [[ "$output" == '{"scale":1000000,"ways":[{"highway":"path","id":500,"nodes":[[500,10000,179500000],[501,10000,-179500000]],"tags":{}}]}' ]]; then
-        pass
-    else
-        fail "the square does not hold the trail across the line" "$output"
-    fi
-fi
-
-run_script "trail-cells build-graph keeps a trail whole in a square an ordinary step of it crosses" \
-    "$trail_cells" inspect "$graph_dateline_squares/cells/graph1_z10_1020_560.cell" --json
-if expect_status 0; then
-    if [[ "$output" == '{"scale":1000000,"ways":[{"highway":"path","id":502,"nodes":[[504,-16800000,178000000],[505,-16800000,179900000],[506,-16800000,-179900000]],"tags":{}}]}' ]]; then
-        pass
-    else
-        fail "the square does not hold the trail that crosses it" "$output"
-    fi
-fi
-
-# The trail maker's archive holds every way the trail graph's build would and
-# the roads that join them, but a motorway or a road closed to walkers, in
+# The trail maker's archive holds walkable trails and the roads that join them,
+# excluding motorways and roads closed to walkers. The ways are filed in
 # z12 tiles of one PMTiles archive named for the hour the extract is current
 # to. osmium cuts the ways into bands of longitude and streams each into the
 # tool; the stub answers every band with the same ways, as it would a way
@@ -676,8 +552,6 @@ check 1 \
     output+ "routing-20261122-00 is not the whole world" \
     calls- "curl"
 
-# The digest is what an upload compares, so the same extract has to give the
-# same squares, or every refresh would send the whole world again.
 run_script "trail-cells build files the same extract into the same squares, and says a region is not the world" \
     "$trail_cells" build "$cells_work/extract.osm.pbf" --out "$cells_work/region"
 if expect_status 0 \
@@ -717,14 +591,13 @@ if expect_status 1 && expect_contains "$output" "not an earlier build" "the erro
 fi
 
 # A build that fails as it writes leaves the earlier one in --out whole, with
-# nothing beside it, and the next build replaces that one. Each of the four
+# nothing beside it, and the next build replaces that one. Each of the three
 # kinds, over a copy of its build above. The limit no square is under is what
 # fails the write.
 for replace_case in \
     "build:$cells_squares:manifest.json:relations.opl:ways.opl" \
     "build-routes:$routes_squares:routes-manifest.json:routes-relations.opl:ways.opl" \
-    "build-places:$places_squares:places-manifest.json:place-relations.opl:place-ways.opl" \
-    "build-graph:$graph_squares:graph-manifest.json:graph-relations.opl:graph-ways.opl"; do
+    "build-places:$places_squares:places-manifest.json:place-relations.opl:place-ways.opl"; do
     IFS=: read -r replace_command replace_from replace_manifest replace_relations replace_ways <<< "$replace_case"
     replace_parent="$cells_work/replace-$replace_command"
     replace_out="$replace_parent/squares"
@@ -742,7 +615,7 @@ for replace_case in \
         STUB_OSMIUM_WAYS="$cells_work/$replace_ways" \
         run_script "trail-cells $replace_command keeps the earlier build when one fails as it writes" \
         "$trail_cells" "$replace_command" "$cells_work/extract.osm.pbf" --out "$replace_out" --world
-    if expect_status 1 && expect_contains "$output" "past what one asset upload takes" "the error"; then
+    if expect_status 1 && expect_contains "$output" "past the square size limit" "the error"; then
         if ! diff -r "$replace_parent/before" "$replace_out" >/dev/null; then
             fail "the earlier build was not kept as it was" "$(ls -R "$replace_out")"
         elif [[ "$(ls "$replace_parent")" != $'before\nsquares\nsquares.work' ]]; then
@@ -811,7 +684,7 @@ run_script "trail-cells build says how to get osmium when it is not installed" \
 mv "$stub_bin/osmium.away" "$stub_bin/osmium"
 check 1 output+ "brew install osmium-tool"
 
-for build_command in build build-routes build-places build-graph; do
+for build_command in build build-routes build-places; do
     run_script "trail-cells $build_command needs an extract" \
         "$trail_cells" "$build_command" --out "$cells_work/none"
     check 2 \
@@ -902,6 +775,12 @@ if expect_status 1 && expect_contains "$output" "region is not the whole world" 
     fi
 fi
 
+# A trails-only build from an earlier tool is still recognized and refused.
+graph_squares="$cells_work/graph"
+mkdir -p "$graph_squares"
+cat > "$graph_squares/graph-manifest.json" <<'EOF'
+{"kind":"graph","generation":1,"complete":true,"builtAt":"2026-11-17T23:00:00Z","routeCount":0,"cells":[]}
+EOF
 run_script "trail-cells pack refuses the trail graph's squares, which the app reads from the trail maker's archive" \
     "$trail_cells" pack "$graph_squares"
 if expect_status 1 && expect_contains "$output" "the trail maker's archive, which build-routing builds" "the error" \
@@ -1080,127 +959,30 @@ check 2 \
     output+ "whole number of megabytes" \
     calls- "pyosmium-up-to-date"
 
-# An upload is planned against what the database holds. Here that is read from
-# a file, because nothing in this suite may reach CloudKit: one square as the
-# build has it, and one the build no longer has.
-cells_digest="$(grep -B 1 '"name" : "trails1_550_771"' "$cells_squares/manifest.json" \
-    | sed -n 's/.*"digest" : "\(.*\)".*/\1/p')"
-cat > "$cells_work/remote.json" <<EOF
-{
-  "manifestExists": true,
-  "complete": true,
-  "listed": ["trails1_550_771", "trails1_10_10"],
-  "digests": { "trails1_550_771": "$cells_digest", "trails1_10_10": "0000" }
-}
-EOF
-
-run_script "trail-cells upload plans to send what changed, delete what is gone and skip the rest" \
-    "$trail_cells" upload "$cells_squares" --environment development --dry-run --against "$cells_work/remote.json"
-check 0 \
-    output+ "iCloud.tappium.com.OpenHikes, development, trails1_manifest: 1 squares to upload, 1 to delete, 1 unchanged." \
-    output- "no longer the whole world" \
-    output+ "nothing was changed"
-
-# A tool from before there were two sets would take the layer's build for the
-# day hikes' and list the layer's squares under the day hikes' manifest. The
-# next upload of the day hikes leaves those records alone rather than delete
-# a square of the layer's for every one it does not have.
-cat > "$cells_work/remote-mixed.json" <<EOF
-{
-  "manifestExists": true,
-  "complete": true,
-  "listed": ["trails1_550_771", "routes1_z14_550_771", "routes1_z7_34_48"],
-  "digests": { "trails1_550_771": "$cells_digest", "routes1_z14_550_771": "0000", "routes1_z7_34_48": "0000" }
-}
-EOF
-run_script "trail-cells upload leaves alone the other set's squares that a manifest lists" \
-    "$trail_cells" upload "$cells_squares" --environment development --dry-run --against "$cells_work/remote-mixed.json"
-check 0 \
-    output+ "Leaving alone 2 records trails1_manifest lists that are not its squares." \
-    output+ ", trails1_manifest: 1 squares to upload, 0 to delete, 1 unchanged."
-
-# A build whose manifest names the other set's squares is not uploaded under
-# this one's: here the layer's build, with its kind taken off.
-mkdir -p "$cells_work/routes-as-trails"
-sed 's/"kind" : "routes",//' "$routes_squares/routes-manifest.json" > "$cells_work/routes-as-trails/manifest.json"
-run_script "trail-cells upload refuses a build that lists another set's squares" \
-    "$trail_cells" upload "$cells_work/routes-as-trails" --environment development --dry-run \
-    --against "$cells_work/remote.json"
-check 1 output+ "which is not one of the squares under trails1_manifest"
-
-# A region refreshed against a database that holds the world would delete
-# everywhere else, and send every search back to Overpass.
-run_script "trail-cells upload refuses to put a region where the whole world is" \
-    "$trail_cells" upload "$cells_work/region" --environment production --dry-run --against "$cells_work/remote.json"
-check 1 \
-    output+ "--replace-world" \
-    output+ "send every search back to Overpass"
-
-run_script "trail-cells upload replaces the world with a region when it is told that is meant" \
-    "$trail_cells" upload "$cells_work/region" --environment production --dry-run --replace-world \
-    --against "$cells_work/remote.json"
-check 0 \
-    output+ ", production, trails1_manifest: 1 squares to upload, 1 to delete" \
-    output+ "Before any square is touched"
-
-# The flag has to go before the first delete does, or a phone that searches
-# meanwhile keeps the gap for thirty days as a place with no trails. The
-# database already holds both of the region's squares, so the manifest's list
-# gains no name, and it has to be written first all the same.
-cells_far_digest="$(grep -B 1 '"name" : "trails1_544_776"' "$cells_work/region/manifest.json" \
-    | sed -n 's/.*"digest" : "\(.*\)".*/\1/p')"
-cat > "$cells_work/remote-world.json" <<EOF
-{
-  "manifestExists": true,
-  "complete": true,
-  "listed": ["trails1_544_776", "trails1_550_771", "trails1_10_10"],
-  "digests": { "trails1_544_776": "$cells_far_digest", "trails1_550_771": "$cells_digest", "trails1_10_10": "0000" }
-}
-EOF
-run_script "trail-cells upload stops calling the squares the whole world before it deletes one, with no name to list" \
-    "$trail_cells" upload "$cells_work/region" --environment production --dry-run --replace-world \
-    --against "$cells_work/remote-world.json"
-check 0 \
-    output+ ", production, trails1_manifest: 0 squares to upload, 1 to delete, 2 unchanged." \
-    output+ "Before any square is touched"
-
-run_script "trail-cells upload needs to be told which environment" \
-    "$trail_cells" upload "$cells_squares" --dry-run --against "$cells_work/remote.json"
-check 2 output+ "--environment is required"
-
-run_script "trail-cells upload takes development or production and nothing else" \
-    "$trail_cells" upload "$cells_squares" --environment staging --dry-run --against "$cells_work/remote.json"
-check 2 output+ "development or production"
-
-run_script "trail-cells upload only plans against a saved state" \
-    "$trail_cells" upload "$cells_squares" --environment development --against "$cells_work/remote.json"
-check 2 output+ "--against only plans"
-
-run_script "trail-cells upload says where the key comes from when it has none" \
-    env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
-    "$trail_cells" upload "$cells_squares" --environment development --dry-run
-check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID"
+for retired_command in upload build-graph; do
+    run_script "trail-cells refuses the retired $retired_command command" "$trail_cells" "$retired_command"
+    check 2 output+ "unknown command '$retired_command'" calls- "osmium" calls- "curl"
+done
 
 # Each environment has keys of its own in the Console, so each may be named
-# apart. With only development's set, an upload to production has no key, and
+# apart. With only development's set, a prune in production has no key, and
 # says which name it looked for.
-run_script "trail-cells upload reads an environment's own key, and not another environment's" \
+run_script "trail-cells prune reads an environment's own key, and not another environment's" \
     env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
     OPENHIKES_CLOUDKIT_KEY_ID_DEVELOPMENT=dev-key OPENHIKES_CLOUDKIT_KEY_FILE_DEVELOPMENT="$cells_work/none.pem" \
-    "$trail_cells" upload "$cells_squares" --environment production --dry-run
+    "$trail_cells" prune trails --environment production --dry-run
 check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION"
 
-run_script "trail-cells upload does not take a container: it is the app's" \
-    "$trail_cells" upload "$cells_squares" --environment development --container iCloud.example --dry-run
+run_script "trail-cells prune does not take a container: it is the app's" \
+    "$trail_cells" prune trails --environment development --container iCloud.example --dry-run
 check 2 output+ "the container is the app's own"
 
 # prune takes a set out of the public database once no installed build reads
 # it there, in an order a stopped prune can carry on from: the manifest says
 # the squares are not the whole world before any square goes, so those builds
 # ask Overpass instead, and the manifest, the only list of the squares, goes
-# last. Planned here against saved states, as upload's are. The manifest lists
-# a square that has no record, which there is nothing to delete of, and one of
-# the layer's, which is left alone.
+# last. The saved manifest lists a square with no record to delete and a
+# square from the hiking-routes layer, which is left alone.
 cat > "$cells_work/prune-remote.json" <<'EOF'
 {
   "manifestExists": true,
@@ -1209,6 +991,14 @@ cat > "$cells_work/prune-remote.json" <<'EOF'
   "digests": { "trails1_550_771": "aaaa", "trails1_10_10": "0000", "routes1_z7_34_48": "0000" }
 }
 EOF
+run_script "trail-cells prune needs to be told which environment" \
+    "$trail_cells" prune trails --dry-run --against "$cells_work/prune-remote.json"
+check 2 output+ "--environment is required"
+
+run_script "trail-cells prune takes development or production and nothing else" \
+    "$trail_cells" prune trails --environment staging --dry-run --against "$cells_work/prune-remote.json"
+check 2 output+ "development or production"
+
 run_script "trail-cells prune marks the manifest, then deletes the squares it lists, then the manifest" \
     "$trail_cells" prune trails --environment production --dry-run --against "$cells_work/prune-remote.json"
 check 0 \
@@ -1247,6 +1037,21 @@ check 0 \
     output+ ", development, routes1_manifest: 2 squares to delete, then the manifest." \
     output+ "leave the hiking-routes layer drawing nothing"
 
+cat > "$cells_work/prune-graph.json" <<'EOF'
+{
+  "manifestExists": true,
+  "complete": true,
+  "listed": ["graph1_z10_548_357", "trails1_550_771"],
+  "digests": {"graph1_z10_548_357": "d", "trails1_550_771": "d"}
+}
+EOF
+run_script "trail-cells prune recognizes the old graph and leaves the day hikes alone" \
+    "$trail_cells" prune graph --environment development --dry-run --against "$cells_work/prune-graph.json"
+check 0 \
+    output+ "graph1_manifest: 1 squares to delete, then the manifest." \
+    output+ "Leaving alone 1 records" \
+    output+ "Dry run: nothing was changed."
+
 run_script "trail-cells prune takes one of the sets and nothing else" \
     "$trail_cells" prune hikes --environment development --dry-run --against "$cells_work/prune-remote.json"
 check 2 output+ "'hikes' is not a set of squares: graph, places, routes, trails."
@@ -1259,6 +1064,10 @@ run_script "trail-cells prune says where the key comes from when it has none" \
     env -u OPENHIKES_CLOUDKIT_KEY_ID -u OPENHIKES_CLOUDKIT_KEY_FILE \
     "$trail_cells" prune trails --environment production --dry-run
 check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID_PRODUCTION"
+
+run_script "trail-cells whoami requires a key for the requested environment" \
+    "$trail_cells" whoami --environment development
+check 2 output+ "OPENHIKES_CLOUDKIT_KEY_ID_DEVELOPMENT"
 
 # CloudKit refuses a slightly wrong signature with no word about which part, so
 # what the tool signs is checked by openssl, against the public half of a key
@@ -1470,9 +1279,6 @@ d1d1f4e0e912eb32c97121fc04311562c416b8cd4fa3070c99062573339f8a94  routes/routes-
 a2e9f7964c0b25f13c2a6c38be7ac93c90381bb02ecf57481566a0b93e2496d8  places/cells/places1_137_192.cell
 f50aafc6b30fc9ad73760f826d551f802f8be9d189abb3f0a7500b08d0b0333d  places/cells/places1_137_193.cell
 a3cbd4bdc3fc28c21905fffdd475e566705ca4529402974bd2c40fe7dfc6c9c9  places/places-manifest.json
-1c8a923bbbd2922ca36f4bbb58e6e14007701c3421d70681ff427b162e3d95b9  graph/cells/graph1_z10_547_357.cell
-b3fc0f5a45124e1fec53e0beb99f6ce6a3ec64f02a3c1b079ca66544961f528f  graph/cells/graph1_z10_548_357.cell
-20cbf30f4b0812ce1322b3ca59114c7fbf864ffd2e45dda95e6ede3a8ce0de61  graph/graph-manifest.json
 6c7d12c3dfd1f05992d5995f8af3a5642cee215bd1c1315ba349e43404fff9b6  routing/archive-build.json
 b6ad1ea1d25e47a66d2bcabafa2fdc2a7086a1c37baba815e9eb1ce0d73353ab  routing/routing-20261122-00.pmtiles
 75c7174170a44959688a16a8a3225c42a4ec1317895eb76e79c7473742fc43c9  squares.archive/archive-build.json
@@ -1485,7 +1291,7 @@ d46bddaab76bf705c837df2576a1253bafa0f1dbab6c80881b2eeba046f017dd  elevation/arch
 d0e88d31306e109b5e2e18877b79bc8f5001e1462734a962edd9b8a30c9bb481  elevation/elevation-20000101-00.pmtiles
 EOF
 run_script "trail-cells writes every set's files as the installed builds of the app read them" \
-    bash -c 'cd "$1" && /usr/bin/perl digests.pl {squares,routes,places,graph}/{cells/*,*.json} \
+    bash -c 'cd "$1" && /usr/bin/perl digests.pl {squares,routes,places}/{cells/*,*.json} \
         {routing,squares.archive,routes.archive,places.archive,elevation}/*' _ "$cells_work"
 if expect_status 0; then
     if [[ "$output" == "$(cat "$cells_work/digests.expected")" ]]; then

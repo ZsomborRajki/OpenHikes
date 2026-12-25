@@ -21,8 +21,7 @@
 //
 //  **The same extract always gives the same squares.** Relations are written
 //  in id order and nothing in a square depends on the clock, so a square's
-//  digest changes exactly when OpenStreetMap's routes in it did, and an upload
-//  sends only those.
+//  digest changes exactly when OpenStreetMap's routes in it did.
 //
 
 import Foundation
@@ -41,7 +40,7 @@ struct BuildOptions {
     var osmTimestamp: Date?
 }
 
-/// What a build left on disk, for `upload` to read back.
+/// What a build left on disk, for `pack` to read back.
 struct BuildManifest: Codable {
     struct Cell: Codable {
         /// The record name — `TrailCellGrid.recordName(for:)`.
@@ -62,7 +61,8 @@ struct BuildManifest: Codable {
     static let routesFileName = "routes-manifest.json"
     /// The places', under a name of its own for the same reason.
     static let placesFileName = "places-manifest.json"
-    /// The trail graph's, likewise.
+    /// Recognize the old trails-only build so `pack` can explain why it refuses it.
+    static let legacyGraphKind = "graph"
     static let graphFileName = "graph-manifest.json"
     /// Every name a build's manifest is written under.
     static let fileNames = [fileName, routesFileName, placesFileName, graphFileName]
@@ -73,8 +73,7 @@ struct BuildManifest: Codable {
     /// there was when the first manifests were written —
     /// `RouteSquareBuild.manifestKind` for the hiking-routes layer's,
     /// `PlaceSquareBuild.manifestKind` for the places', or
-    /// `TrailGraphSquareBuild.manifestKind` for the trail graph's. See
-    /// `Upload.Dataset`.
+    /// `legacyGraphKind` for an old trail graph.
     var kind: String?
     var generation: Int
     /// Whether these squares are every square there is. Only then does the
@@ -92,7 +91,7 @@ struct BuildManifest: Codable {
         switch kind {
         case RouteSquareBuild.manifestKind: routesFileName
         case PlaceSquareBuild.manifestKind: placesFileName
-        case TrailGraphSquareBuild.manifestKind: graphFileName
+        case legacyGraphKind: graphFileName
         default: fileName
         }
     }
@@ -151,15 +150,15 @@ enum BuildError: Error, CustomStringConvertible {
         case .manifestUnderAnotherName(let path):
             "\(path) is not the file its kind of build writes. Build it again with this tool."
         case .cellTooLarge(let name, let bytes):
-            "\(name) is \(bytes) bytes, past what one asset upload takes "
+            "\(name) is \(bytes) bytes, past the square size limit "
                 + "(\(TrailCellBuild.maximumCellBytes)). The grid needs smaller squares before this can ship."
         }
     }
 }
 
 enum TrailCellBuild {
-    /// The most one square's file may weigh: what CloudKit Web Services
-    /// accepts as one asset upload. The environment can only lower it, which
+    /// Keep the original file size limit for these grids. The environment
+    /// can only lower it, which
     /// is how Scripts/run-script-tests.sh makes a build fail as it writes.
     static let maximumCellBytes = min(
         15 * 1024 * 1024,

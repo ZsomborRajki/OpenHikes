@@ -4,8 +4,8 @@
 # trails, and the Copernicus DEM's heights, into the squares the app reads; pack
 # each set into one archive; and put it in the tile server's bucket. The public
 # database holds copies of the squares for the builds of the app that read them
-# there, 1.5 to 1.7: `upload` keeps those, and `prune` takes them away once
-# those builds are gone.
+# there, 1.5 to 1.7. Those copies are frozen until `prune` takes them away
+# once those builds are gone.
 #
 # The app's `*Grid.swift` files argue each set's squares,
 # OpenHikes/Tiles/Squares/SquareArchive.swift says where a square goes in an
@@ -31,7 +31,6 @@
 #   Scripts/trail-cells.sh build <extract.osm.pbf> [--out <dir>] [--world] [--keep-work]
 #   Scripts/trail-cells.sh build-routes <extract.osm.pbf> [--out <dir>] [--world] [--keep-work]
 #   Scripts/trail-cells.sh build-places <extract.osm.pbf> [--out <dir>] [--world] [--keep-work]
-#   Scripts/trail-cells.sh build-graph <extract.osm.pbf> [--out <dir>] [--world] [--keep-work]
 #   Scripts/trail-cells.sh build-routing <extract.osm.pbf> [--out <dir>] [--world] [--keep-work]
 #   Scripts/trail-cells.sh pack <dir> [--out <dir>] [--name <archive>]
 #   Scripts/trail-cells.sh build-elevation [--out <dir>] [--area <s>,<w>,<n>,<e>] [--name <archive>]
@@ -40,8 +39,6 @@
 #   Scripts/trail-cells.sh archive-tile <archive.pmtiles> <square-name> [--json]
 #   Scripts/trail-cells.sh copernicus-tile <file.tif> [--post <row>,<column>]...
 #   Scripts/trail-cells.sh elevation-height <archive.pmtiles> <latitude> <longitude>
-#   Scripts/trail-cells.sh upload <dir> --environment development|production
-#                                 [--dry-run] [--yes] [--replace-world]
 #   Scripts/trail-cells.sh prune trails|routes|places|graph
 #                                 --environment development|production [--dry-run] [--yes]
 #   Scripts/trail-cells.sh whoami --environment development|production
@@ -81,13 +78,6 @@
 #             search offers, into the places' squares in <dir> (default
 #             .build/trail-cells/places), with places-manifest.json: see
 #             OpenHikes/Hikes/Places/Squares/PlaceSquareGrid.swift.
-#   build-graph
-#             The same for every trail a recording is matched against, into the
-#             trail graph's squares in <dir> (default .build/trail-cells/graph),
-#             with graph-manifest.json: see
-#             OpenHikes/Recording/Squares/TrailGraphSquareGrid.swift. Only the
-#             public database's copy is built from it, and `pack` refuses it:
-#             the app reads the trail graph out of build-routing's archive.
 #   build-routing
 #             File every trail and every road that joins trails into one PMTiles
 #             archive in <dir> (default .build/trail-cells/routing), a tile a
@@ -135,18 +125,13 @@
 #             already holds. Then name it in the app's manifest:
 #             Scripts/vector-archives.sh use <name>, then publish. It signs with
 #             R2's S3 keys (Scripts/lib/r2.sh).
-#   upload    Make the public database hold what <dir> does, for the builds that
-#             read the squares there: send the ones that changed, delete the
-#             ones that are gone, then say what the squares cover. It refuses a
-#             region over a database that holds the whole world unless
-#             --replace-world is given. --dry-run reads and plans, and changes
-#             nothing; production needs --yes or the word typed at a terminal.
 #   prune     Take one set of squares out of the public database, once no
 #             installed build reads it there: make its manifest say the squares
 #             are not the whole world, so those builds ask Overpass, delete
 #             every square the manifest lists, then the manifest, which is the
 #             only list of them. Stopped part of the way, it carries on from
-#             there when run again. --dry-run and --yes as for upload.
+#             there when run again. --dry-run reads and plans without changing
+#             anything. Production needs --yes or the word typed at a terminal.
 #   archive-tile
 #             Print what the square of that name holds, read out of an archive
 #             of its set by the archive's own directories, as the tile server
@@ -308,7 +293,7 @@ extract_timestamp() {
     printf '%s\n' "$timestamp"
 }
 
-# `build`, `build-routes`, `build-places` and `build-graph`: osmium's steps,
+# `build`, `build-routes` and `build-places` run osmium's steps,
 # then the tool's command of the same name.
 build() {
     local tool_command="$1" extract="" out="$build_dir/$2" world=false keep_work=false
@@ -326,21 +311,15 @@ build's manifest. Name an empty directory, or a previous build's."
     mkdir -p "$work"
 
     local found="$work/hiking.osm.pbf"
-    if [[ "$tool_command" == build-places || "$tool_command" == build-graph ]]; then
-        # The tool says what a place or a trail is, so the filter and the
-        # build are one list: see PlaceSquareFile.kinds and
-        # TrailGraphHighway.trails.
-        local filters=() filter kind=places listing=place-filters
-        if [[ "$tool_command" == build-graph ]]; then
-            kind=graph
-            listing=graph-filters
-        fi
+    if [[ "$tool_command" == build-places ]]; then
+        # The filter and the build share the list in PlaceSquareFile.kinds.
+        local filters=() filter
         while IFS= read -r filter; do
             filters+=("$filter")
-        done < <("$tool" "$listing")
+        done < <("$tool" place-filters)
         [[ ${#filters[@]} -gt 0 ]] || die "the trail-cells tool named nothing to find."
-        found="$work/$kind.osm.pbf"
-        echo "Finding the $kind in $extract …"
+        found="$work/places.osm.pbf"
+        echo "Finding the places in $extract …"
         osmium tags-filter "$extract" "${filters[@]}" -o "$found" --overwrite
     else
         echo "Finding the hiking relations in $extract …"
@@ -630,7 +609,7 @@ it needs $(( (needed + 1048575) / 1048576 )) GB free, and there are $(( availabl
     echo "$planet is current${timestamp:+ to $timestamp}."
 }
 
-# `upload`, `prune` and `whoami`: the tool's own options, with the container and
+# `prune` and `whoami`: the tool's own options, with the container and
 # the key filled in from where this machine keeps them.
 with_database() {
     local command="$1" has_key_id=false has_key_file=false argument environment="" previous=""
@@ -691,9 +670,6 @@ case "$command" in
     build-places)
         build build-places places "$@"
         ;;
-    build-graph)
-        build build-graph graph "$@"
-        ;;
     build-routing)
         build_routing "$@"
         ;;
@@ -703,7 +679,7 @@ case "$command" in
     upload-archive)
         upload_archive "$@"
         ;;
-    upload|prune|whoami)
+    prune|whoami)
         with_database "$command" "$@"
         ;;
     build-elevation)

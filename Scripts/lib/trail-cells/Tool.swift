@@ -4,8 +4,8 @@
 //
 //  The command-line tool behind `Scripts/trail-cells.sh`: it files an
 //  OpenStreetMap extract's hiking routes, places and trails into squares,
-//  packs each set into an archive for the tile server, and keeps or takes the
-//  copies in the public database that earlier builds of the app read. It
+//  packs each set into an archive for the tile server, and can prune the
+//  public database's copies once earlier builds are gone. It
 //  files the Copernicus DEM's heights into squares as well
 //  (`ElevationBuild.swift`).
 //
@@ -38,10 +38,6 @@ enum TrailCellsTool {
                File the places a place search offers into the places' squares under <dir>.
       place-filters
                Print the expressions osmium tags-filter finds the places with, one a line.
-      build-graph --relations <opl> --ways <opl> --out <dir> [--world] [--osm-timestamp <ISO 8601>]
-               File every trail into the trail graph's squares under <dir>.
-      graph-filters
-               Print the expressions osmium tags-filter finds the trails with, one a line.
       build-routing --relations <opl> --ways <opl|-> --out <dir> [--world] [--osm-timestamp <ISO 8601>]
                File every trail and the roads that join them into the trail maker's archive,
                <dir>/routing-YYYYMMDD-HH.pmtiles, for the hour the extract is current to, or
@@ -66,9 +62,6 @@ enum TrailCellsTool {
                <list>-YYYYMMDD-HH, for the hour the extract is current to), and read it back.
       archive-tile <archive.pmtiles> <square-name> [--json]
                Print what the square of that name holds, read out of the archive of its set.
-      upload   <dir> --container <id> --environment development|production
-               --key-id <id> --key-file <pem> [--dry-run] [--yes] [--replace-world]
-               Make the public database hold what <dir> does.
       prune    <trails|routes|places|graph> --container <id> --environment development|production
                --key-id <id> --key-file <pem> [--dry-run] [--yes]
                Take one set of squares out of the public database, its manifest last.
@@ -107,11 +100,6 @@ enum TrailCellsTool {
         case "place-filters":
             try options.finish()
             PlaceSquareBuild.osmiumFilters.forEach { print($0) }
-        case "build-graph":
-            try buildGraph(&options)
-        case "graph-filters":
-            try options.finish()
-            TrailGraphSquareBuild.osmiumFilters.forEach { print($0) }
         case "build-routing":
             try await buildRouting(&options)
         case "routing-filters":
@@ -135,14 +123,12 @@ enum TrailCellsTool {
             try pack(&options)
         case "archive-tile":
             try archiveTile(&options)
-        case "upload":
-            try await Upload.run(&options)
         case "prune":
             try await Prune.run(&options)
         case "whoami":
-            try await Upload.whoAmI(&options)
+            try await PublicDatabase.whoAmI(&options)
         case "sign":
-            try Upload.sign(&options)
+            try PublicDatabase.sign(&options)
         case "inspect":
             try inspect(&options)
         case "cell":
@@ -223,26 +209,6 @@ private extension TrailCellsTool {
         }
         print(build.coversTheWorld
             ? "Marked complete: a square with no file is a square with no places."
-            : "Not marked complete: the app reads only squares that are the whole world, and keeps asking "
-                + "Overpass. Pass --world for a build of the whole planet.")
-    }
-
-    static func buildGraph(_ options: inout Options) throws {
-        let build = try buildOptions(&options)
-        let summary = try TrailGraphSquareBuild.run(build)
-        print("Filed \(summary.trails) trails (\(summary.nodes) nodes) in \(summary.squares) squares, "
-            + "\(summary.bytes) bytes in all.")
-        if summary.notWalkable > 0 {
-            print("  left out \(summary.notWalkable) that may not be walked")
-        }
-        if summary.withoutPositions > 0 {
-            print("  left out \(summary.withoutPositions) running out of the extract")
-        }
-        if let largest = summary.largest {
-            print("The largest square is \(largest.name), \(largest.bytes) bytes for \(largest.ways) trails.")
-        }
-        print(build.coversTheWorld
-            ? "Marked complete: a square with no file is a square with no trails."
             : "Not marked complete: the app reads only squares that are the whole world, and keeps asking "
                 + "Overpass. Pass --world for a build of the whole planet.")
     }

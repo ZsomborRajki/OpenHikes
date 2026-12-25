@@ -1,113 +1,14 @@
 //
-//  GraphBuild.swift
+//  RoutingExtract.swift
 //  trail-cells
 //
-//  Turning the trails of an OpenStreetMap extract into the squares of the
-//  trail graph: every way whose `highway` is one of `TrailGraphHighway.trails`
-//  and that may be walked, whole, with its nodes' ids and positions and the
-//  name of a hiking route it is part of, filed under every square of
-//  `TrailGraphSquareGrid` its box touches. The grid finds those squares,
-//  each step of a way read the short way round the antimeridian, because the
-//  app reads a region's ways by the same rule.
-//
-//  A planet's trails are a billion nodes, more than this tool should hold, so
-//  the ways are read once and spooled: each way's bytes are appended to its
-//  squares' spool files as it is read, a few gigabytes at a time, and each
-//  square is then written from its spool alone.
-//
-//  **The same extract always gives the same squares.** A square's ways are
-//  written by id and nothing depends on the clock, so a square's digest
-//  changes exactly when OpenStreetMap's trails in it did.
+//  Reading the routing graph's ways and spooling them by square for
+//  `RoutingGraphBuild`.
 //
 
 import Foundation
 
-enum TrailGraphSquareBuild {
-    /// What `build-graph` writes in a manifest's `kind`, so `upload` knows
-    /// which manifest record it is replacing.
-    static let manifestKind = "graph"
-
-    /// The expressions `osmium tags-filter` is handed, one a line: the trails,
-    /// and the hiking relations whose names they carry.
-    static var osmiumFilters: [String] {
-        ["r/route=hiking", "w/highway=\(TrailGraphHighway.trails.sorted().joined(separator: ","))"]
-    }
-
-    struct Summary {
-        var trails = 0
-        var nodes = 0
-        var notWalkable = 0
-        var withoutPositions = 0
-        var squares = 0
-        var bytes = 0
-        var largest: (name: String, bytes: Int, ways: Int)?
-    }
-
-    static func run(_ options: BuildOptions) throws -> Summary {
-        var summary = Summary()
-        let names = try hikingRouteNames(at: options.relationsPath)
-        let spoolDirectory = options.outputDirectory.appendingPathExtension("spool")
-        let spool = try Spool(directory: spoolDirectory)
-        defer { try? FileManager.default.removeItem(at: spoolDirectory) }
-
-        var withPositions = 0
-        try OPLFile(path: options.waysPath).forEachLine { line in
-            let trail: TrailGraphSquareFile.Way
-            switch try read(line, keeping: TrailGraphHighway.trails, names: names) {
-            case .other:
-                return
-            case .notWalkable:
-                summary.notWalkable += 1
-                return
-            case .withoutPositions:
-                summary.withoutPositions += 1
-                return
-            case .tooShort:
-                withPositions += 1
-                return
-            case .way(let way):
-                withPositions += 1
-                trail = way
-            }
-            let record = SpoolRecord.encoded(trail)
-            let squares = TrailGraphSquareGrid.squares(
-                touching: trail.nodes,
-                coordinateScale: TrailGraphSquareFile.standardCoordinateScale
-            )
-            for square in squares {
-                try spool.append(record, to: square)
-            }
-            summary.trails += 1
-            summary.nodes += trail.nodes.count
-        }
-        // Not one way with a position, and ways that lacked them: the file
-        // osmium writes when it is not asked for positions — see
-        // `TrailCellBuild.ways(at:namedBy:)`.
-        if withPositions == 0, summary.withoutPositions > 0 {
-            throw BuildError.waysCarryNoPositions(options.waysPath)
-        }
-        try spool.flush()
-
-        try TrailCellBuild.replaceBuild(in: options.outputDirectory) { directory in
-            let squares = try write(spool, to: directory, summary: &summary)
-            try BuildManifest(
-                kind: manifestKind,
-                generation: TrailGraphSquareGrid.generation,
-                complete: options.coversTheWorld,
-                builtAt: Date(),
-                osmTimestamp: options.osmTimestamp,
-                routeCount: summary.trails,
-                cells: squares
-            )
-            .write(to: directory)
-        }
-        return summary
-    }
-}
-
-// MARK: - Reading the extract
-
-extension TrailGraphSquareBuild {
+extension RoutingGraphBuild {
     /// What one line of the ways came to.
     enum Read {
         /// Not a way, or not one of the highways asked for.
@@ -123,9 +24,7 @@ extension TrailGraphSquareBuild {
     /// One line of osmium's ways as the graph keeps it: a way whose
     /// `highway` is one of `highways` and that may be walked, with its
     /// nodes' ids and positions, the tags an edge keeps, and the name of a
-    /// hiking route it is part of. The trail graph's build keeps the trails,
-    /// and the trail maker's (`RoutingGraphBuild`) the roads that join them
-    /// too.
+    /// hiking route it is part of.
     static func read(
         _ line: UnsafeBufferPointer<UInt8>,
         keeping highways: Set<String>,
@@ -215,11 +114,6 @@ final class Spool {
         buffered = 0
     }
 
-    /// The ways spooled for `square`, once everything is flushed.
-    func ways(of square: TrailGraphSquare) throws -> [TrailGraphSquareFile.Way] {
-        try reader.ways(of: square)
-    }
-
     /// What reads the spool back, from as many tasks at once as there are.
     var reader: SpoolReader { SpoolReader(directory: directory) }
 
@@ -298,37 +192,5 @@ enum SpoolRecord {
         let bytes = Array(text.utf8)
         writer.write(UInt64(bytes.count))
         writer.bytes.append(contentsOf: bytes)
-    }
-}
-
-// MARK: - Writing
-
-private extension TrailGraphSquareBuild {
-    static func write(_ spool: Spool, to directory: URL, summary: inout Summary) throws -> [BuildManifest.Cell] {
-        var writer = SquareWriter(directory: directory)
-        // Every square is written before one too large is refused, so a
-        // build that has to move to a finer grid says how much finer at once.
-        var tooLarge: [(name: String, bytes: Int)] = []
-        for square in spool.squares {
-            let ways = try spool.ways(of: square)
-            do {
-                try writer.write(
-                    TrailGraphSquareFile(ways: ways),
-                    named: TrailGraphSquareGrid.recordName(for: square),
-                    items: ways.count
-                )
-            } catch BuildError.cellTooLarge(let name, let bytes) {
-                tooLarge.append((name: name, bytes: bytes))
-            }
-        }
-        if let largest = tooLarge.max(by: { $0.bytes < $1.bytes }) {
-            print("\(tooLarge.count) squares are past what one asset upload takes.")
-            throw BuildError.cellTooLarge(name: largest.name, bytes: largest.bytes)
-        }
-        let cells = writer.cells
-        summary.squares = cells.count
-        summary.bytes = writer.bytes
-        summary.largest = writer.largest.map { (name: $0.name, bytes: $0.bytes, ways: $0.routes) }
-        return cells
     }
 }
