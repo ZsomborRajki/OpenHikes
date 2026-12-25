@@ -60,16 +60,21 @@ struct MapCoordinatorTests {
         )
     }
 
-    static let osm = ActiveTileSource(
-        providerID: "osm_test",
-        urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
-        maximumZ: 19
-    )
-    private static let other = ActiveTileSource(
-        providerID: "other_test",
-        urlTemplate: "https://other.example.invalid/{z}/{x}/{y}.png",
-        maximumZ: 17
-    )
+    static let osm = provider(id: "osm_test")
+    private static let other = provider(id: "other_test")
+
+    /// A tile map no server has tiles of, so that nothing a map under test
+    /// loads through the app's own cache leaves the device.
+    private static func provider(id: String) -> TileProvider {
+        TileProvider(
+            id: id,
+            name: id,
+            summary: id,
+            attribution: TileProvider.openStreetMap.attribution,
+            systemStyle: nil,
+            isDrawnFromVectorTiles: false
+        )
+    }
 
     /// MapKit puts a region through its own projection, so a center comes back
     /// close to what was asked for and not equal to it.
@@ -184,10 +189,10 @@ extension MapCoordinatorTests {
 
         let overlay = try #require(coordinator.tileOverlay)
         #expect(map.overlays.contains { $0 === overlay }, "the tile overlay is the base map")
-        #expect(overlay.providerID == Self.osm.providerID)
+        #expect(overlay.providerID == Self.osm.id)
         #expect(overlay.canReplaceMapContent, "otherwise Apple's map is drawn underneath")
-        #expect(overlay.maximumZ == Self.osm.maximumZ)
-        #expect(coordinator.tileSourceKey != nil, "the key is what makes a rebuild a no-op")
+        #expect(overlay.maximumZ == TileProvider.maximumZ)
+        #expect(coordinator.appliedBase == .tiles(Self.osm), "what makes the next update a no-op")
 
         #if os(iOS)
         #expect(coordinator.trackingBottomConstraint != nil, "the sheet has nothing to push against otherwise")
@@ -224,7 +229,7 @@ extension MapCoordinatorTests {
 
         let second = try #require(coordinator.tileOverlay)
         #expect(second !== first)
-        #expect(second.providerID == Self.other.providerID)
+        #expect(second.providerID == Self.other.id)
         #expect(map.overlays.filter { $0 is TileOverlay }.count == 1, "the previous provider must be removed")
         #expect(!map.overlays.contains { $0 === first })
     }
@@ -260,7 +265,7 @@ extension MapCoordinatorTests {
         restored.update(map, coordinator)
 
         let overlay = try #require(coordinator.tileOverlay)
-        #expect(overlay.providerID == Self.other.providerID)
+        #expect(overlay.providerID == Self.other.id)
         #expect(map.overlays.filter { $0 is TileOverlay }.count == 1)
         #expect(map.overlays.first === overlay, "tiles must stay under the route line")
     }

@@ -6,10 +6,10 @@
 //  tiles, as PNG bytes the cache files like any tile.
 //
 //  What a tile comes to when it is not simply drawn (``Drawing``):
-//  - The server is failing: the saved copy stays the tile, or the raster
-//    template stands in (``Drawing/unavailable``).
+//  - The server is failing: the saved copy stays the tile, or the raster tile
+//    stands in (``Drawing/unavailable``).
 //  - The archive has nothing there, or its bytes cannot be read: the raster
-//    template (``Drawing/fallBack``).
+//    tile (``Drawing/fallBack``).
 //  - The device has no connection: nothing, or a raster tile would be filed for
 //    a week among the drawn ones (``Drawing/offline``).
 //  - The archive is gone (410): the manifest is read again
@@ -60,10 +60,10 @@ nonisolated final class VectorTileClient: Sendable {
         var inFlight: [URL: Task<Fetch, Never>] = [:]
     }
 
-    /// What the tile server made of one tile. Where the raster template stands
-    /// in, it does so for a map in Carto's colors alone
-    /// (``TileProvider/fallsBackToRasterTiles``); another map's tile fails and
-    /// is tried again.
+    /// What the tile server made of one tile. Where the raster tile stands in,
+    /// it does so for a map in Carto's colors alone
+    /// (``TileProvider/rasterURL(forKey:)``); another map's tile fails and is
+    /// tried again.
     enum Drawing: Sendable, Equatable {
         /// The tile, drawn, as PNG bytes.
         case png(Data)
@@ -72,12 +72,12 @@ nonisolated final class VectorTileClient: Sendable {
         /// an outage of a minute would leave a week of tiles without their
         /// gates and car parks.
         case provisional(Data)
-        /// The provider's raster template draws the tile instead.
+        /// The raster server's tile is drawn instead.
         case fallBack
         /// The server is failing, or its archive is passed over after a
         /// failure. A saved copy stays the tile, or a raster tile in another
         /// look and with the local names would take its place for a week. Where
-        /// there is none, the raster template stands in.
+        /// there is none, the raster tile stands in.
         case unavailable
         /// The device reached no server: the load fails, and is tried again.
         case offline

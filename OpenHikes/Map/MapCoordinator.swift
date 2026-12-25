@@ -86,7 +86,8 @@ extension MapView {
         weak var routeRenderer: DirectionalPolylineRenderer?
         let overlayStack = MapOverlayStack()
         var tileOverlay: TileOverlay?
-        var tileSourceKey: String?
+        /// The base the map was last given, or `nil` before the first.
+        var appliedBase: MapBase?
         /// Whether the map under ``tileOverlay`` is the satellite terrain: see
         /// `MapCoordinator+TerrainUnderTiles.swift`.
         var tilesOnTerrain = false

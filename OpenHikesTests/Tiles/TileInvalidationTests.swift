@@ -35,20 +35,13 @@ struct TileInvalidationTests {
     /// one goes.
     nonisolated private static let pastItsAge: Double = 8
 
-    private func url() -> URL {
-        guard let url = URL(string: "https://tiles.example.invalid/14/99/5000.png") else {
-            preconditionFailure("Invalid test URL")
-        }
-        return url
-    }
-
     /// Starts a fetch and returns once its request is genuinely on the wire
     /// and parked, so what follows races a real in-flight response rather than
     /// a hoped-for one.
     private func heldFetch(of key: String, from cache: TileCache) async -> Task<TileImage?, Never> {
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        let load = Task { await cache.loadTile(forKey: key, url: url()) }
+        let load = Task { await cache.loadTile(forKey: key) }
         await StubTileProtocol.waitForRequest()
         return load
     }
@@ -140,27 +133,23 @@ struct TileInvalidationTests {
         #expect(stub.isBrowsed(fetched))
     }
 
-    /// And of a tile the sweep takes, as the trim does. Nothing in the app
-    /// fetches a retired map's tile, so one filed here waits for the next
-    /// launch's sweep.
-    @Test("removing a retired map's tile while it is refreshed keeps the fresh copy")
+    /// And of a tile the sweep takes, as the trim does. No server is asked for
+    /// a retired map's tile, so these are a load's two steps without the
+    /// request between them.
+    @Test("removing a retired map's tile while it is loaded keeps the fresh copy")
     func retiredSweepLeavesTheFreshCopyOfTheTileItTook() async throws {
-        let stub = TileSandbox(scripted: true)
-        defer { stub.tearDown() }
+        let stub = TileSandbox()
         let cache = stub.cache
-
-        let fetched = Self.retiredKey(0)
-        try stub.place(in: stub.savedFile(for: fetched), agedByDays: Self.pastItsAge)
-        let load = await heldFetch(of: fetched, from: cache)
+        let key = Self.retiredKey(0)
+        try stub.save(key: key)
+        let token = cache.takeToken(forKey: key)
 
         await offMain { cache.removeTilesOfRetiredMaps() }
-        #expect(!stub.isSaved(fetched), "the sweep has to have taken this tile for the race to exist")
+        #expect(!stub.isSaved(key), "the sweep has to have taken this tile for the race to exist")
 
-        StubTileProtocol.releaseResponses()
-        let image = await load.value
-
-        #expect(image != nil)
-        #expect(stub.isSaved(fetched))
+        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()))
+        #expect(await offMain { cache.storeFetchedTile(fetched, forKey: key, in: .durable, token: token) })
+        #expect(stub.isSaved(key))
     }
 
     // MARK: A deletion the hiker asks for
@@ -204,11 +193,10 @@ struct TileInvalidationTests {
         if isRefresh { try stub.place(in: stub.savedFile(for: key), agedByDays: Self.pastItsAge) }
         StubTileProtocol.alwaysRespond(with: .tile())
         StubTileProtocol.holdResponses()
-        let url = url()
         let load = Task {
             isRefresh
-                ? await cache.refreshStaleTileResult(forKey: key, url: url)
-                : await cache.loadTileResult(forKey: key, url: url)
+                ? await cache.refreshStaleTileResult(forKey: key)
+                : await cache.loadTileResult(forKey: key)
         }
         await StubTileProtocol.waitForRequest()
 

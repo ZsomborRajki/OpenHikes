@@ -44,7 +44,6 @@ struct TileStandInTests {
     ) -> CachingTileOverlayRenderer {
         let overlay = TileOverlay(
             providerID: provider.id,
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )

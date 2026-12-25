@@ -21,19 +21,13 @@ struct TileRetryAfterTests {
     private let start = ContinuousClock.now
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
 
-    private func url() -> URL {
-        guard let url = URL(string: "https://tiles.example.invalid/14/2638/6357.png") else {
-            preconditionFailure("Invalid test URL")
-        }
-        return url
-    }
-
     private func response(
         status: Int,
         headers: [String: String] = [:]
     ) throws -> HTTPURLResponse {
-        try #require(
-            HTTPURLResponse(url: url(), statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
+        let url = try #require(TileProvider.rasterURL(forKey: key))
+        return try #require(
+            HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
         )
     }
 
@@ -213,9 +207,9 @@ struct TileRetryAfterTests {
             )
         )
 
-        #expect(await sandbox.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await sandbox.cache.loadTile(forKey: key) == nil)
 
-        let deadline = try #require(sandbox.cache.retryDeadline(for: url()))
+        let deadline = try #require(sandbox.cache.retryDeadline(forKey: key))
         let waitSeconds = ContinuousClock.now.duration(to: deadline).components.seconds
         #expect(waitSeconds > 110 && waitSeconds <= 120)
     }
@@ -226,13 +220,13 @@ struct TileRetryAfterTests {
         defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(500))
 
-        #expect(await sandbox.cache.loadTile(forKey: key, url: url()) == nil)
-        #expect(sandbox.cache.retryDeadline(for: url()) == nil)
+        #expect(await sandbox.cache.loadTile(forKey: key) == nil)
+        #expect(sandbox.cache.retryDeadline(forKey: key) == nil)
     }
 
     /// The renderer's failure log is keyed by tile path and the cache files
-    /// advice under the URL it refused, so a wrong translation between them
-    /// silently finds nothing.
+    /// advice under the URL that was refused, so a wrong translation between
+    /// them silently finds nothing.
     @Test("the overlay finds the advice its renderer will ask for")
     func overlayTranslatesThePathToTheAdvisedKey() async {
         let sandbox = TileSandbox(scripted: true)
@@ -246,7 +240,6 @@ struct TileRetryAfterTests {
         )
         let overlay = TileOverlay(
             providerID: "osm",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: sandbox.cache,
             autoSaveStore: sandbox.store
         )

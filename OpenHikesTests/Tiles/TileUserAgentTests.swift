@@ -65,11 +65,8 @@ struct TileUserAgentTests {
         let sandbox = TileSandbox(scripted: true)
         defer { sandbox.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
-        guard let url = URL(string: "https://tiles.example.invalid/14/2638/6357.png") else {
-            preconditionFailure("Invalid test URL")
-        }
 
-        await sandbox.cache.loadTile(forKey: "osm/14/2638/6357@2.0", url: url)
+        await sandbox.cache.loadTile(forKey: "osm/14/2638/6357@2.0")
 
         let sent = StubTileProtocol.requests.first?.value(forHTTPHeaderField: "User-Agent")
         #expect(sent == TileCache.userAgent)

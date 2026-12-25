@@ -35,7 +35,6 @@ struct AutoSaveMemoryHitTests {
     private func makeOverlay() -> TileOverlay {
         TileOverlay(
             providerID: "osm",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: sandbox.cache,
             autoSaveStore: store
         )

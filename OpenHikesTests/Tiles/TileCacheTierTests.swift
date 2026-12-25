@@ -146,11 +146,11 @@ struct TileCacheTierTests {
         try? FileManager.default.removeItem(at: sandbox.browsedFile(for: key))
         try sandbox.age(key: key, byDays: 8)
 
-        let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
-        _ = await sandbox.cache.loadTile(forKey: key, url: url)
+        _ = await sandbox.cache.loadTile(forKey: key)
 
-        // The fetch fails (unreachable), so what this holds is that nothing was
-        // written to the browsing tier in the expired tile's place.
+        // No server has a tile of the key's map, so the refresh fails, and what
+        // this holds is that nothing was written to the browsing tier in the
+        // expired tile's place.
         #expect(!sandbox.isBrowsed(key), "an expired durable tile must not reappear as cache")
     }
 
@@ -173,7 +173,7 @@ struct TileCacheTierTests {
         try sandbox.browse(key: key)
 
         // A disk read is what fills the memory tier; no network is involved.
-        let loaded = await sandbox.cache.loadTile(forKey: key, url: URL(string: "http://127.0.0.1:9/x.png")!)
+        let loaded = await sandbox.cache.loadTile(forKey: key)
         try #require(loaded != nil, "precondition: the tile is cached in memory")
         try #require(sandbox.cache.memoryImage(forKey: key) != nil)
 
@@ -204,7 +204,7 @@ struct TileCacheTierTests {
         try sandbox.browse(key: kept)
         try sandbox.browse(key: residue)
 
-        let loaded = await sandbox.cache.loadTile(forKey: kept, url: URL(string: "http://127.0.0.1:9/x.png")!)
+        let loaded = await sandbox.cache.loadTile(forKey: kept)
         try #require(loaded != nil, "precondition: the tile is cached in memory")
 
         // Claimed, so the trim can't delete it however far over the limit we are.
@@ -300,7 +300,7 @@ struct TileCacheTierTests {
         let key = makeKey()
         try sandbox.browse(key: key)
 
-        let loaded = await sandbox.cache.loadTile(forKey: key, url: URL(string: "http://127.0.0.1:9/x.png")!)
+        let loaded = await sandbox.cache.loadTile(forKey: key)
         try #require(loaded != nil, "precondition: the tile is cached in memory")
 
         let pastTTL = Date(timeIntervalSinceNow: TileCache.tileExpirationInterval + 60)

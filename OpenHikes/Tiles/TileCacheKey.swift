@@ -5,7 +5,7 @@
 
 /// The one place a tile's cache key is spelled.
 ///
-/// **Display scale is deliberately not part of a key.** No provider's template
+/// **Display scale is deliberately not part of a key.** No tile's address
 /// carries a scale, so every scale fetches the same bytes from the same URL.
 nonisolated enum TileCacheKey {
     static func path(

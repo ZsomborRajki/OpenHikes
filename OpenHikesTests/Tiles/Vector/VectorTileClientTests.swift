@@ -130,7 +130,7 @@ struct VectorTileClientTests {
     }
 
     /// A phone with no connection learns nothing of the server: the next tile
-    /// asks it again, and the raster template is not asked in its place.
+    /// asks it again, and the raster server is not asked in its place.
     @Test("a failure of the device's own connection pauses nothing and falls back to nothing", arguments: [
         URLError.Code.notConnectedToInternet,
         .dataNotAllowed,

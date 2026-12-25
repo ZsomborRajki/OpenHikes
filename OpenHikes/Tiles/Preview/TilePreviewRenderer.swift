@@ -88,7 +88,7 @@ final class TilePreviewRenderer {
         // The snapshot is drawn at the card's size, which Dynamic Type
         // changes; one taken at a smaller size would be stretched.
         case let .systemMap(map): "system/\(map.rawValue)/\(style.rawValue)/\(Int(side.rounded()))/\(block)"
-        case let .tiles(providerID, _): "\(providerID)/\(block)"
+        case let .tiles(providerID): "\(providerID)/\(block)"
         }
     }
 
@@ -101,15 +101,14 @@ final class TilePreviewRenderer {
         in frame: TilePreviewFrame,
         cache: TileCache
     ) async -> UIImage? {
-        let requests = frame.tiles.compactMap { tile -> (TilePreviewFrame.Tile, String, URL)? in
-            guard let key = source.cacheKey(for: tile), let url = source.url(for: tile) else { return nil }
-            return (tile, key, url)
+        let requests = frame.tiles.compactMap { tile in
+            source.cacheKey(for: tile).map { (tile, $0) }
         }
         guard requests.count == frame.tiles.count else { return nil }
 
         let loaded = await withTaskGroup(of: (TilePreviewFrame.Tile, TileImage?).self) { group in
-            for (tile, key, url) in requests {
-                group.addTask { (tile, await cache.loadTile(forKey: key, url: url)) }
+            for (tile, key) in requests {
+                group.addTask { (tile, await cache.loadTile(forKey: key)) }
             }
             var images: [(TilePreviewFrame.Tile, TileImage)] = []
             for await (tile, image) in group {

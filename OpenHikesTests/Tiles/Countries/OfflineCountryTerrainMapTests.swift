@@ -26,7 +26,6 @@ struct OfflineCountryTerrainMapTests {
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5826)
     private static let key = "\(TileProvider.openHikesTerrain.id)/\(inside.z)/\(inside.x)/\(inside.y)"
     private static let ownLand = "#F4F3EC"
-    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
     private let source = VectorTileServerFixture.source
 
     /// A hillside in shadow all over, under the tile.
@@ -78,7 +77,7 @@ struct OfflineCountryTerrainMapTests {
         let library = ElevationSquareLibrary(server: database, downloads: downloaded, directory: nil)
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
-            let shaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let shaded = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(
                 try shaded != nil && !VectorTileFixture.image(shaded, has: Self.ownLand),
@@ -94,7 +93,7 @@ struct OfflineCountryTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
 
         try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
-            let shaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let shaded = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(try shaded != nil && !VectorTileFixture.image(shaded, has: Self.ownLand))
             #expect(stub.isBrowsed(Self.key))
@@ -108,7 +107,7 @@ struct OfflineCountryTerrainMapTests {
         let (library, database) = ReliefFixture.library(holding: Self.ground)
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
-            let flat = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let flat = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(try VectorTileFixture.image(flat, has: Self.ownLand), "the terrain map's own land, unshaded")
             #expect(!stub.isBrowsed(Self.key) && !stub.isSaved(Self.key))
@@ -130,7 +129,7 @@ struct OfflineCountryTerrainMapTests {
             // Weakly, because the cache holds what holds the database.
             database.whileRequestsAreOut { [weak cache] in cache?.removeTiles(forKeys: [deleted]) }
 
-            let loaded = await cache.loadTileResult(forKey: name, url: rasterURL)
+            let loaded = await cache.loadTileResult(forKey: name)
 
             #expect(loaded.disposition == (takesTheTile ? .failed : .loaded))
             #expect((cache.memoryImage(forKey: name) == nil) == takesTheTile)
@@ -144,7 +143,7 @@ struct OfflineCountryTerrainMapTests {
         database.fail(with: URLError(.timedOut))
 
         try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
-            let flat = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let flat = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(try VectorTileFixture.image(flat, has: Self.ownLand))
             #expect(!stub.isBrowsed(Self.key))
@@ -172,7 +171,7 @@ struct OfflineCountryTerrainMapTests {
             #expect(stub.cache.memoryImage(forKey: Self.key) != nil, "and in the memory tier, where a draw finds it")
             #expect(!stub.isBrowsed(Self.key), "but not kept as the tile")
 
-            guard case let .loaded(shaded) = await stub.cache.refreshStaleTileResult(forKey: Self.key, url: rasterURL)
+            guard case let .loaded(shaded) = await stub.cache.refreshStaleTileResult(forKey: Self.key)
             else {
                 Issue.record("the refresh fetches the heights and draws the tile")
                 return
@@ -215,7 +214,7 @@ struct OfflineCountryTerrainMapTests {
 
         try await withSlovenia(relief: ReliefSquares(library: library), power: conserving) { stub async throws in
             stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true, isConstrained: true))
-            let refused = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
+            let refused = await stub.cache.loadTileResult(forKey: Self.key)
 
             #expect(
                 try VectorTileFixture.image(refused.image, has: Self.ownLand),
@@ -227,7 +226,7 @@ struct OfflineCountryTerrainMapTests {
 
             // With Low Data Mode off the same load may ask, and is shaded.
             stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true))
-            let allowed = await stub.cache.loadTileResult(forKey: Self.key, url: rasterURL)
+            let allowed = await stub.cache.loadTileResult(forKey: Self.key)
             #expect(allowed.image != nil)
             #expect(try !VectorTileFixture.image(allowed.image, has: Self.ownLand), "in shadow all over, now")
             #expect(!database.requests.isEmpty, "the heights were asked for")
@@ -254,7 +253,7 @@ struct OfflineCountryTerrainMapTests {
         )
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub in
-            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
+            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key))
             let image = try #require(drawn.cgImage)
             let west = try VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
             let far = try VectorTileFixture.colors(of: image, in: CGRect(x: 480, y: 200, width: 24, height: 60))
@@ -276,7 +275,7 @@ struct OfflineCountryTerrainMapTests {
         }
 
         try await withSlovenia(relief: ReliefSquares(library: library)) { stub in
-            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key, url: rasterURL))
+            let drawn = try #require(await stub.cache.loadTile(forKey: Self.key))
             let image = try #require(drawn.cgImage)
             let west = try VectorTileFixture.colors(of: image, in: CGRect(x: 40, y: 200, width: 60, height: 60))
 
@@ -292,7 +291,7 @@ struct OfflineCountryTerrainMapTests {
         let light = "\(TileProvider.openStreetMap.id)/\(Self.inside.z)/\(Self.inside.x)/\(Self.inside.y)"
 
         try await withSlovenia(relief: ReliefSquares(library: library)) { stub async throws in
-            let plain = await stub.cache.loadTile(forKey: light, url: rasterURL)
+            let plain = await stub.cache.loadTile(forKey: light)
 
             #expect(try VectorTileFixture.image(plain, has: "#F2EFE9"))
             #expect(database.requests.isEmpty && StubTileProtocol.requests.isEmpty)

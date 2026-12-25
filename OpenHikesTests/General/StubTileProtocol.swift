@@ -103,7 +103,7 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
     }
 
     /// Answers each request by its URL, for a test whose tiles come from two
-    /// servers: a vector tile server and the raster template behind it.
+    /// servers: a vector tile server and the raster server behind it.
     static func respond(_ responder: @escaping @Sendable (URL) -> Response) {
         state.withLock { $0.responder = responder }
     }

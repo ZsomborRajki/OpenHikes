@@ -4,7 +4,7 @@
 //
 //  `TileCache` drawing from archives the tile server no longer has: a 410
 //  has the manifest read again and the tile drawn from what it names now,
-//  rather than from the raster template, and a tile drawn before the move
+//  rather than from the raster server, and a tile drawn before the move
 //  is drawn again. The server answers 410 for every archive the test has
 //  not made live, through `StubTileProtocol`'s script, which is
 //  process-wide, so the suite is serialized.
@@ -20,8 +20,8 @@ import UIKit
 struct VectorTileRetirementTests {
     private let key = "osm/14/8800/5700"
     private let vectorHost = VectorTileServerFixture.vectorHost
+    private let rasterHost = VectorTileServerFixture.rasterHost
     private let server = VectorTileServerFixture.server
-    private let rasterURL = VectorTileServerFixture.rasterURL("14/8800/5700.png")
 
     /// Archives drawn from `planet-old`, with `extras-old` where `extras`,
     /// whose manifest reads answer `answer`.
@@ -43,7 +43,7 @@ struct VectorTileRetirementTests {
     }
 
     /// The tile server draws land from the archives in `live` and answers
-    /// 410 for any other; the raster template answers with a raster tile.
+    /// 410 for any other; the raster server answers with a raster tile.
     private func serve(_ live: Set<String>) {
         let host = vectorHost
         let land = StubTileProtocol.Response(data: VectorTileFixture.landTile)
@@ -61,14 +61,14 @@ struct VectorTileRetirementTests {
         image?.cgImage?.width == VectorTileRasterizer.pixelSize
     }
 
-    @Test("a basemap the server no longer has is drawn from the one the manifest names now, not the raster template")
+    @Test("a basemap the server no longer has is drawn from the one the manifest names now, not the raster server")
     func retiredBasemapMoves() async throws {
         let (archives, tiles) = try archives(answer: .fixture(revision: 2, basemap: "planet-new"))
         let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-new"])
 
-        #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))
+        #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
 
         #expect(paths == ["/planet-old/14/8800/5700.mvt", "/planet-new/14/8800/5700.mvt"])
         #expect(tiles.manifestReads == 1)
@@ -76,10 +76,10 @@ struct VectorTileRetirementTests {
     }
 
     /// A manifest that cannot be read, or that still names the archive, has
-    /// nothing better to offer, and the tile is the raster template's as a
+    /// nothing better to offer, and the tile is the raster server's as a
     /// refused one is. The next tile asks the archive again, and does not
     /// read the manifest within the minute.
-    @Test("a retired basemap the manifest names nothing newer for falls back to the raster template", arguments: [
+    @Test("a retired basemap the manifest names nothing newer for falls back to the raster server", arguments: [
         nil, VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-old"),
     ])
     func retiredBasemapFallsBack(answer: VectorTileArchiveManifest?) async throws {
@@ -88,16 +88,16 @@ struct VectorTileRetirementTests {
         defer { stub.tearDown() }
         serve([])
 
-        let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
-        _ = await stub.cache.loadTile(forKey: "osm/14/8801/5700", url: rasterURL)
+        let image = try #require(await stub.cache.loadTile(forKey: key))
+        _ = await stub.cache.loadTile(forKey: "osm/14/8801/5700")
 
         #expect(!isDrawn(image))
-        #expect(hosts == [vectorHost, rasterURL.host(), vectorHost, rasterURL.host()])
+        #expect(hosts == [vectorHost, rasterHost, vectorHost, rasterHost])
         #expect(tiles.manifestReads == 1)
     }
 
     /// A manifest that could not be read is the server failing, not an
-    /// archive with no successor: the raster template's tile would replace
+    /// archive with no successor: the raster server's tile would replace
     /// the hiker's coverage for a week.
     @Test("a saved tile whose basemap is gone stays the tile while the manifest cannot be read")
     func retiredBasemapKeepsASavedTile() async throws {
@@ -110,7 +110,7 @@ struct VectorTileRetirementTests {
         let storedAt = { try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date }
         let placedAt = try storedAt()
 
-        #expect(await stub.cache.loadTile(forKey: key, url: rasterURL) != nil, "the saved copy")
+        #expect(await stub.cache.loadTile(forKey: key) != nil, "the saved copy")
         #expect(hosts == [vectorHost], "no raster request")
         #expect(tiles.manifestReads == 1)
         #expect(try storedAt() == placedAt, "not written over")
@@ -127,7 +127,7 @@ struct VectorTileRetirementTests {
         defer { stub.tearDown() }
         serve(["planet-old", "extras-new"])
 
-        #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))
+        #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
 
         #expect(Set(paths.prefix(2)) == ["/planet-old/14/8800/5700.mvt", "/extras-old/14/8800/5700.mvt"])
         #expect(Array(paths.dropFirst(2)) == ["/extras-new/14/8800/5700.mvt"], "the basemap's tile is kept")
@@ -152,9 +152,9 @@ struct VectorTileRetirementTests {
             return url.path.hasPrefix("/planet-old") ? .undecodable() : .status(410)
         }
 
-        let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+        let image = try #require(await stub.cache.loadTile(forKey: key))
 
-        #expect(!isDrawn(image), "the raster template's tile")
+        #expect(!isDrawn(image), "the raster server's tile")
         #expect(tiles.manifestReads == 0, "the extras' 410 was never waited on")
         #expect(!paths.contains("/extras-new/14/8800/5700.mvt"))
     }
@@ -165,13 +165,13 @@ struct VectorTileRetirementTests {
         let stub = TileSandbox(scripted: true, vectorArchives: archives)
         defer { stub.tearDown() }
         serve(["planet-old", "planet-new"])
-        #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))
+        #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
         #expect(stub.cache.memoryImage(forKey: key) != nil, "precondition: current")
 
         await archives.refresh()?.value
 
         #expect(stub.cache.memoryImage(forKey: key) == nil, "no longer current")
-        #expect(isDrawn(await stub.cache.loadTile(forKey: key, url: rasterURL)))
+        #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
         #expect(paths == ["/planet-old/14/8800/5700.mvt", "/planet-new/14/8800/5700.mvt"])
     }
 }

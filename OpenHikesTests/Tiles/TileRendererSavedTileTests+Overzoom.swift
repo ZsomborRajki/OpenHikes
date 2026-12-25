@@ -67,7 +67,6 @@ extension TileRendererSavedTileTests {
         try stub.place(in: stub.savedFile(for: Self.key(for: Self.source)), agedByDays: Self.staleByDays)
         let overlay = TileOverlay(
             providerID: Self.providerID,
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )

@@ -32,7 +32,6 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
 
     init(
         providerID: String,
-        urlTemplate: String?,
         cache: TileCache = .shared,
         autoSaveStore: AutoSaveTileStore = .shared
     ) {
@@ -40,7 +39,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
         otherAppearanceID = TileProvider.otherAppearance(ofProviderID: providerID)?.id
         self.cache = cache
         self.autoSaveStore = autoSaveStore
-        super.init(urlTemplate: urlTemplate)
+        super.init(urlTemplate: nil)
     }
 
     /// Synchronous memory hit, or nil. Used by the renderer's draw pass.
@@ -59,7 +58,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     /// comes back apart from a failed one, for the renderer's backoff.
     func cacheTile(at path: MKTileOverlayPath) async -> TileLoadDisposition {
         let key = cacheKey(for: path)
-        let result = await cache.loadTileResult(forKey: key, url: url(forTilePath: path))
+        let result = await cache.loadTileResult(forKey: key)
         return offerToAutoSave(result, key: key, path: path)
     }
 
@@ -77,7 +76,7 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
     /// `.stale`. The saved copy stays drawn unless this is `.loaded`.
     func refreshStaleTile(at path: MKTileOverlayPath) async -> TileLoadDisposition {
         let key = cacheKey(for: path)
-        let result = await cache.refreshStaleTileResult(forKey: key, url: url(forTilePath: path))
+        let result = await cache.refreshStaleTileResult(forKey: key)
         return offerToAutoSave(result, key: key, path: path)
     }
 
@@ -93,12 +92,10 @@ nonisolated final class TileOverlay: MKTileOverlay, @unchecked Sendable {
         return result.disposition
     }
 
-    /// When the tile server last said this tile may be asked for again, if that
-    /// moment has not passed. Apart from ``cacheTile(at:)``'s result, because
-    /// the renderer's log is keyed by tile path and the cache's advice by URL,
-    /// and only this type knows both.
+    /// When the raster server last said this tile may be asked for again, if
+    /// that moment has not passed. See ``TileCache/retryDeadline(forKey:)``.
     func retryDeadline(at path: MKTileOverlayPath) -> ContinuousClock.Instant? {
-        cache.retryDeadline(forKey: cacheKey(for: path), url: url(forTilePath: path))
+        cache.retryDeadline(forKey: cacheKey(for: path))
     }
 
     /// Tells the cache which tiles a draw painted, or would have had they been

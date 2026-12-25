@@ -17,13 +17,6 @@ import Testing
 struct TileTransportTests {
     let key = "osm/14/2638/6357@2.0"
 
-    func url(_ suffix: String = "14/2638/6357.png") -> URL {
-        guard let url = URL(string: "https://tiles.example.invalid/\(suffix)") else {
-            preconditionFailure("Invalid test URL suffix: \(suffix)")
-        }
-        return url
-    }
-
     // MARK: What comes back off the wire
 
     @Test("a tile that loads is returned and cached in the browsing tier")
@@ -32,7 +25,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
-        let image = await stub.cache.loadTile(forKey: key, url: url())
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil)
         #expect(StubTileProtocol.requestCount == 1)
@@ -47,7 +40,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .status(status))
 
-        let image = await stub.cache.loadTile(forKey: key, url: url())
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image == nil, "HTTP \(status) is not a tile")
         #expect(!stub.isBrowsed(key), "and an error body must never be written as one")
@@ -64,7 +57,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .undecodable())
 
-        let image = await stub.cache.loadTile(forKey: key, url: url())
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image == nil)
         #expect(!stub.isBrowsed(key))
@@ -77,7 +70,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: Response.nonHTTPTile)
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(!stub.isBrowsed(key))
     }
 
@@ -87,7 +80,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: Response(failure: URLError(.timedOut)))
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(!stub.isBrowsed(key))
     }
 
@@ -99,12 +92,35 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
-        await stub.cache.loadTile(forKey: key, url: url())
+        await stub.cache.loadTile(forKey: key)
 
         #expect(StubTileProtocol.requests.count == 1, "precondition: the load reached the network")
         for request in StubTileProtocol.requests {
             #expect(request.value(forHTTPHeaderField: "User-Agent") == TileCache.userAgent)
         }
+    }
+
+    /// With the tile server failing as well as without one. The raster tiles
+    /// are a light map's, and one of them among a dark map's tiles would be
+    /// filed for a week.
+    @Test(
+        "a load asks tile.openstreetmap.org for the two maps in its colors, and for no other",
+        arguments: TileProvider.all.map(\.id) + ["stadia_outdoors"],
+        [nil, VectorTileServerFixture.source]
+    )
+    func rasterServerIsAskedForItsOwnColors(providerID: String, vectorSource: VectorTileSource?) async {
+        let stub = TileSandbox(scripted: true, vectorSource: vectorSource)
+        defer { stub.tearDown() }
+        VectorTileServerFixture.script(vector: .status(503))
+
+        let image = await stub.cache.loadTile(forKey: "\(providerID)/14/2638/6357")
+
+        let isInItsColors = ["osm", "osm_raster"].contains(providerID)
+        let asked = StubTileProtocol.requests.compactMap(\.url)
+            .filter { $0.host() != VectorTileServerFixture.vectorHost }
+            .map(\.absoluteString)
+        #expect(asked == (isInItsColors ? ["https://tile.openstreetmap.org/14/2638/6357.png"] : []))
+        #expect((image != nil) == isInItsColors)
     }
 
     // MARK: Which tier answers
@@ -115,10 +131,10 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
-        await stub.cache.loadTile(forKey: key, url: url())
+        await stub.cache.loadTile(forKey: key)
         #expect(StubTileProtocol.requestCount == 1)
 
-        await stub.cache.loadTile(forKey: key, url: url())
+        await stub.cache.loadTile(forKey: key)
         #expect(StubTileProtocol.requestCount == 1, "the second draw pass must not re-request it")
     }
 
@@ -129,7 +145,7 @@ struct TileTransportTests {
         // Nothing scripted: any request at all fails the test loudly.
         try stub.place(in: durable ? stub.savedFile(for: key) : stub.browsedFile(for: key))
 
-        let image = await stub.cache.loadTile(forKey: key, url: url())
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil, "the tile is on disk; offline is exactly when this matters")
         #expect(StubTileProtocol.requestCount == 0)
@@ -143,7 +159,7 @@ struct TileTransportTests {
         try stub.place(in: stub.browsedFile(for: key), agedByDays: 8)
         StubTileProtocol.alwaysRespond(with: .tile())
 
-        let image = await stub.cache.loadTile(forKey: key, url: url())
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil)
         #expect(StubTileProtocol.requestCount == 1, "past its TTL, the cached copy is not an answer")
@@ -156,7 +172,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         try stub.place(in: stub.browsedFile(for: key), agedByDays: 6)
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(StubTileProtocol.requestCount == 0)
     }
 
@@ -168,7 +184,7 @@ struct TileTransportTests {
         let stub = TileSandbox(reachable: false, scripted: true)
         defer { stub.tearDown() }
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(StubTileProtocol.requestCount == 0)
     }
 
@@ -178,7 +194,7 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         try stub.place(in: stub.savedFile(for: key))
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(StubTileProtocol.requestCount == 0)
     }
 
@@ -231,44 +247,34 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(StubTileProtocol.requestCount == 0)
 
         stub.cache.setReachable(true)
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(StubTileProtocol.requestCount == 1)
     }
 
     // MARK: Deduplication
 
-    /// The tile for `first`, whose answer is held until `caller` is waiting for
-    /// the same tile, and `caller`'s own for `second`.
-    private func overlappingLoads(
-        from cache: TileCache,
-        first: URL,
-        second: URL,
-        by caller: SecondCaller
-    ) async -> (first: TileImage?, second: TileImage?) {
-        StubTileProtocol.alwaysRespond(with: .tile())
-        StubTileProtocol.holdResponses()
-        let firstLoad = Task { await cache.loadTile(forKey: key, url: first) }
-        await settleDelegateHop(until: "the first caller's request to go out") { StubTileProtocol.requestCount == 1 }
-        let secondLoad = Task(executorPreference: caller.queue) { await cache.loadTile(forKey: key, url: second) }
-        await settleDelegateHop(until: "the second caller to wait for the tile") { caller.isWaiting }
-        StubTileProtocol.releaseResponses()
-        return await (firstLoad.value, secondLoad.value)
-    }
-
+    /// The answer is held until the card is waiting for the same tile.
     @Test("two callers don't ask for the same tile twice")
     func concurrentFetchesAreDeduplicated() async {
         let card = SecondCaller()
         let stub = TileSandbox(scripted: true, power: card.readPower())
         defer { stub.tearDown() }
+        let cache = stub.cache
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
 
-        let images = await overlappingLoads(from: stub.cache, first: url(), second: url(), by: card)
+        let mapLoad = Task { await cache.loadTile(forKey: key) }
+        await settleDelegateHop(until: "the map's request to go out") { StubTileProtocol.requestCount == 1 }
+        let cardLoad = Task(executorPreference: card.queue) { await cache.loadTile(forKey: key) }
+        await settleDelegateHop(until: "the card to wait for the tile") { card.isWaiting }
+        StubTileProtocol.releaseResponses()
 
-        #expect(images.first != nil, "the map gets its tile")
-        #expect(images.second != nil, "and so does the card")
+        #expect(await mapLoad.value != nil, "the map gets its tile")
+        #expect(await cardLoad.value != nil, "and so does the card")
         #expect(StubTileProtocol.requestCount == 1, "one tile, one request")
     }
 
@@ -280,12 +286,12 @@ struct TileTransportTests {
         defer { stub.tearDown() }
         // The first attempt fails, so nothing is cached to answer the second.
         StubTileProtocol.alwaysRespond(with: .status(500))
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(StubTileProtocol.requestCount == 1)
 
         StubTileProtocol.alwaysRespond(with: .tile())
         #expect(
-            await stub.cache.loadTile(forKey: key, url: url()) != nil,
+            await stub.cache.loadTile(forKey: key) != nil,
             "a retry after a failure must reach the network, not a spent task"
         )
         #expect(StubTileProtocol.requestCount == 2)
@@ -300,7 +306,7 @@ struct TileTransportTests {
 
         let cache = stub.cache
         let load = Task {
-            await cache.loadTile(forKey: key, url: url())
+            await cache.loadTile(forKey: key)
         }
         await StubTileProtocol.waitForRequest()
 
@@ -316,21 +322,6 @@ struct TileTransportTests {
         #expect(cache.memoryImage(forKey: key) == nil)
     }
 
-    @Test("same-key callers share the first in-flight URL")
-    func sameKeyDifferentURLUsesFirstRequest() async {
-        let caller = SecondCaller()
-        let stub = TileSandbox(scripted: true, power: caller.readPower())
-        defer { stub.tearDown() }
-        let firstURL = url("first.png")
-
-        let images = await overlappingLoads(from: stub.cache, first: firstURL, second: url("second.png"), by: caller)
-
-        #expect(images.first != nil)
-        #expect(images.second != nil)
-        #expect(StubTileProtocol.requestCount == 1)
-        #expect(StubTileProtocol.requests.first?.url == firstURL)
-    }
-
     // MARK: The overlay's contract with the renderer
 
     /// `CachingTileOverlayRenderer` decides whether to schedule a retry purely
@@ -343,7 +334,6 @@ struct TileTransportTests {
 
         let overlay = TileOverlay(
             providerID: "osm",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )
@@ -362,7 +352,6 @@ struct TileTransportTests {
 
         let overlay = TileOverlay(
             providerID: "osm",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )

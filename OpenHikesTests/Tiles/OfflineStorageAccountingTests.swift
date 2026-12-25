@@ -238,9 +238,8 @@ struct StorageAccountingTests {
         try await persist(key: saved, tile: tile())
         controller.flushPendingKeys()
 
-        // An unreachable URL, so only a hit in durable storage can answer this.
-        let url = try #require(URL(string: "https://tile.invalid/never-fetched.png"))
-        #expect(await sandbox.cache.loadTile(forKey: saved, url: url) != nil)
+        // The key names no map, so only a hit in durable storage can answer this.
+        #expect(await sandbox.cache.loadTile(forKey: saved) != nil)
     }
 
     // MARK: - Deleting the hike leaves data behind

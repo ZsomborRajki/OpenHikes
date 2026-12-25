@@ -22,13 +22,6 @@ struct TileDurableCoverageTests {
         "osm/15/\(9500 + index)/14600@2.0"
     }
 
-    private static func url(_ index: Int) -> URL {
-        guard let url = URL(string: "https://tiles.example.invalid/15/\(9500 + index)/14600.png") else {
-            preconditionFailure("Invalid test URL for tile \(index)")
-        }
-        return url
-    }
-
     /// A refreshed tile has the name and very nearly the size of the one it
     /// replaced, so the date is what tells them apart.
     private static func modificationDate(of file: URL) throws -> Date {
@@ -63,7 +56,7 @@ struct TileDurableCoverageTests {
         let file = stub.savedFile(for: key)
         let before = try Self.modificationDate(of: file)
 
-        let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil, "a week-old map of the same valley is still a map of that valley")
         #expect(stub.isSaved(key), "and the bytes the hike claims are still on disk")
@@ -78,7 +71,7 @@ struct TileDurableCoverageTests {
         let key = Self.key(0)
 
         for pass in 1...3 {
-            let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+            let image = await stub.cache.loadTile(forKey: key)
             #expect(image != nil, "draw \(pass) found the saved tile")
         }
         #expect(stub.isSaved(key))
@@ -92,7 +85,7 @@ struct TileDurableCoverageTests {
         defer { stub.tearDown() }
         let key = Self.key(0)
 
-        #expect(await stub.cache.loadTile(forKey: key, url: Self.url(0)) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
 
         #expect(
             stub.cache.memoryImage(forKey: key) != nil,
@@ -107,7 +100,7 @@ struct TileDurableCoverageTests {
         let stub = try Self.sandboxWithStaleCoverage(reachable: false)
         defer { stub.tearDown() }
         let key = Self.key(0)
-        #expect(await stub.cache.loadTile(forKey: key, url: Self.url(0)) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
 
         let pastRecheck = Date(timeIntervalSinceNow: TileCache.staleCoverageRecheckInterval + 60)
 
@@ -130,7 +123,7 @@ struct TileDurableCoverageTests {
         let file = stub.savedFile(for: key)
         let placed = try Self.modificationDate(of: file)
 
-        let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil)
         #expect(StubTileProtocol.requestCount == 1, "stale coverage is refreshed, not simply served")
@@ -148,7 +141,7 @@ struct TileDurableCoverageTests {
         let file = stub.savedFile(for: key)
         let placed = try Self.modificationDate(of: file)
 
-        let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(StubTileProtocol.requestCount == 1, "precondition: the refresh was attempted")
         #expect(image != nil, "the hiker keeps the map they saved")
@@ -166,7 +159,7 @@ struct TileDurableCoverageTests {
         let file = stub.savedFile(for: key)
         let placed = try Self.modificationDate(of: file)
 
-        let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(image != nil, "the saved tile is the usable one here, not the response")
         #expect(try Self.modificationDate(of: file) == placed)
@@ -190,13 +183,13 @@ struct TileDurableCoverageTests {
             )
         )
 
-        #expect(await stub.cache.loadTile(forKey: key, url: Self.url(0)) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(StubTileProtocol.requestCount == 1, "precondition: the refresh was attempted once")
-        #expect(stub.cache.retryDeadline(for: Self.url(0)) != nil, "precondition: the server named a deadline")
+        #expect(stub.cache.retryDeadline(forKey: key) != nil, "precondition: the server named a deadline")
 
         // As on a redraw past the recheck window, when the memory entry is gone.
         stub.cache.memory.removeAllObjects()
-        let image = await stub.cache.loadTile(forKey: key, url: Self.url(0))
+        let image = await stub.cache.loadTile(forKey: key)
 
         #expect(StubTileProtocol.requestCount == 1, "the server said fifteen minutes and meant it")
         #expect(image != nil, "and the hiker still gets the map they saved while it waits")
@@ -210,7 +203,7 @@ struct TileDurableCoverageTests {
         let stub = try Self.sandboxWithStaleCoverage(reachable: false)
         defer { stub.tearDown() }
         let key = Self.key(0)
-        #expect(await stub.cache.loadTile(forKey: key, url: Self.url(0)) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(stub.cache.memoryImage(forKey: key) != nil, "precondition: it was drawn")
 
         stub.cache.setReachable(true)
@@ -289,7 +282,7 @@ struct TileDurableCoverageTests {
         let browsedAt = try Self.modificationDate(of: browsed)
         let cache = stub.cache
 
-        #expect(await cache.loadTile(forKey: key, url: Self.url(0)) != nil, "offline, saved coverage is still drawn")
+        #expect(await cache.loadTile(forKey: key) != nil, "offline, saved coverage is still drawn")
 
         #expect(!stub.isBrowsed(key), "one file per key either way")
         #expect(stub.isSaved(key), "and it is the durable one")

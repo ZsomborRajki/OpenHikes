@@ -57,7 +57,7 @@ extension TileLoadResult: @unchecked Sendable {}
 nonisolated extension TileCache {
     /// Loads a tile for display, for a caller that needs only the image.
     @concurrent
-    @discardableResult func loadTile(forKey key: String, url: URL) async -> TileImage? {
-        await loadTileResult(forKey: key, url: url).image
+    @discardableResult func loadTile(forKey key: String) async -> TileImage? {
+        await loadTileResult(forKey: key).image
     }
 }

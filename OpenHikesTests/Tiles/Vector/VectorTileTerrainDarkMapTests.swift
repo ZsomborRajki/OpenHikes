@@ -74,10 +74,8 @@ struct VectorTileTerrainDarkMapTests {
         #expect(TileProvider.relief(forProviderID: Self.terrainDark) == .dark)
         #expect(TileProvider.relief(forProviderID: TileProvider.openHikesTerrain.id) == .light)
         #expect(TileProvider.relief(forProviderID: Self.dark) == nil)
-        #expect(!provider.fallsBackToRasterTiles, "the raster tiles behind the OpenHikes map are a light map's")
         #expect(provider.attribution == TileProvider.openHikesTerrain.attribution, "the heights are credited")
         #expect(provider.attribution.compactText == "© OpenStreetMap, ESA WorldCover, Copernicus")
-        #expect(provider.maximumZ == TileProvider.openStreetMap.maximumZ)
     }
 
     /// Beside the map it is the night's half of. Its id is a storage contract,
@@ -90,12 +88,6 @@ struct VectorTileTerrainDarkMapTests {
         #expect(TileProvider.all.firstIndex(of: provider) == 3)
         #expect(TileProvider.all.firstIndex(of: .openHikesTerrain) == 2)
         #expect(TileProvider.provider(id: "osm_terrain_dark") == provider)
-        #expect(TileProvider.fallsBackToRasterTiles(forKey: "osm_terrain_dark/14/1/2") == false)
-        // Its template is never asked, and could reach nobody's server but
-        // the app's own if it were.
-        #expect(provider.urlTemplate.hasPrefix(VectorTileArchives.server.absoluteString))
-        let templates = Set(TileProvider.all.filter(\.isDrawnFromVectorTiles).map(\.urlTemplate))
-        #expect(templates.count == 4, "each of the four maps names its tile at an address of its own")
     }
 
     @Test("a tile's relief is drawn as its provider's map draws it")
@@ -174,7 +166,6 @@ struct VectorTileTerrainDarkMapTests {
 
     // MARK: Through the cache
 
-    private let rasterURL = VectorTileServerFixture.rasterURL("11/1100/712.png")
     private let source = VectorTileServerFixture.source
 
     private static func key(_ providerID: String) -> String {
@@ -191,9 +182,9 @@ struct VectorTileTerrainDarkMapTests {
         defer { stub.tearDown() }
         VectorTileServerFixture.script(vector: .init(data: VectorTileFixture.landTile))
 
-        let shaded = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrainDark), url: rasterURL))
+        let shaded = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrainDark)))
         let asked = database.requests.count
-        let plain = try #require(await stub.cache.loadTile(forKey: Self.key(Self.dark), url: rasterURL))
+        let plain = try #require(await stub.cache.loadTile(forKey: Self.key(Self.dark)))
 
         #expect(try !VectorTileFixture.image(shaded, has: Self.land), "no pixel is left the land's own color")
         let middle = CGRect(x: 200, y: 200, width: 100, height: 100)
