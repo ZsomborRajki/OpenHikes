@@ -66,11 +66,7 @@ nonisolated struct SearchFailure: LocalizedError, Equatable, Sendable {
         switch reason {
         case .noResults:
             String(localized: "No places matched that search.")
-        case .offline:
-            String(localized: "Couldn’t search for places.")
-        case .throttled:
-            String(localized: "Couldn’t search for places.")
-        case .unavailable:
+        case .offline, .throttled, .unavailable:
             String(localized: "Couldn’t search for places.")
         }
     }
