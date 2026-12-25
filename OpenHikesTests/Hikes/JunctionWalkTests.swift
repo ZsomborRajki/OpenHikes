@@ -231,7 +231,8 @@ final class JunctionWalkTests {
                 try #require(session.metersLeft.isApproximatelyEqual(to: 60, absoluteTolerance: 5))
             }
         }
-        #expect(session.lastEndedWalk?.endReason == .reachedEnd)
+        let walks = try container.mainContext.fetch(FetchDescriptor<HikeWalk>())
+        #expect(walks.map(\.endReason) == [.reachedEnd])
     }
 
     @Test("A pre-pause fix drained after Resume cannot move the widget or suppress the next fix")
