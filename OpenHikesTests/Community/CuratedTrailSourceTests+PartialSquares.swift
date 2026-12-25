@@ -37,7 +37,7 @@ extension CuratedTrailSourceTests {
     /// The western square read, and the eastern one failing.
     private static var halfTheValley: TrailCellLibrary {
         TrailCellLibrary(
-            server: StubTrailCellDatabase(cells: [
+            server: StubSquareServer(cells: [
                 Valley.westSquare: TrailCellFixture.found([Valley.nearLoop]),
                 Valley.eastSquare: .failed,
             ]),
@@ -121,15 +121,15 @@ extension CuratedTrailSourceTests {
     /// hiker downloaded is still offered, with the gap said beside it.
     @Test("with no signal, a search reaching past a download offers the download's routes, with the gap")
     func pastADownloadWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares([
             Valley.westSquare: TrailCellFile(relations: [Valley.nearLoop]).encoded(),
         ])
         let source = CuratedTrailSource(
             endpoint: URL(string: "https://overpass.invalid/api/interpreter")!,
             directory: nil,
-            cells: TrailCellLibrary(server: database, downloads: downloads, directory: nil),
+            cells: TrailCellLibrary(server: server, downloads: downloads, directory: nil),
             clock: TestClock().read,
             pause: { _ in /* no signal is not busy, so nothing waits */ },
             transport: { _ in throw URLError(.notConnectedToInternet) }

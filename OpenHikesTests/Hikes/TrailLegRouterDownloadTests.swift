@@ -81,7 +81,7 @@ struct TrailLegRouterDownloadTests {
         in directory: URL,
         downloads: StubDownloadedSquares,
         clock: TestClock,
-        server: any TrailCellFetching = StubTrailCellDatabase()
+        server: any TrailCellFetching = StubSquareServer()
     ) -> OverpassTrailGraphProvider {
         OverpassTrailGraphProvider(
             directory: directory,

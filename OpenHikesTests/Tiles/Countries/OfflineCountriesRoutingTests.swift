@@ -123,13 +123,13 @@ struct OfflineCountriesRoutingTests {
         try await OfflineCountryFixture.withDirectory { directory in
             let clock = TestClock()
             let empty = TrailGraphSquareFile(ways: []).encoded()
-            let database = StubTrailCellDatabase(cells: [Self.ljubljana: .found(empty)])
+            let server = StubSquareServer(cells: [Self.ljubljana: .found(empty)])
             let archives = OfflineCountryArchives()
             let provider = OverpassTrailGraphProvider(
                 directory: directory.appending(path: "graphs", directoryHint: .isDirectory),
                 clock: clock.read,
                 squares: TrailGraphSquareLibrary(
-                    server: database, downloads: archives, clock: clock.read
+                    server: server, downloads: archives, clock: clock.read
                 ),
                 transport: { _ in throw URLError(.notConnectedToInternet) }
             )
@@ -143,14 +143,14 @@ struct OfflineCountriesRoutingTests {
                 try area(country, build: "20261201", holding: Self.path, installedAt: clock.now, in: directory),
             ])
             clock.advance(by: 60)
-            database.fail(with: URLError(.notConnectedToInternet))
+            server.fail(with: URLError(.notConnectedToInternet))
 
             #expect(await !provider.isKept(around: point), "the kept copy is the server's")
             let assembled = try await provider.assembledGraph(covering: [point])
             #expect(assembled.failure == nil)
             #expect(assembled.graph?.edges.isEmpty == false, "the path the download holds")
             #expect(await provider.isKept(around: point), "read since the area came")
-            #expect(database.requests.count == 1, "the server was asked only before the area came")
+            #expect(server.requests.count == 1, "the server was asked only before the area came")
         }
     }
 }

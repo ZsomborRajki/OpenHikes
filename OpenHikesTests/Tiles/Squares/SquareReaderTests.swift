@@ -19,14 +19,14 @@ import Testing
 struct SquareReaderTests {
     /// A square whose bytes are its text, and any text but `broken` a file.
     private static func reader(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         downloads: StubDownloadedSquares? = nil,
         store: OverpassFileStore<Data>? = nil,
         maximumPerRequest: Int? = nil
     ) -> SquareReader<String?> {
         SquareReader(
             set: .elevation,
-            server: database,
+            server: server,
             downloads: downloads,
             store: store,
             maximumPerRequest: maximumPerRequest,
@@ -52,11 +52,11 @@ struct SquareReaderTests {
     func failureIsNeverEmpty() async throws {
         try await Self.withStore { store in
             let hill = Data("hill".utf8)
-            let database = StubTrailCellDatabase(cells: [
+            let server = StubSquareServer(cells: [
                 "here": .found(hill), "failed": .failed, "broken": .found(Self.broken), "blank": .found(Data()),
             ])
 
-            let reading = try await Self.reader(database, store: store)
+            let reading = try await Self.reader(server, store: store)
                 .read(["here", "sea", "failed", "broken", "blank"])
 
             #expect(reading.files == ["here": "hill", "sea": nil])
@@ -75,12 +75,12 @@ struct SquareReaderTests {
     func anAnswerToBeConfirmed(isConfirmed: Bool) async throws {
         try await Self.withStore { store in
             let gate = TestGate()
-            let database = StubTrailCellDatabase(confirmation: Task {
+            let server = StubSquareServer(confirmation: Task {
                 await gate.wait()
                 return isConfirmed
             })
 
-            let reading = try await Self.reader(database, store: store).fetch(["sea"])
+            let reading = try await Self.reader(server, store: store).fetch(["sea"])
             #expect(reading.files == ["sea": nil])
             #expect(store.value(named: "sea") == nil)
 
@@ -94,16 +94,16 @@ struct SquareReaderTests {
     func whyNothingWasRead() async throws {
         try await Self.withStore { store in
             let cells = ["here": TrailCellFetch.Cell.found(Data("hill".utf8))]
-            let offline = StubTrailCellDatabase(cells: cells)
+            let offline = StubSquareServer(cells: cells)
             offline.fail(with: URLError(.notConnectedToInternet))
-            let failures: [(StubTrailCellDatabase, SquareReader<String?>.Shortfall)] = [
-                (StubTrailCellDatabase(manifest: .absent, cells: cells), .uncovered),
-                (StubTrailCellDatabase(manifest: .unread, cells: cells), .unreachable),
+            let failures: [(StubSquareServer, SquareReader<String?>.Shortfall)] = [
+                (StubSquareServer(manifest: .absent, cells: cells), .uncovered),
+                (StubSquareServer(manifest: .unread, cells: cells), .unreachable),
                 (offline, .unreachable),
             ]
 
-            for (database, shortfall) in failures {
-                let reading = try await Self.reader(database, store: store).read(["here", "sea"])
+            for (server, shortfall) in failures {
+                let reading = try await Self.reader(server, store: store).read(["here", "sea"])
 
                 #expect(reading.files.isEmpty)
                 #expect(reading.shortfall == shortfall)
@@ -116,15 +116,15 @@ struct SquareReaderTests {
     func onlyTheRestAreAskedFor() async throws {
         try await Self.withStore { store in
             store.save([(name: "kept", value: Data("wood".utf8))])
-            let database = StubTrailCellDatabase(cells: ["asked": .found(Data("lake".utf8))])
+            let server = StubSquareServer(cells: ["asked": .found(Data("lake".utf8))])
             let downloads = StubDownloadedSquares(["brought": Data("hill".utf8)])
 
-            let reading = try await Self.reader(database, downloads: downloads, store: store)
+            let reading = try await Self.reader(server, downloads: downloads, store: store)
                 .read(["brought", "kept", "asked"])
 
             #expect(reading.files == ["brought": "hill", "kept": "wood", "asked": "lake"])
             #expect(reading.shortfall == nil)
-            #expect(database.requests == [["asked"]])
+            #expect(server.requests == [["asked"]])
             #expect(store.value(named: "brought") == nil)
         }
     }
@@ -133,17 +133,17 @@ struct SquareReaderTests {
     func unreadableDownloadIsNotEmpty() async throws {
         try await Self.withStore { store in
             store.save([(name: "sea", value: Data())])
-            let database = StubTrailCellDatabase(cells: [
+            let server = StubSquareServer(cells: [
                 "blank": .found(Data("hill".utf8)), "broken": .found(Data("lake".utf8)),
             ])
             let downloads = StubDownloadedSquares(["blank": Data(), "broken": Self.broken])
 
-            let reading = try await Self.reader(database, downloads: downloads, store: store)
+            let reading = try await Self.reader(server, downloads: downloads, store: store)
                 .read(["sea", "blank", "broken"])
 
             #expect(reading.files == ["sea": nil, "blank": "hill", "broken": "lake"])
             #expect(reading.shortfall == nil)
-            #expect(database.requests == [["blank", "broken"]])
+            #expect(server.requests == [["blank", "broken"]])
         }
     }
 
@@ -152,27 +152,27 @@ struct SquareReaderTests {
         try await Self.withStore { store in
             let kept = Data("kept".utf8)
             store.save([(name: "here", value: kept)])
-            let database = StubTrailCellDatabase()
+            let server = StubSquareServer()
             let downloads = StubDownloadedSquares(["here": Data("hill".utf8)])
 
-            let reading = try await Self.reader(database, downloads: downloads, store: store).read(["here"])
+            let reading = try await Self.reader(server, downloads: downloads, store: store).read(["here"])
 
             #expect(reading.files == ["here": "hill"])
             #expect(reading.downloaded == 1)
-            #expect(database.requests.isEmpty)
+            #expect(server.requests.isEmpty)
             #expect(store.value(named: "here") == kept)
         }
     }
 
     @Test("a square that does not read ends no request after it, and one that did not arrive ends them all")
     func whatEndsTheRequests() async throws {
-        let database = StubTrailCellDatabase(cells: ["a": .found(Self.broken), "b": .failed])
-        let reader = Self.reader(database, maximumPerRequest: 1)
+        let server = StubSquareServer(cells: ["a": .found(Self.broken), "b": .failed])
+        let reader = Self.reader(server, maximumPerRequest: 1)
 
         let unreadable = try await reader.read(["a", "sea"])
         let unreachable = try await reader.read(["a", "b", "sea"])
 
-        #expect(database.requests == [["a"], ["sea"], ["a"], ["b"]])
+        #expect(server.requests == [["a"], ["sea"], ["a"], ["b"]])
         #expect(unreadable.files == ["sea": nil])
         #expect(unreadable.shortfall == .unreadable)
         #expect(unreachable.files.isEmpty)

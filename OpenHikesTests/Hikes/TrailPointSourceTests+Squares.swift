@@ -43,13 +43,13 @@ extension TrailPointSourceTests {
         """
 
         static func makeSource(
-            _ database: StubTrailCellDatabase,
+            _ server: StubSquareServer,
             squares: URL? = nil,
             store: URL? = nil,
             overpass: [OverpassHTTPResponse] = []
         ) -> (TrailPointSource, CuratedTransportStub) {
             let stub = CuratedTransportStub(responses: overpass)
-            let library = PlaceSquareLibrary(server: database, directory: squares, clock: TestClock().read)
+            let library = PlaceSquareLibrary(server: server, directory: squares, clock: TestClock().read)
             let source = TrailPointSource(
                 pause: { _ in /* nothing waits in a suite */ },
                 directory: store,
@@ -66,15 +66,15 @@ extension TrailPointSourceTests {
 
     @Test("a search the squares answer asks Overpass nothing")
     func squaresAnswerWithoutOverpass() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Squares.valley: PlaceSquareLibraryTests.found([Squares.summit, Squares.spring]),
         ])
-        let (source, overpass) = Squares.makeSource(database)
+        let (source, overpass) = Squares.makeSource(server)
 
         let places = try await source.places(near: Squares.area)
 
         #expect(await overpass.requestCount == 0)
-        #expect(database.requests == [[Squares.valley]])
+        #expect(server.requests == [[Squares.valley]])
         #expect(places.compactMap(\.osm?.elementID).sorted() == [1, 2])
     }
 
@@ -82,7 +82,7 @@ extension TrailPointSourceTests {
     /// so: Overpass is not asked to confirm it.
     @Test("an empty answer from the squares is an answer")
     func anEmptyAnswerIsAnAnswer() async throws {
-        let (source, overpass) = Squares.makeSource(StubTrailCellDatabase())
+        let (source, overpass) = Squares.makeSource(StubSquareServer())
 
         let places = try await source.places(near: Squares.area)
 
@@ -94,8 +94,8 @@ extension TrailPointSourceTests {
         TrailCellFetch.Manifest.absent, .unread,
     ])
     func noAnswerAsksOverpass(manifest: TrailCellFetch.Manifest) async throws {
-        let database = StubTrailCellDatabase(manifest: manifest)
-        let (source, overpass) = Squares.makeSource(database, overpass: [Squares.ok(Squares.overpassBody)])
+        let server = StubSquareServer(manifest: manifest)
+        let (source, overpass) = Squares.makeSource(server, overpass: [Squares.ok(Squares.overpassBody)])
 
         let places = try await source.places(near: Squares.area)
 
@@ -118,13 +118,13 @@ extension TrailPointSourceTests {
         // its answer goes into the store; then one, over the same squares'
         // directory, that keeps the square.
         let (source, overpass) = Squares.makeSource(
-            StubTrailCellDatabase(manifest: .absent),
+            StubSquareServer(manifest: .absent),
             squares: squares,
             store: store,
             overpass: [Squares.ok(Squares.overpassBody)]
         )
         _ = try await source.places(near: Squares.area)
-        let world = StubTrailCellDatabase(cells: [
+        let world = StubSquareServer(cells: [
             Squares.valley: PlaceSquareLibraryTests.found([Squares.summit, Squares.spring]),
         ])
         let (keeping, _) = Squares.makeSource(world, squares: squares)

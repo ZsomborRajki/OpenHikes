@@ -53,13 +53,13 @@ struct TrailGraphSquareLibraryTests {
     @Test("a region read from a square is the graph Overpass gives for the same trails")
     func aSquareReadsAsOverpassDoes() async throws {
         let fromOverpass = try OverpassTrailGraphProvider.decodeGraph(from: Data(OverpassGraphFixture.alpineRoute.utf8))
-        let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([Self.localPath])])
-        let library = TrailGraphSquareLibrary(server: database)
+        let server = StubSquareServer(cells: [Self.squareName: Self.found([Self.localPath])])
+        let library = TrailGraphSquareLibrary(server: server)
 
         let fromSquare = try #require(await library.graph(for: Self.region))
 
         #expect(fromSquare == fromOverpass)
-        #expect(database.requests == [[Self.squareName]])
+        #expect(server.requests == [[Self.squareName]])
     }
 
     /// What a zoomed-in region needs: a forest road can cross the whole tile
@@ -81,9 +81,9 @@ struct TrailGraphSquareLibraryTests {
             tags: [:],
             nodes: [Self.node(5, bounds.north + 0.01, bounds.west), Self.node(6, bounds.north + 0.02, bounds.east)]
         )
-        let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([crossing, passing])])
+        let server = StubSquareServer(cells: [Self.squareName: Self.found([crossing, passing])])
 
-        let graph = try #require(await TrailGraphSquareLibrary(server: database).graph(for: Self.region))
+        let graph = try #require(await TrailGraphSquareLibrary(server: server).graph(for: Self.region))
 
         #expect(graph.edges.map(\.id.wayID) == [20])
         #expect(graph.nodes.map(\.id) == [3, 4], "the whole way, as Overpass hands over every node of it")
@@ -112,9 +112,9 @@ struct TrailGraphSquareLibraryTests {
             tags: [:],
             nodes: [Self.node(3, 47.6300001, 12.86), Self.node(4, 47.631, 12.86)]
         )
-        let database = StubTrailCellDatabase(cells: [Self.squareName: Self.found([approach, joint, onward])])
+        let server = StubSquareServer(cells: [Self.squareName: Self.found([approach, joint, onward])])
 
-        let graph = try #require(await TrailGraphSquareLibrary(server: database).graph(for: Self.region))
+        let graph = try #require(await TrailGraphSquareLibrary(server: server).graph(for: Self.region))
 
         #expect(joint.nodes[0].latitude == joint.nodes[1].latitude, "the fixture's two nodes are one point here")
         #expect(graph.edges.map(\.id.wayID) == [30, 31, 32])
@@ -125,7 +125,7 @@ struct TrailGraphSquareLibraryTests {
     /// Overpass to confirm it would bring the wait back.
     @Test("a square with no tile, in squares that are the whole world, is ground with no trails")
     func anAbsentSquareIsEmptyGround() async throws {
-        let graph = try #require(await TrailGraphSquareLibrary(server: StubTrailCellDatabase())
+        let graph = try #require(await TrailGraphSquareLibrary(server: StubSquareServer())
             .graph(for: Self.region))
 
         #expect(graph.isEmpty)
@@ -137,36 +137,36 @@ struct TrailGraphSquareLibraryTests {
     /// next question asks for again.
     @Test("squares out of no listed archive give no answer, and are asked again at once")
     func noListedArchiveIsNoAnswer() async {
-        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.squareName: Self.found([Self.localPath])])
-        let library = TrailGraphSquareLibrary(server: database)
+        let server = StubSquareServer(manifest: .absent, cells: [Self.squareName: Self.found([Self.localPath])])
+        let library = TrailGraphSquareLibrary(server: server)
 
         let first = await library.graph(for: Self.region)
         let second = await library.graph(for: Self.region)
 
         #expect(first == nil)
         #expect(second == nil)
-        #expect(database.requests.count == 2)
+        #expect(server.requests.count == 2)
     }
 
     @Test("a square that could not be read, or a request that failed, gives no answer and is left alone")
     func unreadIsNoAnswer() async {
-        let unreadManifest = StubTrailCellDatabase(
+        let unreadManifest = StubSquareServer(
             manifest: .unread,
             cells: [Self.squareName: Self.found([Self.localPath])]
         )
-        let failedSquare = StubTrailCellDatabase(cells: [Self.squareName: .failed])
-        let notASquare = StubTrailCellDatabase(cells: [Self.squareName: .found(Data("not a square".utf8))])
-        let offline = StubTrailCellDatabase(cells: [Self.squareName: Self.found([Self.localPath])])
+        let failedSquare = StubSquareServer(cells: [Self.squareName: .failed])
+        let notASquare = StubSquareServer(cells: [Self.squareName: .found(Data("not a square".utf8))])
+        let offline = StubSquareServer(cells: [Self.squareName: Self.found([Self.localPath])])
         offline.fail(with: URLError(.notConnectedToInternet))
 
-        for database in [unreadManifest, failedSquare, notASquare, offline] {
-            let library = TrailGraphSquareLibrary(server: database)
+        for server in [unreadManifest, failedSquare, notASquare, offline] {
+            let library = TrailGraphSquareLibrary(server: server)
             let first = await library.graph(for: Self.region)
             let second = await library.graph(for: Self.region)
 
             #expect(first == nil)
             #expect(second == nil)
-            #expect(database.requests.count == 1)
+            #expect(server.requests.count == 1)
         }
     }
 
@@ -175,12 +175,12 @@ struct TrailGraphSquareLibraryTests {
     @Test("a square that could not be read is left for a minute, and the one beside it is not")
     func aFailedSquareIsLeftAlone() async {
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [Self.squareName: .failed])
-        let library = TrailGraphSquareLibrary(server: database, clock: clock.read)
+        let server = StubSquareServer(cells: [Self.squareName: .failed])
+        let library = TrailGraphSquareLibrary(server: server, clock: clock.read)
         let regionBeside = TrailGraphRegion(zoom: 12, x: 2193, y: 1430)
 
         let failed = await library.graph(for: Self.region)
-        database.hold(Self.found([Self.localPath]), as: Self.squareName)
+        server.hold(Self.found([Self.localPath]), as: Self.squareName)
         clock.advance(by: TrailGraphSquareLibrary.failedRetry - 1)
         let meanwhile = await library.graph(for: Self.region)
         let beside = await library.graph(for: regionBeside)
@@ -191,17 +191,17 @@ struct TrailGraphSquareLibraryTests {
         #expect(meanwhile == nil)
         #expect(beside?.isEmpty == true)
         #expect(after?.edges.count == 1)
-        #expect(database.requests == [[Self.squareName], ["routing1_z12_2193_1430"], [Self.squareName]])
+        #expect(server.requests == [[Self.squareName], ["routing1_z12_2193_1430"], [Self.squareName]])
     }
 
     @Test("a region that is not one of the graph's asks nothing")
     func aRegionOfAnotherZoom() async {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
 
-        let answer = await TrailGraphSquareLibrary(server: database)
+        let answer = await TrailGraphSquareLibrary(server: server)
             .graph(for: TrailGraphRegion(zoom: 11, x: 1, y: 1))
 
         #expect(answer == nil)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 }

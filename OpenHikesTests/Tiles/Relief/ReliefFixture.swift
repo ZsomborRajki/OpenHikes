@@ -65,13 +65,13 @@ nonisolated enum ReliefFixture {
     /// asks, for a case to count what was asked and change what is held.
     static func library(
         holding squares: [ElevationSquare: ElevationSquareFile?] = [:]
-    ) -> (library: ElevationSquareLibrary, database: StubTrailCellDatabase) {
+    ) -> (library: ElevationSquareLibrary, server: StubSquareServer) {
         var cells: [String: TrailCellFetch.Cell] = [:]
         for (square, file) in squares {
             cells[ElevationSquareGrid.recordName(for: square)] = file.map { .found($0.encoded()) } ?? .absent
         }
-        let database = StubTrailCellDatabase(cells: cells)
-        return (ElevationSquareLibrary(server: database, directory: Scratch.path()), database)
+        let server = StubSquareServer(cells: cells)
+        return (ElevationSquareLibrary(server: server, directory: Scratch.path()), server)
     }
 
     /// Heights on a tile's own grid, `height` of each sample's column and

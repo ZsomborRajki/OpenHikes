@@ -81,10 +81,10 @@ extension TrailCellLibraryTests {
 
     @Test("a page is the routes nearest the point asked about, nearest first, and no longer than was asked for")
     func aPageIsTheNearestRoutes() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.edgeTrack, Self.nearLoop, Self.middlePath]),
         ])
-        let library = Self.makeLibrary(database)
+        let library = Self.makeLibrary(server)
 
         let page = try await library.trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 2)
         let all = try await library.trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 50)
@@ -97,11 +97,11 @@ extension TrailCellLibraryTests {
     /// being in pieces costs the hiker nothing.
     @Test("a route with nothing to draw takes no row from one that has")
     func anUndrawableRouteTakesNoRow() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.brokenPath, Self.middlePath, Self.nearLoop]),
         ])
 
-        let answer = try await Self.makeLibrary(database)
+        let answer = try await Self.makeLibrary(server)
             .trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 1)
 
         #expect(Self.offered(answer) == [11])
@@ -118,18 +118,18 @@ extension TrailCellLibraryTests {
         arguments: [0, 47, 60, 70, 78.45, 80.758] as [Double]
     )
     func theWidestSearchIsAnswered(latitude: Double) async throws {
-        let database = StubTrailCellDatabase(manifest: .complete)
+        let server = StubSquareServer(manifest: .complete)
 
-        let answer = try await Self.makeLibrary(database).trails(
+        let answer = try await Self.makeLibrary(server).trails(
             in: Self.widestSearch(atLatitude: latitude),
             nearest: Self.searchCenter(atLatitude: latitude),
             limit: CommunityQueryPolicy.wideResultLimit
         )
 
-        let asked = database.requests.flatMap(\.self)
+        let asked = server.requests.flatMap(\.self)
         #expect(answer == .trails([]))
-        #expect(database.requests.count > 1, "wider than one request names")
-        #expect(database.requests.allSatisfy { $0.count <= TrailCellLibrary.maximumCellsPerRequest })
+        #expect(server.requests.count > 1, "wider than one request names")
+        #expect(server.requests.allSatisfy { $0.count <= TrailCellLibrary.maximumCellsPerRequest })
         #expect(Set(asked).count == asked.count)
         #expect(asked.count <= TrailCellLibrary.maximumCellsPerSearch)
     }
@@ -138,11 +138,11 @@ extension TrailCellLibraryTests {
     /// makes, are still one round trip.
     @Test("a search of no more squares than one request names is one request")
     func anOrdinarySearchIsOneRequest() async throws {
-        let database = StubTrailCellDatabase(manifest: .complete)
+        let server = StubSquareServer(manifest: .complete)
 
-        _ = try await Self.makeLibrary(database).trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 25)
+        _ = try await Self.makeLibrary(server).trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 25)
 
-        #expect(database.requests == [[Self.westSquare, Self.eastSquare]])
+        #expect(server.requests == [[Self.westSquare, Self.eastSquare]])
     }
 
     /// Fewer, and a search would push out squares it had just kept, and ask
@@ -163,19 +163,19 @@ extension TrailCellLibraryTests {
     func aFailedRequestEndsTheFetch() async throws {
         let boxes = Self.widestSearch(atLatitude: 60)
         let center = Self.searchCenter(atLatitude: 60)
-        let rehearsal = StubTrailCellDatabase(manifest: .complete)
+        let rehearsal = StubSquareServer(manifest: .complete)
         _ = try await Self.makeLibrary(rehearsal).trails(in: boxes, nearest: center, limit: 50)
         let requests = rehearsal.requests
         try #require(requests.count > 2, "precondition: this search is more than two requests")
         let unreadable = try #require(requests[1].first)
 
-        let database = StubTrailCellDatabase(manifest: .complete, cells: [unreadable: .failed])
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
+        let server = StubSquareServer(manifest: .complete, cells: [unreadable: .failed])
+        let library = Self.makeLibrary(server, directory: Self.scratchDirectory())
         let first = try await library.trails(in: boxes, nearest: center, limit: 50)
-        let firstAsked: [[String]] = database.requests
-        database.hold(TrailCellFixture.found([]), as: unreadable)
+        let firstAsked: [[String]] = server.requests
+        server.hold(TrailCellFixture.found([]), as: unreadable)
         let second = try await library.trails(in: boxes, nearest: center, limit: 50)
-        let secondAsked: [String] = database.requests.dropFirst(2).flatMap(\.self)
+        let secondAsked: [String] = server.requests.dropFirst(2).flatMap(\.self)
         let left: [String] = [unreadable] + requests.dropFirst(2).flatMap(\.self)
 
         #expect(first == .partial([]))
@@ -191,20 +191,20 @@ extension TrailCellLibraryTests {
     func anUnreadableSquareDoesNotEndTheFetch() async throws {
         let boxes = Self.widestSearch(atLatitude: 60)
         let center = Self.searchCenter(atLatitude: 60)
-        let rehearsal = StubTrailCellDatabase(manifest: .complete)
+        let rehearsal = StubSquareServer(manifest: .complete)
         _ = try await Self.makeLibrary(rehearsal).trails(in: boxes, nearest: center, limit: 50)
         let requests = rehearsal.requests
         try #require(requests.count > 2, "precondition: this search is more than two requests")
         let unreadable = try #require(requests[1].first)
 
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .complete,
             cells: [unreadable: .found(Data("not a square".utf8))]
         )
-        let answer = try await Self.makeLibrary(database).trails(in: boxes, nearest: center, limit: 50)
+        let answer = try await Self.makeLibrary(server).trails(in: boxes, nearest: center, limit: 50)
 
         #expect(answer == .partial([]))
-        #expect(database.requests == requests, "every request was asked")
+        #expect(server.requests == requests, "every request was asked")
     }
 
     /// The request that was out finished rather than heard of it, as one may.
@@ -212,9 +212,9 @@ extension TrailCellLibraryTests {
     /// the requests after it would be time the hiker waits through.
     @Test("a wide search superseded while a request is out asks for nothing after it")
     func aSupersededWideSearchStops() async {
-        let database = StubTrailCellDatabase(manifest: .complete)
-        database.cancelCallers(answering: true)
-        let library = Self.makeLibrary(database)
+        let server = StubSquareServer(manifest: .complete)
+        server.cancelCallers(answering: true)
+        let library = Self.makeLibrary(server)
 
         // A task of its own, because it is the one the stub cancels.
         let search = Task {
@@ -228,7 +228,7 @@ extension TrailCellLibraryTests {
         await #expect(throws: CancellationError.self) {
             try await search.value
         }
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 
     /// What lets a wide search finish on a connection too slow to carry it in
@@ -236,19 +236,19 @@ extension TrailCellLibraryTests {
     /// not read.
     @Test("a search that could not read every square keeps the ones it did, and the next asks only for the rest")
     func aPartialFetchIsKept() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: .failed,
         ])
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
+        let library = Self.makeLibrary(server, directory: Self.scratchDirectory())
 
         let first = try await library.trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 25)
-        database.hold(TrailCellFixture.found([Self.farPath]), as: Self.eastSquare)
+        server.hold(TrailCellFixture.found([Self.farPath]), as: Self.eastSquare)
         let second = try await library.trails(in: [Self.valley], nearest: Self.valleyCenter, limit: 25)
 
         #expect(Self.offeredInPart(first) == [11])
         #expect(Self.offered(second) == [11])
-        #expect(database.requests == [[Self.westSquare, Self.eastSquare], [Self.eastSquare]])
+        #expect(server.requests == [[Self.westSquare, Self.eastSquare], [Self.eastSquare]])
     }
 }
 

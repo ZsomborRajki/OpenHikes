@@ -73,11 +73,11 @@ struct TrailCellLibraryTests {
     ///   default, is a library that keeps none, so every search is a request
     ///   and a case can count them.
     static func makeLibrary(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         directory: URL? = nil,
         clock: TestClock = TestClock()
     ) -> TrailCellLibrary {
-        TrailCellLibrary(server: database, directory: directory, clock: clock.read)
+        TrailCellLibrary(server: server, directory: directory, clock: clock.read)
     }
 
     /// The relations an answer offers, or a recorded issue when it is not an
@@ -97,15 +97,15 @@ struct TrailCellLibraryTests {
 
     @Test("a search asks once, for the squares within reach of it, and offers what is in the area")
     func aSearchIsAnswered() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: TrailCellFixture.found([Self.farPath]),
         ])
-        let library = Self.makeLibrary(database)
+        let library = Self.makeLibrary(server)
 
         let answer = try await library.trails(in: [Self.valley])
 
-        #expect(database.requests == [[Self.westSquare, Self.eastSquare]])
+        #expect(server.requests == [[Self.westSquare, Self.eastSquare]])
         guard case .trails(let trails) = answer else {
             Issue.record("the squares gave no answer: \(answer)")
             return
@@ -131,11 +131,11 @@ struct TrailCellLibraryTests {
             from: TrailCellFixture.point(47.6, 12.9),
             to: TrailCellFixture.point(47.64, 12.93)
         )
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([crossing, passing]),
         ])
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(Self.offered(answer) == [33])
     }
@@ -144,12 +144,12 @@ struct TrailCellLibraryTests {
     /// whose box moved can be in the old square and in the new.
     @Test("a route two squares both hold is offered once")
     func aRouteInTwoSquares() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: TrailCellFixture.found([Self.nearLoop]),
         ])
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(Self.offered(answer) == [11])
     }
@@ -172,12 +172,12 @@ struct TrailCellLibraryTests {
                 ),
             ]
         )
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([inPieces]),
             Self.eastSquare: TrailCellFixture.found([Self.nearLoop]),
         ])
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(Self.offered(answer) == [11])
     }
@@ -186,21 +186,21 @@ struct TrailCellLibraryTests {
 
     @Test("in squares that are the whole world, a missing square is one with no routes")
     func aMissingSquareOfTheWholeWorld() async throws {
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .complete,
             cells: [Self.westSquare: TrailCellFixture.found([Self.nearLoop])]
         )
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(Self.offered(answer) == [11])
     }
 
     @Test("in squares that are the whole world, an area with no squares at all has no trails, and that is an answer")
     func anEmptyArea() async throws {
-        let database = StubTrailCellDatabase(manifest: .complete)
+        let server = StubSquareServer(manifest: .complete)
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(answer == .trails([]))
     }
@@ -209,7 +209,7 @@ struct TrailCellLibraryTests {
     /// says nothing about a third route that belongs in one.
     @Test("where the server lists no squares, every square being there is still no answer")
     func squaresOfNoListedArchiveAreNoAnswer() async throws {
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .absent,
             cells: [
                 Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
@@ -217,7 +217,7 @@ struct TrailCellLibraryTests {
             ]
         )
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(answer == .uncovered)
     }
@@ -228,24 +228,24 @@ struct TrailCellLibraryTests {
     /// whole answer: the one that was not may hold a nearer route.
     @Test("a square that could not be read makes the answer partial")
     func aSquareThatFailed() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: .failed,
         ])
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(Self.offeredInPart(answer) == [11])
     }
 
     @Test("no square that could be read is no answer")
     func noSquareRead() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: .failed,
             Self.eastSquare: .failed,
         ])
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(answer == .unreachable)
     }
@@ -254,7 +254,7 @@ struct TrailCellLibraryTests {
     /// arrive are no answer.
     @Test("a manifest that could not be read is no answer, even where every square was read")
     func anUnreadManifestOverSquaresThatWereRead() async throws {
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .unread,
             cells: [
                 Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
@@ -262,7 +262,7 @@ struct TrailCellLibraryTests {
             ]
         )
 
-        let answer = try await Self.makeLibrary(database).trails(in: [Self.valley])
+        let answer = try await Self.makeLibrary(server).trails(in: [Self.valley])
 
         #expect(answer == .unreachable)
     }
@@ -272,9 +272,9 @@ struct TrailCellLibraryTests {
     /// search nobody is waiting for.
     @Test("a superseded search leaves as a cancellation, not as an unreachable square")
     func aSupersededSearch() async {
-        let database = StubTrailCellDatabase()
-        database.cancelCallers()
-        let library = Self.makeLibrary(database)
+        let server = StubSquareServer()
+        server.cancelCallers()
+        let library = Self.makeLibrary(server)
 
         // A task of its own, because it is the one the stub cancels: the
         // case's own has assertions still to make.
@@ -289,36 +289,36 @@ struct TrailCellLibraryTests {
 
     @Test("the same search a second time asks nothing")
     func aSecondSearchAsksNothing() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: TrailCellFixture.found([Self.farPath]),
         ])
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
+        let library = Self.makeLibrary(server, directory: Self.scratchDirectory())
 
         _ = try await library.trails(in: [Self.valley])
         let again = try await library.trails(in: [Self.valley])
 
         #expect(Self.offered(again) == [11])
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 
     /// Without this a search beside a lake would send a request every time,
     /// to be told the lake is still a lake.
     @Test("a square known to hold nothing is kept as that, and not asked about again")
     func anEmptySquareIsKept() async throws {
-        let database = StubTrailCellDatabase(manifest: .complete)
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory())
+        let server = StubSquareServer(manifest: .complete)
+        let library = Self.makeLibrary(server, directory: Self.scratchDirectory())
 
         _ = try await library.trails(in: [Self.valley])
         let again = try await library.trails(in: [Self.valley])
 
         #expect(again == .trails([]))
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 
     @Test("only the squares not already kept are asked for")
     func onlyTheMissingSquaresAreAskedFor() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: .failed,
         ])
@@ -326,45 +326,45 @@ struct TrailCellLibraryTests {
         // The western square alone: a search a little to the west, whose
         // reach stops short of the eastern one.
         let westward = TrailCellBounds(south: 47.598, west: 12.8, north: 47.642, east: 12.84)
-        let library = Self.makeLibrary(database, directory: directory)
+        let library = Self.makeLibrary(server, directory: directory)
 
         _ = try await library.trails(in: [westward])
-        database.hold(TrailCellFixture.found([Self.farPath]), as: Self.eastSquare)
+        server.hold(TrailCellFixture.found([Self.farPath]), as: Self.eastSquare)
         _ = try await library.trails(in: [Self.valley])
 
-        #expect(database.requests.last == [Self.eastSquare])
+        #expect(server.requests.last == [Self.eastSquare])
     }
 
     @Test("a kept square is trusted for thirty days, and asked for again after")
     func aKeptSquareExpires() async throws {
         let day: TimeInterval = 24 * 60 * 60
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: TrailCellFixture.found([Self.farPath]),
         ])
-        let library = Self.makeLibrary(database, directory: Self.scratchDirectory(), clock: clock)
+        let library = Self.makeLibrary(server, directory: Self.scratchDirectory(), clock: clock)
 
         _ = try await library.trails(in: [Self.valley])
         clock.advance(by: 29 * day)
         _ = try await library.trails(in: [Self.valley])
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
 
         clock.advance(by: 31 * day)
         _ = try await library.trails(in: [Self.valley])
-        #expect(database.requests.count == 2)
+        #expect(server.requests.count == 2)
     }
 
     // MARK: - Areas the squares are not asked about
 
     @Test("no area is no answer, and no request")
     func noArea() async throws {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
 
-        let answer = try await Self.makeLibrary(database).trails(in: [])
+        let answer = try await Self.makeLibrary(server).trails(in: [])
 
         #expect(answer == .uncovered)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// Near a pole a square is a sliver and the reach is degrees of
@@ -372,13 +372,13 @@ struct TrailCellLibraryTests {
     /// as it always was.
     @Test("an area that would need more squares than a search may read is no answer, and no request")
     func tooManySquares() async throws {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         let polar = TrailCellBounds(south: 88.9, west: 0, north: 89, east: 90)
 
-        let answer = try await Self.makeLibrary(database).trails(in: [polar])
+        let answer = try await Self.makeLibrary(server).trails(in: [polar])
 
         #expect(answer == .uncovered)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 }
 

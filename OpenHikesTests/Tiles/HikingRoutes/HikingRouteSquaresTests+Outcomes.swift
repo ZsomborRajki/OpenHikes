@@ -25,30 +25,30 @@ nonisolated enum RequestForNothing: CaseIterable {
     }
 
     /// A server that answers this way about a square it does hold.
-    func server(holding square: Data, as name: String) -> StubTrailCellDatabase {
+    func server(holding square: Data, as name: String) -> StubSquareServer {
         let cells = [name: TrailCellFetch.Cell.found(square)]
         switch self {
         case .brokenSquare:
-            return StubTrailCellDatabase(cells: [name: .found(Data("not a square".utf8))])
+            return StubSquareServer(cells: [name: .found(Data("not a square".utf8))])
 
         case .cancelled:
-            let server = StubTrailCellDatabase(cells: cells)
+            let server = StubSquareServer(cells: cells)
             server.cancelCallers()
             return server
 
         case .failedSquare:
-            return StubTrailCellDatabase(cells: [name: .failed])
+            return StubSquareServer(cells: [name: .failed])
 
         case .noArchive:
-            return StubTrailCellDatabase(manifest: .absent, cells: cells)
+            return StubSquareServer(manifest: .absent, cells: cells)
 
         case .unreachable:
-            let server = StubTrailCellDatabase(cells: cells)
+            let server = StubSquareServer(cells: cells)
             server.fail(with: URLError(.notConnectedToInternet))
             return server
 
         case .unreadList:
-            return StubTrailCellDatabase(manifest: .unread, cells: cells)
+            return StubSquareServer(manifest: .unread, cells: cells)
         }
     }
 }
@@ -78,7 +78,7 @@ extension HikingRouteSquaresTests {
         #expect(!library.holdsAll([Self.square]))
         backOff.gate.open()
 
-        let nextLaunch = StubTrailCellDatabase()
+        let nextLaunch = StubSquareServer()
         await Self.bringIn([Self.square], from: Self.library(nextLaunch, directory: directory, clock: clock.read))
         #expect(nextLaunch.requests == [[name]], "nothing was kept")
     }
@@ -93,27 +93,27 @@ extension HikingRouteSquaresTests {
         }
         let (found, failed, broken, blank) = (squares[0], squares[1], squares[2], squares[3])
         let file = TrailCellFetch.Cell.found(Self.file.encoded())
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.name(found): file,
             Self.name(failed): .failed,
             Self.name(broken): .found(Data("not a square".utf8)),
         ])
-        let library = Self.library(database, directory: directory, clock: clock.read)
+        let library = Self.library(server, directory: directory, clock: clock.read)
 
         await Self.bringIn(squares, from: library)
         #expect(library.drawable([found, blank]).map(\.lines.count) == [1, 0])
         #expect(!library.holdsAll([failed]))
         #expect(!library.holdsAll([broken]))
 
-        database.hold(file, as: Self.name(failed))
-        database.hold(file, as: Self.name(broken))
+        server.hold(file, as: Self.name(failed))
+        server.hold(file, as: Self.name(broken))
         clock.advance(by: HikingRouteSquares.failedRetry)
         await Self.bringIn(squares, from: library)
         #expect(library.holdsAll(squares))
-        #expect(Set(database.requests.last ?? []) == [Self.name(failed), Self.name(broken)])
+        #expect(Set(server.requests.last ?? []) == [Self.name(failed), Self.name(broken)])
 
         // With the network refused, only the disk can bring them in.
-        let nextLaunch = Self.library(database, directory: directory, clock: clock.read, allowsFetching: { false })
+        let nextLaunch = Self.library(server, directory: directory, clock: clock.read, allowsFetching: { false })
         await Self.bringIn(squares, from: nextLaunch)
         #expect(nextLaunch.holdsAll(squares), "every square was kept, those of the first request too")
     }

@@ -149,12 +149,12 @@ struct OverpassTrailGraphReadTests {
             let touching = ways[max(index - 1, 0)..<min(index + 1, ways.count)] + [ownWays[index]]
             return (Downloads.name(of: region), TrailGraphSquareFile(ways: Array(touching)).encoded())
         }
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let provider = OverpassTrailGraphProvider(
             directory: directory,
             squares: TrailGraphSquareLibrary(
-                server: database,
+                server: server,
                 downloads: StubDownloadedSquares(Dictionary(uniqueKeysWithValues: held))
             ),
             transport: { _ in throw URLError(.notConnectedToInternet) }

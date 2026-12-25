@@ -58,26 +58,26 @@ extension CuratedTrailSourceTests {
             )
         }
 
-        static var database: StubTrailCellDatabase {
-            StubTrailCellDatabase(cells: [
+        static var server: StubSquareServer {
+            StubSquareServer(cells: [
                 TrailCellFixture.name(at: 47.62, 12.97): TrailCellFixture.found([nearLoop, sisakvirag]),
                 TrailCellFixture.name(at: 46.5, 11.5): TrailCellFixture.found([ridgeLoop]),
             ])
         }
     }
 
-    /// A source whose squares are `database`, keeping nothing on disk, so
+    /// A source whose squares are `server`, keeping nothing on disk, so
     /// every square read is a request a case can count.
     private static func makeNamedSource(
-        _ database: StubTrailCellDatabase
+        _ server: StubSquareServer
     ) -> (CuratedTrailSource, CuratedTransportStub) {
-        makeSource([], cells: TrailCellLibrary(server: database, directory: nil))
+        makeSource([], cells: TrailCellLibrary(server: server, directory: nil))
     }
 
     @Test("a name typed over the map is found in its squares unsearched, and opens asking nothing more")
     func aNameAroundTheMap() async throws {
-        let database = Named.database
-        let (source, overpass) = Self.makeNamedSource(database)
+        let server = Named.server
+        let (source, overpass) = Self.makeNamedSource(server)
 
         let found = await source.trails(
             matching: "sisakvirag",
@@ -89,7 +89,7 @@ extension CuratedTrailSourceTests {
         #expect(found.map(\.relationID) == [Named.sisakvirag.id])
         #expect(found.first.map { $0.route.count > 1 } == true, "a match comes with its line")
         #expect(opened?.name == Named.sisakvirag.tags["name"])
-        #expect(database.requests.count == 1, "one request for the squares, and none to open the match")
+        #expect(server.requests.count == 1, "one request for the squares, and none to open the match")
         #expect(await overpass.requestCount == 0)
     }
 
@@ -97,8 +97,8 @@ extension CuratedTrailSourceTests {
     /// search offered may be about somewhere the hiker has since left.
     @Test("the squares' matches lead, and what the last area search offered elsewhere follows")
     func theSquaresLead() async throws {
-        let database = Named.database
-        let (source, overpass) = Self.makeNamedSource(database)
+        let server = Named.server
+        let (source, overpass) = Self.makeNamedSource(server)
         _ = try await Self.search(source, area: Named.around(Named.valleyCenter))
 
         let found = await source.trails(
@@ -116,11 +116,11 @@ extension CuratedTrailSourceTests {
     @Test("a square that could not be read is said beside the matches, and reading it later finds them")
     func aMissedSquare() async {
         let valleySquare = TrailCellFixture.name(at: 47.62, 12.97)
-        let database = StubTrailCellDatabase(cells: [valleySquare: .failed])
-        let (source, overpass) = Self.makeNamedSource(database)
+        let server = StubSquareServer(cells: [valleySquare: .failed])
+        let (source, overpass) = Self.makeNamedSource(server)
 
         let missed = await source.trails(matching: "sisakvirag", near: Named.around(Named.valleyCenter), limit: 5)
-        database.hold(TrailCellFixture.found([Named.sisakvirag]), as: valleySquare)
+        server.hold(TrailCellFixture.found([Named.sisakvirag]), as: valleySquare)
         let found = await source.trails(matching: "sisakvirag", near: Named.around(Named.valleyCenter), limit: 5)
 
         #expect(missed.trails.isEmpty)
@@ -132,13 +132,13 @@ extension CuratedTrailSourceTests {
 
     @Test("with no map to look around, a name is matched against what was offered, and no square is asked for")
     func noMapNoSquares() async {
-        let database = Named.database
-        let (source, overpass) = Self.makeNamedSource(database)
+        let server = Named.server
+        let (source, overpass) = Self.makeNamedSource(server)
 
         let found = await source.trails(matching: "sisakvirag", near: nil, limit: 5).trails
 
         #expect(found.isEmpty)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
         #expect(await overpass.requestCount == 0)
     }
 }

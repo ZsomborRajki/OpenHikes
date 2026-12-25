@@ -120,18 +120,18 @@ extension CuratedTrailSourceTests {
     ]}
     """
 
-    /// A source whose squares are `database`, and the Overpass it falls back
+    /// A source whose squares are `server`, and the Overpass it falls back
     /// to. The library keeps nothing on disk, so every search is a request to
     /// the stub and a case can count them.
     private static func makeSource(
-        squares database: StubTrailCellDatabase,
+        squares server: StubSquareServer,
         overpass responses: [OverpassHTTPResponse] = []
     ) -> (CuratedTrailSource, CuratedTransportStub) {
-        makeSource(responses, cells: TrailCellLibrary(server: database, directory: nil))
+        makeSource(responses, cells: TrailCellLibrary(server: server, directory: nil))
     }
 
-    private static var squaresOfTheValley: StubTrailCellDatabase {
-        StubTrailCellDatabase(cells: [
+    private static var squaresOfTheValley: StubSquareServer {
+        StubSquareServer(cells: [
             Squares.west: TrailCellFixture.found([Squares.nearLoop]),
             Squares.east: TrailCellFixture.found([Squares.farPath]),
         ])
@@ -141,22 +141,22 @@ extension CuratedTrailSourceTests {
 
     @Test("a search the squares answer asks Overpass nothing")
     func theSquaresAnswer() async throws {
-        let database = Self.squaresOfTheValley
-        let (source, overpass) = Self.makeSource(squares: database)
+        let server = Self.squaresOfTheValley
+        let (source, overpass) = Self.makeSource(squares: server)
 
         let completion = try await Self.completion(source, area: Self.visibleArea)
 
         #expect(completion.trails.map(\.relationID) == [11])
         #expect(completion.trails.allSatisfy { $0.route.count > 1 }, "the rows arrive with their lines")
         #expect(completion.notice == nil)
-        #expect(database.requests == [[Squares.west, Squares.east]])
+        #expect(server.requests == [[Squares.west, Squares.east]])
         #expect(await overpass.requestCount == 0)
     }
 
     @Test("a route the squares offered is opened, and found by name, without asking anybody")
     func whatTheSquaresOfferedIsKept() async throws {
-        let database = Self.squaresOfTheValley
-        let (source, overpass) = Self.makeSource(squares: database)
+        let server = Self.squaresOfTheValley
+        let (source, overpass) = Self.makeSource(squares: server)
 
         _ = try await Self.search(source, area: Self.visibleArea)
         let opened = try await source.trail(of: 11)
@@ -164,7 +164,7 @@ extension CuratedTrailSourceTests {
 
         #expect(opened?.name == "Near Loop")
         #expect(named.map(\.relationID) == [11])
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
         #expect(await overpass.requestCount == 0)
     }
 
@@ -172,8 +172,8 @@ extension CuratedTrailSourceTests {
     /// turns in Overpass's queue.
     @Test("a wide search the squares answer comes with its lines, and makes no second pass")
     func aWideSearchNeedsNoGeometryPass() async throws {
-        let database = Self.squaresOfTheValley
-        let (source, overpass) = Self.makeSource(squares: database)
+        let server = Self.squaresOfTheValley
+        let (source, overpass) = Self.makeSource(squares: server)
         let wide = CommunitySearchArea(
             coordinate: Self.visibleArea.coordinate,
             radiusMeters: CommunityQueryPolicy.minimumRadiusMeters * 2,
@@ -184,7 +184,7 @@ extension CuratedTrailSourceTests {
 
         #expect(completion.trails.map(\.relationID) == [11, 22], "nearest first, as an Overpass answer is")
         #expect(completion.trails.allSatisfy { $0.route.count > 1 })
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
         #expect(await overpass.requestCount == 0)
     }
 
@@ -193,7 +193,7 @@ extension CuratedTrailSourceTests {
     /// search beside a lake.
     @Test("no trails in the squares is an answer, and Overpass is not asked to confirm it")
     func noTrailsIsAnAnswer() async throws {
-        let (source, overpass) = Self.makeSource(squares: StubTrailCellDatabase(manifest: .complete))
+        let (source, overpass) = Self.makeSource(squares: StubSquareServer(manifest: .complete))
 
         let listed = try await source.listings(near: Self.visibleArea, limit: 25).trails
 
@@ -208,8 +208,8 @@ extension CuratedTrailSourceTests {
     /// ``anOverpassPageIsOneBatch()``.
     @Test("a wide search the squares answer offers as many rows as it was asked for")
     func aWideSearchOffersAsManyRowsAsWereAskedFor() async throws {
-        let database = StubTrailCellDatabase(cells: [Squares.west: TrailCellFixture.found(Squares.crowd)])
-        let (source, overpass) = Self.makeSource(squares: database)
+        let server = StubSquareServer(cells: [Squares.west: TrailCellFixture.found(Squares.crowd)])
+        let (source, overpass) = Self.makeSource(squares: server)
         let page = CommunityQueryPolicy.resultLimit(for: Self.regionArea)
 
         let completion = try await Self.completion(source, area: Self.regionArea, limit: page)
@@ -240,7 +240,7 @@ extension CuratedTrailSourceTests {
     )
     func aWideSearchIsNotPutToOverpass(manifest: TrailCellFetch.Manifest) async throws {
         let (source, overpass) = Self.makeSource(
-            squares: StubTrailCellDatabase(manifest: manifest),
+            squares: StubSquareServer(manifest: manifest),
             overpass: [Self.ok(Self.areaWithLinesBody)]
         )
 
@@ -272,7 +272,7 @@ extension CuratedTrailSourceTests {
     @Test("where the squares do not reach, Overpass is asked as it always was")
     func whereTheSquaresDoNotReach() async throws {
         let (source, overpass) = Self.makeSource(
-            squares: StubTrailCellDatabase(manifest: .absent),
+            squares: StubSquareServer(manifest: .absent),
             overpass: [Self.ok(Self.areaWithLinesBody)]
         )
 
@@ -286,14 +286,14 @@ extension CuratedTrailSourceTests {
     /// them for the answer would offer one route; Overpass has both.
     @Test("squares out of no listed archive are not the answer, even when every one the search needs is there")
     func squaresOfNoListedArchiveAreNotTheAnswer() async throws {
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .absent,
             cells: [
                 Squares.west: TrailCellFixture.found([Squares.nearLoop]),
                 Squares.east: TrailCellFixture.found([Squares.brokenPath]),
             ]
         )
-        let (source, overpass) = Self.makeSource(squares: database, overpass: [Self.ok(Self.areaWithLinesBody)])
+        let (source, overpass) = Self.makeSource(squares: server, overpass: [Self.ok(Self.areaWithLinesBody)])
 
         let trails = try await Self.search(source, area: Self.visibleArea)
 
@@ -303,9 +303,9 @@ extension CuratedTrailSourceTests {
 
     @Test("squares that cannot be read send the search to Overpass")
     func squaresThatCannotBeRead() async throws {
-        let database = Self.squaresOfTheValley
-        database.fail(with: URLError(.timedOut))
-        let (source, overpass) = Self.makeSource(squares: database, overpass: [Self.ok(Self.areaWithLinesBody)])
+        let server = Self.squaresOfTheValley
+        server.fail(with: URLError(.timedOut))
+        let (source, overpass) = Self.makeSource(squares: server, overpass: [Self.ok(Self.areaWithLinesBody)])
 
         let trails = try await Self.search(source, area: Self.visibleArea)
 
@@ -317,10 +317,10 @@ extension CuratedTrailSourceTests {
     /// ``MergedCommunityTransport`` to report and fall back from.
     @Test("with the squares and Overpass both out of reach, the search fails as an Overpass search does")
     func bothOutOfReach() async throws {
-        let database = Self.squaresOfTheValley
-        database.fail(with: URLError(.timedOut))
+        let server = Self.squaresOfTheValley
+        server.fail(with: URLError(.timedOut))
         let (source, _) = Self.makeSource(
-            squares: database,
+            squares: server,
             overpass: [OverpassHTTPResponse(data: Data(), statusCode: Self.httpRateLimited, headers: [:])]
         )
 
@@ -335,7 +335,7 @@ extension CuratedTrailSourceTests {
     func aSquareAndOverpassAgree() async throws {
         let relations = [Squares.nearLoop, Squares.forkedRidge, Squares.brokenPath, Squares.continentalWay]
         let (fromSquares, _) = Self.makeSource(
-            squares: StubTrailCellDatabase(cells: [Squares.west: TrailCellFixture.found(relations)])
+            squares: StubSquareServer(cells: [Squares.west: TrailCellFixture.found(relations)])
         )
         let (fromOverpass, _) = Self.makeSource([Self.ok(Self.sameRoutesFromOverpass)])
 

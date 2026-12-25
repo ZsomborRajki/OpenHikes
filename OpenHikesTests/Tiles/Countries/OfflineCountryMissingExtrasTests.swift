@@ -17,16 +17,16 @@ import UIKit
 /// The heights' server, which runs `whileOut` before it answers a request.
 nonisolated private final class SlowHeights: TrailCellFetching {
     let whileOut = Mutex<(@Sendable () -> Void)?>(nil)
-    private let database: StubTrailCellDatabase
+    private let server: StubSquareServer
 
-    init(_ database: StubTrailCellDatabase) {
-        self.database = database
+    init(_ server: StubSquareServer) {
+        self.server = server
     }
 
     @concurrent
     func fetch(cellsNamed names: [String]) async throws -> TrailCellFetch {
         whileOut.withLock { $0 }?()
-        return try await database.fetch(cellsNamed: names)
+        return try await server.fetch(cellsNamed: names)
     }
 }
 
@@ -73,7 +73,7 @@ struct OfflineCountryMissingExtrasTests {
 
     private var relief: ReliefSquares {
         ReliefSquares(library: ElevationSquareLibrary(
-            server: StubTrailCellDatabase(),
+            server: StubSquareServer(),
             downloads: StubDownloadedSquares(Self.ground.compactMapValues { $0?.encoded() }),
             directory: nil
         ))
@@ -188,7 +188,7 @@ struct OfflineCountryMissingExtrasTests {
             let archives = OfflineCountryArchives()
             archives.replace(with: [try Self.slovenia(.unopened, in: directory)])
             let opened = try Self.slovenia(.held, in: directory)
-            let heights = SlowHeights(ReliefFixture.library(holding: Self.ground).database)
+            let heights = SlowHeights(ReliefFixture.library(holding: Self.ground).server)
             let stub = TileSandbox(
                 scripted: true,
                 vectorSource: source,

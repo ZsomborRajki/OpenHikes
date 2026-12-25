@@ -20,10 +20,10 @@ struct TrailCellLibraryDownloadTests {
     private struct NoSignal: Error {}
 
     private static func makeLibrary(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         downloads: StubDownloadedSquares
     ) -> TrailCellLibrary {
-        TrailCellLibrary(server: database, downloads: downloads, directory: nil)
+        TrailCellLibrary(server: server, downloads: downloads, directory: nil)
     }
 
     private static func bytes(_ relations: [TrailCellFile.Relation]) -> Data {
@@ -40,8 +40,8 @@ struct TrailCellLibraryDownloadTests {
 
     @Test("a search the download covers asks the server nothing, and is answered with no signal")
     func coveredWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([
             Valley.westSquare: Self.bytes([Valley.nearLoop]),
             // A square of the download with no routes in it is one of its
@@ -49,10 +49,10 @@ struct TrailCellLibraryDownloadTests {
             Valley.eastSquare: Self.bytes([]),
         ])
 
-        let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
+        let answer = try await Self.search(Self.makeLibrary(server, downloads: downloads))
 
         #expect(Valley.offered(answer) == [11])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// Past the download, the search has no whole answer, and the
@@ -61,14 +61,14 @@ struct TrailCellLibraryDownloadTests {
     /// kept to draw in their place.
     @Test("with no signal, a search that reaches past the download offers the download's routes, as a part")
     func pastWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
-        let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
+        let answer = try await Self.search(Self.makeLibrary(server, downloads: downloads))
 
         #expect(Valley.offeredInPart(answer) == [11])
-        #expect(database.requests == [[Valley.eastSquare]])
+        #expect(server.requests == [[Valley.eastSquare]])
     }
 
     /// A server that lists no squares this build reads, of a generation it
@@ -76,21 +76,21 @@ struct TrailCellLibraryDownloadTests {
     /// whole world's.
     @Test("where the server lists no squares, a search reaching past the download offers its routes, as a part")
     func pastWithNoListedSquares() async throws {
-        let database = StubTrailCellDatabase(manifest: .absent)
+        let server = StubSquareServer(manifest: .absent)
         let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
-        let answer = try await Self.search(Self.makeLibrary(database, downloads: downloads))
+        let answer = try await Self.search(Self.makeLibrary(server, downloads: downloads))
 
         #expect(Valley.offeredInPart(answer) == [11])
-        #expect(database.requests == [[Valley.eastSquare]])
+        #expect(server.requests == [[Valley.eastSquare]])
     }
 
     @Test("with no signal and nothing downloaded or kept, a search is no answer")
     func nothingHeldWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
 
-        let answer = try await Self.search(Self.makeLibrary(database, downloads: StubDownloadedSquares()))
+        let answer = try await Self.search(Self.makeLibrary(server, downloads: StubDownloadedSquares()))
 
         #expect(answer == .unreachable)
     }
@@ -110,17 +110,17 @@ struct TrailCellLibraryDownloadTests {
     /// does, so a name typed over downloaded ground is found with no signal.
     @Test("a name typed over the download is found with no signal, and the server is asked nothing")
     func aNameOverTheDownload() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([
             Valley.westSquare: Self.bytes([Valley.nearLoop]),
             Valley.eastSquare: Self.bytes([]),
         ])
 
-        let found = try await Self.named("near loop", in: Self.makeLibrary(database, downloads: downloads))
+        let found = try await Self.named("near loop", in: Self.makeLibrary(server, downloads: downloads))
 
         #expect(found == [11])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// Where *Search this area* would offer the download's routes as a part,
@@ -128,13 +128,13 @@ struct TrailCellLibraryDownloadTests {
     /// names claims nothing about the routes that are not on it.
     @Test("with no signal, a name search reaching past the download offers the download's matches")
     func aNameReachingPastTheDownload() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Valley.westSquare: Self.bytes([Valley.nearLoop])])
 
-        let found = try await Self.named("loop", in: Self.makeLibrary(database, downloads: downloads))
+        let found = try await Self.named("loop", in: Self.makeLibrary(server, downloads: downloads))
 
         #expect(found == [11])
-        #expect(database.requests == [[Valley.eastSquare]])
+        #expect(server.requests == [[Valley.eastSquare]])
     }
 }

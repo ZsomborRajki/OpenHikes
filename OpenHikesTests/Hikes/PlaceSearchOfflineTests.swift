@@ -78,12 +78,12 @@ struct PlaceSearchOfflineTests {
     /// A place search with no signal: neither the places' squares on the
     /// tile server nor Overpass answers, and nothing was kept from before.
     private struct NoSignal {
-        let squares: StubTrailCellDatabase
+        let squares: StubSquareServer
         let overpass: CuratedTransportStub
         let source: TrailPointSource
 
         init(reading downloads: (any DownloadedSquares)?, in directory: URL) {
-            let refusing = StubTrailCellDatabase()
+            let refusing = StubSquareServer()
             refusing.fail(with: URLError(.notConnectedToInternet))
             let refused = CuratedTransportStub(responses: [])
             squares = refusing

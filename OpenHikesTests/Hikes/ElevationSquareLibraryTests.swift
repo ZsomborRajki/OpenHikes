@@ -55,8 +55,8 @@ struct ElevationSquareLibraryTests {
         FileManager.default.temporaryDirectory.appendingPathComponent("elevation-squares-\(UUID().uuidString)")
     }
 
-    static func library(_ database: StubTrailCellDatabase, directory: URL? = nil) -> ElevationSquareLibrary {
-        ElevationSquareLibrary(server: database, directory: directory, clock: TestClock().read)
+    static func library(_ server: StubSquareServer, directory: URL? = nil) -> ElevationSquareLibrary {
+        ElevationSquareLibrary(server: server, directory: directory, clock: TestClock().read)
     }
 
     /// Whether two answers agree to a millionth of a metre: a point's
@@ -70,26 +70,26 @@ struct ElevationSquareLibraryTests {
 
     @Test("each point reads the plane through the four posts around it, in the order asked")
     func heightsAreRead() async throws {
-        let database = StubTrailCellDatabase(cells: [Self.alpsName: .found(Self.plane().encoded())])
+        let server = StubSquareServer(cells: [Self.alpsName: .found(Self.plane().encoded())])
         let points = [
             Self.point(row: 90.5, column: 90.25),
             Self.point(row: 10.5, column: 20.75),
             Self.point(row: 0.5, column: 0.25),
         ]
 
-        let heights = try await Self.library(database).heights(at: points)
+        let heights = try await Self.library(server).heights(at: points)
 
         #expect(Self.agree(heights, [1000 + 90.5 + 2 * 90.25, 1000 + 10.5 + 2 * 20.75, 1000 + 0.5 + 2 * 0.25]))
-        #expect(database.requests == [[Self.alpsName]], "one request for the one square the points need")
+        #expect(server.requests == [[Self.alpsName]], "one request for the one square the points need")
     }
 
     /// A square the archive has no tile for, in an archive that is the whole
     /// world, is sea: Copernicus has no tile there either.
     @Test("a square the server has no tile for is sea, at sea level")
     func seaIsSeaLevel() async throws {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
 
-        let heights = try await Self.library(database).heights(at: [Self.point(row: 100, column: 100)])
+        let heights = try await Self.library(server).heights(at: [Self.point(row: 100, column: 100)])
 
         #expect(heights == [0])
     }
@@ -101,9 +101,9 @@ struct ElevationSquareLibraryTests {
     @Test("a point beside a post with no height has none")
     func withheldGround() async throws {
         let unknown = 100 * 450 + 101
-        let database = StubTrailCellDatabase(cells: [Self.alpsName: .found(Self.plane(unknownAt: [unknown]).encoded())])
+        let server = StubSquareServer(cells: [Self.alpsName: .found(Self.plane(unknownAt: [unknown]).encoded())])
 
-        let heights = try await Self.library(database).heights(at: [
+        let heights = try await Self.library(server).heights(at: [
             Self.point(row: 100.5, column: 100.5),
             Self.point(row: 200.5, column: 200.5),
         ])
@@ -118,45 +118,45 @@ struct ElevationSquareLibraryTests {
     func acrossSquares() async throws {
         let south = ElevationSquare(row: 340, column: 1543)
         let southName = ElevationSquareGrid.recordName(for: south)
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.alpsName: .found(Self.plane().encoded()),
             southName: .found(ElevationSquareFile(
                 rows: 450, columns: 450, heights: Array(repeating: 2000, count: 450 * 450)
             ).encoded()),
         ])
 
-        let heights = try await Self.library(database).heights(at: [Self.point(row: 449.5, column: 0.5)])
+        let heights = try await Self.library(server).heights(at: [Self.point(row: 449.5, column: 0.5)])
         let height = try #require(heights.first)
 
         #expect(height.isApproximatelyEqual(to: ((1000 + 449 + 1) + 2000) / 2, absoluteTolerance: 1e-6))
-        #expect(database.requests.count == 1)
-        #expect(Set(database.requests.first ?? []) == [Self.alpsName, southName])
+        #expect(server.requests.count == 1)
+        #expect(Set(server.requests.first ?? []) == [Self.alpsName, southName])
     }
 
     @Test("no points ask nothing")
     func noPoints() async throws {
-        let database = StubTrailCellDatabase()
-        #expect(try await Self.library(database).heights(at: []).isEmpty)
-        #expect(database.requests.isEmpty)
+        let server = StubSquareServer()
+        #expect(try await Self.library(server).heights(at: []).isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     // MARK: - No answer
 
     @Test("no archive this build reads is no answer")
     func uncovered() async {
-        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.alpsName: .found(Self.plane().encoded())])
+        let server = StubSquareServer(manifest: .absent, cells: [Self.alpsName: .found(Self.plane().encoded())])
 
         await #expect(throws: CuratedElevationFailure.uncovered) {
-            try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])
+            try await Self.library(server).heights(at: [Self.point(row: 1, column: 1)])
         }
     }
 
     @Test("a square that would not come is no answer for any point")
     func failedSquare() async {
-        let database = StubTrailCellDatabase(cells: [Self.alpsName: .failed])
+        let server = StubSquareServer(cells: [Self.alpsName: .failed])
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
-            try await Self.library(database).heights(at: [Self.point(row: 1, column: 1)])
+            try await Self.library(server).heights(at: [Self.point(row: 1, column: 1)])
         }
     }
 
@@ -167,31 +167,31 @@ struct ElevationSquareLibraryTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let narrow = ElevationSquareFile(rows: 450, columns: 300, heights: Array(repeating: 700, count: 450 * 300))
-        let database = StubTrailCellDatabase(cells: [Self.alpsName: .found(narrow.encoded())])
-        let library = Self.library(database, directory: directory)
+        let server = StubSquareServer(cells: [Self.alpsName: .found(narrow.encoded())])
+        let library = Self.library(server, directory: directory)
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
             try await library.heights(at: [Self.point(row: 1, column: 1)])
         }
 
-        database.hold(.found(Self.plane().encoded()), as: Self.alpsName)
+        server.hold(.found(Self.plane().encoded()), as: Self.alpsName)
         #expect(Self.agree(try await library.heights(at: [Self.point(row: 1.5, column: 1.5)]), [1000 + 1.5 + 3]))
-        #expect(database.requests.count == 2, "the refused square was asked for again")
+        #expect(server.requests.count == 2, "the refused square was asked for again")
     }
 
     /// A line longer than a request reads gets no heights rather than a
     /// download of that size, and asks nothing to find that out.
     @Test("a line across too many squares asks nothing")
     func tooLong() async {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         let points = (0...ElevationSquareLibrary.maximumSquaresPerRequest).map { step in
             CLLocationCoordinate2D(latitude: 47.06, longitude: 10 + Double(step) * 0.2)
         }
 
         await #expect(throws: CuratedElevationFailure.tooLong) {
-            try await Self.library(database).heights(at: points)
+            try await Self.library(server).heights(at: points)
         }
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     // MARK: - What is kept
@@ -202,8 +202,8 @@ struct ElevationSquareLibraryTests {
     func keptSquares() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [Self.alpsName: .found(Self.plane().encoded())])
-        let library = Self.library(database, directory: directory)
+        let server = StubSquareServer(cells: [Self.alpsName: .found(Self.plane().encoded())])
+        let library = Self.library(server, directory: directory)
         let sea = CLLocationCoordinate2D(latitude: 47.06, longitude: 0.06)
         let points = [Self.point(row: 5.5, column: 5.5), sea]
 
@@ -212,6 +212,6 @@ struct ElevationSquareLibraryTests {
 
         #expect(Self.agree(first, [1000 + 5.5 + 11, 0]))
         #expect(second == first)
-        #expect(database.requests.count == 1, "the second answer sent nothing")
+        #expect(server.requests.count == 1, "the second answer sent nothing")
     }
 }

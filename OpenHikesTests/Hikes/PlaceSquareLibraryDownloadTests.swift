@@ -21,10 +21,10 @@ struct PlaceSquareLibraryDownloadTests {
     private struct NoSignal: Error {}
 
     private static func makeLibrary(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         downloads: StubDownloadedSquares
     ) -> PlaceSquareLibrary {
-        PlaceSquareLibrary(server: database, downloads: downloads, directory: nil)
+        PlaceSquareLibrary(server: server, downloads: downloads, directory: nil)
     }
 
     private static func bytes(_ places: [PlaceSquareFile.Place]) -> Data {
@@ -33,30 +33,30 @@ struct PlaceSquareLibraryDownloadTests {
 
     @Test("a search the download covers asks the server nothing, and is answered with no signal")
     func coveredWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
 
-        let answer = try await Self.makeLibrary(database, downloads: downloads)
+        let answer = try await Self.makeLibrary(server, downloads: downloads)
             .places(in: [Valley.valley], showing: Valley.everything)
 
         #expect(Valley.offered(answer) == [1, 2])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// A square of the download with no places in it is one of its squares
     /// all the same: ground with nothing mapped on it, said with no signal.
     @Test("an empty square of the download is an answer of none")
     func emptySquareIsAnAnswer() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([])])
 
-        let answer = try await Self.makeLibrary(database, downloads: downloads)
+        let answer = try await Self.makeLibrary(server, downloads: downloads)
             .places(in: [Valley.valley], showing: Valley.everything)
 
         #expect(Valley.offered(answer).isEmpty)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// Past the download, the squares have no whole answer, so the search is
@@ -64,10 +64,10 @@ struct PlaceSquareLibraryDownloadTests {
     /// places among them, is what a refused search stands in with.
     @Test("with no signal, a search reaching past the download is no answer, and the download is what the device holds")
     func pastWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.spring])])
-        let library = Self.makeLibrary(database, downloads: downloads)
+        let library = Self.makeLibrary(server, downloads: downloads)
 
         let answer = try await library.places(in: [Valley.straddling], showing: Valley.everything)
         let held = await library.keptPlaces(near: Valley.valleyArea, showing: Valley.everything, limit: 10)
@@ -76,7 +76,7 @@ struct PlaceSquareLibraryDownloadTests {
             Issue.record("a search past the download gave an answer with no signal: \(answer)")
             return
         }
-        #expect(database.requests == [[Valley.eastSquare]])
+        #expect(server.requests == [[Valley.eastSquare]])
         #expect(held.compactMap(\.osm?.elementID).sorted() == [1, 2])
     }
 
@@ -84,14 +84,14 @@ struct PlaceSquareLibraryDownloadTests {
     /// from any search at all.
     @Test("the places a download holds are the device's own, with nothing kept and nothing asked")
     func keptPlacesReadTheDownload() async {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         let downloads = StubDownloadedSquares([Valley.valleySquare: Self.bytes([Valley.summit, Valley.farFall])])
 
-        let held = await Self.makeLibrary(database, downloads: downloads)
+        let held = await Self.makeLibrary(server, downloads: downloads)
             .keptPlaces(near: Valley.valleyArea, showing: Valley.everything, limit: 10)
 
         #expect(held.compactMap(\.osm?.elementID) == [1], "the waterfall stands outside the area")
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// What a refused search stands in with is read of the kinds switched on,
@@ -100,7 +100,7 @@ struct PlaceSquareLibraryDownloadTests {
     /// parking is filtered out.
     @Test("the places a download holds are read of the kinds asked for, before the nearest are counted")
     func keptPlacesOfTheKindsAsked() async {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         // Car parks all round the middle of the area, and the summit at its
         // southern edge, further out than every one of them.
         let carParks = (0..<12).map { index in
@@ -110,7 +110,7 @@ struct PlaceSquareLibraryDownloadTests {
         var shown = Valley.everything
         shown.remove(.parking)
 
-        let held = await Self.makeLibrary(database, downloads: downloads)
+        let held = await Self.makeLibrary(server, downloads: downloads)
             .keptPlaces(near: Valley.valleyArea, showing: shown, limit: 10)
 
         #expect(held.compactMap(\.osm?.elementID) == [1])

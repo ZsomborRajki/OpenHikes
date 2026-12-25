@@ -177,13 +177,13 @@ struct VectorTileTerrainDarkMapTests {
     @Test("a tile is drawn dark with its ground's shadow over it, under a key of its own, and OpenHikes Dark's is not")
     func tileIsShaded() async throws {
         let ground = ReliefFixture.squares(under: Self.wide, height: ReliefFixture.hillside)
-        let (library, database) = ReliefFixture.library(holding: ground)
+        let (library, server) = ReliefFixture.library(holding: ground)
         let stub = TileSandbox(scripted: true, vectorSource: source, relief: ReliefSquares(library: library))
         defer { stub.tearDown() }
         VectorTileServerFixture.script(vector: .init(data: VectorTileFixture.landTile))
 
         let shaded = try #require(await stub.cache.loadTile(forKey: Self.key(Self.terrainDark)))
-        let asked = database.requests.count
+        let asked = server.requests.count
         let plain = try #require(await stub.cache.loadTile(forKey: Self.key(Self.dark)))
 
         #expect(try !VectorTileFixture.image(shaded, has: Self.land), "no pixel is left the land's own color")
@@ -192,6 +192,6 @@ struct VectorTileTerrainDarkMapTests {
         #expect(colors.allSatisfy { Self.isDarker($0, than: Self.land) }, "the hillside faces away from the light")
         #expect(try VectorTileFixture.image(plain, has: Self.land), "and OpenHikes Dark is drawn as it always was")
         #expect(stub.isBrowsed(Self.key(Self.terrainDark)) && stub.isBrowsed(Self.key(Self.dark)))
-        #expect(asked > 0 && database.requests.count == asked, "only the map with relief asks for heights")
+        #expect(asked > 0 && server.requests.count == asked, "only the map with relief asks for heights")
     }
 }
