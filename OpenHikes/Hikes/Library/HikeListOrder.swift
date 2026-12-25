@@ -18,11 +18,9 @@
 //
 
 import Foundation
-// SwiftUI is here for `move(fromOffsets:toOffset:)`, whose indices are the ones
-// a drag reports.
 import OpenHikesData
 import SwiftData
-import SwiftUI
+import SwiftUI // `move(fromOffsets:toOffset:)` uses the indices a drag reports.
 
 enum HikeListOrder {
     /// The order to draw: the hike in progress first, then the rest. Two hikes
