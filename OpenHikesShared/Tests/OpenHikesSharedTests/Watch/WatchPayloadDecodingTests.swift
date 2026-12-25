@@ -1,21 +1,21 @@
 //
-//  WatchStoredFileTests.swift
+//  WatchPayloadDecodingTests.swift
 //  OpenHikesSharedTests
 //
 
 import Foundation
-@testable import OpenHikesShared
+import OpenHikesShared
 import Testing
 
 @Suite("Watch stored files")
-struct WatchStoredFileTests {
+struct WatchPayloadDecodingTests {
     @Test("The library and the trail read back exactly as they were written")
     func currentFormatRoundTrips() throws {
         let digest = WatchLibraryDigest(hikes: [WatchTrailFixture.rinnkendlsteigRow], sentAt: WatchTrailFixture.epoch)
-        #expect(try WatchStoredFile.libraryDigest(from: JSONEncoder().encode(digest)) == digest)
+        #expect(try WatchLibraryDigest.decodeCurrentFormat(from: JSONEncoder().encode(digest)) == digest)
 
         let package = WatchTrailFixture.rinnkendlsteig
-        #expect(try WatchStoredFile.trailPackage(from: JSONEncoder().encode(package)) == package)
+        #expect(try WatchTrailPackage.decodeCurrentFormat(from: JSONEncoder().encode(package)) == package)
     }
 
     @Test("A library in an older or newer format is refused", arguments: [-1, 1, 998])
@@ -26,7 +26,7 @@ struct WatchStoredFileTests {
             toVersion: supported + offset
         )
         #expect(throws: SharedPayloadReadFailure.unsupportedVersion(found: supported + offset, supported: supported)) {
-            try WatchStoredFile.libraryDigest(from: data)
+            try WatchLibraryDigest.decodeCurrentFormat(from: data)
         }
     }
 
@@ -35,7 +35,7 @@ struct WatchStoredFileTests {
         let supported = WatchTrailPackage.currentSchemaVersion
         let data = try Fixture.rewritten(WatchTrailFixture.rinnkendlsteig, toVersion: supported + offset)
         #expect(throws: SharedPayloadReadFailure.unsupportedVersion(found: supported + offset, supported: supported)) {
-            try WatchStoredFile.trailPackage(from: data)
+            try WatchTrailPackage.decodeCurrentFormat(from: data)
         }
     }
 
@@ -43,7 +43,7 @@ struct WatchStoredFileTests {
     func malformedFileIsRefused() throws {
         let data = Data(#"{"schemaVersion":\#(WatchTrailPackage.currentSchemaVersion)}"#.utf8)
         #expect {
-            try WatchStoredFile.trailPackage(from: data)
+            try WatchTrailPackage.decodeCurrentFormat(from: data)
         } throws: { error in
             guard case .malformed = error as? SharedPayloadReadFailure else { return false }
             return true

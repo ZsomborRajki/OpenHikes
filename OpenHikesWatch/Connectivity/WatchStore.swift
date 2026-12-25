@@ -51,7 +51,7 @@ struct WatchStore: Sendable {
     /// The trails the phone last sent, or an empty digest for a first launch or
     /// a file that does not read.
     func loadLibrary() -> WatchLibraryDigest {
-        read(from: digestURL, WatchStoredFile.libraryDigest(from:)) ?? .empty
+        read(WatchLibraryDigest.self, from: digestURL) ?? .empty
     }
 
     func save(_ digest: WatchLibraryDigest) {
@@ -63,7 +63,7 @@ struct WatchStore: Sendable {
     /// The trail the watch was last handed. One at a time: the next replaces
     /// it, because nothing would bound a cache of every trail opened.
     func loadTrail() -> WatchTrailPackage? {
-        read(from: trailURL, WatchStoredFile.trailPackage(from:))
+        read(WatchTrailPackage.self, from: trailURL)
     }
 
     func save(_ package: WatchTrailPackage) {
@@ -100,7 +100,7 @@ struct WatchStore: Sendable {
         let url = sentURL(hikeID)
         guard let data = try? Data(contentsOf: url) else { return nil }
         do throws(SharedPayloadReadFailure) {
-            return try WatchStoredFile.trailPackage(from: data)
+            return try WatchTrailPackage.decodeCurrentFormat(from: data)
         } catch {
             Self.logger.error(
                 "A sent trail could not be decoded and goes: \(String(describing: error), privacy: .public)"
@@ -134,14 +134,10 @@ struct WatchStore: Sendable {
 
     // MARK: Files
 
-    /// Through the version check the link applies: see ``WatchStoredFile``.
-    private func read<Value>(
-        from url: URL,
-        _ decode: (Data) throws(SharedPayloadReadFailure) -> Value
-    ) -> Value? {
+    private func read<Value: SharedPayload>(_ type: Value.Type, from url: URL) -> Value? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         do throws(SharedPayloadReadFailure) {
-            return try decode(data)
+            return try type.decodeCurrentFormat(from: data)
         } catch {
             // Said, because a file that never decodes is read again on every
             // launch.

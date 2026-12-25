@@ -1691,7 +1691,7 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   else (`WatchWorkoutCollection`).
 - **There is no watch test bundle.** Decisions live in `OpenHikesShared` value
   types under `swift test` (`WatchRouteTracker`, `WatchWalkAccumulator`,
-  `WatchFixPolicy`, `WatchStoppedWalk`, `WatchLink`, `WatchGlanceDisplay`…).
+  `WatchFixPolicy`, `WatchRecordingPhase`, `WatchLink`, `WatchGlanceDisplay`…).
   The watch target keeps only Core Location, HealthKit and SwiftUI. The phone's
   half is tested in `OpenHikesTests/Watch/`.
 - **Render isolation applies here too.** `WatchRecordingStats` and

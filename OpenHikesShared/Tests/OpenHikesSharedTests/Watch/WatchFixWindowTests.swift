@@ -42,6 +42,22 @@ struct RecordingFixWindowTests {
         #expect(recorded.distanceMeters < 20)
     }
 
+    @Test("A fix from the permission prompt adds no time to a walk starting at the answer")
+    func promptTimeIsExcluded() throws {
+        let granted = Fixture.start.addingTimeInterval(180)
+        var walk = WatchWalkAccumulator()
+        Fixture.offer(
+            [(0, 60), (0.001, 180), (0.0011, 190)],
+            to: &walk,
+            through: RecordingFixWindow(opensAt: granted)
+        )
+        let recorded = try #require(
+            walk.recordedWalk(sessionID: UUID(), startedAt: granted, endedAt: granted.addingTimeInterval(10))
+        )
+        #expect(recorded.fixes.first?.timestamp == granted)
+        #expect(recorded.activeSeconds == 10)
+    }
+
     @Test("A batch that is all from before Start keeps nothing")
     func anAllCachedBatchKeepsNothing() {
         var walk = WatchWalkAccumulator()

@@ -5,9 +5,9 @@
 
 import Foundation
 
-/// The current wire format shared by the app and widget.
+/// The current wire format shared by the app, widget and watch.
 /// See "Schema and migration policy" in the repository instructions.
-protocol SharedPayload: Codable, Sendable {
+public protocol SharedPayload: Codable, Sendable {
     static var currentSchemaVersion: Int { get }
     // periphery:ignore - never read through the protocol: it makes every
     // conformer synthesise the encoded `schemaVersion` key that
@@ -21,10 +21,6 @@ struct SharedPayloadVersionPeek: Decodable {
 }
 
 /// Why a versioned payload's bytes were not handed back.
-///
-/// Public for the watch's own files, which its target reads through
-/// ``WatchStoredFile``. The App Group and the watch link turn it into their
-/// own diagnostics.
 public enum SharedPayloadReadFailure: Error, Equatable, Sendable {
     /// The bytes are not the current format's shape. `detail` names the key
     /// and its coding path.
@@ -33,7 +29,7 @@ public enum SharedPayloadReadFailure: Error, Equatable, Sendable {
     case unsupportedVersion(found: Int, supported: Int)
 }
 
-extension SharedPayload {
+public extension SharedPayload {
     /// Reads only the current format, refusing any other before a field is
     /// interpreted. An exact match, not a minimum: a format is never migrated,
     /// only refused (*Schema and migration policy*).

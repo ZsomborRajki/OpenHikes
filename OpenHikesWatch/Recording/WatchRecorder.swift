@@ -131,19 +131,16 @@ final class WatchRecorder: NSObject {
         resetAutoPause()
         stats.reset()
 
-        // Read once the prompts are answered, so that the walk, the window and
-        // the workout all start then and none of them counts the wait.
-        var refusal: String?
-        let clock = await WatchRecordingClock.starting {
-            refusal = await requestPermissions()
-            return refusal == nil
+        if let refusal = await requestPermissions() {
+            phase = .failed(refusal)
+            return
         }
-        if let clock {
-            startedAt = clock.startedAt
-            window = clock.window
-            refusal = startWorkoutSession(at: clock.startedAt)
-        }
-        if let refusal {
+        // Read the clock once the prompts are answered, so the walk, the
+        // window and the workout all start together and exclude the wait.
+        let now = Date.now
+        startedAt = now
+        window = RecordingFixWindow(opensAt: now)
+        if let refusal = startWorkoutSession(at: now) {
             phase = .failed(refusal)
             return
         }
@@ -180,8 +177,6 @@ final class WatchRecorder: NSObject {
         publishGlance()
     }
 
-    /// Stops, and writes the walk to disk. A walk the disk refuses stays in
-    /// hand as ``Phase/unsaved(_:)``.
     func stop() async {
         guard phase.isActive else { return }
         let wasPaused = phase == .paused
@@ -478,28 +473,23 @@ extension WatchRecorder {
     /// journal as that went. On disk before anything is told it exists, so
     /// ``onWalkQueued`` is never called for an unsaved walk.
     private func settle(_ walk: WatchRecordedWalk?) async {
-        var queued: WatchQueuedWalks?
-        let stopped = await WatchStoppedWalk.settle(walk) { walk in
-            queued = await self.store.walks.enqueue(walk)
-            return queued != nil
-        }
-        switch stopped {
-        case .tooShort:
+        guard let walk else {
             closeJournal()
             phase = .failed(String(localized: "That hike was too short to keep."))
-        case .unsaved(let walk):
-            // The journal stays, with everything waiting written out: it is now
-            // the walk's only copy on disk.
+            return
+        }
+        guard let queued = await store.walks.enqueue(walk) else {
+            // A walk the disk refuses stays on screen for Try Again or Discard.
+            // Its journal may be the only copy on disk.
             journaling { try $0.flush() }
             phase = .unsaved(walk)
-        case .saved(let walk):
-            // After the enqueue, never before. A process killed between the two
-            // leaves both, which ``WatchRecordingRecovery`` recognizes; the
-            // other order would leave neither.
-            closeJournal()
-            phase = .saved(walk)
-            if let queued { onWalkQueued?(walk, queued) }
+            return
         }
+        // Close only after enqueue. A process killed between the two leaves
+        // both, which ``WatchRecordingRecovery`` recognizes.
+        closeJournal()
+        phase = .saved(walk)
+        onWalkQueued?(walk, queued)
     }
 
     // MARK: An interrupted recording
@@ -610,8 +600,8 @@ extension WatchRecorder {
         // The start the recording already had, and a window opened at the
         // break: what the feed still holds from before it is ground nobody
         // observed. A recovery that stays paused reopens it at ``resume()``.
-        let clock = WatchRecordingClock(continuing: recovered.header, at: now)
-        startedAt = clock.startedAt
+        startedAt = recovered.header.startedAt
+        window = RecordingFixWindow(opensAt: now)
         trailHikeID = recovered.header.trailHikeID
         trailTitle = recovered.header.title
         accumulator = recovered.accumulator
@@ -623,7 +613,6 @@ extension WatchRecorder {
         // The outage is a pause, so the next fix opens a new leg. Written down
         // too, so a second interruption replays the same break.
         accumulator.pause()
-        window = clock.window
         sessionID = journal.carryOn(recovered, paused: paused, autoPaused: autoPaused, at: now)
         stats.reset()
         stats.update(from: snapshot)
