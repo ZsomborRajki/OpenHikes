@@ -145,6 +145,29 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    @Test("a press the hiker did not end leaves its handle where it was dragged to")
+    func aPressTakenAwayLeavesItsHandle() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let (map, session) = await trimming(coordinator)
+        defer { detach(map) }
+        let press = PlacedPress(inPlaceOf: try #require(coordinator.routeTrimMap.dragRecognizer), of: coordinator)
+        map.addGestureRecognizer(press)
+        let end = try #require(coordinator.routeTrimMap.endHandle)
+        press.hold(at: map.convert(end.coordinate, toPointTo: map))
+        await settle(until: "the press to take hold of the handle") { coordinator.routeTrimMap.held == .end }
+        press.drag(to: map.convert(Fixture.ridgeRoute[3].clCoordinate, toPointTo: map))
+        await settle(until: "the handle to follow the finger") { session.isTrimmed }
+        let cut = session.endMeters
+
+        press.takeAway()
+
+        await settle(until: "the map to scroll again") { map.isScrollEnabled }
+        #expect(session.endMeters == cut)
+        #expect(coordinator.routeTrimMap.held == nil)
+        #endif
+    }
+
     @Test("a handle Undo puts back is let go, and the finger still on it cuts nothing more")
     func undoLetsGoOfAHeldHandle() async throws {
         #if os(iOS)
@@ -162,6 +185,37 @@ extension MapCoordinatorTests {
 
         await session.undo()
         coordinator.moveRouteTrimDrag(to: map.convert(fourth, toPointTo: map), in: map)
+
+        #expect(session.steps == [.reverse])
+        #expect(!session.isTrimmed)
+        #expect(coordinator.routeTrimMap.held == nil)
+        #expect(map.isScrollEnabled)
+        #endif
+    }
+
+    /// Undoing a pause taken off the line's end moves the handle nowhere along
+    /// the line, so the metres alone would not tell.
+    @Test("a held handle is let go when Undo gives its end a pause back")
+    func undoOfAnEndPauseLetsGoOfAHeldHandle() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        var route = Fixture.ridgeRoute
+        route[1].boundary = .paused
+        let (map, session) = await trimming(coordinator, route: route)
+        defer { detach(map) }
+        // Which puts the pause on the line's end.
+        await session.reverse()
+        let total = session.totalMeters
+        session.takeOff(RouteCarriedEnds.Stretch(range: total...total, carriedMeters: 0), at: .end)
+        #expect(session.isTrimmed, "precondition")
+        coordinator.applyRouteTrim(session, on: map)
+        let end = try #require(coordinator.routeTrimMap.endHandle)
+        let third = try #require(session.line?.route[2]).clCoordinate
+        #expect(coordinator.beginRouteTrimDrag(at: map.convert(end.coordinate, toPointTo: map), in: map))
+
+        await session.undo()
+        #expect(session.endMeters == total, "precondition: the handle stands as far along as it did")
+        coordinator.moveRouteTrimDrag(to: map.convert(third, toPointTo: map), in: map)
 
         #expect(session.steps == [.reverse])
         #expect(!session.isTrimmed)

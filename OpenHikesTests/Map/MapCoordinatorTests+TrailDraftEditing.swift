@@ -7,8 +7,8 @@
 //  Where a thumb lands relative to what MapKit draws decides both, so a real
 //  `MKMapView` is aimed at a fixture and a point converted through it.
 //
-//  The gesture recognizer's state and location are the touch system's, which no
-//  suite can drive. These are the calls its handler makes.
+//  Most of these make the calls the press makes and not the press itself, whose
+//  steps are `MapPressDragTests`'.
 //
 
 import CoreLocation
@@ -141,6 +141,24 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    /// *Edit Route*'s handles go by the same search, and count on the first
+    /// being taken: see `aLoopsHandles()`.
+    @Test("of two pins on one spot, a press takes the first")
+    func pressOnTwoPinsTakesTheFirst() async {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = await drawnLine(coordinator)
+        defer { detach(map) }
+        let shared = Self.drawnCoordinate(Drawn.north)
+        trailMaker.addStop(at: shared)
+        await settle(until: "the third pin to reach the map") { coordinator.trailDraftCoordinates.count == 3 }
+
+        let onBoth = map.convert(shared, toPointTo: map)
+
+        #expect(coordinator.trailDraftWaypointIndex(at: onBoth, in: map) == 1)
+        #endif
+    }
+
     @Test("a press between the pins takes hold of neither")
     func pressBetweenPinsHoldsNothing() async {
         #if os(iOS)
@@ -220,6 +238,47 @@ extension MapCoordinatorTests {
         await settle(until: "the pin to be drawn back where it was") {
             coordinator.trailDraftAnnotations.last?.coordinate.latitude == Drawn.north
         }
+        #endif
+    }
+
+    @Test("a press the hiker did not end puts the pin back")
+    func aPressTakenAwayPutsThePinBack() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = await drawnLine(coordinator)
+        defer { detach(map) }
+        let press = PlacedPress(inPlaceOf: try #require(coordinator.trailDraftDragRecognizer), of: coordinator)
+        map.addGestureRecognizer(press)
+        press.hold(at: map.convert(Self.drawnCoordinate(Drawn.north), toPointTo: map))
+        await settle(until: "the press to take hold of the pin") { trailMaker.draft.drag != nil }
+        press.drag(to: CGPoint(x: map.bounds.midX + 60, y: map.bounds.midY))
+        await settle(until: "the pin to follow the finger") { trailMaker.draft.drag?.latitude != Drawn.north }
+
+        press.takeAway()
+
+        await settle(until: "the map to scroll again") { map.isScrollEnabled }
+        #expect(trailMaker.draft.drag == nil)
+        #expect(trailMaker.draft.waypoints[1].latitude == Drawn.north)
+        #endif
+    }
+
+    @Test("a finger still down as the maker closes moves nothing, and the map scrolls once it lifts")
+    func closingTheMakerUnderAFinger() async {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = await drawnLine(coordinator)
+        defer { detach(map) }
+        let onTheSecondPin = map.convert(Self.drawnCoordinate(Drawn.north), toPointTo: map)
+        #expect(coordinator.beginTrailDraftDrag(at: onTheSecondPin, in: map))
+        let moved = CGPoint(x: map.bounds.midX + 60, y: map.bounds.midY)
+        coordinator.moveTrailDraftDrag(to: moved, in: map)
+
+        trailMaker.setEditing(false)
+        coordinator.moveTrailDraftDrag(to: moved, in: map)
+        coordinator.endTrailDraftDrag(on: map)
+
+        #expect(map.isScrollEnabled)
+        #expect(trailMaker.draft.waypoints[1].latitude == Drawn.north)
         #endif
     }
 

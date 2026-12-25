@@ -131,6 +131,33 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    /// Wherever the finger had got to: only one that lifts asks for a path.
+    @Test("a pull the hiker did not end asks for no path")
+    func aPullTakenAwayAsksForNothing() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let (map, session) = await editing(coordinator)
+        defer { detach(map) }
+        let pulls = try #require(coordinator.routeTrimMap.stretch.pullRecognizer)
+        let press = PlacedPress(inPlaceOf: pulls, of: coordinator)
+        map.addGestureRecognizer(press)
+        let held = try point(0.5, along: session, on: map)
+        press.hold(at: held)
+        await settle(until: "the press to take hold of the line") { coordinator.routeTrimMap.stretch.pulled != nil }
+        let band = coordinator.routeTrimMap.stretch.pullBand
+        press.drag(to: CGPoint(x: held.x + 60, y: held.y))
+        await settle(until: "the band to follow the finger") { coordinator.routeTrimMap.stretch.pullBand !== band }
+
+        press.takeAway()
+
+        await settle(until: "the map to scroll again") { map.isScrollEnabled }
+        #expect(coordinator.routeTrimMap.stretch.pulled == nil)
+        #expect(coordinator.routeTrimMap.stretch.pullBand == nil)
+        #expect(!session.isMakingStep)
+        #expect(session.steps.isEmpty)
+        #endif
+    }
+
     @Test("a finger lifted where it came down, off the line or on a handle asks for nothing")
     func pullsThatAreNone() async throws {
         #if os(iOS)

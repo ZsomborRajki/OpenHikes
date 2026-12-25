@@ -103,6 +103,7 @@ extension OpenHikesUITests {
         XCTAssertTrue(end.waitForExistence(timeout: UITestTimeout.existence), "the map draws a handle on each end")
         XCTAssertTrue(start.exists)
         XCTAssertFalse(element("route-trim-save", in: app).isEnabled)
+        let startFrame = start.frame
 
         // Back along the drive, which runs level across the map.
         let grip = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -113,5 +114,6 @@ extension OpenHikesUITests {
             waitUntil(timeout: UITestTimeout.existence) { element("route-trim-save", in: app).isEnabled },
             "a handle dragged along the line is a cut to save"
         )
+        XCTAssertEqual(start.frame.midX, startFrame.midX, accuracy: 1, "the map does not move with the handle")
     }
 }
