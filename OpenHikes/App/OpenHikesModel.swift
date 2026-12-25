@@ -72,6 +72,10 @@ final class OpenHikesModel {
     /// What a Stop or an End came to, for the view that owns the sheet's
     /// path — see ``ActivityEnding``.
     let activityEndings = EventFeed<ActivityEnding>()
+    /// The ids of hikes the store was found without while the map or a screen
+    /// still held them, for the view that owns both — see
+    /// ``letGo(ofDeletedHike:selectedHike:sheet:highlight:)``.
+    let hikesFoundGone = EventFeed<UUID>()
     /// The question both of a recording's Stops ask — the bar's and the
     /// capsule's. See ``RecordingStopQuestion``.
     let recordingStop: RecordingStopQuestion
@@ -103,8 +107,8 @@ final class OpenHikesModel {
     /// for every reader of it. See ``SelectedLine``.
     let selectedLine: SelectedLine
     /// Has those readers look again when another context saves the selected
-    /// hike, such as an edit mirrored in from another device, which nothing in
-    /// this context is told of reliably.
+    /// hike, such as an edit mirrored in from another device, and says when one
+    /// deleted it, which nothing in this context is told of reliably.
     let selectedLineStoreWatch: SelectedLineStoreWatch
     /// What the place cards ask Wikipedia through, and what it has answered
     /// this launch, or `nil` for a launch that must not ask. See
@@ -229,7 +233,9 @@ final class OpenHikesModel {
         trailMaker = Self.makeTrailMaker(container, makerGraph, overpassDeadline, defaults)
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)
         self.selectedLine = selectedLine
-        selectedLineStoreWatch = SelectedLineStoreWatch { selectedLine.refresh() }
+        selectedLineStoreWatch = SelectedLineStoreWatch(
+            hikeIsGone: hikesFoundGone.send, lineMayHaveChanged: selectedLine.refresh
+        )
         routeShading = RouteShading(provider: trailGraphProvider, defaults: defaults, lines: selectedLine)
         watchLink = Self.makeWatchLink(
             container: container, recorder: hikeRecorder, defaults: defaults, storageIsDurable: storageIsDurable
@@ -360,16 +366,24 @@ final class OpenHikesModel {
     }
 
     func restoreLastSelectedHike(in modelContext: ModelContext) -> Hike? {
-        guard !AppLaunchEnvironment.isRunningTests,
-              let stored = defaults.string(
-                forKey: SettingsKey.lastSelectedHikeID
-              ),
-              let id = UUID(uuidString: stored) else { return nil }
+        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        return lastSelectedHike { id in try TrailWalkSession.fetchHike(in: modelContext, id: id) }
+    }
 
-        let descriptor = FetchDescriptor<Hike>(
-            predicate: #Predicate { $0.id == id }
-        )
-        return try? modelContext.fetch(descriptor).first
+    /// The hike the last launch left selected. One deleted on another device
+    /// since is let go of here, or ``backgroundTracker``, which begins every
+    /// launch on the stored id, would go on tracking it. A fetch that fails, or
+    /// that asks the in-memory fallback, says nothing of the row.
+    func lastSelectedHike(fetching fetch: (UUID) throws -> Hike?) -> Hike? {
+        guard let stored = defaults.string(forKey: SettingsKey.lastSelectedHikeID),
+              let id = UUID(uuidString: stored) else { return nil }
+        do {
+            if let hike = try fetch(id) { return hike }
+        } catch {
+            return nil
+        }
+        if storageIsDurable { selectedHikeDidChange(to: nil) }
+        return nil
     }
 }
 

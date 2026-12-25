@@ -2,11 +2,10 @@
 //  SelectedLineStoreWatch.swift
 //  OpenHikes
 //
-//  Notices that another context saved the selected hike, such as an edit
-//  mirrored in from the hiker's other device, and has the selection's readers
-//  look at its line again. Observation cannot: such a save moves no
-//  `Hike.lineRevision`, and with no live `@Query` it does not reach the main
-//  context's copy at all.
+//  Notices that another context saved the selected hike, or deleted it, as the
+//  hiker's other device does through iCloud. Observation cannot: such a save
+//  moves no `Hike.lineRevision`, and with no live `@Query` neither reaches the
+//  main context's copy at all.
 //
 //  It listens to the store's remote-change notification, which is posted once
 //  for every save by every context, CloudKit's import included, where
@@ -58,10 +57,20 @@ final class SelectedLineStoreWatch {
         let storeID: String
         let since: Date
         let generation: Int
+        /// Read as the hike is taken up, not off a row that has gone.
+        let hikeID: UUID
         var token: DefaultHistoryToken?
+        /// Whether the store has yet to say that it holds the row. Asked once
+        /// for each hike taken up, because a deletion made before ``since`` is
+        /// in no history that is read.
+        var owesLook = true
     }
 
     private let making: StoreHistoryCheck.Making
+    private let fetch: StoredHikeRow.Fetching
+    /// What a deletion is told to, for ``ShownLine`` to hand to a watch of its
+    /// own.
+    let hikeIsGone: (UUID) -> Void
     private let lineMayHaveChanged: () -> Void
     private let filter = StoreFilter()
     private var observation: NotificationObservation?
@@ -87,28 +96,37 @@ final class SelectedLineStoreWatch {
     /// or acted on. A seam.
     func handledChanges(of storeID: String) -> Int { filter.handledCount(storeID) }
 
-    /// - Parameter lineMayHaveChanged: Called once the followed hike's own copy
-    ///   holds what the store does, after a save of its row.
+    /// - Parameters:
+    ///   - hikeIsGone: Called with the followed hike's id once the store was
+    ///     found without its row. Nothing is followed by then.
+    ///   - lineMayHaveChanged: Called once the followed hike's own copy holds
+    ///     what the store does, after a save of its row.
     init(
         making: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer,
+        fetching: @escaping StoredHikeRow.Fetching = SelectedLine.fetchHike,
+        hikeIsGone: @escaping (UUID) -> Void = { _ in /* a line's reader has nothing to take down */ },
         lineMayHaveChanged: @escaping () -> Void
     ) {
         self.making = making
+        fetch = fetching
+        self.hikeIsGone = hikeIsGone
         self.lineMayHaveChanged = lineMayHaveChanged
     }
 
     /// Follows `hike`, whose readers hold a line from a read that began at
     /// `since`. Checks at once, because a line saved elsewhere while nothing was
-    /// followed has replaced nothing. A hike that is not saved yet has no store
-    /// to watch.
+    /// followed has replaced nothing. A hike that is not saved yet, or was
+    /// deleted, has no row to watch.
     func follow(_ hike: Hike, since: Date) {
-        guard let container = hike.modelContext?.container,
+        guard hike.isAttached, let container = hike.modelContext?.container,
               let storeID = hike.persistentModelID.storeIdentifier else {
             stopFollowing()
             return
         }
         generation &+= 1
-        followed = Followed(hike: hike, container: container, storeID: storeID, since: since, generation: generation)
+        followed = Followed(
+            hike: hike, container: container, storeID: storeID, since: since, generation: generation, hikeID: hike.id
+        )
         filter.admit(storeID)
         observeIfNeeded()
         startCheck()
@@ -171,20 +189,36 @@ final class SelectedLineStoreWatch {
             token: followed.token
         )
         let started = followed.generation
+        let owesLook = followed.owesLook
         let make = making
+        let find = fetch
         check = Task { [weak self] in
             let answer = await make(request)
-            self?.land(answer, generation: started)
+            var found: StoredHikeRow?
+            // Not for each save: a recording makes one every few seconds.
+            if owesLook || !answer.deletedRows.isEmpty, let row = request.rows.first {
+                found = await StoredHikeRow.lookOffMain(for: row, in: request.container, fetching: find)
+            }
+            self?.land(answer, found, generation: started)
         }
     }
 
-    private func land(_ answer: StoreHistoryCheck.Answer, generation: Int) {
+    /// - Parameter found: `nil` when there was no reason to ask for the row.
+    private func land(_ answer: StoreHistoryCheck.Answer, _ found: StoredHikeRow?, generation: Int) {
         check = nil
         completedChecks &+= 1
         if var current = followed, current.generation == generation {
             current.token = answer.token
+            if let found { current.owesLook = found != .there }
             followed = current
-            if !answer.savedRows.isEmpty { refresh(current.hike) }
+            // A recording's draft is the recorder's, whatever its row.
+            if found == .gone, !current.hike.isRecording {
+                stopFollowing()
+                current.hike.noteDeletedElsewhere()
+                hikeIsGone(current.hikeID)
+            } else if !answer.savedRows.isEmpty {
+                refresh(current.hike)
+            }
         }
         if checksAgain {
             checksAgain = false
@@ -198,7 +232,8 @@ final class SelectedLineStoreWatch {
     private func refresh(_ hike: Hike) {
         guard !hike.hasChanges, let context = hike.modelContext else { return }
         do {
-            _ = try SelectedLine.fetchHike(context, hike.persistentModelID)
+            // One that has gone since is for the check its deletion asks for.
+            guard try SelectedLine.fetchHike(context, hike.persistentModelID) != nil else { return }
         } catch {
             Self.logger.error(
                 "Could not refresh the selected hike: \(error.localizedDescription, privacy: .public)"

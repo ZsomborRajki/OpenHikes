@@ -197,6 +197,18 @@ struct CommunityShareFormTests {
         #expect(hike.trackDescription == Self.otherNotes)
     }
 
+    @Test("closing the form of a hike deleted on another device writes nothing of what was typed")
+    func closingWritesNothingToADeletedHike() async throws {
+        let (window, stack, nameField) = try await openFilledForm()
+        defer { window.dismiss() }
+
+        nameField.insertText("Autumn")
+        hike.noteDeletedElsewhere()
+        await close(stack, in: window)
+
+        #expect(hike.customName == nil)
+    }
+
     @Test("a name that was typed wins over one from another device, whose notes stand")
     func onlyTheTypedFieldWins() async throws {
         let (window, stack, nameField) = try await openFilledForm()

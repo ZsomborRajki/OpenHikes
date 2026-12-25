@@ -22,6 +22,9 @@ nonisolated enum RootNavigationRequest: Equatable, Sendable {
     case ending(ActivityEnding)
     /// Open this link, as a widget's tap would: see ``HikeOpenRequests``.
     case hike(URL)
+    /// Let go of this hike, which another device deleted: see
+    /// ``OpenHikesModel/hikesFoundGone``.
+    case hikeGone(UUID)
     /// Open the trail maker.
     case maker
     /// Open *Add Place*.

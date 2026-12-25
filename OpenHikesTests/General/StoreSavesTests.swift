@@ -196,6 +196,8 @@ nonisolated private final class Looks: Sendable {
     func look(_ request: StoreHistoryCheck.Request) async -> StoreHistoryCheck.Answer {
         asked.withLock { $0.append(request) }
         let wasRead = reads.withLock { $0.isEmpty ? true : $0.removeFirst() }
-        return StoreHistoryCheck.Answer(token: wasRead ? token : nil, savedRows: request.rows, wasRead: wasRead)
+        return StoreHistoryCheck.Answer(
+            token: wasRead ? token : nil, savedRows: request.rows, deletedRows: [], wasRead: wasRead
+        )
     }
 }

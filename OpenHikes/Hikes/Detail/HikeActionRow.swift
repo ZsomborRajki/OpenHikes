@@ -115,8 +115,10 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 
     /// The hike's latest walk. An earlier one is shared from its own summary.
+    /// None of a deleted hike, whose walks trap when read.
     private var latestWalk: HikeWalk? {
-        hike.walks?.max { $0.startedAt < $1.startedAt }
+        guard hike.isAttached else { return nil }
+        return hike.walks?.max { $0.startedAt < $1.startedAt }
     }
 
     private var zoomTile: some View {

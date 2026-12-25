@@ -200,6 +200,9 @@ public final class Hike {
     /// Read through ``lineRevision``, which says why it is not a column.
     @Transient private var lineReplacements = 0
 
+    /// Set by ``noteDeletedElsewhere()`` alone.
+    @Transient private var isDeletedElsewhere = false
+
     public init(
         title: String,
         distanceMeters: Double,
@@ -372,21 +375,27 @@ extension Hike {
 }
 
 public extension Hike {
-    /// Whether this hike is still part of its context: false once it was deleted
-    /// there. A write to a detached model succeeds and persists nothing.
+    /// Whether this hike still has a row: false once it was deleted in its
+    /// context. A write to a detached model succeeds and persists nothing.
     ///
-    /// It says nothing of a deletion by another context, as one made on another
-    /// device arrives: the row is gone, and this stays true. Only the store can
-    /// be asked about that.
+    /// A deletion by another context, as one made on another device arrives, is
+    /// not told to this one. This goes on saying yes until whoever asked the
+    /// store calls ``noteDeletedElsewhere()``.
     ///
     /// Both halves are needed: `isDeleted` is true between `delete(_:)` and the
     /// save, then goes *back* to false once the save detaches the object, and
     /// from then on it is `modelContext` that is nil. `HikeAttachmentTests`
     /// pins this.
-    var isAttached: Bool { !isDeleted && modelContext != nil }
+    var isAttached: Bool { !isDeleted && modelContext != nil && !isDeletedElsewhere }
+
+    /// Has a hike the store was found without read as deleted from here on. Its
+    /// context still holds it, and would let a screen write to it, and read a
+    /// place or a walk of it, which traps.
+    func noteDeletedElsewhere() { isDeletedElsewhere = true }
 
     /// Whether this hike was in a store and has left it: deleted, with the save
-    /// still to come, or detached by it. Asked before reading the line of a
+    /// still to come, or detached by it, or deleted by another context as far as
+    /// this one was told (``noteDeletedElsewhere()``). Asked before reading the line of a
     /// hike with unsaved edits in place, because off a detached row a line
     /// traps (``resolveDecodedColumns()``).
     ///
@@ -395,7 +404,7 @@ public extension Hike {
     /// hike's identifier keeps the store it came from, and a never-saved one's
     /// names none.
     var hasLeftItsStore: Bool {
-        isDeleted || (modelContext == nil && persistentModelID.storeIdentifier != nil)
+        isDeleted || isDeletedElsewhere || (modelContext == nil && persistentModelID.storeIdentifier != nil)
     }
 
     /// Reads the columns SwiftData decodes on first read, so that a hike about

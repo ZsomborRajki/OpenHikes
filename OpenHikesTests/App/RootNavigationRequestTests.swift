@@ -2,7 +2,7 @@
 //  RootNavigationRequestTests.swift
 //  OpenHikesTests
 //
-//  The root view's navigation requests, read from their five feeds in one
+//  The root view's navigation requests, read from their six feeds in one
 //  loop: every message arrives, in the order it was sent across the feeds,
 //  and the task cancelled lets go of every feed.
 //
@@ -21,6 +21,7 @@ struct RootNavigationRequestTests {
     private let maker = EventFeed<Void>()
     private let places = EventFeed<Void>()
     private let endings = EventFeed<ActivityEnding>()
+    private let gone = EventFeed<UUID>()
     private let quickActions = EventFeed<HomeScreenQuickAction>()
 
     /// What the reader handed on, in order.
@@ -33,25 +34,27 @@ struct RootNavigationRequestTests {
 
     private var readerCounts: [Int] {
         [
-            links.readerCount, maker.readerCount, places.readerCount, endings.readerCount, quickActions.readerCount,
+            links.readerCount, maker.readerCount, places.readerCount, endings.readerCount, gone.readerCount,
+            quickActions.readerCount,
         ]
     }
 
-    /// The reader, in a task of its own, once all five feeds have joined it,
+    /// The reader, in a task of its own, once all six feeds have joined it,
     /// as the root view's own reads them.
     private func reading(into handled: Handled) async -> Task<Void, Never> {
-        let task = Task { [links, maker, places, endings, quickActions] in
+        let task = Task { [links, maker, places, endings, gone, quickActions] in
             await RootNavigationRequest.read { requests in
                 [
                     links.events(into: requests) { .hike($0) },
                     maker.events(into: requests) { _ in .maker },
                     places.events(into: requests) { _ in .place },
                     endings.events(into: requests) { .ending($0) },
+                    gone.events(into: requests) { .hikeGone($0) },
                     quickActions.events(into: requests) { .quickAction($0) },
                 ]
             } handle: { handled.append($0) }
         }
-        await settleDelegateHop(until: "every feed has its reader") { readerCounts == [1, 1, 1, 1, 1] }
+        await settleDelegateHop(until: "every feed has its reader") { readerCounts == [1, 1, 1, 1, 1, 1] }
         return task
     }
 
@@ -59,6 +62,7 @@ struct RootNavigationRequestTests {
     private func send(_ request: RootNavigationRequest) {
         switch request {
         case .hike(let url): links.send(url)
+        case .hikeGone(let hikeID): gone.send(hikeID)
         case .maker: maker.send(())
         case .place: places.send(())
         case .ending(let ending): endings.send(ending)
@@ -77,6 +81,7 @@ struct RootNavigationRequestTests {
             .maker, .maker,
             .place, .place,
             .ending(.recordingSaved(hikeID: UUID())), .ending(.walkKept(hikeID: UUID(), walkID: UUID())),
+            .hikeGone(UUID()), .hikeGone(UUID()),
             .quickAction(.recordHike), .quickAction(.recordHike),
         ]
 
@@ -101,7 +106,8 @@ struct RootNavigationRequestTests {
         // its feeds gets some rounds right.
         let round: [RootNavigationRequest] = [
             .maker, .hike(link), .hike(link), .maker,
-            .place, .ending(.recordingDiscarded(hikeID: nil)), .quickAction(.recordHike), .hike(link), .place,
+            .place, .ending(.recordingDiscarded(hikeID: nil)), .hikeGone(UUID()), .quickAction(.recordHike),
+            .hike(link), .place,
         ]
         let sent = Array(repeating: round, count: 25).flatMap(\.self)
 
@@ -122,7 +128,7 @@ struct RootNavigationRequestTests {
 
         task.cancel()
         await task.value
-        await settleDelegateHop(until: "every feed has lost its reader") { readerCounts == [0, 0, 0, 0, 0] }
+        await settleDelegateHop(until: "every feed has lost its reader") { readerCounts == [0, 0, 0, 0, 0, 0] }
         maker.send(())
         endings.send(.recordingDiscarded(hikeID: nil))
 

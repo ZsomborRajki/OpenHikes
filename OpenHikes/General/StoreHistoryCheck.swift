@@ -2,8 +2,8 @@
 //  StoreHistoryCheck.swift
 //  OpenHikes
 //
-//  Whether anything saved these rows since the last check, read off the main
-//  actor from the Hikes store's persistent history.
+//  Whether anything saved or deleted these rows since the last check, read off
+//  the main actor from the Hikes store's persistent history.
 //
 //  **No query may return a transaction of the device-local store**, even one
 //  this file would drop. SwiftData traps as it builds one that wrote a
@@ -53,8 +53,10 @@ nonisolated enum StoreHistoryCheck {
         /// every one of them when history could not be read, because none can
         /// be ruled out.
         let savedRows: Set<PersistentIdentifier>
-        /// When history was not read, ``savedRows`` is a precaution rather
-        /// than a finding.
+        /// The same of a transaction that deleted them.
+        let deletedRows: Set<PersistentIdentifier>
+        /// When history was not read, ``savedRows`` and ``deletedRows`` are a
+        /// precaution rather than a finding.
         let wasRead: Bool
     }
 
@@ -74,15 +76,20 @@ nonisolated enum StoreHistoryCheck {
             // An expired token, say. With no history there is nothing to rule
             // out, and the next check starts from the read again.
             logger.error("Could not read the store's history: \(error.localizedDescription, privacy: .public)")
-            return Answer(token: nil, savedRows: request.rows, wasRead: false)
+            return Answer(token: nil, savedRows: request.rows, deletedRows: request.rows, wasRead: false)
         }
         let own = transactions.filter { $0.storeIdentifier == request.storeID }
         let newest = own.max { $0.transactionIdentifier < $1.transactionIdentifier }
-        return Answer(
-            token: newest?.token ?? request.token,
-            savedRows: savedRows(in: own, among: request.rows),
-            wasRead: true
-        )
+        var saved: Set<PersistentIdentifier> = []
+        var deleted: Set<PersistentIdentifier> = []
+        for change in own.flatMap(\.changes) where request.rows.contains(change.changedPersistentIdentifier) {
+            switch change {
+            case .update: saved.insert(change.changedPersistentIdentifier)
+            case .delete: deleted.insert(change.changedPersistentIdentifier)
+            default: break
+            }
+        }
+        return Answer(token: newest?.token ?? request.token, savedRows: saved, deletedRows: deleted, wasRead: true)
     }
 
     /// The store a `.NSPersistentStoreRemoteChange` is for, read on whatever
@@ -105,19 +112,5 @@ nonisolated enum StoreHistoryCheck {
         let since = request.since
         let importer = importAuthor
         return HistoryDescriptor(predicate: #Predicate { $0.timestamp >= since && $0.author == importer })
-    }
-
-    private static func savedRows(
-        in transactions: [DefaultHistoryTransaction],
-        among rows: Set<PersistentIdentifier>
-    ) -> Set<PersistentIdentifier> {
-        var saved: Set<PersistentIdentifier> = []
-        for transaction in transactions {
-            for change in transaction.changes {
-                guard case .update = change, rows.contains(change.changedPersistentIdentifier) else { continue }
-                saved.insert(change.changedPersistentIdentifier)
-            }
-        }
-        return saved
     }
 }
