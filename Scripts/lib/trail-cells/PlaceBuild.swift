@@ -27,8 +27,7 @@
 import Foundation
 
 enum PlaceSquareBuild {
-    /// What `build-places` writes in a manifest's `kind`, so `upload` knows
-    /// which manifest record it is replacing.
+    /// What `build-places` writes in a manifest's `kind` for `pack`.
     static let manifestKind = "places"
 
     struct Summary {

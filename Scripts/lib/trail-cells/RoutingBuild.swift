@@ -2,8 +2,8 @@
 //  RoutingBuild.swift
 //  trail-cells
 //
-//  The trail maker's graph: every way the trail graph's build files, and the
-//  roads that join them (`TrailGraphHighway.all`), filed under every tile of
+//  The trail maker's graph: every walkable trail and the roads that join
+//  them (`TrailGraphHighway.all`), filed under every tile of
 //  `RoutingGraphArchive.zoom` its box touches, as one PMTiles archive the tile
 //  server serves a tile at a time. See `RoutingGraphArchive.swift` for why.
 //
@@ -67,7 +67,7 @@ enum RoutingGraphBuild {
         let builtAt = Date()
         let set = SquareArchive.routing
         var summary = Summary()
-        let names = try TrailGraphSquareBuild.hikingRouteNames(at: options.relationsPath)
+        let names = try hikingRouteNames(at: options.relationsPath)
         let spoolDirectory = options.outputDirectory.appendingPathExtension("spool")
         let spool = try Spool(directory: spoolDirectory)
         defer { try? FileManager.default.removeItem(at: spoolDirectory) }
@@ -75,7 +75,7 @@ enum RoutingGraphBuild {
         let kept = Set(TrailGraphHighway.all)
         var withPositions = 0
         try OPLFile(path: options.waysPath).forEachLine { line in
-            switch try TrailGraphSquareBuild.read(line, keeping: kept, names: names) {
+            switch try read(line, keeping: kept, names: names) {
             case .other:
                 return
             case .notWalkable:

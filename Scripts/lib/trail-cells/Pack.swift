@@ -6,9 +6,8 @@
 //  build wrote them, packed into one PMTiles archive for the tile server's
 //  bucket: a square a tile, where `SquareArchive.swift` says it goes.
 //
-//  Packed from a build's directory rather than built straight into an archive,
-//  so what the app reads is each square's file byte for byte, the same file
-//  `upload` puts in the public database.
+//  Packing the files from the build directory keeps each square byte for
+//  byte, including its compression.
 //
 //  **Only the whole world.** The app reads a square the archive does not hold
 //  as ground with nothing on it, so a build of a region would answer *nothing
@@ -76,7 +75,7 @@ enum SquarePack {
         case nil: return .trails
         case RouteSquareBuild.manifestKind: return .routes
         case PlaceSquareBuild.manifestKind: return .places
-        case TrailGraphSquareBuild.manifestKind: throw PackError.trailGraph(directory.path)
+        case BuildManifest.legacyGraphKind: throw PackError.trailGraph(directory.path)
         case let other?: throw PackError.unknownKind(other)
         }
     }

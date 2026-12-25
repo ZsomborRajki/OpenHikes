@@ -34,8 +34,7 @@ enum RouteSquareBuild {
         var largest: [RouteSquareLevel: (name: String, bytes: Int)] = [:]
     }
 
-    /// What `build-routes` writes in a manifest's `kind`, so `upload` knows
-    /// which manifest record it is replacing.
+    /// What `build-routes` writes in a manifest's `kind` for `pack`.
     static let manifestKind = "routes"
 
     static func run(_ options: BuildOptions) throws -> Summary {
