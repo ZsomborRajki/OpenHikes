@@ -225,16 +225,22 @@ extension HikeRecorderTests {
     }
 
     /// The session is known by then, and its figures are not.
-    @Test("the app leaving the front while a recording is read publishes no walk of nothing")
-    func leavingTheFrontDuringAReadPublishesNothing() async throws {
+    @Test("the app leaving the front while a recording is read publishes no walk of nothing, and writes nothing")
+    func leavingTheFrontDuringARead() async throws {
         let walk = try await interruptedWalk()
         let sharedStore = StubRecordingSharedStateStore()
+        await sharedStore.setPendingFixes([widgetFix(for: walk)])
         let gate = HeldJournalOpen()
         defer { gate.letThrough() }
+        let faults = JournalFaults()
+        faults.refuseWrites()
         let recorder = makeRecorder(
             sharedStateStore: sharedStore,
             photoStore: walk.photos.store,
-            openJournalHandle: gate.open
+            openJournalHandle: { url in
+                try gate.open(url).close()
+                return try faults.open(url)
+            }
         )
         let recovering = Task { await recorder.recoverOpenSession() }
         await settleDelegateHop(until: "the recovery to open the journal") { gate.hasEntered }
@@ -247,7 +253,9 @@ extension HikeRecorderTests {
         #expect(recorder.phase == .recording)
         let published = await sharedStore.savedSnapshots()
         #expect(!published.isEmpty)
-        #expect(published.allSatisfy { $0.pointCount == walk.saved.points.count })
+        #expect(published.allSatisfy { $0.pointCount == walk.saved.points.count + 1 })
+        #expect(await sharedStore.pendingFixes(for: walk.sessionID).count == 1)
+        try await expectUntouched(walk)
     }
 
     /// No later read helps this one, and only the hiker may end it.

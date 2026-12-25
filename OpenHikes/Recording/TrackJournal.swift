@@ -63,8 +63,9 @@ actor TrackJournal {
     /// fixed-width record behind it at the wrong offset.
     private var committedByteCount: UInt64 = 0
     /// Whether the file runs on past ``committedByteCount``: after a failed
-    /// write whose cut-back failed too, or with the records a backdated pause
-    /// took back. Nothing more is written until the cut succeeds.
+    /// write whose cut-back failed too, with a record an earlier launch left
+    /// torn, or with those a backdated pause took back. Nothing more is written
+    /// until the cut succeeds.
     private var hasTailToCut = false
     /// The moment a backdated pause began, until the file has been read for
     /// the records to take back.
@@ -151,14 +152,15 @@ actor TrackJournal {
     /// Adds the widget's fixes the journal has none for to the points to be
     /// written, and answers how many there were. The widget keeps its own copy
     /// until a ``flush()`` after this has succeeded.
+    ///
+    /// A Stop that could not read the walk back has closed the journal, and
+    /// the next one still has the widget's fixes to merge.
     @discardableResult func mergeWidgetFixes(_ points: [RecordingPoint]) throws -> Int {
         assertOffMainThread(
             "Widget fix journal merges must stay off the main thread"
         )
         guard !points.isEmpty else { return 0 }
-        guard fileHandle != nil else { throw TrackJournalError.io(String(
-            localized: "The recording journal is closed."
-        )) }
+        try reopenForAppending()
 
         let timestamps: TimestampIndex
         do {
@@ -335,11 +337,8 @@ actor TrackJournal {
                     + Self.pointCount(fileSize: Int64(size))
                         * Self.recordByteCount
             )
-            if size != completeSize {
-                try newHandle.truncate(atOffset: completeSize)
-            }
-            committedByteCount = try newHandle.seekToEnd()
-            hasTailToCut = false
+            committedByteCount = completeSize
+            hasTailToCut = size != completeSize
             metadata = reopenedMetadata
             lastFlushAt = clock()
         } catch let error as TrackJournalError {

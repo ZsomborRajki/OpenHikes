@@ -145,6 +145,29 @@ extension TrackJournalWriteFailureTests {
         expectSameFixes(try await recoveredPoints(in: directory), (0...1000).map(point))
     }
 
+    @Test("a torn record an earlier launch left is cut by a later write, if not by the first")
+    func tornTailIsOwed() async throws {
+        let directory = try sandbox()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let faults = JournalFaults()
+        let earlier = try await journalOnDisk(in: directory, faults: faults)
+        try await earlier.close()
+        let handle = try FileHandle(forWritingTo: earlier.journalURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(repeating: 7, count: TrackJournal.recordByteCount / 2))
+        try handle.close()
+        faults.failTruncations(1)
+        let journal = journal(in: directory, faults: faults)
+
+        try await journal.reopenForAppending()
+        try await journal.append(point(4))
+        await #expect(throws: TrackJournalError.self) { try await journal.flush() }
+        expectSameFixes(try #require(try await journal.loadSession()).points, (0...4).map(point))
+        try await journal.close()
+
+        expectSameFixes(try await recoveredPoints(in: directory), (0...4).map(point))
+    }
+
     @Test("a finish that fails loses nothing, and can be made again")
     func finishCanBeMadeAgain() async throws {
         let directory = try sandbox()

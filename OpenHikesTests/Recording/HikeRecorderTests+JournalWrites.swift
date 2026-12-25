@@ -12,9 +12,27 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
+/// An App Group that takes no snapshot while its disk is full.
+private actor FullDiskSharedStateStore: RecordingSharedStateStoring {
+    var isFull = false
+    private(set) var latest: SharedRecordingSnapshot?
+
+    func setFull(_ isFull: Bool) { self.isFull = isFull }
+
+    func save(_ snapshot: SharedRecordingSnapshot, reloadWidget: Bool) throws {
+        if isFull { throw CocoaError(.fileWriteOutOfSpace) }
+        latest = snapshot
+    }
+
+    func clear(sessionID: UUID?) { latest = nil }
+    func pendingFixes(for sessionID: UUID) -> [SharedRecordingFix] { [] }
+    func removePendingFixes(ids: Set<UUID>) { /* holds none */ }
+}
+
 extension HikeRecorderTests {
     private static let firstLatitude = 47.63
     private static let latitudeStep = 0.0004
+    private static let longitude = 12.86
 
     /// Walks the fixes numbered `indices`, a minute apart.
     private func deliverFixes(_ indices: Range<Int>, to hikeRecorder: HikeRecorder) async {
@@ -42,6 +60,18 @@ extension HikeRecorderTests {
         await deliverFixes(0..<2, to: hikeRecorder)
         faults.refuseWrites()
         return hikeRecorder
+    }
+
+    /// Fix `index`, taken by the widget a minute from now.
+    private func widgetFix(_ index: Int, of sessionID: UUID) -> SharedRecordingFix {
+        clock.advance(by: 60)
+        return SharedRecordingFix(
+            sessionID: sessionID,
+            latitude: latitude(index),
+            longitude: Self.longitude,
+            timestamp: clock.now,
+            horizontalAccuracy: 8
+        )
     }
 
     private func expectRoute(
@@ -147,29 +177,85 @@ extension HikeRecorderTests {
         let hikeRecorder = await recorderOnAFullDisk(faults, sharedStateStore: store)
         await hikeRecorder.pendingFixMergeTask?.value
         let sessionID = try #require(hikeRecorder.sessionID)
-        await store.setPendingFixes([
-            SharedRecordingFix(
-                sessionID: sessionID,
-                latitude: latitude(2),
-                longitude: 12.86,
-                timestamp: clock.now.addingTimeInterval(60),
-                horizontalAccuracy: 8
-            ),
-        ])
+        await store.setPendingFixes([widgetFix(2, of: sessionID)])
 
-        await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
-        await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
+        try await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
+        try await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
         #expect(hikeRecorder.phase == .recording)
         #expect(hikeRecorder.stats.pointCount == 3)
         #expect(await store.pendingFixes(for: sessionID).count == 1)
 
-        clock.advance(by: 60)
         await deliverFixes(3..<4, to: hikeRecorder)
         faults.refuseWrites(nil)
-        await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
+        try await hikeRecorder.mergePendingWidgetFixes(for: sessionID)
 
         #expect(await store.pendingFixes(for: sessionID).isEmpty)
         expectRoute(of: try await hikeRecorder.stop(), through: 0..<4)
+    }
+
+    /// The merge fails, and the read behind it does not: the journal is closed,
+    /// as after a Stop that could not read the walk back, and does not open.
+    @Test("a recording whose widget fixes cannot be merged is not called empty")
+    func unmergedFixesAreAskedAbout() async throws {
+        let faults = JournalFaults()
+        let store = StubRecordingSharedStateStore()
+        let hikeRecorder = makeRecorder(sharedStateStore: store, openJournalHandle: faults.open)
+        await hikeRecorder.start()
+        await deliverFixes(0..<1, to: hikeRecorder)
+        await hikeRecorder.pendingFixMergeTask?.value
+        let sessionID = try #require(hikeRecorder.sessionID)
+        await store.setPendingFixes([widgetFix(1, of: sessionID)])
+        try await hikeRecorder.journal?.close()
+        faults.failOpens(1)
+
+        #expect(await hikeRecorder.settledStopStep() == .confirmDiscard)
+        #expect(await hikeRecorder.settledStopStep() == .askName, "merged, they make a line")
+    }
+
+    @Test("a Stop that cannot merge the widget's fixes saves no walk without them")
+    func stopWaitsForTheWidgetsFixes() async throws {
+        let faults = JournalFaults()
+        let store = StubRecordingSharedStateStore()
+        let hikeRecorder = makeRecorder(sharedStateStore: store, openJournalHandle: faults.open)
+        await hikeRecorder.start()
+        await deliverFixes(0..<2, to: hikeRecorder)
+        await hikeRecorder.pendingFixMergeTask?.value
+        let sessionID = try #require(hikeRecorder.sessionID)
+        await store.setPendingFixes([widgetFix(2, of: sessionID)])
+        try await hikeRecorder.journal?.close()
+        faults.failOpens(1)
+
+        await #expect(throws: RecordingFailure.self) { _ = try await hikeRecorder.stop() }
+        #expect(await store.pendingFixes(for: sessionID).count == 1)
+        hikeRecorder.dismissFailure()
+
+        expectRoute(of: try await hikeRecorder.stop(), through: 0..<3)
+    }
+
+    @Test("the widget is told of a resume it missed once the journal is written again")
+    func widgetIsToldAgain() async {
+        let faults = JournalFaults()
+        let store = FullDiskSharedStateStore()
+        let hikeRecorder = makeRecorder(sharedStateStore: store, openJournalHandle: faults.open)
+        await hikeRecorder.start()
+        await deliverFixes(0..<2, to: hikeRecorder)
+        hikeRecorder.pause()
+        await hikeRecorder.journalQueue.drain()
+        await hikeRecorder.sharedStateQueue.drain()
+        #expect(await store.latest?.isCapturingFixes == false)
+
+        faults.refuseWrites()
+        await store.setFull(true)
+        await hikeRecorder.resume()
+        await deliverFixes(2..<3, to: hikeRecorder)
+        await hikeRecorder.sharedStateQueue.drain()
+        #expect(await store.latest?.isCapturingFixes == false)
+
+        faults.refuseWrites(nil)
+        await store.setFull(false)
+        await deliverFixes(3..<4, to: hikeRecorder)
+        await hikeRecorder.sharedStateQueue.drain()
+        #expect(await store.latest?.isCapturingFixes == true)
     }
 
     @Test("the notice is there while a write is owed, and changes with nothing else")

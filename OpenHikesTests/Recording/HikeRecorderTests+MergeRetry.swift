@@ -86,7 +86,7 @@ extension HikeRecorderTests {
         let contention = SerialQueueContention(on: recorder.journalQueue) {
             recorder.acceptedFixRevision &+= 1
         }
-        await recorder.mergePendingWidgetFixes(for: sessionID)
+        try await recorder.mergePendingWidgetFixes(for: sessionID)
         contention.stop()
         await recorder.journalQueue.drain()
         await recorder.sharedStateQueue.drain()

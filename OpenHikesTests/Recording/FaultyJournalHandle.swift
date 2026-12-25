@@ -17,6 +17,7 @@ nonisolated final class JournalFaults: Sendable {
         var shortWrite: Int?
         var synchronize = false
         var truncations = 0
+        var opens = 0
         var refusal: CocoaError.Code?
         var refusedByteCounts: [Int] = []
     }
@@ -28,7 +29,12 @@ nonisolated final class JournalFaults: Sendable {
 
     /// What a journal opens its file with.
     func open(_ url: URL) throws -> any TrackJournalHandle {
-        try FaultyJournalHandle(url: url, faults: self)
+        if takeOpen() { throw CocoaError(.fileReadUnknown) }
+        return try FaultyJournalHandle(url: url, faults: self)
+    }
+
+    func failOpens(_ count: Int) {
+        pending.withLock { $0.opens = count }
     }
 
     /// Fails every write with `code` from now on, or none with `nil`.
@@ -46,6 +52,14 @@ nonisolated final class JournalFaults: Sendable {
 
     func failTruncations(_ count: Int) {
         pending.withLock { $0.truncations = count }
+    }
+
+    private func takeOpen() -> Bool {
+        pending.withLock { state in
+            guard state.opens > 0 else { return false }
+            state.opens -= 1
+            return true
+        }
     }
 
     func refusal(of byteCount: Int) -> CocoaError.Code? {
