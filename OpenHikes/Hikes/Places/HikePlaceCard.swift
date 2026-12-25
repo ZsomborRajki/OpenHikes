@@ -11,19 +11,19 @@ import OpenHikesData
 import SwiftUI
 
 struct HikePlaceCard: Equatable {
-    var place: TrailPlace
-    var title: String
-    var subtitle: String?
+    let row: TrailPlaceRow
+
+    var place: TrailPlace { row.place }
+    var title: String { place.displayName }
+    var subtitle: String? { subtitle(isSpoken: false) }
     /// ``subtitle`` as VoiceOver is given it, with the distance in words.
-    var spokenSubtitle: String?
-    /// How far along the trail it sits, when that can be said.
-    var distanceAlongRouteMeters: Double?
-    var facts: [TrailPlaceFact]
-    var openStreetMapURL: URL?
+    var spokenSubtitle: String? { subtitle(isSpoken: true) }
+    var facts: [TrailPlaceFact] { place.osm?.facts ?? [] }
+    var openStreetMapURL: URL? { place.osm?.url }
     /// The Wikidata item the place links to: see ``WikidataPlaceSection``.
-    var wikidataItem: String?
+    var wikidataItem: String? { place.osm?.wikidata }
     /// See ``TrailPlace/isHikersOwn``.
-    var isEditable: Bool
+    var isEditable: Bool { place.isHikersOwn }
 
     var systemImage: String { place.systemImageName }
     var tint: Color { place.tint }
@@ -36,26 +36,22 @@ struct HikePlaceCard: Equatable {
             : String(localized: "From OpenStreetMap")
     }
 
+    /// The kind is left out when it is already the title, so an unnamed spring
+    /// does not read "Water · Water".
+    private func subtitle(isSpoken: Bool) -> String? {
+        TrailPlaceCard.subtitle(
+            kind: place.name.isEmpty ? nil : place.symbol?.label,
+            distance: row.anchor?.distanceAlongRouteMeters,
+            isSpoken: isSpoken
+        )
+    }
+}
+
+extension HikePlaceCard {
     /// `nil` for a place the hike no longer has, which closes the screen.
     @MainActor
     init?(hike: Hike, placeID: UUID, on line: ShownLine? = nil, preparedBy rows: HikePlaceRows? = nil) {
         guard let row = hike.placeRow(id: placeID, on: line, preparedBy: rows) else { return nil }
         self.init(row: row)
-    }
-
-    init(row: TrailPlaceRow) {
-        place = row.place
-        title = row.place.displayName
-        distanceAlongRouteMeters = row.anchor?.distanceAlongRouteMeters
-        // The kind is left out when it is already the title, so an unnamed
-        // spring does not read "Water · Water".
-        let kind = row.place.name.isEmpty ? nil : row.place.symbol?.label
-        let along = row.anchor?.distanceAlongRouteMeters
-        subtitle = TrailPlaceCard.subtitle(kind: kind, distance: along)
-        spokenSubtitle = TrailPlaceCard.subtitle(kind: kind, distance: along, isSpoken: true)
-        facts = row.place.osm?.facts ?? []
-        openStreetMapURL = row.place.osm?.url
-        wikidataItem = row.place.osm?.wikidata
-        isEditable = row.place.isHikersOwn
     }
 }
