@@ -58,12 +58,14 @@ final class TemporaryStorageRecordingTests {
     func open(
         on launch: Launch,
         sharedStateStore: (any RecordingSharedStateStoring)? = nil,
+        saveModelContext: @escaping (ModelContext) throws -> Void = { try $0.save() },
         openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
             try FileHandle(forWritingTo: url)
         }
     ) async throws -> HikeRecorder {
         let recorder = HikeRecorder(
             container: launch == .savedHikes ? saved : try Fixture.modelContainer(),
+            saveModelContext: saveModelContext,
             photoStore: photos.store,
             source: source,
             defaults: defaults,
