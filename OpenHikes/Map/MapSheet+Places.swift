@@ -26,12 +26,7 @@ extension MapSheet {
             claimsFirstFraming: { presentation.claimsFirstFraming(of: .placesAround(hike)) },
             onShowMap: presentation.makeRoomForTheMap,
             onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
-            onAddPlace: { spot in
-                presentation.makeRoomForTheMap()
-                // The path last: the press arrives from the map, not as a
-                // tap's action — see ``SheetPresentation/path``.
-                presentation.path.append(.newPlace(hike, spot))
-            }
+            onAddPlace: { spot in addPlace(at: spot, to: hike) }
         )
         .showing(line, of: hike, in: appModel)
     }
@@ -52,12 +47,7 @@ extension MapSheet {
             hasFix: { [recorder = hikeRecorder] in recorder.stats.pointCount > 0 },
             onShowMap: presentation.makeRoomForTheMap,
             onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
-            onAddPlace: { spot in
-                presentation.makeRoomForTheMap()
-                // The path last: the press arrives from the map, not as a
-                // tap's action — see ``SheetPresentation/path``.
-                presentation.path.append(.newPlace(hike, spot))
-            }
+            onAddPlace: { spot in addPlace(at: spot, to: hike) }
         )
         // The closures above make every copy a new view: see
         // `HikePlacesNearbyView+Equatable.swift`.
@@ -93,6 +83,14 @@ extension MapSheet {
         } else {
             presentation.path.append(.place(hike, placeID))
         }
+    }
+
+    /// Opens *Add Place* at a spot pressed on the map, or where the hiker stood.
+    func addPlace(at spot: HikePlaceSpot, to hike: Hike) {
+        presentation.makeRoomForTheMap()
+        // The path last: a press on the map is not a tap's action. See
+        // ``SheetPresentation/path``.
+        presentation.path.append(.newPlace(hike, spot))
     }
 
     /// *Add Place*, at the spot the pill resolved. Adding replaces the form with
