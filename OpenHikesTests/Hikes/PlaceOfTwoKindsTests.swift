@@ -192,6 +192,40 @@ final class PlaceOfTwoKindsTests {
         #expect(finder.notice == nil)
     }
 
+    // MARK: - A place found twice
+
+    private static func kinds(
+        after answers: [TrailPlace],
+        showing symbols: Set<TrailPlaceSymbol>
+    ) -> [TrailPlaceSymbol?] {
+        let search = HikePlacesAroundSearch()
+        for place in answers { search.receive(TrailPointAnswer(places: [place])) }
+        return search.candidates(showing: symbols, held: []).map(\.place.symbol)
+    }
+
+    /// A copy kept on the device knows only the kind it was drawn as.
+    @Test("a kept copy takes no kind from a place read off its tags", arguments: [true, false])
+    func aKeptCopyTakesNoKind(isKeptCopyFirst: Bool) throws {
+        let read = try #require(Self.peak(showing: Self.everything))
+        var kept = try #require(Self.peak(showing: Self.summitsOff))
+        kept.osm?.kinds = []
+        let answers = isKeptCopyFirst ? [kept, read] : [read, kept]
+
+        #expect(Self.kinds(after: answers, showing: Self.everything) == [.summit])
+        #expect(Self.kinds(after: answers, showing: Self.summitsOff) == [.viewpoint])
+        #expect(Self.kinds(after: answers, showing: [.water]).isEmpty)
+    }
+
+    @Test("a place whose tags no longer name a kind is not drawn as it")
+    func laterTagsReplaceTheKinds() throws {
+        let read = try #require(Self.peak(showing: Self.everything))
+        var later = try #require(Self.peak(showing: Self.summitsOff))
+        later.osm?.kinds = [.viewpoint]
+
+        #expect(Self.kinds(after: [read, later], showing: Self.everything) == [.viewpoint])
+        #expect(Self.kinds(after: [read, later], showing: [.summit]).isEmpty)
+    }
+
     // MARK: - What the kinds are read from
 
     /// A way is asked for as a hut and never as a car park, so it is the one

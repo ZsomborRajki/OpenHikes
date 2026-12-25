@@ -115,22 +115,15 @@ nonisolated extension TrailPlace {
         return place
     }
 
-    /// This place as the kind it is in a later answer, with every kind either
-    /// answer knew: an answer can come from a copy that was kept, which knows
-    /// one.
+    /// This place as the kinds a later answer has it as. A copy that was kept on
+    /// the device has only the one it was drawn as, and takes none from a place
+    /// that was read off its tags.
     func foundAgain(as later: Self) -> Self {
+        let named = later.osm?.kinds ?? []
+        guard !named.isEmpty || osm?.kinds.isEmpty != false else { return self }
         var place = self
         place.symbol = later.symbol
-        if !later.kinds.allSatisfy(kinds.contains) {
-            let known = Set(kinds + later.kinds)
-            place.osm?.kinds = TrailPointQuery.searchableSymbols.filter(known.contains)
-        }
+        place.osm?.kinds = named
         return place
-    }
-
-    /// The kinds this place can be drawn as.
-    private var kinds: [TrailPlaceSymbol] {
-        guard let osm, !osm.kinds.isEmpty else { return symbol.map { [$0] } ?? [] }
-        return osm.kinds
     }
 }

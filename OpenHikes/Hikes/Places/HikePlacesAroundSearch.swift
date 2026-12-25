@@ -295,9 +295,8 @@ final class HikePlacesAroundSearch: SheetSession {
 
     /// Adds the rows not already found, one of each OpenStreetMap element, and
     /// answers the ids that now stand for every row given. An element found
-    /// before takes the kinds it has now beside those it had. One pass over
-    /// `rows`, because a search can answer with thousands and this runs on the
-    /// main actor.
+    /// before takes the kinds it has now. One pass over `rows`, because a search
+    /// can answer with thousands and this runs on the main actor.
     @discardableResult private func merge(_ rows: [TrailPlaceRow]) -> Set<UUID> {
         var added: [TrailPlaceRow] = []
         var again: [UUID: TrailPlace] = [:]
