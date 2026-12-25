@@ -8,9 +8,6 @@
 //  the network may not be asked or while a failure is fresh, and a redraw of
 //  the tiles it refused when one lapses.
 //
-//  The tile server is a stub and every directory the case's own — see
-//  *Deliberate test seams* in the repository instructions.
-//
 
 import CoreLocation
 import Foundation

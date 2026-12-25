@@ -120,7 +120,7 @@ extension CuratedTrailSourceTests {
     ]}
     """
 
-    /// A source whose squares are `server`, and the Overpass it falls back
+    /// A source whose squares are `server`'s, and the Overpass it falls back
     /// to. The library keeps nothing on disk, so every search is a request to
     /// the stub and a case can count them.
     private static func makeSource(

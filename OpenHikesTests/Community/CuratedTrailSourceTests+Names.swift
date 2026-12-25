@@ -66,7 +66,7 @@ extension CuratedTrailSourceTests {
         }
     }
 
-    /// A source whose squares are `server`, keeping nothing on disk, so
+    /// A source whose squares are `server`'s, keeping nothing on disk, so
     /// every square read is a request a case can count.
     private static func makeNamedSource(
         _ server: StubSquareServer
