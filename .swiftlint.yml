@@ -409,9 +409,9 @@ custom_rules:
     message: "Log `error.publicLogText`: an error printed whole names the address or the file it failed on."
     severity: error
 
-  # A test's files go where `Scratch` puts them, one folder that the next run
-  # empties. A folder of a test's own beside it is one that nothing deletes, or
-  # that a clean-up deletes from under a store still open.
+  # A test's temporary folder is one of `Scratch`'s, which the next run
+  # empties. One it makes by hand is deleted by nothing, or by a clean-up that
+  # takes it from under a store still open.
   scratch_folder:
     name: "Test Files Outside Scratch"
     regex: '\b(?:temporaryDirectory|NSTemporaryDirectory)\b'
