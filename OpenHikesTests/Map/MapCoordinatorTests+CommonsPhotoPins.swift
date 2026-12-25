@@ -21,6 +21,7 @@ extension MapCoordinatorTests {
         static let step: Double = 0.001
         static let takenTimestamp: TimeInterval = 1_600_000_000
         static let takenAt = Date(timeIntervalSince1970: takenTimestamp)
+        static let downloads = Scratch.path()
     }
 
     private static func pinnedPhoto(_ index: Int, standing: Bool = true) -> CommonsPhoto {
@@ -34,7 +35,7 @@ extension MapCoordinatorTests {
                     )
                     : nil
             ),
-            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("pins-\(index).jpeg"),
+            fileURL: PinCamera.downloads.appendingPathComponent("pins-\(index).jpeg"),
             credit: CommonsPhotoCredit(
                 author: nil,
                 license: HikePhotoLicense(
