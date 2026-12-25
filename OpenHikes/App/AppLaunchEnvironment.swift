@@ -20,6 +20,8 @@ nonisolated enum AppLaunchEnvironment {
         private let isHostingTests: Bool
         let isUITesting: Bool
 
+        var isRunningTests: Bool { isHostingTests || isUITesting }
+
         /// - Parameter isHostingTests: Not in `arguments`, because it is an
         ///   environment variable. Passed in, so that a suite can read a
         ///   hosted launch without being one.
@@ -267,7 +269,7 @@ nonisolated enum AppLaunchEnvironment {
     /// `XCTestConfigurationFilePath`; the launch argument is its explicit flag.
     static let isUITesting = launch.isUITesting
 
-    static let isRunningTests = isHostingTests || isUITesting
+    static let isRunningTests = launch.isRunningTests
 
     /// See ``Configuration/usesLiveLocation``.
     static let usesLiveLocation = launch.usesLiveLocation
