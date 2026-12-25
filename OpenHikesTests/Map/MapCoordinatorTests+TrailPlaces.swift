@@ -74,7 +74,7 @@ extension MapCoordinatorTests {
         }
         #expect(map.annotations.contains { $0 is TrailPlaceAnnotation })
         #expect(coordinator.trailDraftPlaceAnnotations.first?.place.name == "Spring")
-        #expect(coordinator.trailDraftPlaceAnnotations.first?.belongsToDraft == true)
+        #expect(coordinator.trailDraftPlaceAnnotations.first?.role == .draft)
 
         trailMaker.setEditing(false)
         await settle(until: "the place to be taken down") {
@@ -126,7 +126,7 @@ extension MapCoordinatorTests {
             !coordinator.hikePlaceAnnotations.isEmpty
         }
         let annotation = try #require(coordinator.hikePlaceAnnotations.first)
-        #expect(!annotation.belongsToDraft)
+        #expect(annotation.role == .hike)
         #expect(annotation.title == "Saddle")
         #expect(annotation.subtitle?.isEmpty == false, "a saved place says how far along it sits")
         let view = try #require(coordinator.mapView(map, viewFor: annotation))
@@ -148,7 +148,7 @@ extension MapCoordinatorTests {
             place: Self.spring,
             anchor: TrailPlaceAnchor(distanceAlongRouteMeters: 4200, offRouteMeters: 4)
         )
-        let annotation = TrailPlaceAnnotation(row: row, belongsToDraft: false)
+        let annotation = TrailPlaceAnnotation(row: row, role: .hike)
         #expect(annotation.spokenLabel(locale: Locale(identifier: identifier)) == expected)
     }
 
@@ -174,7 +174,7 @@ extension MapCoordinatorTests {
             !coordinator.placesAroundMap.annotations.isEmpty
         }
         let annotation = try #require(coordinator.placesAroundMap.annotations.first)
-        #expect(annotation.isCandidate)
+        #expect(annotation.role == .candidate)
         let view = try #require(coordinator.mapView(map, viewFor: annotation) as? MKMarkerAnnotationView)
         #expect(view.accessibilityIdentifier == "hike-place-candidate")
         #expect(view.markerTintColor?.cgColor.alpha == TrailPlaceAnnotation.candidatePinAlpha)

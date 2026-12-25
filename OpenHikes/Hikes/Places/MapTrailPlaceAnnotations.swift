@@ -19,18 +19,24 @@ import UIKit
 #endif
 
 final class TrailPlaceAnnotation: NSObject, MKAnnotation {
+    /// Whose pin it is, which says how it is drawn and what a tap on it opens.
+    enum Role {
+        /// The drawing's: the maker's place sheet.
+        case draft
+        /// A saved hike's: the place's screen.
+        case hike
+        /// Found around a saved hike and not on it yet, and so drawn pale: its
+        /// card. See ``TrailPlacesAround``.
+        case candidate
+    }
+
     static let reuseIdentifier = "trailPlace"
 
     @objc dynamic let coordinate: CLLocationCoordinate2D
     let place: TrailPlace
     /// How far along the trail it sits, or `nil` where that cannot be said.
     let anchor: TrailPlaceAnchor?
-    /// Whether this is the drawing's place, which opens the maker's place
-    /// sheet, or a saved hike's, which opens the place's screen.
-    let belongsToDraft: Bool
-    /// Whether this is a place found around a saved hike and not on it yet,
-    /// drawn pale: see ``TrailPlacesAround``.
-    let isCandidate: Bool
+    let role: Role
 
     @objc var title: String? { place.displayName }
 
@@ -56,12 +62,11 @@ final class TrailPlaceAnnotation: NSObject, MKAnnotation {
         return [title, kind, distance].compacted().joined(separator: ", ")
     }
 
-    init(row: TrailPlaceRow, belongsToDraft: Bool, isCandidate: Bool = false) {
+    init(row: TrailPlaceRow, role: Role) {
         place = row.place
         coordinate = row.place.clCoordinate
         anchor = row.anchor
-        self.belongsToDraft = belongsToDraft
-        self.isCandidate = isCandidate
+        self.role = role
     }
 
     static let candidatePinAlpha: CGFloat = 0.5
@@ -110,23 +115,24 @@ extension MapView.Coordinator {
             for: annotation,
             reuseIdentifier: TrailPlaceAnnotation.reuseIdentifier
         )
+        let isCandidate = annotation.role == .candidate
         #if os(iOS)
         view.glyphImage = UIImage(systemName: annotation.place.systemImageName)
         // A place that could be added is pale, and gives way when the map is
         // crowded, where the hike's own never do.
         let tint = UIColor(annotation.place.tint)
-        view.markerTintColor = annotation.isCandidate
+        view.markerTintColor = isCandidate
             ? tint.withAlphaComponent(TrailPlaceAnnotation.candidatePinAlpha)
             : tint
-        view.displayPriority = annotation.isCandidate ? .defaultHigh : .required
-        view.accessibilityIdentifier = if annotation.belongsToDraft {
-            "trail-draft-place"
-        } else {
-            annotation.isCandidate ? "hike-place-candidate" : "hike-place"
+        view.displayPriority = isCandidate ? .defaultHigh : .required
+        view.accessibilityIdentifier = switch annotation.role {
+        case .draft: "trail-draft-place"
+        case .hike: "hike-place"
+        case .candidate: "hike-place-candidate"
         }
         view.accessibilityLabel = annotation.spokenLabel()
         #endif
-        view.zPriority = annotation.isCandidate ? .min : TrailPlaceAnnotation.heldPinZPriority
+        view.zPriority = isCandidate ? .min : TrailPlaceAnnotation.heldPinZPriority
         view.canShowCallout = false
         return view
     }
@@ -135,8 +141,8 @@ extension MapView.Coordinator {
     /// screen, or on a pale one, which opens its card. Answers whether it was
     /// one.
     func selectHikePlaceAnnotation(_ view: MKAnnotationView, on mapView: MKMapView) -> Bool {
-        guard let place = view.annotation as? TrailPlaceAnnotation, !place.belongsToDraft else { return false }
-        guard !place.isCandidate else { return selectPlaceCandidateAnnotation(place, on: mapView) }
+        guard let place = view.annotation as? TrailPlaceAnnotation, place.role != .draft else { return false }
+        guard place.role == .hike else { return selectPlaceCandidateAnnotation(place, on: mapView) }
         // An annotation left selected swallows the next tap on it.
         mapView.deselectAnnotation(place, animated: false)
         if hikePlaceController?.open(place.place.id) == true {
