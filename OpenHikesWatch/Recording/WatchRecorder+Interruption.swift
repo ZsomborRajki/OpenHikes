@@ -11,7 +11,29 @@ import Foundation
 import HealthKit
 import OpenHikesShared
 
+extension WatchRecorder.Phase {
+    /// Whether there is, or may be, a walk here that is not on the disk queue
+    /// yet: see ``WatchRecordPanels``. While one is written or read as well, or
+    /// a Try Again that fails would take its panel away and bring it back.
+    var holdsUnkeptWalk: Bool {
+        switch self {
+        case .saving, .checkingJournal, .unsaved, .interrupted, .unreadableJournal: true
+        case .idle, .preparing, .recording, .paused, .saved, .failed: false
+        }
+    }
+
+    var continueRefusal: WatchContinueRefusal? {
+        guard case .interrupted(_, _, let refusal) = self else { return nil }
+        return refusal
+    }
+}
+
 extension WatchRecorder {
+    /// Whether the walk a Discard would throw away may be on the phone, or on
+    /// its way there. Nothing observes it, and no panel has to: it changes only
+    /// as a recording starts.
+    var mayBeKept: Bool { journal.isAsFound }
+
     /// Ends the recording `ended` was keeping up, if it still is, and leaves
     /// its walk for the hiker to answer for.
     func interrupt(_ ended: HKWorkoutSession, by interruption: WatchInterruption) {

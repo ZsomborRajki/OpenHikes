@@ -73,6 +73,21 @@ struct WatchInterruptionTests {
         #expect(HapticMoment.walk(from: .idle, to: .interrupted(by: nil)) == nil)
     }
 
+    /// With location turned off the refusal comes in the turn of the press, so
+    /// the haptics see the panel that was there and the panel with the refusal.
+    @Test("every refused Continue is felt, the second for the same reason too, and nothing else is")
+    func refusedContinueIsFelt() {
+        let first = WatchContinueRefusal("No location")
+        let second = WatchContinueRefusal("No location")
+        #expect(HapticMoment.refusedContinue(from: nil, to: first) == .walkFailed)
+        #expect(HapticMoment.refusedContinue(from: first, to: second) == .walkFailed)
+
+        #expect(HapticMoment.refusedContinue(from: first, to: first) == nil)
+        // The next press, or a Discard.
+        #expect(HapticMoment.refusedContinue(from: first, to: nil) == nil)
+        #expect(HapticMoment.refusedContinue(from: nil, to: nil) == nil)
+    }
+
     /// The app can be killed as soon as its session has ended, and the next
     /// launch must then offer the walk the panel was showing.
     @Test("the walk handed over is on disk, and is the one the journal replays")

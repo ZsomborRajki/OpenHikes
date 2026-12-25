@@ -62,7 +62,11 @@ final class WatchRecorder: NSObject {
         ///
         /// `continueRefusal` is why the last Continue could not start. It is in
         /// the phase so that leaving the phase drops it.
-        case interrupted(WatchRecoveredRecording, by: WatchInterruption? = nil, continueRefusal: String? = nil)
+        case interrupted(
+            WatchRecoveredRecording,
+            by: WatchInterruption? = nil,
+            continueRefusal: WatchContinueRefusal? = nil
+        )
         /// A journal that could not be read. It may be the only copy of a walk,
         /// so Start waits until it reads or the hiker throws it away.
         case unreadableJournal
@@ -596,7 +600,7 @@ extension WatchRecorder {
         if let refusal = await requestPermissions() ?? startWorkoutSession() {
             // Back to the choice: the walk is still only in the journal, and a
             // `.failed` phase would let the next Start write over it.
-            phase = .interrupted(recovered, by: interruption, continueRefusal: refusal)
+            phase = .interrupted(recovered, by: interruption, continueRefusal: WatchContinueRefusal(refusal))
             return
         }
         resume(recovered, paused: false)

@@ -22,7 +22,8 @@ struct InterruptedWalkPanel: View {
     /// Both as ``WatchRecorder/Phase/interrupted(_:by:continueRefusal:)`` has
     /// them.
     let interruption: WatchInterruption?
-    let continueRefusal: String?
+    let continueRefusal: WatchContinueRefusal?
+    let offersContinue: Bool
 
     @Environment(WatchModel.self) private var model
 
@@ -32,7 +33,7 @@ struct InterruptedWalkPanel: View {
                 .foregroundStyle(.orange)
             // At the top: under the buttons is below the fold on a small watch.
             // A refused Continue is the later news of the two.
-            if let news = continueRefusal ?? interruption?.words {
+            if let news = continueRefusal?.words ?? interruption?.words {
                 Text(news)
                     .font(.caption2)
                     .foregroundStyle(.orange)
@@ -45,13 +46,15 @@ struct InterruptedWalkPanel: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button {
-                Task { await continueRecording() }
-            } label: {
-                Label("Continue", systemImage: "play.fill")
-                    .frame(maxWidth: .infinity)
+            if offersContinue {
+                Button {
+                    Task { await continueRecording() }
+                } label: {
+                    Label("Continue", systemImage: "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .tint(.green)
             }
-            .tint(.green)
             Button("Save Hike") { Task { await model.recorder.saveInterrupted() } }
             DiscardHikeButton(hidesRefusal: continueRefusal != nil)
         }
@@ -70,8 +73,8 @@ struct InterruptedWalkPanel: View {
     /// above the button, where nothing would read it out.
     private func continueRecording() async {
         await model.continueInterruptedRecording()
-        guard case .interrupted(_, _, let refusal?) = model.recorder.phase else { return }
-        AccessibilityNotification.Announcement(refusal).post()
+        guard let refusal = model.recorder.phase.continueRefusal else { return }
+        AccessibilityNotification.Announcement(refusal.words).post()
     }
 }
 
@@ -108,6 +111,10 @@ struct DiscardHikeButton: View {
     @State private var isConfirming = false
     @State private var isRefused = false
 
+    private static var refusal: String {
+        String(localized: "This watch couldn’t discard the hike. Try again later.")
+    }
+
     var body: some View {
         Button("Discard Hike", role: .destructive) { isConfirming = true }
             .confirmationDialog(
@@ -115,15 +122,29 @@ struct DiscardHikeButton: View {
                 isPresented: $isConfirming,
                 titleVisibility: .visible
             ) {
-                Button("Discard Hike", role: .destructive) { isRefused = !model.recorder.discard() }
+                Button("Discard Hike", role: .destructive) { discard() }
             } message: {
-                Text("It hasn’t been saved anywhere, so it can’t be recovered.")
+                if model.recorder.mayBeKept {
+                    Text("If it hasn’t been saved, it can’t be recovered.")
+                } else {
+                    Text("It hasn’t been saved anywhere, so it can’t be recovered.")
+                }
             }
         if isRefused, !hidesRefusal {
-            Text("This watch couldn’t discard the hike. Try again later.")
+            Text(Self.refusal)
                 .font(.caption2)
                 .foregroundStyle(.orange)
                 .multilineTextAlignment(.center)
         }
+    }
+
+    private func discard() {
+        isRefused = !model.recorder.discard()
+        guard isRefused else { return }
+        // The dialog closes at the same moment, and what VoiceOver reads then
+        // would cut an ordinary announcement off.
+        var words = AttributedString(Self.refusal)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
     }
 }

@@ -156,6 +156,7 @@ struct WatchRecordingJournalWriterTests {
             let directory = writer.file.url.deletingLastPathComponent()
             try Data().write(to: directory)
             #expect(throws: (any Error).self) { try writer.begin(Fixture.header) }
+            #expect(!writer.isAsFound)
             #expect(throws: (any Error).self) {
                 try writer.record(.fix(Fixture.fix(step: 0)), at: Fixture.time(step: 0))
             }
@@ -290,6 +291,22 @@ struct WatchRecordingJournalWriterTests {
             let recovered = try #require(try writer.file.recover())
             #expect(recovered.sessionID == sessionID)
             #expect(recovered.accumulator.fixes.count == stopped.accumulator.fixes.count + 2)
+        }
+    }
+
+    @Test("A walk the journal was found with may be kept already, and one recorded since is not")
+    func foundWalkMayBeKept() throws {
+        try withWriter { writer in
+            #expect(writer.isAsFound)
+            let stopped = try beginAndLose(&writer)
+            #expect(!writer.isAsFound)
+
+            var relaunched = WatchRecordingJournalWriter(file: writer.file)
+            // As a Save Hike the disk refused does.
+            try relaunched.flush()
+            #expect(relaunched.isAsFound)
+            _ = relaunched.carryOn(stopped, paused: false, autoPaused: false, at: Fixture.time(step: 90))
+            #expect(!relaunched.isAsFound)
         }
     }
 

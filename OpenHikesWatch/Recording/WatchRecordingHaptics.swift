@@ -7,7 +7,7 @@
 //  Both recorders answer one table, ``HapticMoment/walk(from:to:)``, so Pause
 //  feels like Pause on either device. A line per case and nothing else here:
 //  what could be got wrong is in that table, where `HapticWalkStateTests`
-//  reaches it.
+//  reaches it, and in ``HapticMoment/refusedContinue(from:to:)``.
 //
 //  Played at the root, as the phone's are: a recording can end by itself with a
 //  trail's map on screen, which says nothing of it.
@@ -53,10 +53,9 @@ struct RecordingHaptics: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .sensoryFeedback(trigger: model.recorder.phase) { old, new in
-                HapticMoment.walk(
-                    from: old.hapticWalkState,
-                    to: new.hapticWalkState
-                )?.feedback
+                let moment = HapticMoment.refusedContinue(from: old.continueRefusal, to: new.continueRefusal)
+                    ?? HapticMoment.walk(from: old.hapticWalkState, to: new.hapticWalkState)
+                return moment?.feedback
             }
     }
 }
