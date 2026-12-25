@@ -195,7 +195,7 @@ struct HikeLinkSharingTests {
     func hikeDeletedDuringTheSave(withdrawFailure: HikeLinkFailure?) async throws {
         let gate = TestGate()
         defer { gate.open() }
-        let publisher = StubHikeLinkPublisher(gate: gate, withdrawFailure: withdrawFailure)
+        let publisher = StubHikeLinkPublisher(withdrawFailure: withdrawFailure, gate: gate)
         let sharing = sharing(publisher)
         let share = Task { await sharing.share(hike, source: source()) }
         await settleDelegateHop(until: "the save is held") { gate.isHolding }
