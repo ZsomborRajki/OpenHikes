@@ -398,7 +398,7 @@ private extension MapSheetHikes {
                 .opacity(hike.id == selectedHikeID ? 1 : 0)
         )
         .swipeActions(edge: .trailing) {
-            if canDeleteFromLibrary(hike) {
+            if hike.canBeDeletedFromLibrary(currentHikeID: recorder.currentHike?.id) {
                 // Asks first: a hike's photographs have no second copy anywhere.
                 Button(role: .destructive) {
                     pendingDeletion = hike
@@ -576,11 +576,5 @@ private extension MapSheetHikes {
     /// ``HikeRowActivity``'s.
     func activity(for hike: Hike) -> HikeRowActivity? {
         HikeRowActivity(hike, recorder: recorder, walk: walkSession)
-    }
-
-    /// Whether this row gets a Delete swipe. Not the rule its *Recording* badge
-    /// goes by: see ``Hike/canBeDeletedFromLibrary(currentHikeID:)``.
-    func canDeleteFromLibrary(_ hike: Hike) -> Bool {
-        hike.canBeDeletedFromLibrary(currentHikeID: recorder.currentHike?.id)
     }
 }

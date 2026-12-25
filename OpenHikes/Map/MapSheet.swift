@@ -383,10 +383,7 @@ private extension MapSheet {
             placePins: placePins,
             placeSource: appModel.placeSource,
             onOpenPlace: { hike, placeID in openPlace(placeID, of: hike) },
-            onAddOwnPlace: { hike, coordinate in
-                presentation.makeRoomForTheMap()
-                presentation.path.append(.newPlace(hike, HikePlaceSpot(coordinate)))
-            },
+            onAddOwnPlace: { hike, coordinate in addPlace(at: HikePlaceSpot(coordinate), to: hike) },
             onFindPlacesNearby: { hike in presentation.path.append(.placesNearby(hike)) }
         )
     }
@@ -414,7 +411,7 @@ private extension MapSheet {
 private func delete(_ hike: Hike, among hikes: [Hike]) {
     // An abandoned draft deletes like any other hike: the recording screen
     // cannot adopt one without this device's journal.
-    guard canDeleteFromLibrary(hike) else {
+    guard hike.canBeDeletedFromLibrary(currentHikeID: hikeRecorder.currentHike?.id) else {
         openRecording()
         return
     }
@@ -483,9 +480,7 @@ private static var deletionSave: (ModelContext) throws -> Void {
 }
 
 private func select(_ hike: Hike) {
-    searchTask?.cancel()
-    searchTask = nil
-    searchText = ""
+    clearSearch()
     searchFocused = false
     completer.clear()
     open(hike)
@@ -601,22 +596,10 @@ private func openImported(_ hike: Hike, from listing: CommunityListing) {
 
 private func open(_ hike: Hike) {
     selectedHike = hike
-    if belongsToActiveRecording(hike) {
+    if hike.belongsToActiveRecording(currentHikeID: hikeRecorder.currentHike?.id) {
         openRecording()
     } else {
         presentation.path = [.hike(hike)]
     }
-}
-
-private func belongsToActiveRecording(_ hike: Hike) -> Bool {
-    hike.belongsToActiveRecording(
-        currentHikeID: hikeRecorder.currentHike?.id
-    )
-}
-
-private func canDeleteFromLibrary(_ hike: Hike) -> Bool {
-    hike.canBeDeletedFromLibrary(
-        currentHikeID: hikeRecorder.currentHike?.id
-    )
 }
 }
