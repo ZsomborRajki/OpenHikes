@@ -22,6 +22,11 @@ import Testing
 struct CloudKitRepeatedPublicationTests {
     private static let listing = CommunitySchema.Listing.recordName(forSubmission: "hike-1")
     private static let contribution = CommunitySchema.Contribution.recordName(forSubmission: "photos-1")
+    private static let upload = "upload-1"
+    /// A missing record, and a refusal beside it.
+    nonisolated private static let mixedAnswer = CKError.partialFailure([
+        0: CKError(.unknownItem), 1: CKError(.permissionFailure),
+    ])
 
     private static func queuedHike(in database: ScriptedCommunityDatabase) async throws -> CommunityPendingSubmission {
         let queue = try await database.transport.reviewQueue()
@@ -31,6 +36,13 @@ struct CloudKitRepeatedPublicationTests {
     private static func queuedPhotos(in database: ScriptedCommunityDatabase) async throws -> CommunityPendingPhotos {
         let queue = try await database.transport.reviewQueue()
         return ReviewQueueFixture.stamped(try #require(queue.photographs.first))
+    }
+
+    /// ``upload``, waiting for review as `kind`.
+    private static func database(queueing kind: CommunityUploadKind) -> ScriptedCommunityDatabase {
+        ScriptedCommunityDatabase(
+            records: kind == .route ? ReviewQueueFixture.hike(upload) : ReviewQueueFixture.photos(upload)
+        )
     }
 
     /// A record of another submission's, or of nothing's, under `name`.
@@ -209,5 +221,49 @@ struct CloudKitRepeatedPublicationTests {
         }
 
         #expect(database.contains("hike-1"), "the listing still has its route")
+    }
+
+    // MARK: - Declining what is already gone
+
+    @Test("a submission that is already gone counts as declined", arguments: [CommunityUploadKind.route, .photos])
+    func declinedTwice(kind: CommunityUploadKind) async throws {
+        let database = Self.database(queueing: kind)
+
+        try await database.transport.decline(kind, submissionID: Self.upload)
+        try await database.transport.decline(kind, submissionID: Self.upload)
+        // The other way the server may say that a record is not there.
+        database.refuseDeletes(of: [Self.upload], with: CKError.partialFailure([0: CKError(.unknownItem)]))
+        try await database.transport.decline(kind, submissionID: Self.upload)
+
+        #expect(database.deletions == [Self.upload, Self.upload, Self.upload])
+    }
+
+    @Test("declining again after a decline whose answer was lost", arguments: [CommunityUploadKind.route, .photos])
+    func declineAfterALostDecline(of kind: CommunityUploadKind) async throws {
+        let database = Self.database(queueing: kind)
+        database.loseAnswer(toNextDeleteOf: Self.upload)
+
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await database.transport.decline(kind, submissionID: Self.upload)
+        }
+        #expect(!database.contains(Self.upload), "the first attempt landed")
+        try await database.transport.decline(kind, submissionID: Self.upload)
+    }
+
+    /// A reference violation reads as the same failure as a missing record, and
+    /// is not one.
+    @Test("any other answer to a decline is a failure", arguments: [CommunityUploadKind.route, .photos], [
+        (CKError(.permissionFailure), CommunityFailure.notPermitted),
+        (CKError(.networkFailure), .unreachable),
+        (CKError(.referenceViolation), .noLongerAvailable),
+        (mixedAnswer, .unavailable(mixedAnswer.localizedDescription)),
+    ])
+    func declineRefused(of kind: CommunityUploadKind, answer: (error: CKError, expected: CommunityFailure)) async {
+        let database = Self.database(queueing: kind)
+        database.refuseDeletes(of: [Self.upload], with: answer.error)
+
+        await #expect(throws: answer.expected) {
+            try await database.transport.decline(kind, submissionID: Self.upload)
+        }
     }
 }

@@ -114,6 +114,8 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
         var refusedSaves: [String: CKError] = [:]
         /// The types whose next save lands and is answered with a failure.
         var lostSaveAnswers: Set<String> = []
+        /// The records whose next delete lands and is answered with a failure.
+        var lostDeleteAnswers: Set<String> = []
         var refusedEdits: (any Error)?
         var handedOut: [HandedOut] = []
         /// By page of the notice query, counted from zero across every look.
@@ -215,6 +217,11 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
     /// The save lands, and the caller is told that the connection dropped.
     func loseAnswer(toNextSaveOf recordType: String) {
         state.withLock { _ = $0.lostSaveAnswers.insert(recordType) }
+    }
+
+    /// The delete lands, and the caller is told that the connection dropped.
+    func loseAnswer(toNextDeleteOf recordName: String) {
+        state.withLock { _ = $0.lostDeleteAnswers.insert(recordName) }
     }
 
     /// `page` counts from the next one, which is zero.
@@ -348,6 +355,7 @@ nonisolated final class ScriptedCommunityDatabase: CommunityDatabase {
             if let refusal = held.refusedDeletes[id.recordName] { throw refusal }
             guard held.records.contains(where: { $0.recordID == id }) else { throw CKError(.unknownItem) }
             held.records.removeAll { $0.recordID == id }
+            if held.lostDeleteAnswers.remove(id.recordName) != nil { throw CKError(.networkFailure) }
             return id
         }
     }
