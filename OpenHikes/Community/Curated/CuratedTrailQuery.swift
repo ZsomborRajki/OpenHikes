@@ -86,55 +86,42 @@ nonisolated extension CuratedTrailQuery {
     /// distance spans the whole world's longitudes, and there is no box.
     private static let polarLatitudeLimit: Double = 89
 
-    /// The box around `area`'s circle, or `nil` when the area is too wide to
-    /// ask about. For an area that is only a circle; one with a rectangle takes
-    /// ``visibleBox(for:)``.
+    /// The box a search of `area` asks about: the rectangle of map it carries,
+    /// or the square around its circle when it carries none. `nil` when there
+    /// is nothing to ask about or the area is too wide.
+    ///
+    /// No floor on the rectangle's size: the floor on the radius is CloudKit's
+    /// (``CommunitySearchArea``), and Overpass answers a box exactly.
     ///
     /// Longitude is continuous here, not wrapped: near the date line `west` can
     /// be below −180 or `east` above 180, which Overpass does not take.
     /// ``searchBoxes(for:)`` splits it, and is what callers use.
-    static func circumscribingBox(for area: CommunitySearchArea) -> TrailCellBounds? {
-        guard area.radiusMeters > 0, area.radiusMeters <= maximumRadiusMeters else {
-            return nil
+    static func box(for area: CommunitySearchArea) -> TrailCellBounds? {
+        guard abs(area.latitude) < polarLatitudeLimit, area.longitude.isFinite,
+              reachMeters(of: area) <= maximumRadiusMeters
+        else { return nil }
+        let halfHeight: Double
+        let halfWidth: Double
+        if let span = area.visibleSpan {
+            halfHeight = span.latitudeDelta / 2
+            halfWidth = span.longitudeDelta / 2
+        } else {
+            halfHeight = area.radiusMeters / RouteGeometry.metersPerDegreeLatitude
+            halfWidth = area.radiusMeters / RouteGeometry.metersPerDegreeLongitude(atLatitude: area.latitude)
         }
-        let latitude = area.latitude
-        guard abs(latitude) < polarLatitudeLimit else { return nil }
+        // Refuses what is not a number too. An infinite half is out of reach
+        // already.
+        guard halfHeight > 0, halfWidth > 0 else { return nil }
 
-        let latitudeSpan = area.radiusMeters / RouteGeometry.metersPerDegreeLatitude
-        let longitudeSpan = area.radiusMeters
-            / RouteGeometry.metersPerDegreeLongitude(atLatitude: latitude)
-        guard latitudeSpan.isFinite, longitudeSpan.isFinite, area.longitude.isFinite else { return nil }
-
-        // Before the span is applied, so that ``searchBoxes(for:)`` has one
+        // Before the width is applied, so that ``searchBoxes(for:)`` has one
         // seam to look for. A map can hand back a longitude that has wrapped
         // several times.
         let longitude = RouteGeometry.normalizedLongitude(area.longitude)
         return TrailCellBounds(
-            south: max(-90, latitude - latitudeSpan),
-            west: longitude - longitudeSpan,
-            north: min(90, latitude + latitudeSpan),
-            east: longitude + longitudeSpan
-        )
-    }
-
-    /// The rectangle the hiker could see when they asked about `area`, or `nil`
-    /// when it carries none or an unusable one. No floor on its size: the floor
-    /// on the radius is CloudKit's (``CommunitySearchArea``), and Overpass
-    /// answers a box exactly. Longitude is continuous, as in
-    /// ``circumscribingBox(for:)``.
-    static func visibleBox(for area: CommunitySearchArea) -> TrailCellBounds? {
-        guard let span = area.visibleSpan,
-              span.latitudeDelta > 0, span.longitudeDelta > 0,
-              span.latitudeDelta.isFinite, span.longitudeDelta.isFinite,
-              area.longitude.isFinite, abs(area.latitude) < polarLatitudeLimit,
-              reachMeters(of: area) <= maximumRadiusMeters
-        else { return nil }
-        let longitude = RouteGeometry.normalizedLongitude(area.longitude)
-        return TrailCellBounds(
-            south: max(-90, area.latitude - span.latitudeDelta / 2),
-            west: longitude - span.longitudeDelta / 2,
-            north: min(90, area.latitude + span.latitudeDelta / 2),
-            east: longitude + span.longitudeDelta / 2
+            south: max(-90, area.latitude - halfHeight),
+            west: longitude - halfWidth,
+            north: min(90, area.latitude + halfHeight),
+            east: longitude + halfWidth
         )
     }
 
@@ -160,8 +147,7 @@ nonisolated extension CuratedTrailQuery {
     /// clamped, or the far side of the date line goes missing from the answer.
     /// Two boxes are still one request: see ``areaRequest(in:)``.
     static func searchBoxes(for area: CommunitySearchArea) -> [TrailCellBounds] {
-        let asked = area.visibleSpan == nil ? circumscribingBox(for: area) : visibleBox(for: area)
-        guard let box = asked else { return [] }
+        guard let box = box(for: area) else { return [] }
         if box.west < -180 {
             return [
                 TrailCellBounds(south: box.south, west: box.west + 360, north: box.north, east: 180),

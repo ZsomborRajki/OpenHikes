@@ -41,12 +41,12 @@ struct CuratedTrailQueryTests {
 
     @Test("an area wider than the ceiling is not asked about at all")
     func continentalAreaHasNoBox() {
-        #expect(CuratedTrailQuery.circumscribingBox(
+        #expect(CuratedTrailQuery.box(
             for: Self.area(radiusMeters: CuratedTrailQuery.maximumRadiusMeters + 1)
         ) == nil)
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(radiusMeters: 150_000)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(radiusMeters: 150_000)) == nil)
         // Inclusive: the constant is the widest search that is asked.
-        #expect(CuratedTrailQuery.circumscribingBox(
+        #expect(CuratedTrailQuery.box(
             for: Self.area(radiusMeters: CuratedTrailQuery.maximumRadiusMeters)
         ) != nil)
     }
@@ -55,17 +55,17 @@ struct CuratedTrailQueryTests {
     /// with nothing.
     @Test("an area with no width is not a question")
     func emptyAreaHasNoBox() {
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(radiusMeters: 0)) == nil)
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(radiusMeters: -1)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(radiusMeters: 0)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(radiusMeters: -1)) == nil)
     }
 
     @Test("near the poles there is no box to draw")
     func polarAreaHasNoBox() {
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: 89.5)) == nil)
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: -89.5)) == nil)
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: 89)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(latitude: 89.5)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(latitude: -89.5)) == nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(latitude: 89)) == nil)
         // Svalbard is still a place somebody walks.
-        #expect(CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: 78)) != nil)
+        #expect(CuratedTrailQuery.box(for: Self.area(latitude: 78)) != nil)
     }
 
     /// A box inside the circle would leave out routes the hiker sees on the
@@ -73,7 +73,7 @@ struct CuratedTrailQueryTests {
     @Test("the box circumscribes the search circle rather than fitting inside it")
     func boxCircumscribesTheCircle() {
         let area = Self.area()
-        guard let box = CuratedTrailQuery.circumscribingBox(for: area) else {
+        guard let box = CuratedTrailQuery.box(for: area) else {
             Issue.record("a ten-kilometre search is well inside the ceiling")
             return
         }
@@ -101,8 +101,8 @@ struct CuratedTrailQueryTests {
 
     @Test("the same radius is a wider box in longitude the further north it is")
     func longitudeSpanWidensWithLatitude() {
-        guard let equator = CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: 0, longitude: 0)),
-              let nordic = CuratedTrailQuery.circumscribingBox(for: Self.area(latitude: 60, longitude: 0))
+        guard let equator = CuratedTrailQuery.box(for: Self.area(latitude: 0, longitude: 0)),
+              let nordic = CuratedTrailQuery.box(for: Self.area(latitude: 60, longitude: 0))
         else {
             Issue.record("both of these are ordinary ten-kilometre searches")
             return
@@ -161,7 +161,7 @@ struct CuratedTrailQueryTests {
         #expect(west.west == -180 && west.east < -179)
         // Together the two spans are the one the circle covers.
         let span = (east.east - east.west) + (west.east - west.west)
-        let whole = try #require(CuratedTrailQuery.circumscribingBox(
+        let whole = try #require(CuratedTrailQuery.box(
             for: Self.area(latitude: 60, longitude: 179.8, radiusMeters: 40_000)
         ))
         #expect(span.isApproximatelyEqual(to: whole.east - whole.west, absoluteTolerance: 1e-9))
@@ -190,10 +190,10 @@ struct CuratedTrailQueryTests {
 
     @Test("a longitude that has wrapped round the world is brought back")
     func awrappedLongitudeIsNormalized() throws {
-        let wrapped = try #require(CuratedTrailQuery.circumscribingBox(
+        let wrapped = try #require(CuratedTrailQuery.box(
             for: Self.area(latitude: 47.63, longitude: 12.98 + 360)
         ))
-        let plain = try #require(CuratedTrailQuery.circumscribingBox(
+        let plain = try #require(CuratedTrailQuery.box(
             for: Self.area(latitude: 47.63, longitude: 12.98)
         ))
 
