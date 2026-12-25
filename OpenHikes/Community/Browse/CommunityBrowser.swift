@@ -152,9 +152,8 @@ final class CommunityBrowser {
     @ObservationIgnored private var awaitingOtherHalf = false
     /// Where a tapped map pin goes. Set by ``OpenHikesView``, which owns the
     /// sheet's navigation path.
-    @ObservationIgnored private var openListing: ((CommunityListing) -> Void)?
-    /// Where a tapped photo pin goes. See
-    /// `CommunityBrowser+CommonsPhotos.swift`.
+    @ObservationIgnored var openListing: ((CommunityListing) -> Void)?
+    /// And a tapped photo pin.
     @ObservationIgnored var openCommonsPhoto: ((CommonsPhoto) -> Void)?
     /// And a tapped group of them.
     @ObservationIgnored var openCommonsPhotos: (([CommonsPhoto]) -> Void)?
@@ -317,12 +316,6 @@ final class CommunityBrowser {
     }
 
     // MARK: - Map pins
-
-    /// Where a tapped pin goes. Set by ``OpenHikesView``, which owns the
-    /// sheet's navigation path.
-    func onOpenListing(_ open: @escaping (CommunityListing) -> Void) {
-        openListing = open
-    }
 
     /// Opens a published hike's preview. Called from the map's pins and from a
     /// tap on a line.

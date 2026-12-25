@@ -64,7 +64,7 @@ extension MapCoordinatorTests {
         coordinator.community = browser
         defer { withExtendedLifetime(browser) { detach(map) } }
         var opened: [CommonsPhoto] = []
-        browser.onOpenCommonsPhoto { opened.append($0) }
+        browser.openCommonsPhoto = { opened.append($0) }
         let photos = [Self.communityPhoto(0), Self.communityPhoto(1)]
 
         coordinator.applyCommunityCommonsPhotos(photos, on: map)
@@ -101,7 +101,7 @@ extension MapCoordinatorTests {
         coordinator.community = browser
         defer { withExtendedLifetime(browser) { detach(map) } }
         var opened: [[CommonsPhoto]] = []
-        browser.onOpenCommonsPhotos { opened.append($0) }
+        browser.openCommonsPhotos = { opened.append($0) }
         // The middle one the newest; the page settles the other two, which
         // were taken at the same moment.
         let photos = [

@@ -21,7 +21,7 @@ extension OpenHikesView {
     /// What these closures reach is **captured rather than read off `self`**,
     /// because they outlive every copy of this struct.
     func claimMapTaps(mapControls: MapControlModals) {
-        appModel.community.onOpenListing { [sheet, selection = $selectedHike, context = modelContext] listing in
+        appModel.community.openListing = { [sheet, selection = $selectedHike, context = modelContext] listing in
             sheet.open(
                 listing,
                 // A pin has no list in front of it to derive this from.
@@ -29,10 +29,10 @@ extension OpenHikesView {
                 selectedHike: selection
             )
         }
-        appModel.community.onOpenCommonsPhoto { [sheet] photo in
+        appModel.community.openCommonsPhoto = { [sheet] photo in
             sheet.showCommonsPhoto(photo)
         }
-        appModel.community.onOpenCommonsPhotos { [sheet] photos in
+        appModel.community.openCommonsPhotos = { [sheet] photos in
             sheet.showCommonsPhotos(photos)
         }
         // The picture in a photo pin's callout flies into the gallery it

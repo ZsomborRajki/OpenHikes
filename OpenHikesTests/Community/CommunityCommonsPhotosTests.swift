@@ -298,7 +298,7 @@ struct CommunityCommonsPhotosTests {
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
         let photo = Self.photo(at: Self.area(latitude: 47.6).coordinate, in: Scratch.path())
         var opened: [CommonsPhoto] = []
-        browser.onOpenCommonsPhoto { opened.append($0) }
+        browser.openCommonsPhoto = { opened.append($0) }
 
         browser.open(photo)
 
