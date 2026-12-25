@@ -85,16 +85,17 @@ extension HikeRecorder {
         guard live != .askName, let journal, let sessionID else { return live }
         isSettlingStop = true
         defer { isSettlingStop = false }
-        // Bounded, because every accepted fix schedules a merge. A walk that
-        // keeps getting them is no longer empty, which the last answer says.
-        for _ in 0..<Self.journalMergeRefreshAttemptLimit {
-            await pendingFixMergeTask?.value
-            await mergePendingWidgetFixes(for: sessionID)
-            await journalQueue.drain()
-            if pendingFixMergeTask == nil { break }
-        }
         let journaled: Bool
         do {
+            // Bounded, because every accepted fix schedules a merge. A walk
+            // that keeps getting them is no longer empty, which the last
+            // answer says.
+            for _ in 0..<Self.journalMergeRefreshAttemptLimit {
+                await pendingFixMergeTask?.value
+                try await mergePendingWidgetFixes(for: sessionID)
+                await journalQueue.drain()
+                if pendingFixMergeTask == nil { break }
+            }
             let points = try await journal.loadSession()?.points ?? []
             let normalized = await RecordingPreparation.normalizedPointsOffMain(points)
             journaled = RecordingPreparation.hasWalkedLeg(normalized)

@@ -30,7 +30,13 @@ extension HikeRecorder {
     /// Asked of the journal after every write, because only it knows whether
     /// an earlier one is still owed: a fix can wait there without a write.
     func readJournalWriteFailure() async {
+        let earlier = journalWriteFailure
         journalWriteFailure = await journal?.writeFailure
+        // What the widget was told meanwhile may not have been written either,
+        // and it would show a pause or a resume late by a whole interval.
+        if earlier != nil, journalWriteFailure == nil {
+            publishSharedRecordingSnapshot(force: true)
+        }
     }
 
     /// What the recording screen says while part of the walk is in memory

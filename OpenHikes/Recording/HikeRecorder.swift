@@ -632,15 +632,14 @@ extension HikeRecorder {
         // Health export and the Lock Screen's last panel read.
         await autoPause.refresh?.value
         autoPause.refresh = nil
-        if let sessionID {
-            await mergePendingWidgetFixes(for: sessionID)
-        }
-        await journalQueue.drain()
-        let endedAt = clock()
         let typedName = Self.normalizedCustomName(customName)
         let session: TrackJournalSession
         do {
-            try await journal.finish(at: endedAt, customName: typedName, offeredTitle: self.offeredTitle)
+            if let sessionID {
+                try await mergePendingWidgetFixes(for: sessionID)
+            }
+            await journalQueue.drain()
+            try await journal.finish(at: clock(), customName: typedName, offeredTitle: self.offeredTitle)
             guard let loaded = try await journal.loadSession() else { throw RecordingFailure.storageUnavailable }
             session = loaded
             stopLocationSensors()

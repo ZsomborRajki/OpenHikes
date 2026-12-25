@@ -226,7 +226,7 @@ extension HikeRecorderTests {
                 horizontalAccuracy: 20
             ),
         ])
-        await recorder.mergePendingWidgetFixes(for: sessionID)
+        try await recorder.mergePendingWidgetFixes(for: sessionID)
         clock.advance(by: seconds)
         // About 1.5 m a second on from the widget's fix.
         source.deliver(fix(latitude: 47.64 + seconds * 1.5 / 111_000))

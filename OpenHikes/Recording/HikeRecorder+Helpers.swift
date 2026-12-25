@@ -327,12 +327,21 @@ extension HikeRecorder {
               sharedStateStore != nil else { return }
         pendingFixMergeTask = Task { [weak self] in
             guard let self else { return }
-            await mergePendingWidgetFixes(for: sessionID)
+            do {
+                try await mergePendingWidgetFixes(for: sessionID)
+            } catch {
+                Self.logger.error(
+                    "Widget fixes could not be merged: \(error.publicLogText, privacy: .public)"
+                )
+            }
             pendingFixMergeTask = nil
         }
     }
 
-    func mergePendingWidgetFixes(for expectedSessionID: UUID) async {
+    /// Throws when the journal could not be read to merge into, with the
+    /// widget's fixes left where they are: a Stop that went on would count, or
+    /// save, a walk without them. A write that fails is only owed.
+    func mergePendingWidgetFixes(for expectedSessionID: UUID) async throws {
         guard sessionID == expectedSessionID,
               let sharedStateStore,
               let journal else { return }
@@ -356,17 +365,9 @@ extension HikeRecorder {
         await journalQueue.drain()
         guard sessionID == expectedSessionID else { return }
         if case .failed = phase { return }
-        let mergedCount: Int
-        do {
-            mergedCount = try await journal.mergeWidgetFixes(
-                fixes.map(RecordingPoint.init(sharedFix:))
-            )
-        } catch {
-            Self.logger.error(
-                "Widget fixes could not be merged: \(error.publicLogText, privacy: .public)"
-            )
-            return
-        }
+        let mergedCount = try await journal.mergeWidgetFixes(
+            fixes.map(RecordingPoint.init(sharedFix:))
+        )
 
         // The widget's copies go only once the journal's file has them. Left
         // behind they are safe: the next merge deduplicates by timestamp.

@@ -540,7 +540,12 @@ extension HikeRecorder {
         _ session: inout TrackJournalSession,
         journal: TrackJournal
     ) async throws {
-        await mergePendingWidgetFixes(for: session.metadata.sessionID)
+        try await mergePendingWidgetFixes(for: session.metadata.sessionID)
+        // An ended walk is saved next, and the widget's copy of its fixes
+        // goes. On temporary storage only the journal outlives that save.
+        if session.metadata.endedAt != nil, !storageIsDurable, journalWriteFailure != nil {
+            throw RecordingFailure.storageUnavailable
+        }
         if let merged = try await journal.loadSession() {
             session = merged
         }

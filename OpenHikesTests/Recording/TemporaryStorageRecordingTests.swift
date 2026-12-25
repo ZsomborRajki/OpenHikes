@@ -57,7 +57,10 @@ final class TemporaryStorageRecordingTests {
     /// The app opened again, once it has looked for a recording.
     func open(
         on launch: Launch,
-        sharedStateStore: (any RecordingSharedStateStoring)? = nil
+        sharedStateStore: (any RecordingSharedStateStoring)? = nil,
+        openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
+            try FileHandle(forWritingTo: url)
+        }
     ) async throws -> HikeRecorder {
         let recorder = HikeRecorder(
             container: launch == .savedHikes ? saved : try Fixture.modelContainer(),
@@ -69,6 +72,7 @@ final class TemporaryStorageRecordingTests {
             workoutWriter: workouts,
             journalDirectory: directory,
             storageIsDurable: launch == .savedHikes,
+            openJournalHandle: openJournalHandle,
             clock: clock.read,
             journalFlushDelay: .zero,
             automaticallyRecovers: false
@@ -243,6 +247,37 @@ final class TemporaryStorageRecordingTests {
         _ = try await open(on: .savedHikes, sharedStateStore: shared)
 
         #expect(try savedHikes().first?.route.count == Self.latitudes.count + 1)
+    }
+
+    /// The save there is gone with the launch, and it lets go of the widget's
+    /// copy.
+    @Test("an ended walk is not saved there while the widget's waiting fix cannot be written")
+    func widgetFixWaitsForTheJournal() async throws {
+        let id = try await interruptedWalk(ended: true)
+        let shared = StubRecordingSharedStateStore()
+        clock.advance(by: 60)
+        await shared.setPendingFixes([
+            SharedRecordingFix(
+                sessionID: id,
+                latitude: 47.633,
+                longitude: Self.longitude,
+                timestamp: clock.now,
+                horizontalAccuracy: 8
+            ),
+        ])
+        let faults = JournalFaults()
+        faults.refuseWrites()
+
+        let there = try await open(on: .temporaryStorage, sharedStateStore: shared, openJournalHandle: faults.open)
+        #expect(there.phase == .unreadableJournal())
+        #expect(await shared.pendingFixes(for: id).count == 1)
+
+        faults.refuseWrites(nil)
+        there.retryRecovery()
+        await there.settleAutomaticRecovery()
+        #expect(try hikes(of: there).map(\.route.count) == [Self.latitudes.count + 1])
+        _ = try await open(on: .savedHikes, sharedStateStore: shared)
+        #expect(try savedHikes().map(\.route.count) == [Self.latitudes.count + 1])
     }
 
     /// Siri's Stop and the watch's offer no name, so the launch makes one up.
