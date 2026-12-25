@@ -70,7 +70,10 @@ struct HikePhotoSection: View {
         // The question is the session's, so a rotation that ends this task
         // leaves it running — see ``HikeCommonsPhotos``.
         .task(id: commonsRequest) {
-            guard let shown = HikeCommonsPhotos.Line(shown: line) else { return }
+            guard let shown = HikeCommonsPhotos.Line(shown: line) else {
+                commons.withdraw()
+                return
+            }
             commons.searchIfOwed(hike, along: shown) { [settings] in settings.addsCommonsPhotos }
         }
         // Told when the sheet has gone, which a rotation does too: the session

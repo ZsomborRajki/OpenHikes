@@ -23,6 +23,12 @@ import SwiftData
 import SwiftUI
 
 struct CommunityShareSheet: View {
+    /// What an answer about the line is good for.
+    private struct LineState: Equatable {
+        let revision: Int
+        let isOwed: Bool
+    }
+
     let hike: Hike
     /// The hike's line, as the screen under this one read it, so that neither
     /// counting nor sending it decodes it on the main actor.
@@ -52,8 +58,11 @@ struct CommunityShareSheet: View {
     @State private var photoFiles: CommunityPhotoFiles = .unasked
     /// Whether this hike may be published, or `nil` until the library has
     /// answered. The Share button waits for it, and goes on waiting when the
-    /// library could not be asked, until the form is opened again.
+    /// library could not be asked, until the form is opened again or the line
+    /// moves.
     @State private var eligibility: CommunityPublishingEligibility?
+    /// The line ``eligibility`` is the answer for.
+    @State private var eligibleLine: LineState?
     /// The trail this hike's photographs would go on instead, once the hiker
     /// has asked for that. Only ever set from
     /// ``CommunityPublishingEligibility/photoTarget``.
@@ -160,12 +169,13 @@ struct CommunityShareSheet: View {
             .findsPhotosOnThisDevice(among: offered, store: store, into: $photoFiles)
             // Asked here, because the retread rule needs a fetch and a pass
             // over every route already sent, which the hike's own screen cannot
-            // afford.
-            .task {
-                eligibility = await CommunityPublishingCheck.eligibility(
-                    of: hike,
-                    in: modelContext
-                )
+            // afford. Asked again about a new line, and once a line that was
+            // owed has been read: the answer has to be of the line that is sent.
+            .task(id: lineState) {
+                let asked = lineState
+                let answer = await CommunityPublishingCheck.eligibility(of: hike, in: modelContext)
+                guard !Task.isCancelled else { return }
+                (eligibility, eligibleLine) = (answer, asked)
             }
         }
     }
@@ -174,6 +184,8 @@ struct CommunityShareSheet: View {
 // MARK: - Sections
 
 private extension CommunityShareSheet {
+    private var lineState: LineState { LineState(revision: line.revision, isOwed: line.isOwed) }
+
     /// What gets shared, with the strip and the count beneath it.
     func contentsSection(choices: CommunitySharePhotoChoices) -> some View {
         let photos = CommunitySharePhotoTally(
@@ -356,7 +368,8 @@ private extension CommunityShareSheet {
             confirmIdentifier: "community-share-confirm",
             // The floor ``CommunityPublisher`` refuses below, and no send while
             // the line is owed or the eligibility is not known.
-            canConfirm: line.pointCount >= 2 && !line.isOwed && eligibility != nil,
+            canConfirm: line.pointCount >= 2 && line.lineToHandOn != nil
+                && eligibility != nil && eligibleLine == lineState,
             offersConfirmation: eligibility?.reason == nil,
             // Here as well as in `onDisappear`, which does not always run when
             // a sheet is dismissed.

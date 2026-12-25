@@ -172,6 +172,9 @@ final class SelectedLine {
             if owesLine { refresh() }
             return current
         }
+        // A reader still on the last hike would otherwise take a line that is
+        // owed for the hike's: what is owed is known of one hike alone.
+        if owesLine { current?.markReplaced() }
         let read = start(hike)
         current = read
         currentHike = hike

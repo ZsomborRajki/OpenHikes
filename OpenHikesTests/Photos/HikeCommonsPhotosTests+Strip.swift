@@ -24,9 +24,11 @@ extension HikeCommonsPhotosTests {
         private let container: ModelContainer
         private let opening = HikeCommonsOpening()
         private let selection = ShownLineTests.selection()
-        private let line = ShownLine()
+        let line: ShownLine
 
-        init(asking commons: HikeCommonsStub) throws {
+        /// Nothing follows the selection, so the line is read through `fetch`.
+        init(asking commons: HikeCommonsStub, reading fetch: FailingLineFetch = FailingLineFetch(failing: [])) throws {
+            line = ShownLine(fetch: fetch.fetch)
             container = try Scratch.container()
             hike = Fixture.hike(in: container.mainContext)
             try container.mainContext.save()
@@ -41,6 +43,11 @@ extension HikeCommonsPhotosTests {
                 store: opening.sandbox.store,
                 onOpen: { _ in /* no-op */ }
             ))
+        }
+
+        /// Asks for a line that is owed once more, as a pushed screen does.
+        func showLine() {
+            line.show(hike, selection: selection.lines, followedBy: selection.watch)
         }
 
         func redrawLine() throws {
@@ -70,6 +77,34 @@ extension HikeCommonsPhotosTests {
         #expect(strip.hike.photos.allSatisfy { photo in
             photo.license?.sourceURL.lastPathComponent.hasPrefix("File:2-") == true
         })
+    }
+
+    /// The question sends where the line runs, and an edit can have cut some of
+    /// it off.
+    @Test("an edited line that cannot be read withdraws the question about the old one, and is asked about once read")
+    func stripAsksNothingAboutAnOwedLine() async throws {
+        let commons = HikeCommonsStub(.photos(2), hold: .beforeAnswering)
+        let fetch = FailingLineFetch(failing: [])
+        let strip = try HostedStrip(asking: commons, reading: fetch)
+        defer { strip.window.dismiss() }
+        await strip.window.settle(until: "the first line was asked about") { commons.calls == 1 }
+        let first = try #require(strip.photos.task)
+
+        fetch.fail(true)
+        try strip.redrawLine()
+        await strip.window.settle(until: "the question was withdrawn") {
+            strip.line.isOwed && !strip.photos.isSearching
+        }
+        #expect(first.isCancelled)
+        #expect(commons.calls == 1)
+
+        fetch.fail(false)
+        strip.showLine()
+        await strip.window.settle(until: "the edited line was asked about") { commons.calls == 2 }
+        #expect(strip.line.current?.route == ShownLineTests.movedRoute)
+        commons.release()
+        await first.value
+        await strip.window.settle(until: "the edited line was answered") { !strip.photos.isSearching }
     }
 
     @Test("the switch turned off withdraws the strip's question, and nothing it finds is kept")

@@ -62,7 +62,7 @@ struct HikePlacesAroundView: View {
                 around.finder.search(along: route, avoiding: hike.places)
             },
             onFound: { [search, line] answer in
-                search.receiveArea(answer.places, along: line.current?.route ?? [])
+                search.receiveArea(answer.places, along: line.lineToHandOn?.route ?? [])
             },
             content: { rows in
                 VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {

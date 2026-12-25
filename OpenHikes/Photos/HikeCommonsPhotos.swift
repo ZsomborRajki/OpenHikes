@@ -40,12 +40,13 @@ final class HikeCommonsPhotos {
         /// The ``ShownLine/revision`` of the line on screen.
         let lineRevision: Int
         /// Whether that line's hike is owed the question, with the switch on.
-        /// False until the line has landed.
+        /// False until the line has landed, and while it is owed itself: see
+        /// ``ShownLine/lineToHandOn``.
         let isOwed: Bool
 
         init(hike: Hike, line: ShownLine, isEnabled: Bool) {
             lineRevision = line.revision
-            isOwed = isEnabled && (line.current.map { HikeCommonsPhotos.isOwed(hike, along: $0.route) } ?? false)
+            isOwed = isEnabled && (line.lineToHandOn.map { HikeCommonsPhotos.isOwed(hike, along: $0.route) } ?? false)
         }
     }
 
@@ -63,11 +64,10 @@ final class HikeCommonsPhotos {
             self.holds = holds
         }
 
-        /// The line `shown` has on screen, or `nil` before one has landed. It
-        /// holds until an edit to it has been heard — see
-        /// ``ShownLine/isSettled``.
+        /// The line `shown` can hand on, or `nil` while it has none. It holds
+        /// until an edit to it has been heard — see ``ShownLine/isSettled``.
         init?(shown: ShownLine) {
-            guard let current = shown.current else { return nil }
+            guard let current = shown.lineToHandOn else { return nil }
             let landed = shown.revision
             self.init(route: current.route, revision: landed) {
                 shown.revision == landed && shown.isSettled
@@ -193,6 +193,15 @@ final class HikeCommonsPhotos {
     func end() {
         hasEnded = true
         stop()
+    }
+
+    /// Withdraws a question about a line that may no longer be the hike's: it
+    /// goes on sending where that line runs. The same line, once it has been
+    /// read again, is asked about anew.
+    func withdraw() {
+        guard isSearching else { return }
+        stop()
+        askedRevision = nil
     }
 
     private func stop() {

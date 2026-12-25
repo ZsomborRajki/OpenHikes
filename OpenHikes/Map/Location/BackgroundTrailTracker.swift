@@ -294,6 +294,8 @@ final class BackgroundTrailTracker: NSObject {
         // the off-trail dwell runs from the first fix past its threshold, and
         // rejoining re-arms it.
         walkSession?.recordRouteDistance(hikeID: hike.id, offRouteMeters: match?.offRouteMeters, at: now)
+        // The widget's trail would be rebuilt from a line that was never read.
+        if let line, line.route.count < 2 { return }
 
         let wasOnRoute = lastForegroundPublish?.wasOnRoute ?? false
         let threshold = wasOnRoute ? Self.offRouteExitMeters : RouteProfile.followMatchThresholdMeters
@@ -613,7 +615,7 @@ extension BackgroundTrailTracker {
                 elevation: elevation,
                 walk: walk,
                 ifCurrent: revision,
-                rebuilding: tracker.followedLine?.isOwed == true
+                rebuilding: tracker.followedLine?.isOwed == true || tracker.lines.owesLine
             ),
                 tracker.selectionGeneration.matches(revision)
             else { return }

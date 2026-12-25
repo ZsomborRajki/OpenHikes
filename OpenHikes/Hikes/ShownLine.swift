@@ -52,8 +52,9 @@ final class ShownLine {
     /// The read ``current`` came from, or the one it is waiting for.
     @ObservationIgnored private(set) var read: SelectedLine.Read?
     /// The read whose line has landed, by its own landing or by
-    /// ``land(_:from:)``, so it lands once.
-    @ObservationIgnored private var landedRead: SelectedLine.Read?
+    /// ``land(_:from:)``, so it lands once. Observed, because a body that found
+    /// no ``lineToHandOn`` hears of the same line, read again, from nothing else.
+    private var landedRead: SelectedLine.Read?
     /// For the suites.
     @ObservationIgnored private(set) var landing: Task<Void, Never>?
     @ObservationIgnored private weak var hike: Hike?
@@ -84,23 +85,27 @@ final class ShownLine {
     var isOwed: Bool { hasFailedRead || watchedLines?.owesLine == true }
 
     /// ``current`` for what hands the line on, to a file, a link, a picture or
-    /// the community: none while it is owed. An edit can have cut off where the
-    /// walk began, and the line kept on screen still has it.
+    /// the community: none while it is owed, or while the line that replaced it
+    /// is on its way. An edit can have cut off where the walk began, and the line
+    /// kept on screen still has it.
     var lineToHandOn: SelectedLine.Line? {
-        guard let current, !isOwed else { return nil }
+        guard let current, !isOwed, hasLanded else { return nil }
         return current
     }
 
-    /// Whether ``current`` is the line the read in force holds, nothing has
-    /// replaced it, and no look for a newer one, or for the hike's own copy of
+    /// Whether ``current`` is the line the read in force holds, and nothing has
+    /// replaced it.
+    private var hasLanded: Bool {
+        guard let read else { return false }
+        return landedRead === read && !read.isReplaced
+    }
+
+    /// ``hasLanded``, and no look for a newer line, or for the hike's own copy of
     /// the row, has failed.
     ///
     /// For work about to act on the line, not for a body: nothing observed
     /// moves when it turns true again and the same line landed.
-    var isSettled: Bool {
-        guard let read else { return false }
-        return landedRead === read && !read.isReplaced && !isOwed && followingWatch?.owesRow != true
-    }
+    var isSettled: Bool { hasLanded && !isOwed && followingWatch?.owesRow != true }
 
     /// Waits until ``isSettled`` answers for every save of the hike's row the
     /// store holds now.
@@ -111,17 +116,21 @@ final class ShownLine {
     /// heard of the save. So the watch is asked to look now, not only waited
     /// on, and a line still owed is asked for again.
     func settle() async {
+        await askAgain()?.value
         followingWatch?.checkNow()
-        askAgainIfOwed()
         while true {
             if let check = followingWatch?.check {
                 await check.value
             } else if let comparison = watchedLines?.refreshing {
                 await comparison.value
             } else {
-                return
+                break
             }
         }
+        // The look found another line, which has yet to be heard of here, or was
+        // heard of just now and has yet to land.
+        if read?.isReplaced == true { askAgain() }
+        await landing?.value
     }
 
     /// ``lineToHandOn`` once there is one, or `nil` when the waiting task is
@@ -129,15 +138,23 @@ final class ShownLine {
     /// read, such as the share card of a walk ended from the map. A line that is
     /// owed is asked for again, once.
     func landedLine() async -> SelectedLine.Line? {
-        askAgainIfOwed()
-        for await hasLanded in observedValues({ [self] in lineToHandOn != nil }) where hasLanded {
-            return lineToHandOn
+        askAgain()
+        for await _ in observedValues({ [self] in lineToHandOn != nil }) {
+            if let lineToHandOn { return lineToHandOn }
         }
         return nil
     }
 
-    private func askAgainIfOwed() {
-        if isOwed { watchedLines?.refresh() }
+    /// Asks whichever reader follows the hike now, which reads a line that is
+    /// owed once more. The selection can have moved to another hike since the
+    /// last ask.
+    ///
+    /// - Returns: The landing of the read that is in force from here on, or `nil`
+    ///   where that is the one before it.
+    @discardableResult private func askAgain() -> Task<Void, Never>? {
+        guard let hike, hike.isAttached else { return nil }
+        let last = read
+        return follow(hike, rearming: false) === last ? nil : landing
     }
 
     /// The store watch behind the reader the line's watch is armed on.
@@ -162,7 +179,7 @@ final class ShownLine {
             stopOwnLines()
             if watchedLines != nil { watchedLines = nil }
             read = nil
-            landedRead = nil
+            if landedRead != nil { landedRead = nil }
             landing = nil
             hasFailedRead = false
             if current != nil { current = nil }
