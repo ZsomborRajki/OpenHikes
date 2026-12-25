@@ -151,6 +151,8 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     var beforeQueueReturns: (@Sendable () async -> Void)?
     /// Holds a publish, so that its review can be left while it is out.
     var beforePublishReturns: (@Sendable () async -> Void)?
+    /// Holds a decline, of either kind.
+    var beforeDeclineReturns: (@Sendable () async -> Void)?
     /// Holds a takedown, of either kind.
     var beforeTakeDownReturns: (@Sendable () async -> Void)?
     /// Holds a hike's contributed photographs, so that they land after a

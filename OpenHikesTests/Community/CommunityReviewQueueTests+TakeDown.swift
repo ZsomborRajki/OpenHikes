@@ -85,16 +85,14 @@ extension CommunityReviewQueueTests {
 
         transport.takeDownResult = .success(.unlisted(cleanupFailure: .unreachable))
         _ = await queue.takeDown(Self.photos)
-        transport.takeDownResult = .success(.complete)
         let retried = await queue.takeDown(Self.photos)
 
         #expect(retried == .complete)
         #expect(queue.takenDownContributions == [Self.photos.contributionID])
-        #expect(transport.recording.takenDown == [Self.photosTakedown, Self.photosTakedown])
+        #expect(transport.recording.takenDown == [Self.photosTakedown])
+        #expect(transport.recording.declined == [.photos: [Self.photos.photoSubmissionID]])
     }
 
-    /// A connection that is still gone fails the second try at the published
-    /// record, which is deleted already.
     @Test("a second try that gets no further still says the photographs are off the hike")
     func aRetryThatFailsIsStillAPartialTakeDown() async {
         let transport = StubCommunityTransport()
@@ -102,7 +100,7 @@ extension CommunityReviewQueueTests {
 
         transport.takeDownResult = .success(.unlisted(cleanupFailure: .notPermitted))
         _ = await queue.takeDown(Self.photos)
-        transport.takeDownResult = .failure(.unreachable)
+        transport.declineResult = .failure(.unreachable)
         for _ in 1...2 {
             #expect(await queue.takeDown(Self.photos) == .unlisted(cleanupFailure: .unreachable))
         }

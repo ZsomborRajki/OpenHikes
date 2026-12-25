@@ -266,18 +266,20 @@ final class CommunityReviewQueue {
 
     /// Deletes what an unfinished takedown left behind.
     func finishTakedown(_ outcome: CommunityReviewOutcome) async {
-        guard case .unfinished(let publishedID) = outcome.ending else { return }
+        guard outcome.isUnfinished else { return }
         _ = await takeDown(
             outcome.kind,
-            published: publishedID,
+            published: nil,
             submissionID: outcome.submissionID,
             named: outcome.name
         )
     }
 
+    /// - Parameter publishedID: The published record, or `nil` once it is
+    ///   deleted.
     private func takeDown(
         _ kind: CommunityUploadKind,
-        published publishedID: String,
+        published publishedID: String?,
         submissionID: String,
         named name: String
     ) async -> CommunityTakedownOutcome? {
@@ -285,10 +287,21 @@ final class CommunityReviewQueue {
         // being finished stays in the list until it is.
         guard let transport, deciding.insert(submissionID).inserted else { return nil }
         defer { endDecision(about: submissionID) }
+        var isUnlisted = publishedID == nil
+            || outcomes.contains { $0.submissionID == submissionID && $0.isUnfinished }
         let failure: CommunityFailure
-        let isUnlisted: Bool
         do {
-            switch try await transport.takeDown(kind, published: publishedID, submissionID: submissionID) {
+            let outcome: CommunityTakedownOutcome
+            if let publishedID, !isUnlisted {
+                outcome = try await transport.takeDown(kind, published: publishedID, submissionID: submissionID)
+            } else {
+                // Only the submission is left, and a decline deletes it with
+                // any listing it has been published as since. A second takedown
+                // would delete it from behind that one, whose name can differ.
+                try await transport.decline(kind, submissionID: submissionID)
+                outcome = .complete
+            }
+            switch outcome {
             case .complete:
                 dropOutcome(about: submissionID)
                 // A publish whose answer was lost has left its row here.
@@ -303,15 +316,12 @@ final class CommunityReviewQueue {
             }
         } catch {
             failure = CommunityFailure(error)
-            // After an unlisting only the cleanup is left, whichever delete the
-            // second try failed at.
-            isUnlisted = outcomes.contains { $0.submissionID == submissionID && $0.isUnfinished }
         }
         keep(CommunityReviewOutcome(
             kind: kind,
             submissionID: submissionID,
             name: name,
-            ending: isUnlisted ? .unfinished(publishedID: publishedID) : .notTakenDown,
+            ending: isUnlisted ? .unfinished : .notTakenDown,
             failure: failure
         ))
         HapticMoment.outcomeFailed.play()

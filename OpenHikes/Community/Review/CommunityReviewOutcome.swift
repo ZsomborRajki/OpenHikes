@@ -17,9 +17,8 @@ nonisolated struct CommunityReviewOutcome: Equatable, Identifiable, Sendable {
         case notTakenDown
         /// A publish or a decline failed.
         case undecided
-        /// The record `publishedID` is deleted, and the submission behind it is
-        /// not.
-        case unfinished(publishedID: String)
+        /// The published record is deleted, and the submission behind it is not.
+        case unfinished
     }
 
     let kind: CommunityUploadKind
@@ -34,9 +33,7 @@ nonisolated struct CommunityReviewOutcome: Equatable, Identifiable, Sendable {
 
     var id: String { submissionID }
 
-    var isUnfinished: Bool {
-        if case .unfinished = ending { true } else { false }
-    }
+    var isUnfinished: Bool { ending == .unfinished }
 }
 
 extension CommunityReviewOutcome {
