@@ -154,12 +154,13 @@ final class RecordingEntry {
     /// which a tap only reopens. What has the button ask first.
     var walkToEnd: String? { isLive() ? nil : walkUnderWay() }
 
-    /// Opens the recording under way, or starts one that begins with nothing.
+    /// Opens the recording under way, or starts one when there is none.
     ///
     /// - Parameter fromRecordingScreen: whether this is the recording screen's
     ///   own Start. The screen is where a handoff whose start failed is
     ///   explained, so its Start tries that again, with what the walk covered:
-    ///   see ``HikeRecorder/unclaimedSeed``.
+    ///   see ``HikeRecorder/unclaimedSeed``. Every other request begins with
+    ///   nothing.
     func requestRecording(fromRecordingScreen: Bool = false) {
         // The button asks before this can be reached mid-walk; a recording
         // started beside a walk anyway would be the overlap this refuses.
