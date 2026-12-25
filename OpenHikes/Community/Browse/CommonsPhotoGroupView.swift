@@ -31,18 +31,6 @@ struct CommonsPhotoGroupView: View {
     private static let tileMinimum: CGFloat = 96
     private static let tileSpacing: CGFloat = 4
 
-    init(
-        _ photos: [CommonsPhoto],
-        map: MapController,
-        claimsFirstFraming: @escaping () -> Bool,
-        onOpen: @escaping (CommonsPhoto) -> Void
-    ) {
-        self.photos = photos
-        mapController = map
-        self.claimsFirstFraming = claimsFirstFraming
-        self.onOpen = onOpen
-    }
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: StatCardMetrics.sectionSpacing) {

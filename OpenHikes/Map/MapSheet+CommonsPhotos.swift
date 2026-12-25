@@ -11,9 +11,9 @@ import SwiftUI
 extension MapSheet {
     func commonsPhotoDestination(_ photo: CommonsPhoto, route: SheetRoute) -> some View {
         CommonsPhotoView(
-            photo,
-            among: appModel.community.areaPhotos,
-            map: mapController,
+            photo: photo,
+            found: appModel.community.areaPhotos,
+            mapController: mapController,
             maker: trailMaker,
             claimsFirstFraming: { presentation.claimsFirstFraming(of: route) },
             onOpenGallery: { photos, opening in openGallery(of: photos, at: opening) }
@@ -25,8 +25,8 @@ extension MapSheet {
 
     func commonsPhotosDestination(_ photos: [CommonsPhoto], route: SheetRoute) -> some View {
         CommonsPhotoGroupView(
-            photos,
-            map: mapController,
+            photos: photos,
+            mapController: mapController,
             claimsFirstFraming: { presentation.claimsFirstFraming(of: route) },
             // Over the grid, so Back comes back to the group.
             onOpen: { photo in presentation.path.append(.commonsPhoto(photo)) }
