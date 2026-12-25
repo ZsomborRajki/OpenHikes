@@ -363,7 +363,7 @@ struct TrailDraftControllerTraceTests {
         let maker = TrailDraftController(tracing: TrailDraftTracing(tracer: StubTrailStrokeTracer()))
         maker.tracing.isOn.toggle()
 
-        maker.trace(Self.stroke([Self.south, Self.north]))
+        #expect(!maker.trace(Self.stroke([Self.south, Self.north])), "or the haptic would play for it")
 
         #expect(maker.draft.heldLines.isEmpty)
     }
