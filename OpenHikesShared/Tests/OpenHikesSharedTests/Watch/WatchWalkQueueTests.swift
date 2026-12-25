@@ -141,22 +141,18 @@ struct WatchWalkQueueTests {
         }
     }
 
-    @Test("A file named before the index is read once and renamed")
-    func olderFileIsAdopted() async throws {
+    @Test("A walk without an end time in its name stays on disk outside the queue")
+    func undatedFileIsIgnored() async throws {
         try await withQueue { queue in
-            let older = Fixture.walk(endingAfter: 300)
-            let newer = Fixture.walk(endingAfter: 100)
+            let walk = Fixture.walk(endingAfter: 100)
+            let file = queue.directory.appending(path: "\(walk.sessionID.uuidString).json")
             try FileManager.default.createDirectory(at: queue.directory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(older)
-                .write(to: queue.directory.appending(path: "\(older.sessionID.uuidString).json"))
-            _ = await queue.enqueue(newer)
+            let data = try JSONEncoder().encode(walk)
+            try data.write(to: file)
 
-            let relaunched = WatchWalkQueue(directory: queue.directory)
-            #expect(await relaunched.pending().sessionIDs == [newer.sessionID, older.sessionID])
-            let names = try fileNames(in: queue.directory)
-            #expect(!names.contains("\(older.sessionID.uuidString).json"))
-            let sent = try #require(await relaunched.file(of: older.sessionID))
-            #expect(try WatchRecordedWalk.decodeCurrentFormat(from: Data(contentsOf: sent)) == older)
+            #expect(await queue.pending().isEmpty)
+            #expect(await queue.walk(walk.sessionID) == nil)
+            #expect(try Data(contentsOf: file) == data)
         }
     }
 
@@ -211,18 +207,12 @@ struct WatchWalkQueueTests {
         }
     }
 
-    @Test("A fresh copy of a walk that would not decode replaces its file", arguments: [false, true])
-    func undecodableWalkIsReplaced(namedBeforeTheIndex: Bool) async throws {
+    @Test("A fresh copy of a walk that would not decode replaces its file")
+    func undecodableWalkIsReplaced() async throws {
         try await withQueue { queue in
             var walk = Fixture.walk(endingAfter: 100)
-            if namedBeforeTheIndex {
-                try FileManager.default.createDirectory(at: queue.directory, withIntermediateDirectories: true)
-                try Data("{".utf8).write(to: queue.directory.appending(path: "\(walk.sessionID.uuidString).json"))
-            } else {
-                _ = await queue.enqueue(walk)
-                let name = try #require(try fileNames(in: queue.directory).first)
-                try Data("{".utf8).write(to: queue.directory.appending(path: name))
-            }
+            let file = try #require(await queue.enqueue(walk)?.written)
+            try Data("{".utf8).write(to: file)
 
             let relaunched = WatchWalkQueue(directory: queue.directory)
             #expect(await relaunched.walk(walk.sessionID) == nil)
