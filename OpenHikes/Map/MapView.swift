@@ -317,6 +317,11 @@ struct MapView: MapViewRepresentable, Equatable {
 
     #if os(iOS)
 
+    /// The least gap between the credit line and the tracking pill. Small, because
+    /// the longest credit leaves 3 points on a phone 320 points wide, and has to
+    /// stay on one row there at the usual text size.
+    static let creditLineTrailingGap: CGFloat = 2
+
     /// The credit line, at the foot of the leading column, just above the
     /// sheet. It stays on the map rather than in the sheet, as the providers'
     /// terms require: see ``MapAttributionView``.
@@ -343,11 +348,16 @@ struct MapView: MapViewRepresentable, Equatable {
                 equalTo: guide.leadingAnchor,
                 constant: Self.controlInset
             ),
-            // A ceiling rather than a width: a provider that names three
-            // parties must wrap inside the map rather than run off it.
+            // Ceilings rather than a width, so that a long credit wraps. The
+            // guide's is the nearer one where the pill stands beyond the safe
+            // area: see ``TrackingPillPlacement``.
             attribution.trailingAnchor.constraint(
                 lessThanOrEqualTo: guide.trailingAnchor,
                 constant: -Self.controlInset
+            ),
+            attribution.trailingAnchor.constraint(
+                lessThanOrEqualTo: trackingPill.leadingAnchor,
+                constant: -Self.creditLineTrailingGap
             ),
         ])
         attribution.update(with: drawnAttribution)

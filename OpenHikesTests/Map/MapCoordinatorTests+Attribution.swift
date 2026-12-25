@@ -193,6 +193,84 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    /// On an iPhone SE, where the longest credit reaches the pill.
+    @Test(
+        "at the largest text size the whole credit stands beside the tracking pill, which keeps its taps",
+        arguments: [false, true]
+    )
+    func largestCreditEndsBeforeThePill(besideAPanel: Bool) throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = besideAPanel
+            ? makeMap(coordinator, size: CGSize(width: 667, height: 375), panel: MapSidePanelLayout.mapInset)
+            : makeMap(coordinator, size: CGSize(width: 375, height: 667))
+        defer { detach(map) }
+        let credit = try #require(coordinator.attributionView)
+        let pill = try #require(coordinator.trackingButton)
+        let leadingPill = try #require(coordinator.trailDraftControls)
+        credit.update(with: TileProvider.openHikesTerrain.attribution)
+        setTextSize(.accessibilityExtraExtraExtraLarge, on: map)
+
+        #expect(credit.frame.maxX <= pill.frame.minX - MapView.creditLineTrailingGap)
+        for button in [0.25, 0.75] {
+            let middle = CGPoint(x: pill.frame.midX, y: pill.frame.minY + pill.frame.height * button)
+            #expect(map.hitTest(middle, with: nil)?.isDescendant(of: pill) == true)
+        }
+        let whole = credit.systemLayoutSizeFitting(
+            CGSize(width: credit.frame.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        #expect(credit.frame.height.isApproximatelyEqual(to: whole.height, absoluteTolerance: 1), "nothing is cut")
+        #expect(credit.frame.maxY.isApproximatelyEqual(to: pill.frame.maxY, absoluteTolerance: 1))
+        #expect(
+            (credit.frame.minY - leadingPill.frame.maxY).isApproximatelyEqual(
+                to: MapView.creditLineSpacing,
+                absoluteTolerance: 1
+            )
+        )
+        #endif
+    }
+
+    /// An iPhone SE on its side, and a phone in Display Zoom.
+    @Test(
+        "at the usual text size the longest credit takes one row on the narrowest maps",
+        arguments: [false, true]
+    )
+    func usualCreditTakesOneRow(besideAPanel: Bool) throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = besideAPanel
+            ? makeMap(coordinator, size: CGSize(width: 667, height: 375), panel: MapSidePanelLayout.mapInset)
+            : makeMap(coordinator, size: CGSize(width: 320, height: 693))
+        defer { detach(map) }
+        let credit = try #require(coordinator.attributionView)
+        setTextSize(.large, on: map)
+        let oneRow = credit.frame.height
+        credit.update(with: TileProvider.openHikesTerrain.attribution)
+        layOut(map)
+
+        #expect(credit.frame.height.isApproximatelyEqual(to: oneRow, absoluteTolerance: 1))
+        #endif
+    }
+
+    #if os(iOS)
+    private func makeMap(_ coordinator: MapView.Coordinator, size: CGSize, panel: CGFloat = 0) -> MKMapView {
+        let view = mapView(sidePanelInset: panel)
+        let map = makeMap(view, coordinator)
+        map.frame.size = size
+        view.update(map, coordinator)
+        layOut(map)
+        return map
+    }
+
+    private func setTextSize(_ size: UIContentSizeCategory, on map: MKMapView) {
+        map.traitOverrides.preferredContentSizeCategory = size
+        map.updateTraitsIfNeeded()
+        layOut(map)
+    }
+    #endif
+
     /// Lays the map out from scratch.
     ///
     /// `layoutIfNeeded` alone is not enough here: writing a constraint's

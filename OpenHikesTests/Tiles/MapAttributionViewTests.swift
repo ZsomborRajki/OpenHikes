@@ -83,6 +83,29 @@ struct MapAttributionViewTests {
         )
     }
 
+    /// What it reaches past its glass is an unseen strip that takes the taps of
+    /// what is under it. Pulled wide, weakly, because a width its constraints
+    /// leave open comes out as wide as it may be in the app and narrow here.
+    @Test("the line is no wider than the glass it draws")
+    func lineIsAsWideAsItsGlass() {
+        let (view, _) = makeView()
+        view.update(with: TileProvider.openStreetMap.attribution)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        let map = UIView(frame: CGRect(x: 0, y: 0, width: 390, height: 100))
+        map.addSubview(view)
+        let pull = view.trailingAnchor.constraint(equalTo: map.trailingAnchor)
+        pull.priority = .fittingSizeLevel
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: map.leadingAnchor),
+            view.bottomAnchor.constraint(equalTo: map.bottomAnchor),
+            pull,
+        ])
+        map.layoutIfNeeded()
+
+        #expect(view.subviews.first?.frame.width == view.bounds.width)
+        #expect(view.bounds.width < map.bounds.width)
+    }
+
     /// MapKit draws its own **Legal** link over the system base map, and
     /// reproducing it would credit Apple twice and link neither.
     @Test("the system base map draws no credit of ours")

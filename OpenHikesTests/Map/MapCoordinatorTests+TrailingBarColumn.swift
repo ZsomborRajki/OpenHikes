@@ -97,6 +97,33 @@ extension MapCoordinatorTests {
         #expect(credit.frame.maxY == pill.frame.maxY)
     }
 
+    /// In a window, the only place a map is given a safe area.
+    @Test("a credit wraps inside the safe area while the pill stands in the column")
+    func creditStaysInTheSafeAreaBesideTheColumn() throws {
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let controller = UIViewController()
+        controller.view = map
+        controller.additionalSafeAreaInsets.right = TrailingBarColumnTests.closedDuo.safeAreaTrailing
+        let window = try HostedWindow(
+            controller: controller,
+            size: CGSize(width: Self.coverWidth, height: Self.coverHeight)
+        )
+        defer { window.dismiss() }
+        coordinator.trackingPillPlacement?.stand(in: TrailingBarColumnTests.closedDuo.column)
+        let credit = try #require(coordinator.attributionView)
+        // One word, broken wherever the row ends, so that it fills its room.
+        let endless = String(repeating: "m", count: 200)
+        credit.update(with: TileAttribution([.init(title: endless, prefix: "©", url: URL(filePath: "/"))]))
+        layOut(map)
+
+        let safe = map.safeAreaLayoutGuide.layoutFrame
+        try #require(safe.maxX == Self.coverWidth - TrailingBarColumnTests.closedDuo.safeAreaTrailing)
+        #expect(credit.frame.maxX <= safe.maxX - MapView.controlInset)
+        #expect(try #require(coordinator.trackingButton).frame.minX > safe.maxX)
+    }
+
     /// The cover display gives the map no top inset, and its status items
     /// stand at the top of the column. So a sheet carried to the top leaves
     /// the row under the column's top, where on any other display it leaves
