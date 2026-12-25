@@ -295,11 +295,11 @@ extension RouteReviewTests {
         #expect(sections.first?.trailName == "Thumsee Ridge Path")
     }
 
-    /// The Previous/Next buttons are disabled with one section, so the test
-    /// that drives them needs a walk that produces two. Which walk that is, is
-    /// arithmetic on the matcher and the run-flushing rule — so it is settled
-    /// here, in seconds, rather than by watching a simulator walk for a minute
-    /// and guessing at why the buttons stayed grey.
+    /// The UI test that answers for two sections at once needs a walk that
+    /// produces two. Which walk that is, is arithmetic on the matcher and the
+    /// run-flushing rule — so it is settled here, in seconds, rather than by
+    /// watching a simulator walk for a minute and guessing at why there was
+    /// only one.
     @Test("the twin-path fixture produces two sections to review")
     func twinPathFixtureProducesTwoSections() throws {
         let provider = try #require(
@@ -325,8 +325,7 @@ extension RouteReviewTests {
         #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(sections.count == 2)
         #expect(sections.allSatisfy { section in section.kind == .snapped })
-        // One section per trail, in the order they were walked — which is what
-        // makes "Next" a meaningful thing for the UI test to assert on.
+        // One section per trail, in the order they were walked.
         #expect(sections.first?.trailName == "Thumsee Ridge Path")
         #expect(sections.last?.trailName == "Seehaus Link")
     }
@@ -350,11 +349,10 @@ enum UITestRecordingFixture {
     }
 }
 
-/// The longer walk behind the review screen's Previous/Next buttons.
+/// The longer walk, saved with two sections to check.
 ///
-/// Those buttons only exist when there is more than one section, and one
-/// section is all the fixture above can ever produce. Two need a walk that is
-/// snapped, then left alone for long enough to close the run
+/// One section is all the fixture above can ever produce. Two need a walk that
+/// is snapped, then left alone for long enough to close the run
 /// (``RouteReviewSection/absorbedUnmovedDistanceMeters``), then snapped again
 /// — which is why this is a second graph with two disconnected trails rather
 /// than a longer trace over the first.

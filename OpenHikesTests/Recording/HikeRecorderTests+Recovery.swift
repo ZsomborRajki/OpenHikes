@@ -1,5 +1,5 @@
 //
-//  HikeRecorderTests.swift
+//  HikeRecorderTests+Recovery.swift
 //  OpenHikesTests
 //
 //  `source.deliver(…)` needs no settle: the recorder's `nonisolated` delegate

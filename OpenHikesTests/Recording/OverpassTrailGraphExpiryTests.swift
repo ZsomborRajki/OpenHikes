@@ -5,7 +5,7 @@
 //  When a cached trail graph stops counting as current, and what happens on
 //  either side of that instant.
 //
-//  Split from the other two Overpass suites so none of them outgrows the
+//  Split from the other Overpass suites so none of them outgrows the
 //  type-body limit, and because these ask a different question: not "does the
 //  download work" but "when does the app decide what it already has is too
 //  old". The provider takes an injected clock precisely so that question can
@@ -199,10 +199,10 @@ struct OverpassTrailGraphExpiryTests {
     /// on a failed refresh would turn a stale map into no map at the moment it
     /// is least replaceable.
     ///
-    /// The two rows of the answer are deliberately different: matching still
-    /// gets the stale graph, while `isKept(around:)` reports it as
-    /// missing, because a *measurement* derived from month-old tagging and
-    /// presented as today's would be wrong rather than absent.
+    /// The two rows of the answer are deliberately different: whoever reads
+    /// the graph still gets the stale one, while `isKept(around:)` says the
+    /// region is not current, so that a newer copy is looked for wherever one
+    /// can be had.
     @Test("a refetch that fails leaves the stale graph usable")
     func failedRefetchKeepsTheStaleGraph() async throws {
         try await withProvider { provider, transport, clock in

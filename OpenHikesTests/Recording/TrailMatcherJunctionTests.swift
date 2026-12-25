@@ -12,7 +12,7 @@
 //  drawn along the lower one is the cost of the detour needed to get there.
 //  The matcher gets that one right, in both directions.
 //
-//  The switchback it does not, and the two tests at the end of this file say so
+//  The switchback it does not, and its tests at the end of this file say so
 //  in detail: the turn is routed correctly when the transition is asked
 //  directly, and lost end to end because the confidence rule reads a forward
 //  score in which the right answer is briefly behind. That is asserted as it
@@ -281,8 +281,8 @@ struct TrailMatcherJunctionTests {
     /// matcher could not vouch for. What changed is that the hiker is now
     /// told. The leg that declined the apex is surfaced as ambiguous, with the
     /// trail it turned down offered beside the GPS line it drew, so the cut
-    /// corner can be put back from the review screen. It used to be counted
-    /// neither as matched nor as ambiguous, which read as a clean walk.
+    /// corner can be put back in *Edit Route*. It used to be counted neither
+    /// as matched nor as ambiguous, which read as a clean walk.
     ///
     /// Only one of the two legs at the turn qualifies, and that is the rule
     /// rather than an accident. A non-confident *dense* leg is surfaced when
@@ -291,8 +291,8 @@ struct TrailMatcherJunctionTests {
     /// 17.5 m step straight across the corner. The `isSparse` qualifier that
     /// used to gate this was dropped because it excluded exactly this case,
     /// and the detour test replaces it rather than nothing: surfacing every
-    /// non-confident dense leg put 74–130 sections on the review screen after
-    /// an ordinary walk, against 4–8 before. Do not reintroduce the sparse
+    /// non-confident dense leg left 74–130 sections to check after an
+    /// ordinary walk, against 4–8 before. Do not reintroduce the sparse
     /// qualifier, and do not drop the detour test in its place.
     @Test("a switchback loses its apex but is offered for review")
     func switchbackApexIsOfferedForReview() throws {
@@ -331,8 +331,8 @@ struct TrailMatcherJunctionTests {
         let offeredMeters = RouteGeometry.lengthMeters(of: alternative.points.map(\.coordinate))
         #expect(offeredMeters.isApproximatelyEqual(to: 46.35, absoluteTolerance: 1.5))
 
-        // And the review screen presents it as a real choice: keep the GPS
-        // line that is drawn today, or take the trail round the corner.
+        // And *Edit Route* offers it as a real choice: keep the GPS line
+        // that is drawn today, or take the trail round the corner.
         let sections = RouteReviewSection.sections(in: result)
         let ambiguous = sections.filter { section in section.kind == .ambiguous }
         #expect(ambiguous.count == 1)

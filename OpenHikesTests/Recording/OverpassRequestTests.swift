@@ -2,7 +2,7 @@
 //  OverpassRequestTests.swift
 //  OpenHikesTests
 //
-//  The manners both Overpass callers share, and the arithmetic one of them
+//  The manners every Overpass caller shares, and the arithmetic one of them
 //  used to get backwards.
 //
 //  Nothing here reaches a network: every function under test is a pure reading

@@ -9,7 +9,7 @@
 //  Each tile is one of the provider's regions, holding a
 //  ``TrailGraphSquareFile`` of every way whose box touches it, whole, and is
 //  read by ``TrailGraphSquareLibrary``. Measured on the planet of 2026-11-22,
-//  a tile a region is 29% more bytes in all than one filed four levels up, for
+//  a tile a region is 29% more bytes in all than one filed two levels up, for
 //  a quarter of the median download (3.4 KB) and a sixth of the largest (1.7
 //  MB, over Paris).
 //

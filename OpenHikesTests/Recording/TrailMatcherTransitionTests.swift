@@ -117,8 +117,8 @@ struct TrailMatcherTransitionTests {
         #expect(transition.path.trailNames.contains("Tail"))
     }
 
-    /// The arm the hiker did not take is offered as the alternative, so the
-    /// review screen has something to offer when the margin is thin.
+    /// The arm the hiker did not take is offered as the alternative, so *Edit
+    /// Route* has something to offer when the margin is thin.
     @Test("a sparse transition keeps the runner-up as an alternative")
     func sparseTransitionOffersRunnerUp() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -170,7 +170,7 @@ struct TrailMatcherTransitionTests {
 
     /// A budget between the two arms removes the long one from consideration,
     /// so the short arm wins despite being 100 m from the expected distance —
-    /// and is then the only thing left to offer the review screen.
+    /// and is then the only thing left to offer.
     @Test("an arm beyond the reachable budget is not offered")
     func unreachableArmIsFiltered() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())

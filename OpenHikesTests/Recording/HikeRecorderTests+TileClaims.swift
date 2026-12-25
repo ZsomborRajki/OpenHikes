@@ -8,16 +8,14 @@
 //  A draft is not an empty hike as far as `HikeLocalState` is concerned:
 //  `AutoSaveController` folds browsing tiles into whichever hike is active,
 //  and for the length of a walk that is the draft. The two stores are not
-//  related — they cannot be — so nothing cascades, and nothing in the app ever
-//  fetches a `HikeLocalState` except by the `hikeID` of a hike that still
-//  exists. A row that outlives its draft is therefore unreachable by every
-//  claim set, every sweep and every screen: it is never read again and never
-//  deleted, one more per discarded recording, for the life of the install.
+//  related — they cannot be — so nothing cascades, and a row that outlives its
+//  draft stays until the sweep of the next launch that opens the saved hikes
+//  collects it (`LaunchLocalStateSweepTests`).
 //
-//  `HikeLocalStateTests` pins the sidecar's own behaviour and the user-facing
-//  delete in `MapSheet`. What is pinned here is that the recorder's two delete
-//  paths — the hiker's discard and the orphan sweep at the start of the next
-//  session — agree with it.
+//  `HikeLocalStateTests` pins the sidecar's own behaviour, and
+//  `HikeDeletionTests` that a deleted hike takes it along. What is pinned here
+//  is that the recorder's two delete paths — the hiker's discard and the orphan
+//  sweep at the start of the next session — agree with that.
 //
 
 import Foundation
@@ -27,8 +25,8 @@ import SwiftData
 import Testing
 
 extension HikeRecorderTests {
-    /// The key shape `TileCache` actually stores under, so this reads as a
-    /// claim rather than as a string.
+    /// The key of one tile of the OpenHikes map. `TileCacheKey` spells none
+    /// with a scale, and reads past this one's.
     private static let autoSavedTileKey = "osm/16/34567/22345@2.0"
 
     /// The hiker records with the map on screen, then discards. The draft

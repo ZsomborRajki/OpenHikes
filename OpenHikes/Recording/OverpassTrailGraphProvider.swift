@@ -46,10 +46,11 @@ nonisolated protocol TrailGraphProviding: Sendable {
     ) async throws -> TrailGraph?
     /// Whether the region `coordinate` is in is kept, and current.
     ///
-    /// ``cachedGraph(covering:)`` merges whatever is on disk, which is right
-    /// for matching a live recording. A measurement of a whole route needs
-    /// this too: that graph cannot tell a region that was never downloaded
-    /// from one with nothing mapped in it.
+    /// ``assembledGraph(covering:)`` asks this of each region past the ones it
+    /// may ask the network for: a region that is not kept is read out of a
+    /// downloaded area that holds it, or named missing.
+    /// ``cachedGraph(covering:)`` merges whatever is on disk, and cannot tell a
+    /// region nobody fetched from one with nothing mapped in it.
     ///
     /// No default implementation, because "kept whenever
     /// `cachedGraph(covering:)` answers" is quietly wrong for a provider that
@@ -519,8 +520,9 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         return cachedGraph(for: key, allowExpired: true)?.graph
     }
 
-    /// An expired copy doesn't count: ``cachedGraph(covering:)`` falls back to
-    /// it for a live recording, but a measurement should refetch.
+    /// An expired copy doesn't count, though ``cachedGraph(covering:)`` falls
+    /// back to it: ``assembledGraph(covering:)`` then looks for a newer one in
+    /// a downloaded area.
     func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
         guard let key = region(containing: coordinate) else { return false }
         return cachedGraph(for: key, allowExpired: false) != nil

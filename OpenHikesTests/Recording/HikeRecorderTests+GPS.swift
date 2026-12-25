@@ -386,16 +386,18 @@ extension HikeRecorderTests {
         source.authorization = .denied
 
         hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
-        // `fail(_:endLocationUpdates:)` stops the sensors before it publishes
-        // the phase, so the two counts below are settled once this holds.
+        // `fail(_:endLocationUpdates:endsActivity:)` stops the sensors before
+        // it publishes the phase, so the two counts below are settled once this
+        // holds.
         await settleDelegateHop(until: "the denied authorization to fail the recording") {
             hikeRecorder.phase == .failed(.locationDenied)
         }
 
         #expect(hikeRecorder.phase == .failed(.locationDenied))
         #expect(source.stopCount == 1)
-        // Twice, exactly: `startElevationUpdates()` stops the source before it
-        // starts it, and `fail(_:endLocationUpdates:)` stops it again. A third
+        // Twice, exactly: `startElevationUpdates(anchorElevation:)` stops the
+        // source before it starts it, and
+        // `fail(_:endLocationUpdates:endsActivity:)` stops it again. A third
         // would mean something restarted the barometer after the failure.
         #expect(elevation.stopCount == 2)
     }

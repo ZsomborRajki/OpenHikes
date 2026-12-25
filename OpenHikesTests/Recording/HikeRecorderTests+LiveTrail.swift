@@ -78,7 +78,7 @@ extension HikeRecorderTests {
     }
 
     /// Staleness is a property of the trail on screen, so it cannot outlive
-    /// it: a `nil` trail marked stale would dim a card that is not drawn, and
+    /// it: a `nil` trail marked stale would dim a line that is not drawn, and
     /// then survive into the next match.
     @Test("an overtaken match with nothing to keep is not marked stale")
     func overtakenMatchWithNothingToKeepIsNotStale() {
@@ -116,7 +116,7 @@ extension HikeRecorderTests {
         await recorder.discard()
     }
 
-    /// The live trail and the trail a finished walk is named after were one
+    /// The live trail and the trail a finished walk followed were one
     /// property holding two facts, which is why the screen said "Following:"
     /// for a walk that had already stopped. Clearing one must not touch the
     /// other — and the stop path does exactly this, in this order.

@@ -35,7 +35,7 @@ struct RoutingGraphArchiveTests {
     }
 
     /// A tile holds every way whose box touches it, as a square of the
-    /// public database's set does four levels up: the tool files by this.
+    /// public database's set does two levels up: the tool files by this.
     @Test("a way is filed under every z12 tile its box touches")
     func aWayAtTheTilesZoom() {
         let scale = TrailGraphSquareFile.standardCoordinateScale
