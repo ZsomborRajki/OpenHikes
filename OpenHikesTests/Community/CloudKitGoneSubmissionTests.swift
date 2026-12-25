@@ -67,7 +67,8 @@ struct CloudKitGoneSubmissionTests {
         await #expect(throws: CommunityFailure.unreachable) { try await publish() }
         let published = kind.publishedName(forSubmission: Self.upload)
         #expect(database.contains(published), "the first attempt landed")
-        _ = try await database.transport.takeDown(kind, published: published, submissionID: Self.upload)
+        let takedown = try await database.transport.takeDown(kind, published: published, submissionID: Self.upload)
+        #expect(takedown == .complete, "with a submission left behind, it could still be published")
 
         await #expect(throws: CommunityFailure.noLongerAvailable) { try await publish() }
 
