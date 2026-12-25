@@ -130,6 +130,7 @@ struct PrivacyManifestTests {
             reasons[type] = api["NSPrivacyAccessedAPITypeReasons"] as? [String]
         }
 
+        #expect(accessed.count == reasons.count, "a type is declared twice, or without a name or a reason")
         #expect(
             reasons == [
                 "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],

@@ -38,9 +38,13 @@ extension HikeRecorderTests {
     private func makeRecorderCountingSleep(
         sharedStateStore: (any RecordingSharedStateStoring)? = nil
     ) -> HikeRecorder {
-        HikeRecorder(
+        let defaults = Scratch.defaults()
+        defaults.set(false, forKey: SettingsSwitch.autoPause.key)
+        return HikeRecorder(
             container: container,
             source: source,
+            defaults: defaults,
+            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
             sharedStateStore: sharedStateStore,
             journalDirectory: directory,
             clock: clock.read,
@@ -69,6 +73,7 @@ extension HikeRecorderTests {
         clock.advance(by: 60)
         source.deliver(fix(latitude: 47.631))
         #expect(hikeRecorder.elapsedSeconds() == 3720)
+        #expect(hikeRecorder.stats.pointCount == 4)
         let average = try #require(hikeRecorder.stats.averageSpeedMetersPerSecond)
         #expect(average.isApproximatelyEqual(to: pace, absoluteTolerance: 0.01))
     }
