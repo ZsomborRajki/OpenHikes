@@ -44,6 +44,8 @@ final class HikePlaceDraft: Identifiable {
     var name: String
     var symbol: TrailPlaceSymbol?
     var note: String
+    /// The place an edit was opened on, or `nil` for a new one.
+    private let opened: TrailPlace?
 
     /// A new place. Its name starts as the kind's own and not as a prompt, by
     /// the owner's decision.
@@ -51,6 +53,7 @@ final class HikePlaceDraft: Identifiable {
         name = Self.defaultKind.label
         symbol = Self.defaultKind
         note = ""
+        opened = nil
     }
 
     /// A place already on the hike, as it stands.
@@ -58,6 +61,21 @@ final class HikePlaceDraft: Identifiable {
         name = place.name
         symbol = place.symbol
         note = place.note
+        opened = place
+    }
+
+    // What the hiker changed since the form opened, as
+    // ``Hike/editPlace(id:name:symbolID:note:)`` takes it. `nil` for the rest,
+    // which another device can have changed meanwhile.
+
+    var changedName: String? { Self.changed(name, from: opened?.name) }
+    var changedSymbolID: String? { symbol == opened?.symbol ? nil : symbol?.rawValue ?? "" }
+    var changedNote: String? { Self.changed(note, from: opened?.note) }
+
+    /// `nil` too for the space the keyboard leaves after a word it completes.
+    private static func changed(_ text: String, from opened: String?) -> String? {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed == opened?.trimmingCharacters(in: .whitespacesAndNewlines) ? nil : typed
     }
 
     /// Changes a new place's kind, and the name with it while the name is still

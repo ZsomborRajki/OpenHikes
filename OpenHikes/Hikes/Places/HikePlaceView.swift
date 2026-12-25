@@ -168,14 +168,7 @@ struct HikePlaceView: View {
 
     /// Saves the editor's answers. A refusal is the editor's to show.
     private func save(_ edit: HikePlaceDraft) throws(HikePlaceRefusal) {
-        try HikePlaceChange.edit(
-            id: placeID,
-            on: hike,
-            name: edit.name,
-            symbol: edit.symbol,
-            note: edit.note,
-            in: modelContext
-        )
+        try HikePlaceChange.edit(id: placeID, on: hike, to: edit, in: modelContext)
     }
 
     /// Takes the place off the hike. The screen closes itself once the card has

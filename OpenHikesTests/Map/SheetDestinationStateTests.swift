@@ -16,14 +16,15 @@ struct SheetDestinationStateTests {
         presentation.path = [.hike(hike), .placesAround(hike)]
         let interaction = presentation.hikeInteraction(for: hike)
         interaction.segment = .history
+        interaction.startRenaming(hike)
         interaction.titleDraft = "Unfinished rename"
-        interaction.isEditingTitle = true
 
         for layout in [SheetLayout.sidePanel, .bottomSheet] {
             presentation.layout = layout
             #expect(presentation.hikeInteraction(for: hike) === interaction)
             #expect(presentation.hikeInteraction(for: hike).segment == .history)
             #expect(presentation.hikeInteraction(for: hike).titleDraft == "Unfinished rename")
+            #expect(presentation.hikeInteraction(for: hike).isEditingTitle)
         }
 
         presentation.path.removeLast()

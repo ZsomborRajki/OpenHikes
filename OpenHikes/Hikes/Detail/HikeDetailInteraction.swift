@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OpenHikesData
 
 /// What outlives a turn of the phone: ``SheetPresentation`` keeps this until
 /// the hike is popped, while the sheet or the side panel hosting the screen is
@@ -7,7 +8,9 @@ import Observation
 @Observable
 final class HikeDetailInteraction {
     var segment = HikeDetailSegment.details
-    var isEditingTitle = false
+    /// What *Rename* filled the field with, and `nil` while there is no field.
+    private var openedTitle: String?
+    var isEditingTitle: Bool { openedTitle != nil }
     var titleDraft = ""
     /// Here because the screens pushed over the hike's own read the same line.
     let line = ShownLine()
@@ -18,6 +21,23 @@ final class HikeDetailInteraction {
     let commonsPhotos = HikeCommonsPhotos()
     /// *Share Picture*: the card of the hike's latest walk.
     let walkShare = WalkShareSession()
+
+    /// Opens the field over the hike's name.
+    func startRenaming(_ hike: Hike) {
+        titleDraft = hike.displayTitle
+        openedTitle = titleDraft
+    }
+
+    /// Closes the field and renames the hike if the hiker changed the name.
+    /// Asked against what the field opened with and not against the hike, which
+    /// another device can have renamed since: a field left alone keeps that.
+    func finishRenaming(_ hike: Hike) {
+        guard let openedTitle else { return }
+        if case .renamed(let name) = HikeTitleEdit.of(titleDraft, against: openedTitle), hike.customName != name {
+            hike.customName = name
+        }
+        self.openedTitle = nil
+    }
 
     /// The hike's last screen has left the path. Closes *Find Photos of This
     /// Hike*, sheet and import, whose flag nothing else writes back, and

@@ -370,8 +370,7 @@ private extension HikeDetailView {
     /// scrolls up to it.
     private func renameButton(_ scroller: ScrollViewProxy) -> some View {
         Button {
-            interaction.titleDraft = hike.displayTitle
-            interaction.isEditingTitle = true
+            interaction.startRenaming(hike)
             withAnimation { scroller.scrollTo(Self.headerAnchor, anchor: .top) }
         } label: {
             PlaceCardActionLabel(title: String(localized: "Rename"), systemImage: "pencil")

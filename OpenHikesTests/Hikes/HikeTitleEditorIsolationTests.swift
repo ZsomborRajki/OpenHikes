@@ -106,7 +106,7 @@ struct HikeTitleEditorIsolationTests {
         let container = try Fixture.modelContainer()
         let hike = Fixture.hike(in: container.mainContext)
         let interaction = HikeDetailInteraction()
-        interaction.isEditingTitle = true
+        interaction.startRenaming(hike)
         let counter = BodyCounter()
         let window = try host(EditorProbe(hike: hike, interaction: interaction, counter: counter), in: container)
         defer { window.dismiss() }
