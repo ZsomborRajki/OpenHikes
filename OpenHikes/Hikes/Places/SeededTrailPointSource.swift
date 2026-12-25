@@ -112,7 +112,7 @@ nonisolated struct SeededTrailPointSource: TrailPointSourcing {
     func places(near area: CommunitySearchArea, showing symbols: Set<TrailPlaceSymbol>) throws -> [TrailPlace] {
         switch scenario {
         case .seeded:
-            return Self.places.filter { place in place.symbol.map(symbols.contains) ?? true }
+            return Self.places.compactMap { $0.drawn(showing: symbols) }
         case .refused:
             throw URLError(.notConnectedToInternet)
         }
