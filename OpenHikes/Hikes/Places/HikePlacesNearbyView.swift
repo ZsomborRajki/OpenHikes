@@ -7,9 +7,9 @@
 //
 //  *Places Around Trail* for a line that does not exist until Stop. So there is
 //  no *Within* segment: the screen frames the walk so far and the hiker
-//  (``PlacesNearbyFrame``) and asks about that once, and *Search This Area*
-//  asks about wherever the hiker moves the map. Never a search for each pan.
-//  The rest is ``PlacesAroundScreen``'s.
+//  (``PlacesNearbyFrame``) and asks about that once, as it opens or at the
+//  walk's first fix, and *Search This Area* asks about wherever the hiker moves
+//  the map. Never a search for each pan. The rest is ``PlacesAroundScreen``'s.
 //
 
 import CoreLocation
@@ -25,11 +25,14 @@ struct HikePlacesNearbyView: View {
     var photoPins: PhotoMapPinController?
     /// What the screen has found and asked: see ``HikePlacesNearbySession``.
     let session: HikePlacesNearbySession
-    /// The walk recorded so far, read once as the screen opens.
+    /// The walk recorded so far, read as the first search is asked.
     var line: () -> [CLLocationCoordinate2D] = { [] }
-    /// Where the hiker is, read once as the screen opens: what every row's
+    /// Where the hiker is, read as the first search is asked: what every row's
     /// distance is measured from.
     var position: () -> CLLocationCoordinate2D? = { nil }
+    /// Whether the walk has a fix yet. The one of the three that is observed,
+    /// and never by a body.
+    var hasFix: () -> Bool = { false }
     /// Brings the sheet down to its middle, so the map is in view.
     var onShowMap: () -> Void = { /* no-op default */ }
     var onOpenPhoto: (HikePhoto) -> Void = { _ in /* no-op default */ }
@@ -67,6 +70,7 @@ struct HikePlacesNearbyView: View {
                         search: session.search,
                         finder: around.finder,
                         needsKind: around.finder.needsKind,
+                        needsFix: session.movesBeforeFix != nil,
                         offersNothing: candidates.isEmpty,
                         listsNothing: entries.isEmpty,
                         searching: "Looking around here…",
@@ -82,6 +86,7 @@ struct HikePlacesNearbyView: View {
         )
         .navigationTitle(Text("Places Nearby"))
         .onChange(of: filter.hidden) { askAgainIfOwed() }
+        .task(id: session.movesBeforeFix != nil) { await askAtFirstFix() }
         .accessibilityIdentifier("places-nearby-screen")
     }
 
@@ -120,10 +125,23 @@ struct HikePlacesNearbyView: View {
             return
         }
         let here = position()
-        guard let region = PlacesNearbyFrame.region(line: line(), position: here) else { return }
+        guard let region = PlacesNearbyFrame.region(line: line(), position: here) else {
+            session.movesBeforeFix = session.movesBeforeFix ?? around.hikerMoves
+            return
+        }
         session.origin = here ?? region.center
-        mapController.show(region)
+        if (session.movesBeforeFix ?? around.hikerMoves) == around.hikerMoves { mapController.show(region) }
         ask(PlacesNearbyFrame.area(of: region))
+    }
+
+    /// Asks at the walk's first fix, where the screen opened before it and
+    /// nothing has been asked about since.
+    private func askAtFirstFix() async {
+        guard session.movesBeforeFix != nil else { return }
+        for await isLocated in observedValues({ hasFix() }) where isLocated && !Task.isCancelled {
+            askFirst()
+            return
+        }
     }
 
     private func receive(_ answer: TrailPointAnswer) {
@@ -134,6 +152,7 @@ struct HikePlacesNearbyView: View {
     }
 
     private func ask(_ area: CommunitySearchArea) {
+        session.movesBeforeFix = nil
         if session.origin == nil { session.origin = area.coordinate }
         let symbols = filter.shown
         let isTaken = around.finder.search(in: area, along: [], avoiding: hike.places)

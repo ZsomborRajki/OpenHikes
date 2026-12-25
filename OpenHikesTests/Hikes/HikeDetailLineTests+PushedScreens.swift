@@ -160,6 +160,39 @@ extension HikeDetailLineTests {
         }
     }
 
+    /// A line that could not be read lands as one with no points.
+    @Test("Places Around Trail searches along a line its first read missed once a refresh has read it")
+    func placesAroundSearchesOnceAMissedLineIsRead() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        hike.addPlace(TrailPlace(latitude: 47, longitude: 12, name: "Hut"), in: container.mainContext)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        lineFetches.fail(true)
+        await select(hike)
+        let line = ShownLine()
+        line.show(hike, selection: model.selectedLine, followedBy: model.selectedLineStoreWatch)
+        await line.landing?.value
+        await model.selectedLine.refreshing?.value
+        let search = HikePlacesAroundSearch()
+        let window = try host(pushed: HikePlacesAroundView(
+            hike: hike,
+            line: line,
+            around: TrailPlacesAround(finder: TrailPointFinder(source: EmptyPlaceSource())),
+            mapController: MapController(),
+            placePins: model.placePins,
+            search: search,
+            claimsFirstFraming: { true }
+        ))
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        #expect(line.current?.route.isEmpty == true, "precondition: the read that failed has landed")
+        #expect(search.phase == .idle, "no points to ask along, so nothing is asked")
+
+        lineFetches.fail(false)
+        model.selectedLine.refresh()
+
+        await window.settle(until: "the line has been asked about") { search.phase == .found }
+    }
+
     @available(iOS 27.0, *)
     @Test("a walk's summary decodes none of the line on the main actor")
     func aWalkSummaryDecodesNothing() async throws {

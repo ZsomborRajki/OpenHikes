@@ -43,6 +43,12 @@ final class TrailPlacesAround {
     /// landing redraws annotations and no SwiftUI view.
     private(set) var candidates: [TrailPlaceRow] = []
 
+    /// How often the hiker has moved the map, or picked a spot on it. Only ever
+    /// compared with an earlier count, by *Places Nearby*, which must not move
+    /// a map the hiker has moved since it opened. The app's own moves are not
+    /// counted, nor those a turn or a fix the map follows makes.
+    @ObservationIgnored private(set) var hikerMoves = 0
+
     @ObservationIgnored private var activeToken: Int?
     @ObservationIgnored private var nextToken = 0
     @ObservationIgnored private var handlers: Handlers?
@@ -96,9 +102,12 @@ final class TrailPlacesAround {
     /// A press and hold on open map. Answers whether the screen took it.
     @discardableResult func dropPin(at coordinate: CLLocationCoordinate2D) -> Bool {
         guard isActive, let handlers else { return false }
+        hikerDidMoveMap()
         handlers.dropPin(coordinate)
         return true
     }
+
+    func hikerDidMoveMap() { hikerMoves += 1 }
 }
 
 // MARK: - The map's half
@@ -153,6 +162,18 @@ extension MapView.Coordinator {
         control.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
         #endif
     }
+
+    #if canImport(UIKit)
+    /// Counts a move the hiker's own hand makes. MapKit does not say whose a
+    /// move is, but only a hand has one of its recognizers at work as the move
+    /// begins, and they are on the map or the view just inside it.
+    func notePlacesAroundMove(of mapView: MKMapView) {
+        let isByHand = ([mapView] + mapView.subviews).contains { view in
+            view.gestureRecognizers?.contains { [.began, .changed, .ended].contains($0.state) } == true
+        }
+        if isByHand { placesAroundMap.around?.hikerDidMoveMap() }
+    }
+    #endif
 
     func selectPlaceCandidateAnnotation(_ place: TrailPlaceAnnotation, on mapView: MKMapView) -> Bool {
         // An annotation left selected swallows the next tap on it.
