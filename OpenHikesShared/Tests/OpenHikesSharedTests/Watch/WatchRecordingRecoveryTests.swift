@@ -89,6 +89,27 @@ struct WatchRecordingRecoveryTests {
         }
     }
 
+    @Test("A walk refused twice stays recoverable until a retry queues the same session")
+    func refusedWriteCanBeRetried() async throws {
+        try await withStore { journal, queue in
+            try Fixture.write(steps: 3, to: journal)
+            let recovered = try #require(try journal.recover())
+            let walk = try #require(recovered.finishedWalk())
+            // A file in the queue directory's place prevents the write.
+            try Data().write(to: queue.directory)
+            for _ in 0..<2 {
+                #expect(await queue.enqueue(walk) == nil)
+                #expect(await WatchRecordingRecovery.checking(journal, against: queue) == .offer(recovered))
+            }
+
+            try FileManager.default.removeItem(at: queue.directory)
+            #expect(await queue.enqueue(walk)?.sessionIDs == [walk.sessionID])
+            let relaunched = WatchWalkQueue(directory: queue.directory)
+            #expect(await relaunched.walk(walk.sessionID) == walk)
+            #expect(await WatchRecordingRecovery.checking(journal, against: relaunched) == .alreadyQueued)
+        }
+    }
+
     @Test("A walk already on the queue is not offered a second time")
     func queuedWalkIsNotOfferedAgain() async throws {
         try await withStore { journal, queue in
@@ -119,6 +140,7 @@ struct WatchRecordingRecoveryTests {
             let sessionID = try Fixture.carryOn(recovered, through: 9...12, in: journal)
             let carriedOn = try #require(try journal.recover()?.finishedWalk())
             #expect(carriedOn.sessionID == sessionID && sessionID != confirmed.sessionID)
+            #expect(carriedOn.startedAt == confirmed.startedAt)
             #expect(carriedOn.fixes.count == 8)
         }
     }

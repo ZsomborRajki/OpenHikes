@@ -45,6 +45,15 @@ struct WatchRecordPanelsTests {
         #expect(panels.offersRecording)
     }
 
+    @Test("Start waits for permission and for a stopped walk to be saved")
+    func startWaitsForTheRecorder() {
+        #expect(!WatchRecordingPhase.preparing.canStart)
+        #expect(!WatchRecordingPhase.saving.canStart)
+        #expect(!WatchRecordingPhase.unsaved(Fixture.walk).canStart)
+        #expect(WatchRecordingPhase.saved(Fixture.walk).canStart)
+        #expect(WatchRecordingPhase.failed("Permission refused").canStart)
+    }
+
     private enum Fixture {
         static let awaitingTheHiker: [WatchRecordingPhase] = [
             .interrupted(recording),
@@ -61,7 +70,7 @@ struct WatchRecordPanelsTests {
             wasPaused: false,
             lastRecordedAt: start
         )
-        private static let walk = WatchRecordedWalk(
+        static let walk = WatchRecordedWalk(
             sessionID: UUID(),
             startedAt: start,
             endedAt: start.addingTimeInterval(600),

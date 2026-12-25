@@ -45,9 +45,7 @@ extension [SwiftSetting] {
     ///
     /// The package's `async` code relies on `NonisolatedNonsendingByDefault`,
     /// which runs a `nonisolated` `async` function on its caller's actor and
-    /// not on the global executor: an intent's `perform()` runs as the same
-    /// code would in the app, and a step of the watch's recorder, such as
-    /// `WatchStoppedWalk.settle`, on the recorder's actor.
+    /// keeps an intent's `perform()` on the same actor as in the app.
     ///
     /// Deliberately *not* `defaultIsolation(MainActor.self)`, which the app
     /// does set: the widget reads this package off the main actor

@@ -32,7 +32,7 @@ public enum WatchRecordingPhase: Equatable, Sendable {
     )
     case paused
     /// Asking for location and Health permission, for as long as the hiker
-    /// takes to answer. Nothing is timed yet: see ``WatchRecordingClock``.
+    /// takes to answer. Nothing is timed yet.
     case preparing
     case recording
     /// Stopped, and the walk is on disk waiting for the phone.
