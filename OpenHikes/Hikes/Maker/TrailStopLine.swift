@@ -21,13 +21,10 @@ import Foundation
 import OpenHikesData
 
 nonisolated enum TrailStopLine {
-    /// The heading: the stop's name, a height for a stop along the way that
-    /// nothing has named, and the role's own word otherwise.
     static func heading(of waypoint: TrailWaypoint, as role: TrailStopRole) -> String {
         heading(of: waypoint, as: role) { HikeFormat.elevation($0) }
     }
 
-    /// The same heading for VoiceOver.
     static func spokenHeading(
         of waypoint: TrailWaypoint,
         as role: TrailStopRole,
@@ -48,10 +45,10 @@ nonisolated enum TrailStopLine {
         return role.title
     }
 
-    /// The line under the heading, or `nil` when there is nothing to add to it.
+    /// `nil` when there is nothing to add to the heading.
     ///
-    /// - Parameter saysStopNumber: whether a stop along the way is called by
-    ///   its number here. True for the card, which draws no numbered dot.
+    /// - Parameter saysStopNumber: true for the card, which draws no numbered
+    ///   dot.
     static func detail(
         of waypoint: TrailWaypoint,
         as role: TrailStopRole,
@@ -66,9 +63,9 @@ nonisolated enum TrailStopLine {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// The same line for VoiceOver: the role whenever the heading is not it,
-    /// and the figures with their units in words, because "m" and "km" are
-    /// otherwise read out as letters. Empty when there is nothing to add.
+    /// The role whenever the heading is not it, and the figures with their
+    /// units in words, because "m" and "km" are otherwise read out as letters.
+    /// Empty when there is nothing to add.
     static func spokenDetail(
         of waypoint: TrailWaypoint,
         as role: TrailStopRole,

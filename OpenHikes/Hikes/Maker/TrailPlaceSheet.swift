@@ -4,13 +4,10 @@
 //
 //  Apple Maps' place card, for whatever the hiker picks on the maker's map:
 //  open ground, one of the trail's places, one of its stops or a photograph.
-//  It says where the spot is and what is known about it, and offers **Add
-//  Stop**, saying first where the stop would go (`TrailStopPlacement.swift`).
-//  A stop's card offers to take it out instead.
+//  `TrailPlaceCard.swift` has what it says.
 //
-//  Presented from inside the maker's screen (*Present modals from inside the
-//  sheet's contents* in `AGENTS.md`). Its smaller detents leave the map live,
-//  so tapping another pin moves the card there.
+//  Its smaller detents leave the map live, so tapping another pin moves the
+//  card there.
 //
 
 import CoreLocation
@@ -18,12 +15,10 @@ import MapKit
 import OpenHikesShared
 import SwiftUI
 
-/// Presents the place sheet off ``TrailDraftController/selection``. A modifier,
-/// because one is a render boundary: a `.sheet` in ``TrailDraftView``'s body
-/// would rebuild the list of stops on every tap on the map.
+/// A modifier, because a `.sheet` in ``TrailDraftView``'s body would rebuild the
+/// list of stops on every tap on the map.
 struct TrailPlaceSheetPresenter: ViewModifier {
     let maker: TrailDraftController
-    /// For a photograph's full-screen viewer, whose *Show on Map* moves it.
     let mapController: MapController
 
     func body(content: Content) -> some View {
@@ -40,9 +35,8 @@ struct TrailPlaceSheet: View {
     let maker: TrailDraftController
     let mapController: MapController
 
-    /// Where the card rests. A new selection leaves it wherever the hiker put
-    /// it. State of this view and not of the presenter, so that every
-    /// presentation starts from the middle again.
+    /// State of this view and not of the presenter, so that every presentation
+    /// starts from the middle again.
     @State private var detent: PresentationDetent = .medium
 
     var body: some View {
@@ -76,8 +70,6 @@ struct TrailPlaceSheet: View {
         // Left to adapt, a vertically compact phone presents a sheet as a
         // full-screen cover, which would hide the map.
         .presentationCompactAdaptation(.none)
-        // The map's own buttons stay live behind the card, and what they open
-        // has to come up over it.
         .presentsMapControlsOverCard()
         .makesRoomForPhotoOnMap($detent)
     }
@@ -92,16 +84,12 @@ private struct TrailPlaceCardView: View {
     let mapController: MapController
     let allowsScrolling: Bool
 
-    /// The address MapKit found, `nil` until it answers and for a spot it
-    /// cannot place. Written only by the question about the coordinate the card
-    /// is on now (``TrailDraftController/address(at:show:)``).
+    /// `nil` until MapKit answers, and for a spot it cannot place.
     @State private var address: String?
 
-    /// For the tip about this card's *Add Stop*, retired when it is used.
     @Environment(\.appTips) private var tips
 
-    /// Room between the grabber and the title, as the map sheet leaves above
-    /// its search field.
+    /// As the map sheet leaves above its search field.
     private static let topPadding: CGFloat = 20
 
     /// Short detents still resize on a drag. At the tallest one, wrapped
@@ -148,13 +136,11 @@ private struct TrailPlaceCardView: View {
                 Text(subtitle)
                     .accessibilityLabel(card.spokenSubtitle ?? subtitle)
             }
-            // Where *Add Stop* would put it, said before it is pressed.
             if let hint = card.placementHint {
                 Text(hint)
                     .accessibilityIdentifier("trail-place-placement")
             }
         } trailing: {
-            // A round glass button, as the recording card's controls are.
             Button("Close", systemImage: "xmark") { maker.select(nil) }
                 .glassButtonStyle()
                 .placeCardControl()
@@ -210,9 +196,8 @@ private struct TrailPlaceCardView: View {
         }
     }
 
-    /// *Close Loop*: the route goes back to where it began. On a pin dropped
-    /// beside the start, which then has nothing left to mark, and on the
-    /// start's own card.
+    /// On a pin dropped beside the start, which then has nothing left to mark,
+    /// and on the start's own card.
     private func closeLoopButton(prominent: Bool) -> some View {
         action(
             "Close Loop",
@@ -228,8 +213,6 @@ private struct TrailPlaceCardView: View {
         }
     }
 
-    /// *Remove Pin* takes the dropped pin off the map, and *Remove* takes one
-    /// of the trail's places off the trail.
     private var removeButton: some View {
         action(
             card.removablePlace == nil ? "Remove Pin" : "Remove",

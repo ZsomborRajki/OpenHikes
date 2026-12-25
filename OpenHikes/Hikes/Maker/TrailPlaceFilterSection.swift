@@ -3,15 +3,9 @@
 //  OpenHikes
 //
 //  What the maker's *Search this area* pill looks for: a chip for each kind
-//  of place, the same as *Places Around Trail*'s, because the choice is
-//  app-wide (``TrailPlaceFilter``), and the maker's own *Photos* chip
-//  (``TrailPlaceFilter/photosShown``).
-//
-//  The switch beside the heading hides the trail's places, withdraws the pill
-//  and keeps them out of the save (``TrailPlaceFilter/placesShown``).
-//
-//  Its own `View`, or every flip of a switch would be a pass over the whole
-//  route in ``TrailDraftView``'s body.
+//  of place, the same as *Places Around Trail*'s, and the maker's own *Photos*
+//  chip. ``TrailPlaceFilter`` has what they and the switch beside the heading
+//  do.
 //
 
 import OpenHikesData
@@ -72,6 +66,5 @@ struct TrailPlaceFilterSection: View {
         }
     }
 
-    /// Between the header's title and the explanation under it.
     private static let subtitleSpacing: CGFloat = 2
 }

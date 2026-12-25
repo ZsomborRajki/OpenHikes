@@ -23,12 +23,9 @@ public final class TrailDraftRecord {
     public var waypoints: [RouteCoordinate] = []
 
     /// What each of those points is called, in the same order, and empty for
-    /// one nothing has named.
-    ///
-    /// The pairing by index is an invariant and not a type, so
-    /// ``TrailDraftStore`` reads the names only when there are as many as there
-    /// are points: a line with no names is better than a name beside the wrong
-    /// point.
+    /// one nothing has named. ``TrailDraftStore`` reads the names only when
+    /// there are as many as there are points: a line with no names is better
+    /// than a name beside the wrong point.
     public var waypointNames: [String] = []
 
     /// The places marked along it, in the order they were marked. Their
@@ -40,17 +37,13 @@ public final class TrailDraftRecord {
     /// drawing and not a global preference, because it is about *this* trail.
     public var snapsToPaths = true
 
-    /// Which network the draft asks to follow.
     public var travelMode = TrailTravelMode.hiking
 
     /// Whether a lone point is a destination, its start still open.
     public var startIsOpen = false
 
-    /// Whether the route goes back to where it began.
     public var returnsToStart = false
 
-    /// The ways the hiker picked or drew for legs of this drawing
-    /// (``TrailLegChoice``).
     public var chosenLegs: [TrailLegChoice] = []
 
     public init() {

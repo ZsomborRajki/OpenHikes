@@ -30,16 +30,12 @@ import Foundation
 import OpenHikesData
 import os
 
-/// Where a leg's shape comes from. A protocol because the conformances reach
-/// public services, and no suite may. ``TrailDraftController`` draws straight
-/// legs when it has none.
+/// Where a leg's shape comes from. ``TrailDraftController`` draws straight legs
+/// when it has none.
 nonisolated protocol TrailLegRouting: Sendable {
     /// The shape this leg should take, or `nil` when the question was
-    /// cancelled, which must not be drawn as a failure.
-    ///
-    /// **Never throws.** Every failure comes back as a straight line with the
-    /// reason it is straight, because a busy server must not stop a hiker
-    /// drawing.
+    /// cancelled, which must not be drawn as a failure. **Never throws**: every
+    /// failure comes back as a straight line with the reason it is straight.
     @concurrent
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute?
     /// Which of `legs`, all left with no mapped path, are to be asked about
@@ -54,7 +50,6 @@ nonisolated extension TrailLegRouting {
     func outdated(among _: [TrailLegEnds]) -> [TrailLegEnds] { [] }
 }
 
-/// Legs routed over the OpenStreetMap walking graph.
 actor OverpassTrailLegRouter: TrailLegRouting {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
@@ -102,35 +97,27 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         let offsetMeters: Double
     }
 
-    /// A settled answer, and its ground when it was asked for. See
-    /// ``ground(of:)``.
+    /// A settled answer, and its ground when it was asked for.
     private struct Settled: Sendable {
         let route: TrailLegRoute
         let ground: [TrailGraphRegion: Date]
     }
 
     private let provider: any TrailGraphProviding
-    /// Asked when the graph has no answer.
+    /// Apple Maps' walking directions, asked when the graph has no answer.
     private let fallback: (any TrailLegRouting)?
-    /// Bounded, because this router lives as long as the app.
     private var cache = TrailLegAnswerCache<Settled>()
     /// Readable for the suite that counts its builds.
     private(set) var index = TrailWalkingIndex()
 
-    /// - Parameter fallback: Apple Maps' walking directions. `nil` in a suite
-    ///   about the graph.
     init(provider: any TrailGraphProviding, fallback: (any TrailLegRouting)? = nil) {
         self.provider = provider
         self.fallback = fallback
     }
 
-    /// The graph's answer, or Apple Maps' walking route when the graph has none
-    /// and Apple does. The graph goes first because above the valley Apple has
-    /// nothing a hiker would call a route.
-    ///
-    /// An answer is cached only when both questions were settled, and is handed
-    /// back only while its ground is as it was. Apple's way beside a refused
-    /// graph is drawn but not cached (``combining(_:with:)``).
+    /// The graph goes first, because above the valley Apple has nothing a hiker
+    /// would call a route. An answer is cached only when both questions were
+    /// settled: Apple's way beside a refused graph is drawn and not kept.
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
         // Before the provider is asked, so that an area which comes down
         // meanwhile has this answer asked for again.
@@ -174,8 +161,7 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         }
     }
 
-    /// What the trail graph says about `ends`, uncached, or `nil` when the
-    /// question was cancelled.
+    /// Uncached. `nil` when the question was cancelled.
     private func graphRoute(_ ends: TrailLegEnds) async -> TrailLegRoute? {
         guard ends.straightDistanceMeters <= Self.maximumLegMeters, Self.corridorFitsOneFetch(ends) else {
             return .straight(along: ends, .unmapped(.tooFarApart))
@@ -188,9 +174,8 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             } else {
                 TrailLegRoute.straight(along: ends, .unmapped(.noPathBetween))
             }
-            // The provider skips a region it could not fetch. What the others
-            // could not join, that one may, so its failure is the answer and
-            // *Retry* can ask again.
+            // The path may run through the region that could not be fetched, so
+            // its failure is the answer: see the file header.
             if route.snap != .snapped, let failure = assembled.failure { throw failure }
             return route
         } catch {
@@ -207,8 +192,8 @@ actor OverpassTrailLegRouter: TrailLegRouting {
         }
     }
 
-    /// Remembers a settled answer with the ground it was asked about on, and
-    /// hands it back. A refusal never reaches here.
+    /// Remembers an answer with the ground it was asked about on. A refusal
+    /// never reaches here.
     private func settling(
         _ route: TrailLegRoute,
         for ends: TrailLegEnds,
@@ -231,13 +216,10 @@ actor OverpassTrailLegRouter: TrailLegRouting {
             + [ends.endCoordinate]
     }
 
-    /// Whether a leg's corridor names no more regions than the provider fetches
-    /// for one route.
-    ///
-    /// A leg within ``maximumLegMeters`` names more only beyond 82° of
-    /// latitude. There it is too far apart: the provider would skip the regions
-    /// past its limit, and the maker would keep *no mapped path here* about
-    /// ground nobody fetched.
+    /// Whether the provider fetches every region of a leg's corridor for one
+    /// route. A leg within ``maximumLegMeters`` names more only beyond 82° of
+    /// latitude, and is too far apart there, for the reason
+    /// `TrailGraphCorridor.swift` gives.
     private static func corridorFitsOneFetch(_ ends: TrailLegEnds) -> Bool {
         !TrailGraphCorridor.runsThroughMoreRegions(
             than: OverpassTrailGraphProvider.maximumPrefetchRegions,
@@ -312,13 +294,11 @@ nonisolated private extension OverpassTrailLegRouter {
         })
     }
 
-    /// The first shape drawn, the rest offered beside it.
     static func route(along shapes: [[CLLocationCoordinate2D]]) -> TrailLegRoute {
         let paths = shapes.map { shape in
             TrailLegPath(
                 coordinates: shape.map(RouteCoordinate.init),
-                // Measured along the drawn shape, not the router's own cost, so
-                // the header's number is the length of the line on screen.
+                // Measured along the drawn shape, not the router's own cost.
                 distanceMeters: RouteGeometry.lengthMeters(of: shape)
             )
         }
@@ -328,13 +308,10 @@ nonisolated private extension OverpassTrailLegRouter {
     /// The whole drawn shape of a snapped leg through `path`, or along the one
     /// edge both ends snapped onto.
     ///
-    /// **It starts and ends at the waypoints, not at their projections.** A
-    /// point stays where it was put, because turning snapping off could not put
-    /// it back. That leaves a connector of at most ``snapRadiusMeters`` at
-    /// either end.
-    ///
-    /// Two stops on one spot thin to a single point, and are then joined
-    /// straight: a leg has a line.
+    /// **It starts and ends at the waypoints, not at their projections**,
+    /// because turning snapping off could not put a moved point back. That
+    /// leaves a connector of at most ``snapRadiusMeters`` at either end. Two
+    /// stops on one spot thin to a single point, and are then joined straight.
     static func shape(
         through path: TrailMatcherGraphIndex.NodePath?,
         from start: SnapPoint,

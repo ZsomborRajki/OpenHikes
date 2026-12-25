@@ -34,27 +34,24 @@ import SwiftData
 final class TrailDraftPhotos {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// What every search so far found, in the order the searches landed.
+    /// In the order the searches landed.
     private(set) var photos: [CommonsPhoto] = []
 
-    /// Whether a search is out.
     private(set) var isSearching = false
 
-    /// Where a search asks, or `nil` for a launch that must not: a preview, and
-    /// a test launch that named no scenario.
+    /// `nil` for a launch that must not ask: a preview, and a test launch that
+    /// named no scenario.
     @ObservationIgnored let source: (any CommonsPhotoSourcing)?
     @ObservationIgnored private var task: Task<Void, Never>?
     /// Where every launch's photographs go, one directory per drawing.
     @ObservationIgnored private let root: URL
-    /// The directory this drawing's photographs are downloaded into.
     @ObservationIgnored private(set) var directory: URL
-    /// Where a save's photographs go, and what the copy missed. Held here
-    /// because this outlives the drawing, which a save throws away before the
-    /// copy has finished.
+    /// Held here because this outlives the drawing, which a save throws away
+    /// before the copy has finished.
     @ObservationIgnored let photoCopy: TrailDraftPhotoCopy
 
-    /// - Parameter root: where the directories go. A suite passes its own, so
-    ///   that two never sweep each other's.
+    /// - Parameter root: a suite passes its own, so that two never sweep each
+    ///   other's.
     init(
         source: (any CommonsPhotoSourcing)? = nil,
         root: URL = FileManager.default.temporaryDirectory
@@ -68,17 +65,14 @@ final class TrailDraftPhotos {
         StagedFiles.sweep(root, keeping: directory)
     }
 
-    /// Whether this launch can ask at all.
     var isAvailable: Bool { source != nil }
 
-    /// The photograph whose downloaded copy is at `fileURL`, which is how the
-    /// map and the card name one.
+    /// By its downloaded copy, which is how the map and the card name one.
     func photo(at fileURL: URL) -> CommonsPhoto? {
         photos.first { $0.fileURL == fileURL }
     }
 
-    /// Asks for the photographs taken in `area`. Refused while a search is out.
-    /// Answers whether it asked.
+    /// Refused while a search is out. Answers whether it asked.
     @discardableResult func search(in area: CommunitySearchArea) -> Bool {
         guard let source, !isSearching else { return false }
         isSearching = true
@@ -102,14 +96,13 @@ final class TrailDraftPhotos {
         return true
     }
 
-    /// Drops a search in flight and keeps what is already found.
+    /// Keeps what is already found.
     func cancelSearch() {
         task?.cancel()
         task = nil
         isSearching = false
     }
 
-    /// Forgets every photograph and deletes their files.
     func clear() {
         cancelSearch()
         photos = []
@@ -117,13 +110,10 @@ final class TrailDraftPhotos {
         directory = StagedFiles.freshDirectory(in: root)
     }
 
-    /// Takes a photograph the *Community* tab found onto this drawing's map
-    /// (``TrailDraftController/plan(to:)``).
-    ///
-    /// The file is copied into this drawing's directory, which a save takes
-    /// whole and deletes (``handOff()``), while the tab still shows the one it
-    /// came from. Nothing happens for a photograph already here, by its Commons
-    /// page, or when the copy fails: the destination is still set.
+    /// Takes on a photograph the *Community* tab found. The file is copied into
+    /// this drawing's directory, which a save takes whole and deletes, while the
+    /// tab still shows the one it came from. Nothing happens for a photograph
+    /// already here, by its Commons page, or when the copy fails.
     @discardableResult func adopt(_ photo: CommonsPhoto) -> Task<Void, Never> {
         let page = photo.credit.license.sourceURL
         let target = directory
@@ -141,14 +131,12 @@ final class TrailDraftPhotos {
         }
     }
 
-    /// Hands every photograph found to whatever copies them into the hike, and
-    /// forgets them here without deleting their files, which the hand-off owns
-    /// now. `nil` when there are none.
+    /// Forgets every photograph found without deleting its file, which the
+    /// hand-off owns now. `nil` when there are none.
     ///
-    /// Taken before the drawing is discarded, which would delete the files
-    /// mid-copy. Which of them the line passes is worked out later, off the
-    /// main actor (``TrailDraftPhotoHandOff/placed(along:)``): a save with no
-    /// photographs must not even read the line.
+    /// Which of them the line passes is worked out later, off the main actor
+    /// (``TrailDraftPhotoHandOff/placed(along:)``): a save with no photographs
+    /// must not even read the line.
     func handOff() -> TrailDraftPhotoHandOff? {
         cancelSearch()
         guard !photos.isEmpty else { return nil }
@@ -158,9 +146,7 @@ final class TrailDraftPhotos {
         return handOff
     }
 
-    /// The photographs whose camera stood within
-    /// ``CommonsTrailPhotos/corridorMeters`` of `route`, each pinned onto the
-    /// line, in walking order.
+    /// Each pinned onto the line, in walking order.
     nonisolated static func onTrail(_ photos: [CommonsPhoto], along route: [RouteCoordinate]) -> [CommonsPhoto] {
         // Each photograph stands in by its position in the list, which the
         // placement only reads back.
@@ -190,7 +176,7 @@ final class TrailDraftPhotos {
         photos += added
     }
 
-    /// A copy of `file` in `directory`, or `nil` when it could not be made.
+    /// `nil` when the copy could not be made.
     @concurrent
     nonisolated private static func copy(_ file: URL, into directory: URL) async -> URL? {
         let manager = FileManager.default
@@ -226,9 +212,8 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
 
     /// Copies each photograph onto `hike` that it does not already hold, by
     /// Commons page. Answers the ones that were refused or could not be read,
-    /// as a hand-off whose files are still on disk for another try
-    /// (``TrailDraftPhotoCopy``), or `nil`, with the files deleted, when
-    /// nothing is left to copy.
+    /// as a hand-off whose files are still on disk for another try, or `nil`,
+    /// with the files deleted, when nothing is left to copy.
     @MainActor
     func attach(
         to hike: Hike,
@@ -255,8 +240,6 @@ nonisolated struct TrailDraftPhotoHandOff: Sendable {
         return Self(photos: missed, directory: directory)
     }
 
-    /// Deletes the downloaded files, once nothing is left to copy or the hiker
-    /// lets the missing ones go.
     func discard() {
         StagedFiles.remove(directory)
     }

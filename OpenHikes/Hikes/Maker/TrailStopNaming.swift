@@ -4,22 +4,16 @@
 //
 //  What a stop nobody named is called.
 //
-//  **A description, never a choice.** The answer comes a second after the
-//  stop goes down. It goes in through
+//  **A description, never a choice.** It goes in through
 //  ``TrailDraft/describe(waypointWith:as:)``, which moves no leg and never
 //  overwrites a name, and ``TrailDraft/move(waypointAt:to:)`` drops it,
 //  because it was about the old spot.
 //
 //  **One request at a time, and once per spot.** Five questions at once from
-//  one phone earn a rate limit. A refusal is not asked again until the maker
-//  is reopened. A spot is the stop's id *and* where it stands
-//  (``TrailStopQuestion``): a dragged stop keeps its id and has to be asked
-//  about again, and ``TrailDraftController`` refuses an answer about the spot
-//  it left.
-//
-//  `MKReverseGeocodingRequest` answers on iOS 26 and later, and `CLGeocoder`
-//  below it (``ReverseGeocode``). Their answers stand in different places, so
-//  ``TrailStopName/here(_:at:)`` reads them by different rules.
+//  one phone earn a rate limit. A spot is the stop's id *and* where it stands
+//  (``TrailStopQuestion``), because a dragged stop keeps its id and has to be
+//  asked about again. What a spot answered, a refusal too, is kept until the
+//  maker closes: a stop moved away and back has lost its name and height.
 //
 
 import Algorithms
@@ -31,14 +25,12 @@ import OrderedCollections
 import os
 
 /// What MapKit knows about a coordinate, or `nil` for a lookup that found
-/// nothing. A suite hands the maker a stub, or nothing: see *Deliberate test
-/// seams* in `AGENTS.md`.
+/// nothing.
 @MainActor
 protocol TrailStopNaming {
     func mapItem(at coordinate: CLLocationCoordinate2D) async -> MKMapItem?
 }
 
-/// MapKit's answer to *what is here*.
 @MainActor
 struct MapKitTrailStopNaming: TrailStopNaming {
     func mapItem(at coordinate: CLLocationCoordinate2D) async -> MKMapItem? {
@@ -73,22 +65,19 @@ nonisolated enum TrailStopName {
     /// How far MapKit's answer may stand from a spot and still name it.
     static let farthestAnswerMeters: CLLocationDistance = 1000
 
-    /// The best line for a place chosen in the search: its name, and its
-    /// address only if MapKit does not name it.
+    /// Its name, and its address only if MapKit does not name it.
     static func chosen(_ item: MKMapItem?) -> String? {
         guard let item else { return nil }
         return first(of: [item.name, shortAddress(of: item), item.fullAddressLine])
     }
 
-    /// The whole address, for the place sheet.
     static func address(of item: MKMapItem) -> String? {
         first(of: [item.fullAddressLine, shortAddress(of: item)])
     }
 
-    /// The best line for a coordinate nobody named: the address, and never the
-    /// name. `nil` for an item with no address, and for one standing further
-    /// than ``farthestAnswerMeters`` away. "Stop 2" says more than a
-    /// placeholder, and does not repeat the row above.
+    /// The address, and never the name. `nil` for an item with no address, and
+    /// for one standing further than ``farthestAnswerMeters`` away: "Stop 2"
+    /// says more than a placeholder.
     ///
     /// Below iOS 26 Core Location puts every answer at the spot itself, so its
     /// distance says nothing, and ``here(_:)`` reads what the answer is.
@@ -111,9 +100,9 @@ nonisolated enum TrailStopName {
         var locality: String?
     }
 
-    /// The same line below iOS 26. An area of interest or a street address is
-    /// what stands at the spot. An answer with neither is only the postcode or
-    /// the municipality the spot is in.
+    /// An area of interest or a street address is what stands at the spot. An
+    /// answer with neither is only the postcode or the municipality the spot is
+    /// in.
     static func here(_ answer: EarlierAnswer) -> String? {
         if let feature = answer.areaOfInterest {
             return first(of: [joined(feature, answer.locality)])
@@ -138,8 +127,6 @@ nonisolated enum TrailStopName {
         }
     }
 
-    /// The first candidate with anything in it, bounded where it enters as
-    /// every name is (``HikeTitle``).
     private static func first(of candidates: [String?]) -> String? {
         candidates.firstNonNil { BoundedText.bounded($0, to: .title) }
     }
@@ -174,11 +161,7 @@ nonisolated struct TrailStopQuestion: Hashable, Sendable {
     }
 }
 
-/// The queue in front of the places a stop's name is looked for, and the record
-/// of what each spot answered. ``TrailDraftController`` writes the answers,
-/// because a name has to be persisted as it lands.
-///
-/// A name is looked for in this order:
+/// Looks for a stop's name, in this order:
 ///
 /// 1. **A named place within reach**, from the app's own place squares. A hut
 ///    nearby names a hillside better than an address down the valley.
@@ -191,16 +174,11 @@ nonisolated struct TrailStopQuestion: Hashable, Sendable {
 /// **The path is asked about again once its graph has come.** The graph is read
 /// only where the device has it, and a stop usually goes down *before* the leg
 /// that fetches its region. So a leg that lands asks again for the unnamed
-/// stops at its ends (``lookAgainForTrails(in:at:)``), until the graph has
-/// answered.
-///
-/// **What a spot answered is kept**, because a stop moved away and back has
-/// lost its name and height, and its spot is not asked about twice.
+/// stops at its ends, until the graph has answered.
 @MainActor
 final class TrailStopNamer {
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailDraft")
 
-    /// What is known of one spot, from when it is first queued.
     private struct Spot {
         var isAsked = false
         /// Whether a name is still to be looked for. No longer once there is
@@ -220,14 +198,10 @@ final class TrailStopNamer {
     /// too early for, queues it again.
     private var queue: OrderedSet<TrailStopQuestion> = []
 
-    /// The one reader of the queue, or `nil` when there is nothing to ask.
     private var reader: Task<Void, Never>?
 
-    /// How a name reaches the drawing. The controller's, which also writes the
-    /// draft down.
     private var apply: ((TrailStopQuestion, String) -> Void)?
 
-    /// How a height reaches the drawing.
     private var measure: ((TrailStopQuestion, Double) -> Void)?
 
     init(source: (any TrailStopNaming)?, ground: (any TrailStopGroundReading)? = nil) {
@@ -235,8 +209,7 @@ final class TrailStopNamer {
         self.ground = ground
     }
 
-    /// Whether this namer can ask anything: false for a preview and under
-    /// tests.
+    /// False for a preview and under tests.
     var canAsk: Bool { source != nil || ground != nil }
 
     func onNamed(_ apply: @escaping (TrailStopQuestion, String) -> Void) {
@@ -248,8 +221,7 @@ final class TrailStopNamer {
     }
 
     /// Asks about every point that has no name or no height, or hands it what
-    /// its spot already answered. Called after each edit to the line, and asks
-    /// about a spot once.
+    /// its spot already answered.
     func nameUnnamed(in waypoints: [TrailWaypoint]) {
         guard canAsk else { return }
         for waypoint in waypoints {
@@ -267,8 +239,6 @@ final class TrailStopNamer {
         readQueue()
     }
 
-    /// Asks again what path the unnamed stops at either end of a leg are on,
-    /// once that leg has landed.
     func lookAgainForTrails(in waypoints: [TrailWaypoint], at ends: TrailLegEnds) {
         for waypoint in waypoints where waypoint.name.isEmpty {
             guard waypoint.routeCoordinate == ends.start || waypoint.routeCoordinate == ends.end else { continue }
@@ -278,9 +248,8 @@ final class TrailStopNamer {
         readQueue()
     }
 
-    /// Forgets everything in flight and everything asked, when the maker
-    /// closes. The record goes too, so that lookups which failed with no signal
-    /// get one more try per opening.
+    /// The record of what was asked goes too, so that lookups which failed with
+    /// no signal get one more try per opening.
     func clear() {
         reader?.cancel()
         reader = nil
@@ -288,7 +257,6 @@ final class TrailStopNamer {
         spots = [:]
     }
 
-    /// Starts the one reader, unless it is running.
     private func readQueue() {
         guard reader == nil, !queue.isEmpty else { return }
         reader = Task { [weak self] in
@@ -300,8 +268,7 @@ final class TrailStopNamer {
         }
     }
 
-    /// Asks a spot everything the first time, and after that only what path it
-    /// is on.
+    /// Everything the first time, and after that only what path the spot is on.
     private func ask(about question: TrailStopQuestion) async {
         guard let spot = spots[question] else { return }
         spots[question]?.isAsked = true
@@ -323,8 +290,8 @@ final class TrailStopNamer {
         measure?(question, height)
     }
 
-    /// The first of the three places that has a name for the spot, or what the
-    /// graph, the last of them, said instead.
+    /// The first name the three places have, or what the graph, the last of
+    /// them, said instead.
     private func name(for question: TrailStopQuestion, byPathAlone: Bool) async -> TrailStopTrail {
         let spot = question.clCoordinate
         if !byPathAlone {
@@ -336,7 +303,6 @@ final class TrailStopNamer {
         return await ground?.trail(at: spot) ?? .unnamed
     }
 
-    /// Bounded where it enters, as every name is (``HikeTitle``).
     private static func bounded(_ name: String?) -> String? {
         BoundedText.bounded(name, to: .title)
     }

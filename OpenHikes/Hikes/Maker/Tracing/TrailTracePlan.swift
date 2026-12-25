@@ -13,9 +13,6 @@
 //  becomes stops at the points that keep its shape, and the maker asks the
 //  router about each. So does a whole stroke where no graph can be read.
 //
-//  A long way and a loop get more stops: see ``maximumLegMeters`` and
-//  ``loopCuts(_:along:atLeast:)``.
-//
 //  **A way run on to a pin far from it says so.** A line begun on a pin or
 //  brought to one is joined to it by a straight connector, which can be
 //  hundreds of metres. Past ``maximumJoinMeters`` nobody checked that it can
@@ -69,14 +66,10 @@ nonisolated struct TrailTraceRoute: Equatable, Sendable {
 }
 
 /// What a drawn line was found to be: its stretches and the places it passes.
-///
-/// Not a route yet: the hiker can change the route while the line's paths are
-/// being found, so where the two join is read in the turn the line is put there
-/// (``TrailDraft/settleFoundLines()``).
+/// Not a route yet, for the reason in `TrailDraft+Tracing.swift`.
 nonisolated struct TrailTrace: Sendable {
     var pieces: [TrailTracePiece]
-    /// The places the line passes, each measured along
-    /// ``TrailTracePlan/line(of:)``.
+    /// Each measured along ``TrailTracePlan/line(of:)``.
     var passed: [TrailPlaceRow] = []
 
     /// The stroke with no path looked for: the stops it passes.
@@ -84,13 +77,11 @@ nonisolated struct TrailTrace: Sendable {
         Self(pieces: TrailStrokeMatcher.loose(stroke))
     }
 
-    /// The stroke as the one way it was drawn, which stands on the route while
-    /// its paths are found (``TrailDraft/hold(_:)``).
+    /// The stroke as one way, to stand on the route while its paths are found.
     static func asDrawn(_ stroke: TrailStroke) -> Self {
         Self(pieces: [TrailTracePiece(coordinates: stroke.coordinates.removingRepeats(), isMatched: true)])
     }
 
-    /// The stops the line puts on a route it meets at `ends`.
     func route(between ends: TrailTraceEnds) -> TrailTraceRoute {
         TrailTracePlan.route(for: pieces, passing: passed, between: ends)
     }
@@ -138,11 +129,8 @@ nonisolated enum TrailTracePlan {
         pieces.flatMap(\.coordinates).removingRepeats()
     }
 
-    /// The stops `pieces` put on the route.
-    ///
     /// - Parameter passed: the places the line passes, measured along
     ///   ``line(of:)``. Only the named ones on the line itself are stopped at.
-    /// - Parameter ends: what the line was begun from or brought to.
     static func route(
         for pieces: [TrailTracePiece],
         passing passed: [TrailPlaceRow],
@@ -257,7 +245,6 @@ nonisolated private extension TrailTracePlan {
         return stops
     }
 
-    /// `route` run between the ends it was drawn between.
     static func joined(_ route: TrailTraceRoute, to ends: TrailTraceEnds) -> TrailTraceRoute {
         var route = route
         if let start = ends.start, route.stops.count > 1 {

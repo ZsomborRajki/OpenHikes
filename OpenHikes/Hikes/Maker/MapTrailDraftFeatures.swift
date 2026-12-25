@@ -13,8 +13,7 @@
 //  **The label wins over the maker's own tap, either way round.** One touch
 //  reaches both, and nothing orders the tap recognizer against MapKit's
 //  selection. A close that lands first is undone by the selection, and a tap
-//  that lands beside a named pin whose card has just opened leaves it open
-//  (``MapView/Coordinator/handleTrailDraftTap(at:in:)``).
+//  that lands beside a named pin whose card has just opened leaves it open.
 //
 
 import MapKit
@@ -26,10 +25,9 @@ extension MapView.Coordinator {
     /// peaks, passes, lakes and valleys.
     private static let trailDraftSelectableFeatures: MKMapFeatureOptions = [.pointsOfInterest, .physicalFeatures]
 
-    /// Makes the map's labels selectable exactly while the maker is up over
-    /// Apple's own base map. Under a ``TileOverlay`` the labels are not drawn,
-    /// and a tap would land on one the hiker cannot see. Called whenever the
-    /// draft is observed and whenever the tile source changes.
+    /// Selectable exactly while the maker is up over Apple's own base map.
+    /// Under a ``TileOverlay`` the labels are not drawn, and a tap would land on
+    /// one the hiker cannot see.
     func refreshTrailDraftFeatureSelection(on mapView: MKMapView) {
         let isDrawing = trailDraftController?.isEditing == true
         let wanted: MKMapFeatureOptions = isDrawing && tileOverlay == nil
@@ -39,8 +37,7 @@ extension MapView.Coordinator {
         mapView.selectableMapFeatures = wanted
     }
 
-    /// Turns a selected label into the maker's dropped pin, named after it, and
-    /// opens its card. Answers whether the selection was the maker's to answer.
+    /// Answers whether the selection was the maker's to answer.
     func selectTrailDraftFeature(_ annotation: (any MKAnnotation)?, on mapView: MKMapView) -> Bool {
         guard let feature = annotation as? MKMapFeatureAnnotation else { return false }
         // Deselected whatever happens: a label selected as the maker closes

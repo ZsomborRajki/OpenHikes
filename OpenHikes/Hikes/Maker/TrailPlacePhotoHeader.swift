@@ -17,7 +17,6 @@ import SwiftUI
 struct TrailPlacePhotoHeader: View {
     let photo: CommonsPhoto
     var accessibilityIdentifier = "trail-place-photo"
-    /// Opens the photograph full screen, wherever the caller keeps it.
     let onOpen: () -> Void
 
     @State private var image: PhotoImage?
@@ -66,12 +65,10 @@ struct TrailPlacePhotoHeader: View {
     }
 }
 
-/// The maker's card's photograph, which opens the gallery over the card.
 struct TrailDraftPhotoHeader: View {
     let photo: CommonsPhoto
-    /// Every photograph the full-screen viewer pages through. Read when the
-    /// viewer opens, so that a search landing behind the card does not redraw
-    /// it.
+    /// Read when the viewer opens, so that a search landing behind the card does
+    /// not redraw it.
     let found: () -> [CommonsPhoto]
     let mapController: MapController
 

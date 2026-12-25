@@ -7,9 +7,7 @@
 //
 //  An answer can take seconds. A dotted line that does not move reads as
 //  another style of line, and the sheet's own *Finding a path…* is out of
-//  sight at the lower detents. It is one of the route-choice layer's
-//  annotations and comes and goes with it
-//  (`MapTrailDraftRouteChoices.swift`).
+//  sight at the lower detents.
 //
 //  **The spinner costs no map redraw**: it turns in Core Animation, where a
 //  dash phase stepped on a timer would redraw the leg's renderer at every
@@ -22,14 +20,11 @@ import OpenHikesData
 import UIKit
 #endif
 
-/// One leg still being routed, at its middle.
 final class TrailDraftRoutingAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftRouting"
 
     @objc dynamic let coordinate: CLLocationCoordinate2D
 
-    /// What the sheet's caption says about a leg in this state
-    /// (``TrailLegSnap/notice``).
     @objc var title: String? { TrailLegSnap.routing.notice?.text }
     @objc let subtitle: String? = nil
 
@@ -39,8 +34,8 @@ final class TrailDraftRoutingAnnotation: NSObject, MKAnnotation {
 }
 
 #if os(iOS)
-/// The bubble: a spinner and the sentence, in the capsule an alternative's time
-/// is drawn in.
+/// A spinner and the sentence, in the capsule an alternative's time is drawn
+/// in.
 final class TrailDraftRoutingView: MKAnnotationView {
     private static let padding = UIEdgeInsets(top: 4, left: 6, bottom: 4, right: 8)
     private static let spacing: CGFloat = 4
@@ -104,8 +99,7 @@ final class TrailDraftRoutingView: MKAnnotationView {
 #endif
 
 extension MapView.Coordinator {
-    /// One bubble for every leg still being routed, halfway along the line it
-    /// is drawn as while it waits.
+    /// Each halfway along the line its leg is drawn as while it waits.
     static func trailDraftRoutingBadges(for legs: [TrailLeg]) -> [TrailDraftRoutingAnnotation] {
         legs.filter(\.snap.isRouting).map { TrailDraftRoutingAnnotation(coordinate: midpoint(of: $0.coordinates)) }
     }

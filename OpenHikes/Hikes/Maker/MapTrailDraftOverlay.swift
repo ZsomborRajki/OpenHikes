@@ -26,27 +26,21 @@ import SwiftUI
 import UIKit
 #endif
 
-/// One waypoint, as MapKit wants it.
 final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftWaypoint"
 
-    /// The stop this pin draws. A tap opens the place sheet on it, and a commit
-    /// matches pins by it, so a pin outlives a reorder and a rename.
+    /// A commit matches pins by it, so a pin outlives a reorder and a rename.
     let waypointID: UUID
 
-    /// Written to move the pin, under a finger or on a commit: MapKit moves the
-    /// view, and nothing is removed and added again.
+    /// Written to move the pin: MapKit moves the view, and nothing is removed
+    /// and added again.
     @objc dynamic var coordinate: CLLocationCoordinate2D
 
-    /// What the pin was last drawn from.
     private(set) var facts: TrailDraftPinFacts
 
-    /// What this stop is to the route.
     var role: TrailStopRole { facts.role }
-    /// Its place in the route, counted from one.
     var number: Int { facts.number }
-    /// Whether the route comes back to this pin: the start of a loop, which
-    /// wears a ring.
+    /// The start of a loop, which wears a ring.
     var returnsHere: Bool { facts.returnsHere }
 
     init(_ pin: TrailDraftPinFacts) {
@@ -65,13 +59,11 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     /// ``update(from:)`` reaches a pin without taking it off the map.
     @objc private(set) dynamic var title: String?
 
-    /// What it is to the route, how high it stands and how far along it is, or
     /// `nil` when there is nothing to add to the title.
     @objc private(set) dynamic var subtitle: String?
 
-    /// Brings the pin up to what its waypoint now is, writing only what
-    /// changed: MapKit acts on each write. Returns whether what is drawn on the
-    /// pin itself changed, its number or its ring.
+    /// Writes only what changed, because MapKit acts on each write. Returns
+    /// whether what is drawn on the pin itself changed, its number or its ring.
     @discardableResult func update(from pin: TrailDraftPinFacts) -> Bool {
         let redraws = facts.number != pin.number || facts.returnsHere != pin.returnsHere
         let moved = pin.waypoint.clCoordinate
@@ -86,8 +78,7 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
         return redraws
     }
 
-    /// The row's spoken line, word for word. VoiceOver does not read the digit
-    /// inside a pin, so the role is said here whenever the title is not it.
+    /// The row's spoken line, word for word: see `TrailStopLine.swift`.
     private static func subtitle(_ pin: TrailDraftPinFacts) -> String? {
         let spoken = TrailStopLine.spokenDetail(
             of: pin.waypoint,
@@ -98,13 +89,11 @@ final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     }
 }
 
-/// What one waypoint's pin should say, read off the draft in one pass.
 nonisolated struct TrailDraftPinFacts {
     let waypoint: TrailWaypoint
     let role: TrailStopRole
     /// Its place in the route, counted from one.
     let number: Int
-    /// Whether this is the start of a loop.
     var returnsHere = false
     let distanceAlongLineMeters: Double
 }
@@ -117,7 +106,6 @@ nonisolated struct TrailDraftDrawnState: Equatable {
     var startIsOpen = false
     var returnsToStart = false
     var travelMode = TrailTravelMode.hiking
-    /// See ``TrailDraft/travelTime(climb:)``.
     var climb: RouteElevationSummary?
 
     init() { /* nothing drawn */ }
@@ -146,7 +134,6 @@ extension MapView.Coordinator {
     private static let trailDraftLoopRingWidth: CGFloat = 2
     /// What the number's label is found by inside a recycled pin.
     static let trailDraftPinNumberTag = 1
-    /// How far a pin's number may shrink to fit its dot.
     private static let trailDraftPinDigitShrink: CGFloat = 0.6
     private static let trailDraftPinShadowOpacity: Float = 0.35
     /// Short ticks with wide gaps: provisional at a glance, and not the long
@@ -155,9 +142,8 @@ extension MapView.Coordinator {
     /// Long dashes, close together: a real line that did not find a path.
     private static let trailDraftDegradedDashes = [10, 6]
 
-    /// Observes the draft and redraws it, then re-registers. One registration
-    /// for all of it, because everything here is drawn only while the maker is
-    /// up.
+    /// One registration for all of it, because everything here is drawn only
+    /// while the maker is up.
     func observeTrailDraft(_ controller: TrailDraftController, on mapView: MKMapView) {
         applyTrailDraft(controller, on: mapView)
         reobserving(self, mapView, controller) {
@@ -171,27 +157,20 @@ extension MapView.Coordinator {
             _ = controller.selection
             _ = controller.draft.travelMode
             _ = controller.draft.legs
-            // The drag's only observed half. The coordinate under the finger is
-            // deliberately untracked (``TrailDraft``).
+            // The drag's only observed half: see `TrailDraft.swift`'s header.
             _ = controller.draft.dragRevision
-            // The trail's places.
             _ = controller.draft.placeRows
-            // The switch that hides them without taking them off the trail.
             _ = controller.finder.filter.placesShown
-            // The photographs *Search this area* found, under that switch and
-            // their own chip.
             _ = controller.photos.photos
             _ = controller.finder.filter.photosShown
-            // The time bubble counts the climb, which lands on its own schedule
-            // (``TrailDraftElevation``).
+            // The time bubble counts the climb, which lands on its own schedule.
             _ = controller.elevation.summary
         } onChange: { coordinator, map, model in
             coordinator.observeTrailDraft(model, on: map)
         }
     }
 
-    /// Brings the legs, the pins and the route choices on the map up to the
-    /// draft, touching only what changed.
+    /// Touches only what changed.
     ///
     /// The guard in front of the diff is what lets a moving finger cost one pin
     /// and two lines. It compares the legs, because a leg can change without a
@@ -212,12 +191,7 @@ extension MapView.Coordinator {
         applyTrailDraftPhotos(showsPhotos ? controller.photos.photos : [], on: mapView)
         applyTrailDraftDroppedPin(isDrawing ? controller.droppedPin : nil, on: mapView)
         applyTrailDraftPreview(controller, isDrawing: isDrawing, on: mapView)
-        // The maker also takes the strip at the top of the map from the
-        // *Community* tab, and hides the tab's pins and lines, which are not
-        // the trail being drawn.
         withdrawCommunityForDrawing(isDrawing, on: mapView)
-        // And the map's own labels, which a tap may pick only while drawing
-        // (`MapTrailDraftFeatures.swift`).
         refreshTrailDraftFeatureSelection(on: mapView)
         guard legs != trailDraftLegs || drawn != trailDraftDrawn else {
             // Nothing has been committed, so this pass is a finger moving.
@@ -275,11 +249,10 @@ extension MapView.Coordinator {
         guard held != trailDraftDrag else { return }
         let released = trailDraftDrag
         trailDraftDrag = held
-        // The colors come off while a point is held
-        // (`MapTrailDraftShading.swift`).
+        // The colors come off while a point is held.
         if (held == nil) != (released == nil) { refreshTrailDraftShades(on: mapView) }
         // Hidden while a point is held, and back when one is let go without a
-        // rebuild (`MapTrailDraftRouteChoices.swift`).
+        // rebuild.
         if held != nil {
             removeTrailDraftRouteChoices(from: mapView)
         } else if let controller = trailDraftController {
@@ -307,8 +280,8 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Makes the pins on the map the pins in `facts`, in that order. Matched by
-    /// waypoint id, so only a stop that has gone is taken off the map.
+    /// Matched by waypoint id, so only a stop that has gone is taken off the
+    /// map.
     private func syncTrailDraftPins(_ facts: [TrailDraftPinFacts], on mapView: MKMapView) {
         var existing = trailDraftAnnotations.keyed(by: \.waypointID, resolvingConflictsWith: { _, first, _ in first })
         var kept: [TrailDraftWaypointAnnotation] = []
@@ -368,15 +341,14 @@ extension MapView.Coordinator {
         trailDraftLegs = legs
     }
 
-    /// Puts one pin where it should be. Ignores an index the map no longer has,
-    /// because a commit can take the point away before this runs.
+    /// Ignores an index the map no longer has, because a commit can take the
+    /// point away before this runs.
     private func movePin(_ index: Int, to coordinate: CLLocationCoordinate2D) {
         guard trailDraftAnnotations.indices.contains(index) else { return }
         trailDraftAnnotations[index].coordinate = coordinate
     }
 
-    /// Redraws one leg, bent to the held point or back to its settled shape. A
-    /// remove and an add, because a polyline's points cannot be changed.
+    /// A remove and an add, because a polyline's points cannot be changed.
     private func reshapeTrailDraftLeg(
         _ index: Int,
         held: TrailWaypointDrag?,
@@ -425,8 +397,6 @@ extension MapView.Coordinator {
         ]
     }
 
-    /// The renderer for any of the trail's overlays, or `nil` when this
-    /// polyline is none of them.
     func trailDraftOverlayRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKOverlayRenderer? {
         if let renderer = trailDraftRenderer(for: polyline, on: mapView) { return renderer }
         if let renderer = trailDraftPreviewRenderer(for: polyline, on: mapView) { return renderer }
@@ -434,14 +404,13 @@ extension MapView.Coordinator {
         return trailDraftShadeRenderer(for: polyline)
     }
 
-    /// One leg's renderer, or `nil` when this polyline is not one of the
-    /// draft's. `rendererFor` asks before every style that describes a hike,
-    /// because a draft must not be drawn in a color and width chosen for one.
+    /// `rendererFor` asks this before every style that describes a hike, because
+    /// a draft must not be drawn in a color and width chosen for one.
     func trailDraftRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard let snap = trailDraftLegStyles[ObjectIdentifier(polyline)] else { return nil }
         let renderer = BorderedPolylineRenderer(polyline: polyline)
-        // Outlined like a hike's own line, in the color that stands off this
-        // map (`MapCoordinator+LineOutlines.swift`).
+        // In the color that stands off this map
+        // (`MapCoordinator+LineOutlines.swift`).
         outlineByTheMap(renderer, on: mapView)
         #if os(macOS)
         renderer.strokeColor = NSColor(Color.accentColor)
@@ -458,8 +427,7 @@ extension MapView.Coordinator {
         return renderer
     }
 
-    /// The dash pattern one leg's state is drawn in, empty for a solid line.
-    /// See the file header.
+    /// Empty for a solid line. See the file header.
     private static func trailDraftDashes(for snap: TrailLegSnap) -> [Int] {
         if snap.isRouting { return trailDraftRoutingDashes }
         if snap.isDegraded { return trailDraftDegradedDashes }
@@ -478,8 +446,7 @@ extension MapView.Coordinator {
             for: annotation,
             reuseIdentifier: TrailDraftWaypointAnnotation.reuseIdentifier
         )
-        // No callout: a tap opens the place sheet
-        // (`MapTrailDraftSelection.swift`).
+        // No callout: see `MapTrailDraftSelection.swift`.
         view.canShowCallout = false
         let diameter = Self.trailDraftPinDiameter
         view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
@@ -495,7 +462,6 @@ extension MapView.Coordinator {
         layer.shadowRadius = 2
         layer.shadowOffset = .zero
         furnishTrailDraftPin(view, for: annotation, on: mapView)
-        // Larger while its card is up.
         view.transform = trailDraftPinTransform(for: annotation)
         #endif
         return view
@@ -511,7 +477,6 @@ extension MapView.Coordinator {
     }
 
     #if canImport(UIKit)
-    /// Writes a pin's number into it and shows or hides its ring.
     func furnishTrailDraftPin(
         _ view: MKAnnotationView,
         for annotation: TrailDraftWaypointAnnotation,
@@ -520,15 +485,14 @@ extension MapView.Coordinator {
         let diameter = Self.trailDraftPinDiameter
         let label = trailDraftNumberLabel(in: view, diameter: diameter)
         label.text = annotation.number.formatted()
-        // In the color that stands off the pin as this map draws it.
         label.textColor = Self.trailDraftInk(on: mapView)
         let ring = trailDraftLoopRing(in: view, diameter: diameter)
         ring.layer.borderColor = Self.trailDraftTint(on: mapView).cgColor
         ring.isHidden = !annotation.returnsHere
     }
 
-    /// The ring round the start of a loop. A closed loop has no second pin on
-    /// its first.
+    /// The ring round the start of a loop, which has no second pin on its
+    /// first.
     private func trailDraftLoopRing(in view: MKAnnotationView, diameter: CGFloat) -> UIView {
         let tag = 2
         if let existing = view.viewWithTag(tag) { return existing }

@@ -6,8 +6,7 @@
 //  selection, OpenStreetMap's facts in the hiker's words, and a coordinate as
 //  Apple Maps writes and links it. `TrailPlaceSheet.swift` draws it.
 //
-//  A file of its own so that the coverage floor measures it: the sheet is on
-//  `Scripts/coverage-exclusions.txt`.
+//  Apart from the sheet, so that the coverage floor measures it.
 //
 
 import Algorithms
@@ -39,36 +38,27 @@ struct TrailPlaceCard: Equatable {
     var longitude: Double
     var facts: [TrailPlaceFact] = []
     var openStreetMapURL: URL?
-    /// The Wikidata item the place links to (``WikidataPlaceSection``).
     var wikidataItem: String?
     var primary: Primary
-    /// The place's id when *Remove* takes it off the trail, or `nil` for the
-    /// dropped pin.
+    /// What *Remove* takes off the trail. `nil` for the dropped pin.
     var removablePlace: UUID?
     /// Whether *Add Stop* also takes the pin away, because it has become the
     /// stop.
     var isDroppedPin = false
-    /// The Commons photograph this card is about, or `nil` for every other
-    /// card.
     var photo: CommonsPhoto?
-    /// Where *Add Stop* would put this spot
-    /// (``TrailDraft/placementHint(for:)``), or `nil` for a stop's own card and
-    /// for a spot going into an open field.
+    /// `nil` for a stop's own card and for a spot going into an open field.
     var placementHint: String?
     /// Whether *Close Loop* is offered: first, on a spot beside the start of a
     /// route that has not come back, and beside *Remove Stop* on the start's
     /// own card.
     var offersClosingLoop = false
-    /// The line the map draws dashed while this card is up: the leg *Add Stop*
-    /// would draw, or the way back *Close Loop* would.
+    /// The leg *Add Stop* would draw, or the way back *Close Loop* would.
     var previewLine: [RouteCoordinate] = []
 
     var coordinate: CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// - Parameter photos: what *Search this area* has found, which a
-    ///   photograph's card is resolved against (``TrailDraftPhotos``).
     @MainActor
     init?(
         _ selection: TrailDraftSelection,
@@ -114,8 +104,7 @@ struct TrailPlaceCard: Equatable {
             let along = draft.distanceAlongLine(toWaypointAt: index)
             title = TrailStopLine.heading(of: waypoint, as: role)
             spokenTitle = TrailStopLine.spokenHeading(of: waypoint, as: role)
-            // What its row says, and the number its row's dot carries, because
-            // a card draws no dot.
+            // Its number too, because a card draws no dot.
             subtitle = TrailStopLine.detail(of: waypoint, as: role, along: along, saysStopNumber: true)
             spokenSubtitle = TrailStopLine.spokenDetail(of: waypoint, as: role, along: along)
             systemImage = role.systemImageName
@@ -146,8 +135,6 @@ struct TrailPlaceCard: Equatable {
         promise(in: draft)
     }
 
-    /// Works out what the card promises before its button is pressed, and the
-    /// line the map draws for it.
     @MainActor
     private mutating func promise(in draft: TrailDraft) {
         switch primary {
@@ -156,7 +143,6 @@ struct TrailPlaceCard: Equatable {
             offersClosingLoop = true
             previewLine = Self.line(draft.returnPreviewCoordinates)
         case let .addStop(_, ends, reach):
-            // A leg that has gone since the pin went down is no leg.
             let leg = draft.legIndex(of: ends)
             let placement = draft.placement(ofStopAt: coordinate, preferringLeg: leg, onLineWithin: reach)
             let hint = draft.placementHint(for: placement)
@@ -178,8 +164,7 @@ struct TrailPlaceCard: Equatable {
         coordinates.map(RouteCoordinate.init)
     }
 
-    /// What a place says under its name: its kind, and how far along the route
-    /// it is met.
+    /// Its kind, and how far along the route it is met.
     nonisolated static func subtitle(kind: String?, distance: Double?, isSpoken: Bool = false) -> String? {
         let along = distance.map { meters in
             let length = isSpoken ? HikeFormat.spokenLength(meters) : HikeFormat.length(meters)
@@ -225,17 +210,16 @@ extension TrailPlaceFact {
         }
     }
 
-    /// ``displayValue`` as VoiceOver is given it, or `nil` where that is the same.
+    /// `nil` where VoiceOver is given ``displayValue``.
     var spokenValue: String? { elevationMeters.map { HikeFormat.spokenElevation($0) } }
 
-    /// An elevation as a number, or `nil` for one that was tagged as anything else.
+    /// `nil` for an elevation that was tagged as anything but a number.
     private var elevationMeters: Double? {
         guard kind == .elevation else { return nil }
         return Double(value.replacingOccurrences(of: " m", with: ""))
     }
 }
 
-/// How a coordinate is written on the card and in what is shared.
 enum TrailPlaceCoordinates {
     /// As Apple Maps writes one: "47.55412° N, 12.97310° E".
     static func text(_ coordinate: CLLocationCoordinate2D) -> String {

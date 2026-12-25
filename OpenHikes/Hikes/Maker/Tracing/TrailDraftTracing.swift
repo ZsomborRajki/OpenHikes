@@ -13,22 +13,19 @@
 //  can take seconds to read, and an answer about hiking paths is no answer
 //  for a route that has since become a drive.
 //
-//  ``isOn`` is read by the map's coordinator and by the hint's own leaf
-//  (`TrailDraftFields.swift`), never by a screen's body.
-//
 
 import Foundation
 
 @Observable
 final class TrailDraftTracing {
-    /// Whether a finger on the maker's map draws a line.
+    /// Never read by a screen's body.
     var isOn = false
 
     @ObservationIgnored private let tracer: (any TrailStrokeTracing)?
     @ObservationIgnored private var reader: Task<Void, Never>?
 
-    /// - Parameter tracer: what finds a stroke's paths. `nil` for a preview or
-    ///   a suite, where every stroke is kept as the stops it passes.
+    /// - Parameter tracer: `nil`, for a preview or a suite, keeps every stroke
+    ///   as the stops it passes.
     init(tracer: (any TrailStrokeTracing)? = nil) {
         self.tracer = tracer
     }

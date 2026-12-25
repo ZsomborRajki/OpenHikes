@@ -54,10 +54,9 @@ extension MapView.Coordinator {
         UIColor(named: "AccentColor") ?? UIColor(Color.accentColor)
     }
 
-    /// Redraws the trail being drawn in the color the map now calls for. Only
-    /// what holds a resolved color: the travel-time bubbles are views and
-    /// resolve on their own, and a leg or pin not yet drawn takes the color
-    /// when MapKit asks for one.
+    /// Only what holds a resolved color: the travel-time bubbles are views and
+    /// resolve on their own, and a leg or pin not yet drawn takes the color when
+    /// MapKit asks for one.
     func refreshTrailDraftTint(on mapView: MKMapView) {
         let tint = Self.trailDraftTint(on: mapView)
         for line in trailDraftOverlays {

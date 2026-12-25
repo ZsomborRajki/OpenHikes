@@ -3,15 +3,12 @@
 //  OpenHikes
 //
 //  What the card on the maker's map is about, drawn on the map: the stop it
-//  is on, larger, and the line its button would add, dashed
-//  (`TrailStopPlacement.swift`).
+//  is on, larger, and the line its button would add. That line is straight and
+//  in the short dash of a leg waiting for its route, because the router has
+//  not been asked for its shape.
 //
-//  The line is straight and in the short dash of a leg waiting for its route,
-//  because the router has not been asked for its shape.
-//
-//  The pin is scaled from ``TrailDraftController/selection``, because
-//  MapKit's own selection is let go of at once
-//  (`MapTrailDraftSelection.swift`).
+//  The pin is scaled from ``TrailDraftController/selection``, because MapKit's
+//  own selection is let go of at once (`MapTrailDraftSelection.swift`).
 //
 
 import MapKit
@@ -21,9 +18,7 @@ import SwiftUI
 import UIKit
 #endif
 
-/// What the map has drawn for the card that is up.
 struct TrailDraftPreviewLayer {
-    /// The stop whose card is up, or `nil`.
     var selectedStop: UUID?
     /// The dashed line, and what it was drawn from.
     var line: MKPolyline?
@@ -31,16 +26,12 @@ struct TrailDraftPreviewLayer {
 }
 
 extension MapView.Coordinator {
-    /// How much larger the pin under an open card is drawn.
     static let trailDraftSelectedPinScale: CGFloat = 1.3
     private static let trailDraftPreviewLineWidth: CGFloat = 3
     private static let trailDraftPinResizeSeconds: TimeInterval = 0.2
-    /// The short dash of a leg still being routed
-    /// (`MapTrailDraftOverlay.swift`).
+    /// The short dash of `MapTrailDraftOverlay.swift`.
     private static let trailDraftPreviewDashes = [2, 8]
 
-    /// Brings the enlarged pin and the dashed line up to the card, touching
-    /// only what has changed.
     func applyTrailDraftPreview(_ controller: TrailDraftController, isDrawing: Bool, on mapView: MKMapView) {
         let selected: UUID? = if isDrawing, case .stop(let id) = controller.selection { id } else { nil }
         if selected != trailDraftPreview.selectedStop {
@@ -66,7 +57,6 @@ extension MapView.Coordinator {
         mapView.addOverlay(line, level: .aboveLabels)
     }
 
-    /// The dashed line's renderer, or `nil` when this polyline is not it.
     func trailDraftPreviewRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard polyline === trailDraftPreview.line else { return nil }
         let renderer = MKPolylineRenderer(polyline: polyline)
@@ -84,15 +74,14 @@ extension MapView.Coordinator {
     }
 
     #if canImport(UIKit)
-    /// The size a stop's pin is drawn at: larger while its card is up.
     func trailDraftPinTransform(for annotation: TrailDraftWaypointAnnotation) -> CGAffineTransform {
         guard annotation.waypointID == trailDraftPreview.selectedStop else { return .identity }
         let scale = Self.trailDraftSelectedPinScale
         return CGAffineTransform(scaleX: scale, y: scale)
     }
 
-    /// Grows or shrinks one pin that is on screen. One that is not has no view,
-    /// and is given its size when MapKit asks for one.
+    /// A pin that is off screen has no view, and is given its size when MapKit
+    /// asks for one.
     private func resizeTrailDraftPin(_ id: UUID, on mapView: MKMapView) {
         guard let pin = trailDraftAnnotations.first(where: { $0.waypointID == id }),
               let view = mapView.view(for: pin) else { return }

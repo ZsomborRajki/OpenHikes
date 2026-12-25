@@ -10,27 +10,20 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// One point a hiker put down.
-///
 /// Latitude and longitude, because a `CLLocationCoordinate2D` is not
 /// `Equatable`, and an `@Observable` filters a same-value write only for a type
-/// that is (*Render isolation, in practice* in `AGENTS.md`). The id is what a
-/// row is keyed on, and survives the point being moved.
+/// that is. The id is what a row is keyed on, and survives the point being
+/// moved.
 nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
     let id: UUID
     var latitude: Double
     var longitude: Double
-    /// What this spot is called, or empty for one nothing has named, which
-    /// reads as its ``TrailStopRole/title``.
-    ///
-    /// A search result's name is the hiker's choice. A name ``TrailStopNaming``
-    /// looked up is a *description*, so it never overwrites one that is there,
-    /// and moving the point drops it.
+    /// The hiker's choice, or a description (`TrailStopNaming.swift`). Empty for
+    /// a spot nothing has named, which reads as its ``TrailStopRole/title``.
     var name: String = ""
 
-    /// How high this spot stands, or `nil` until the elevation squares have
-    /// said. A description too: a point that moves loses it, and it is not
-    /// written down with the drawing.
+    /// `nil` until the elevation squares have said, and again once the point
+    /// moves. Not written down with the drawing.
     var heightMeters: Double?
 
     init(
@@ -66,7 +59,6 @@ nonisolated struct TrailWaypoint: Identifiable, Hashable, Sendable {
         CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     }
 
-    /// The shape a saved route and a stored draft are both written in.
     var routeCoordinate: RouteCoordinate {
         RouteCoordinate(latitude: latitude, longitude: longitude)
     }
@@ -102,7 +94,7 @@ nonisolated enum TrailStopRole: Hashable, Sendable {
         }
     }
 
-    /// The badge on a stop's card. Filled at the two ends, hollow in between.
+    /// Filled at the two ends, hollow in between.
     var systemImageName: String {
         switch self {
         case .start, .end: "circle.fill"
@@ -136,14 +128,14 @@ nonisolated enum TrailStopSlot: Hashable, Sendable, Identifiable {
         return index
     }
 
-    /// The waypoint's identity, or `nil` for an open field.
+    /// `nil` for an open field.
     var stopID: UUID? {
         guard case .point(_, let id) = self else { return nil }
         return id
     }
 
-    /// The rows for `waypoints`: two open fields over none, one beside a lone
-    /// point, and the points themselves from two on.
+    /// Two open fields over no points, one beside a lone point, and the points
+    /// themselves from two on.
     static func rows(for waypoints: [TrailWaypoint], startIsOpen: Bool) -> [Self] {
         let points = waypoints.enumerated().map { Self.point(index: $0.offset, id: $0.element.id) }
         switch waypoints.count {
@@ -195,18 +187,14 @@ nonisolated enum TrailStopSlot: Hashable, Sendable, Identifiable {
     }
 }
 
-/// A point under a finger: which one, and where it is right now. The untracked
-/// channel `TrailDraft.swift`'s header describes.
-///
-/// By its **place in the list**, because the map moves the *n*th pin and the
-/// *n*th line. So the list must not change under a drag: a drawn line that
-/// settles waits for the finger to let go (``TrailDraftController``).
+/// The untracked channel `TrailDraft.swift`'s header describes. By its **place
+/// in the list**, because the map moves the *n*th pin and the *n*th line, so
+/// the list must not change under a drag.
 nonisolated struct TrailWaypointDrag: Equatable, Sendable {
     let index: Int
     var latitude: Double
     var longitude: Double
     /// The leg that comes back to this point, when it is the start of a loop.
-    /// `nil` otherwise.
     let returningLegIndex: Int?
 
     init(index: Int, coordinate: CLLocationCoordinate2D, returningLegIndex: Int? = nil) {

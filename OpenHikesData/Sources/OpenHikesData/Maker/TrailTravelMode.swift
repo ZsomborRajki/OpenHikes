@@ -18,15 +18,9 @@ nonisolated public enum TrailTravelMode: String, CaseIterable, Codable, Sendable
         }
     }
 
-    /// The pace a leg is timed at when no router said how long it takes: every
-    /// hiking leg, since the trail graph knows distances and nothing else, and
-    /// any leg drawn freehand. Apple Maps' own estimate replaces it whenever a
-    /// directions answer carries one.
-    ///
-    /// Hiking is 4 km/h rather than walking's 5 because a path is not a
-    /// pavement. Neither counts the climb, which no single leg is measured
-    /// for; a hiking *route* does once its heights are in — see
-    /// ``TrailDraft/travelTime(climb:)``, whose flat half is this pace.
+    /// The pace a leg is timed at where no router said how long it takes.
+    /// Hiking is slower than walking, because a path is not a pavement. Neither
+    /// counts the climb.
     public var paceMetersPerSecond: Double {
         let pace = switch self {
         case .walking: Self.walkingPace

@@ -22,12 +22,9 @@ import SwiftUI
 import UIKit
 #endif
 
-/// What the map has drawn of the trail's colors.
 struct TrailDraftShadeLayer {
-    /// The overlay the stretches are drawn by, while there are any to draw.
     var line: MKPolyline?
-    /// What ``line`` was drawn from, so that a pass that changes none of it
-    /// leaves the overlay alone.
+    /// What ``line`` was drawn from.
     var drawn: Drawn?
     /// Read again when a drag starts or ends, which no observation reports.
     weak var controller: TrailDraftController?
@@ -40,8 +37,6 @@ struct TrailDraftShadeLayer {
 }
 
 extension MapView.Coordinator {
-    /// Observes the trail's colors and which of them is wanted, and redraws the
-    /// overlay.
     func observeTrailDraftShading(
         _ controller: TrailDraftController,
         coloring: RouteShading,
@@ -66,8 +61,6 @@ extension MapView.Coordinator {
         }
     }
 
-    /// Brings the overlay up to the colors, touching it only when what it would
-    /// draw has changed.
     func refreshTrailDraftShades(on mapView: MKMapView) {
         let drawn = trailDraftShadesWanted()
         guard drawn != trailDraftShades.drawn else { return }
@@ -84,7 +77,7 @@ extension MapView.Coordinator {
         mapView.addOverlay(line, level: .aboveLabels)
     }
 
-    /// What the overlay should be drawn from, or `nil` for no overlay.
+    /// `nil` for no overlay.
     private func trailDraftShadesWanted() -> TrailDraftShadeLayer.Drawn? {
         guard let controller = trailDraftShades.controller,
               let coloring = trailDraftShades.coloring?.coloring,
@@ -107,7 +100,6 @@ extension MapView.Coordinator {
         }
     }
 
-    /// The overlay's renderer, or `nil` when this polyline is not it.
     func trailDraftShadeRenderer(for polyline: MKPolyline) -> DirectionalPolylineRenderer? {
         guard polyline === trailDraftShades.line,
               let drawn = trailDraftShades.drawn,
@@ -117,7 +109,6 @@ extension MapView.Coordinator {
         renderer.lineWidth = Self.trailDraftLineWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round
-        // Clear, so that only the stretches are drawn.
         renderer.strokeColor = .clear
         renderer.setShades(
             controller.shading.stretches(for: drawn.coloring).map { stretch in

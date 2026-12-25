@@ -21,7 +21,6 @@ import SwiftData
 @MainActor
 @Observable
 final class TrailDraftPhotoCopy {
-    /// Photographs a save could not copy into its hike.
     struct Missed: Identifiable {
         let id = UUID()
         let hike: Hike
@@ -43,8 +42,6 @@ final class TrailDraftPhotoCopy {
     @ObservationIgnored private let store: HikePhotoStore
     @ObservationIgnored private let save: (ModelContext) throws -> Void
 
-    /// - Parameter store: a suite passes one that refuses.
-    /// - Parameter save: a suite passes one that throws.
     init(
         store: HikePhotoStore = .shared,
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
@@ -53,8 +50,7 @@ final class TrailDraftPhotoCopy {
         self.save = save
     }
 
-    /// Copies the photographs in `found` that `route` passes onto `hike`, and
-    /// holds whatever it misses for the alert. Answers the task so that a suite
+    /// Holds whatever it misses for the alert. Answers the task so that a suite
     /// can wait on it.
     ///
     /// Attempts run in order, retries included: two for the same hike must not
@@ -76,8 +72,7 @@ final class TrailDraftPhotoCopy {
         }
     }
 
-    /// Copies the missed photographs again. Whatever is still missed comes back
-    /// as a new alert.
+    /// Whatever is still missed comes back as a new alert.
     @discardableResult func retry() -> Task<Void, Never>? {
         guard let missed, !isRetrying else { return nil }
         isRetrying = true
@@ -88,7 +83,6 @@ final class TrailDraftPhotoCopy {
         }
     }
 
-    /// Lets the missed photographs go, and their files with them.
     func skip() {
         guard let missed, !isRetrying else { return }
         self.missed = nil

@@ -8,8 +8,7 @@
 //  Every edit and every leg that lands changes the line, so the heights are
 //  asked for once the drawing has been still for ``quietPeriod``. The figures
 //  go the moment the line moves, not when it settles: a climb beside another
-//  line's length is worse than none. That also moves the revision on, so a
-//  change still waiting when the drawing is saved or discarded asks nothing.
+//  line's length is worse than none.
 //
 //  A line is read at ``CuratedElevationRequest/maximumShapePoints`` however
 //  long it is: the chart can plot no more, and denser heights, unsmoothed,
@@ -24,7 +23,6 @@ import Foundation
 import Observation
 import OpenHikesData
 
-/// The heights of the trail being drawn, and the one thing that asks for them.
 /// Not part of the drawing: nothing here is written down.
 @Observable
 final class TrailDraftElevation {
@@ -38,30 +36,26 @@ final class TrailDraftElevation {
     /// rebuild the list under it.
     private(set) var summary: RouteElevationSummary?
 
-    /// Whether a question is out right now: the header's small spinner. The
-    /// quiet period restarts with every edit, so it does not show while the
-    /// hiker is drawing.
+    /// Whether a question is out right now. The quiet period restarts with
+    /// every edit, so the header's spinner does not show while the hiker is
+    /// drawing.
     private(set) var isMeasuring = false
 
-    /// The heights themselves, and the points they were read at, for Save.
+    /// The heights and the points they were read at, for Save.
     /// ``RouteHeightSamples/interpolating(_:)`` puts them on the line, and
-    /// refuses a different one.
-    ///
-    /// **Untracked**, because no body reads it: published, one answer would be
-    /// two invalidations.
+    /// refuses a different one. **Untracked**, because no body reads it:
+    /// published, one answer would be two invalidations.
     @ObservationIgnored private(set) var samples: RouteHeightSamples?
 
-    /// Whether this launch can ask at all: false for a preview and under tests,
-    /// where nothing is scheduled either.
+    /// False for a preview and under tests, where nothing is scheduled either.
     var isAvailable: Bool { source != nil }
 
     @ObservationIgnored private let draft: TrailDraft
     @ObservationIgnored private let source: (any CuratedElevationSourcing)?
-    /// Where each change to the line is sent, as its revision. Only the newest
-    /// is kept, because the reader asks about the line as it stands.
+    /// Only the newest is kept, because the reader asks about the line as it
+    /// stands.
     @ObservationIgnored private let changes: AsyncStream<Int>.Continuation
-    /// The one task reading ``changes`` through the quiet period. `nil` for a
-    /// launch that cannot ask, and readable so a suite can see that.
+    /// `nil` for a launch that cannot ask, and readable so a suite can see that.
     @ObservationIgnored private(set) var reader: Task<Void, Never>?
     /// Which line the figures are about: one more for every change and every
     /// time they are forgotten.
@@ -78,9 +72,7 @@ final class TrailDraftElevation {
 
     /// - Parameter draft: read when the drawing settles and not handed in per
     ///   change, because flattening a snapped line is thousands of coordinates.
-    /// - Parameter source: `nil` for a launch that must not ask.
-    /// - Parameter clock: what the quiet period is measured on, a suite's own
-    ///   under test.
+    /// - Parameter clock: what the quiet period is measured on.
     init(
         draft: TrailDraft,
         source: (any CuratedElevationSourcing)? = nil,
@@ -102,24 +94,18 @@ final class TrailDraftElevation {
     /// main actor. Finishing the stream ends the reader.
     nonisolated deinit { changes.finish() }
 
-    /// Where the heights go once they land, besides ``samples``:
-    /// ``TrailDraftShading``. Set once, by the controller.
+    /// Where the heights go once they land, besides ``samples``.
     func onMeasured(_ deliver: @escaping (RouteHeightSamples) -> Void) {
         self.deliver = deliver
     }
 
-    /// The line moved, by an edit or by a leg landing. Not for an edit to a
-    /// place, which would ask again for the same number.
+    /// Not for an edit to a place, which would ask again for the same number.
     func drawingDidChange() {
         guard isAvailable else { return }
-        // Before the quiet period, so the figure goes the instant the line
-        // does.
         clear()
         changes.yield(revision)
     }
 
-    /// The drawing has stood still since change `settled`: one question, about
-    /// the line as it now stands.
     private func settle(_ settled: Int) {
         settledRevision = settled
         // No longer the newest: the drawing was saved or discarded while this
@@ -132,7 +118,6 @@ final class TrailDraftElevation {
         // route asked once per leg.
         guard !draft.isRouting else { return }
         let route = draft.routeCoordinates
-        // One point has no climb.
         guard route.count > 1 else { return }
         isMeasuring = true
         measurement = Task { [weak self] in
@@ -155,12 +140,9 @@ final class TrailDraftElevation {
         }
     }
 
-    /// Drops the answer, cancels the question out about it, and moves the
-    /// revision on, so that a change still waiting asks nothing about the next
-    /// drawing.
-    ///
-    /// ``isMeasuring`` goes at once, because no number is coming for the line
-    /// now on screen.
+    /// Moves the revision on too, so that a change still waiting asks nothing
+    /// about the next drawing. ``isMeasuring`` goes at once, because no number
+    /// is coming for the line now on screen.
     func clear() {
         measurement?.cancel()
         measurement = nil

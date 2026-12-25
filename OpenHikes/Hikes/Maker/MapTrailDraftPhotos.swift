@@ -3,12 +3,9 @@
 //  OpenHikes
 //
 //  The Wikimedia Commons photographs *Search this area* found, on the maker's
-//  map (``TrailDraftPhotos``). Each is a thumbnail that gives way to the
-//  drawing's own stops and places (``CommonsPhotoPinView``): a hidden
-//  photograph is a zoom away, and a hidden stop could not be dragged.
-//
-//  A tap opens the maker's place card on it
-//  (``TrailDraftSelection/photo(_:)``), never a callout.
+//  map. Each gives way to the drawing's own stops and places
+//  (``CommonsPhotoPinView``): a hidden photograph is a zoom away, and a hidden
+//  stop could not be dragged.
 //
 
 import MapKit
@@ -16,7 +13,6 @@ import MapKit
 import UIKit
 #endif
 
-/// One of the maker's photographs on the map: see ``CommonsPhotoAnnotation``.
 final class TrailDraftPhotoAnnotation: CommonsPhotoAnnotation {
     static let reuseIdentifier = "trailDraftPhoto"
 }

@@ -19,7 +19,6 @@ extension View {
     }
 }
 
-/// Observable reads stay in this boundary, never in the enclosing screen.
 private struct TrailDraftPhotoCopyAlert: ViewModifier {
     let copy: TrailDraftPhotoCopy
 
@@ -120,8 +119,7 @@ private final class TrailDraftPhotoAlertController: UIViewController {
         return controller
     }
 
-    /// Synchronizes again once `transition` has finished. Answers whether it
-    /// could be waited on.
+    /// Answers whether `transition` could be waited on.
     private func wait(for transition: any UIViewControllerTransitionCoordinator) -> Bool {
         isTransitioning = true
         let queued = transition.animate(alongsideTransition: nil) { [weak self] _ in

@@ -22,15 +22,11 @@ import Observation
 import OpenHikesShared
 import SwiftUI
 
-/// A field, the places it finds, and the hiker's own position.
 struct TrailStopSearchSheet: View {
-    /// Shared with the map. See the file header.
     let completer: SearchCompleter
-    /// Held by the screen, for the reason ``TrailStopSearchRun`` gives.
     let run: TrailStopSearchRun
-    /// For the *My Location* row, which waits, disabled, when this is `nil`.
+    /// `nil` disables the *My Location* row.
     var locationManager: LocationManager?
-    /// The places picked here before, shown while nothing has been typed.
     let recents: TrailStopRecents
     var onPick: (TrailStopSearchPick) -> Void
     var onClose: () -> Void
@@ -162,12 +158,10 @@ struct TrailStopSearchSheet: View {
     }
 }
 
-/// *Recents*: where the hiker is, and then the places picked here before,
-/// newest first. Its own `View`, so that a recent coming or going does not
-/// re-render the field.
+/// Its own `View`, so that a recent coming or going does not re-render the
+/// field.
 private struct TrailStopRecentsSection: View {
     let recents: TrailStopRecents
-    /// `nil` for a launch with no location.
     var locationManager: LocationManager?
     var onPick: (TrailStopSearchPick) -> Void
 
