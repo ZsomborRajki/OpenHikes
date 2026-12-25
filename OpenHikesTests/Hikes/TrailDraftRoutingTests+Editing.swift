@@ -157,7 +157,7 @@ extension TrailDraftRoutingTests {
     /// put back by the next — a stop moved and moved back while Overpass is
     /// slow. It comes back as a straight line, and it must come back
     /// *waiting*: the answer already on its way is only taken for a leg that
-    /// is, and the reader skips a queued leg that is not. Left straight, it
+    /// is, and the reader asks about no leg that is not. Left straight, it
     /// stayed straight, with nothing on screen to say so.
     @Test("a leg taken away and put back while its question is out is still answered")
     func aLegPutBackWhileInFlightIsAnswered() async {
@@ -167,7 +167,7 @@ extension TrailDraftRoutingTests {
         for latitude in [Trail.first, Trail.second, Trail.third] {
             maker.appendWaypoint(at: Self.place(latitude))
         }
-        // A→B is being asked about and B→C is queued behind it.
+        // A→B is being asked about and B→C waits for its turn.
         await router.waitUntilAsked()
 
         // A, B, C → A, C, B and straight back.
@@ -185,6 +185,7 @@ extension TrailDraftRoutingTests {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
         #expect(maker.draft.legs.allSatisfy { $0.snap == .snapped })
+        #expect(await router.askedEnds() == maker.draft.legs.map(\.ends), "each once")
     }
 
     // MARK: A point under a finger

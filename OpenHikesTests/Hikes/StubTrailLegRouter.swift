@@ -25,6 +25,9 @@ actor StubTrailLegRouter: TrailLegRouting {
     /// question gives — which is no answer at all.
     private var snap: TrailLegSnap?
     private var asked: [TrailLegEnds] = []
+    /// The questions out now, and the most there have been at once.
+    private var out = 0
+    private(set) var mostOutAtOnce = 0
     /// The legs an area has come down over since they were asked about.
     private var downloaded: Set<TrailLegEnds> = []
     /// Whether answers are held back until ``release()``.
@@ -40,6 +43,9 @@ actor StubTrailLegRouter: TrailLegRouting {
 
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
         asked.append(ends)
+        out += 1
+        mostOutAtOnce = max(mostOutAtOnce, out)
+        defer { out -= 1 }
         downloaded.remove(ends)
         let ready = observingRequest.filter { $0.count <= asked.count }
         observingRequest.removeAll { $0.count <= asked.count }
@@ -74,6 +80,12 @@ actor StubTrailLegRouter: TrailLegRouting {
         let resuming = waiting
         waiting = []
         for continuation in resuming { continuation.resume() }
+    }
+
+    /// Lets the question that has waited longest through, and holds the rest.
+    func releaseOne() {
+        guard !waiting.isEmpty else { return }
+        waiting.removeFirst().resume()
     }
 
     func askedCount() -> Int { asked.count }

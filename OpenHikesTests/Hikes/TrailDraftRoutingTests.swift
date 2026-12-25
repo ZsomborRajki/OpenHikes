@@ -210,8 +210,7 @@ struct TrailDraftRoutingTests {
 
     /// A cancelled question is not a failure and is not drawn as one — but
     /// the leg cannot be left waiting either. A leg still marked as waiting
-    /// is never asked about again, so it would stay dashed for the rest of
-    /// the drawing.
+    /// would be asked about again at once, for as long as there is no answer.
     @Test("a cancelled question gives the leg back rather than leaving it waiting")
     func cancelledQuestionsReleaseTheLeg() async {
         let router = StubTrailLegRouter(answering: nil)
@@ -223,6 +222,7 @@ struct TrailDraftRoutingTests {
             maker.draft.legs.first?.snap == .freehand
         }
         #expect(!maker.draft.isRouting)
+        #expect(await router.askedCount() == 1)
         #expect(
             maker.draft.legsAwaitingRoutes(retryingRefusals: false).count == 1,
             "and it is asked about again by the next pass"

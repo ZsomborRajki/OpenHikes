@@ -36,7 +36,24 @@ struct TrailTravelModeTests {
         #expect(maker.draft.legs.first?.snap == .unmapped(.noDirections))
     }
 
-    @Test("queued legs added on another tap wait for the running request")
+    @Test("a mode changed before the first question is out asks nothing of the mode before it")
+    func modeChangedBeforeTheFirstQuestion() async {
+        let hiking = StubTrailLegRouter(answering: .snapped)
+        let walking = StubTrailLegRouter(answering: .unmapped(.noDirections))
+        let maker = TrailDraftController(router: hiking, travelRouters: [.walking: walking])
+        maker.setEditing(true)
+        // In one turn, so that hiking's reader has not begun.
+        Self.draw(on: maker)
+        maker.setTravelMode(.walking)
+
+        await settleDelegateHop(until: "the walking answer") {
+            maker.draft.legs.first?.snap == .unmapped(.noDirections)
+        }
+        #expect(await hiking.askedCount() == 0)
+        #expect(await walking.askedCount() == 1)
+    }
+
+    @Test("legs added on another tap wait for the running request")
     func requestsAreSerial() async throws {
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
         let maker = TrailDraftController(router: router)
@@ -52,6 +69,7 @@ struct TrailTravelModeTests {
             maker.draft.legs.count == 2 && maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
         #expect(await router.askedCount() == 2)
+        #expect(await router.mostOutAtOnce == 1)
         #expect(maker.draft.legs.allSatisfy { $0.snap == .snapped })
     }
 

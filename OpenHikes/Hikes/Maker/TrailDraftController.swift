@@ -13,11 +13,11 @@
 //  asks for its legs: a screen that changed ``TrailDraft`` itself would leave
 //  the stored copy an edit behind.
 //
-//  **Legs are routed one at a time**, by one reader of an `AsyncStream`.
-//  Nineteen requests at once for a twenty-point trail earn a `429` from
-//  Overpass, and in turn the second leg usually finds the region the first
-//  one fetched. Anything that changes what the legs should be asked finishes
-//  the stream and cancels its reader.
+//  **Legs are routed one at a time**, by one reader that asks about the first
+//  leg marked as waiting until none is. Nineteen requests at once for a
+//  twenty-point trail earn a `429` from Overpass, and in turn the second leg
+//  usually finds the region the first one fetched. Anything that changes what
+//  the legs should be asked cancels the reader.
 //
 //  **A leg whose provider failed stays failed until the hiker taps *Retry*.**
 //  Asking again on the next edit would be one more request per point against
@@ -73,10 +73,6 @@ nonisolated struct TrailDraftDroppedPinSpot: Equatable, Sendable {
 
 @Observable
 final class TrailDraftController {
-    /// Non-isolated, so that releasing the last reference never requires the
-    /// main actor. Finishing the stream ends the task that reads it.
-    nonisolated deinit { routingRequests?.finish() }
-
     /// The line being drawn. The map observes it directly.
     let draft: TrailDraft
 
@@ -144,17 +140,8 @@ final class TrailDraftController {
     /// The router a hiking leg is asked of, for *Edit Route*
     /// (``RouteReroute``).
     var hikingRouter: (any TrailLegRouting)? { routers[.hiking] }
-    /// Where legs waiting for an answer go, or `nil` when no reader is running.
-    @ObservationIgnored private var routingRequests: AsyncStream<TrailLegEnds>.Continuation?
-    /// The one reader asking about them, in order.
+    /// The one reader asking about the legs that wait, or `nil` when none does.
     @ObservationIgnored private(set) var routingReader: Task<Void, Never>?
-
-    /// The legs a question is out about, so that a second pass does not ask
-    /// again.
-    ///
-    /// Not the same as ``TrailLegSnap/routing``, which is what the map draws: a
-    /// leg can stop being drawn as routing while its request is still out.
-    @ObservationIgnored private var legsInFlight: Set<TrailLegEnds> = []
 
     /// How often areas have opened, to tell an answer asked for before one did.
     @ObservationIgnored private var downloadOpenings = 0
@@ -629,22 +616,30 @@ extension TrailDraftController {
         persist()
     }
 
-    /// Hands the legs that want an answer to the one reader, starting it if
-    /// none is running.
+    /// Marks the legs that want an answer, and starts the one reader if none is
+    /// running.
+    ///
+    /// The marks are the whole queue. A leg taken away while its question is out
+    /// and put back is marked again, and the answer on its way lands on it.
     private func resolveLegs(retryingRefusals: Bool = false) {
         guard let router = routers[draft.travelMode], isEditing else { return }
         let pending = draft.legsAwaitingRoutes(retryingRefusals: retryingRefusals)
         guard !pending.isEmpty else { return }
-        // All of them are marked, one whose question is already out included:
-        // an edit can take a queued leg away and the next put it back,
-        // straight. Unmarked, it would be refused its answer and stay straight
-        // for good.
         draft.beginRouting(pending)
-        let asking = pending.filter { ends in !legsInFlight.contains(ends) }
-        guard !asking.isEmpty else { return }
-        legsInFlight.formUnion(asking)
-        let requests = routingRequests ?? startRouting(with: router)
-        for ends in asking { requests.yield(ends) }
+        guard routingReader == nil else { return }
+        routingReader = Task { [weak self] in
+            // Cancelled before it began, it would ask the router of a mode that
+            // has changed, and `routingReader` is another by now.
+            guard !Task.isCancelled else { return }
+            while let ends = self?.draft.nextAwaitedLeg {
+                let openings = self?.downloadOpenings
+                let route = await router.route(ends)
+                guard !Task.isCancelled, let self else { return }
+                receive(route, for: ends)
+                if downloadOpenings != openings { askAgainWhereOutdated() }
+            }
+            self?.routingReader = nil
+        }
     }
 
     /// Areas have opened. A closed maker looks at its legs as it opens.
@@ -672,36 +667,10 @@ extension TrailDraftController {
         }
     }
 
-    /// A fresh stream and the one task that reads it with `router`.
-    private func startRouting(with router: any TrailLegRouting) -> AsyncStream<TrailLegEnds>.Continuation {
-        let (stream, continuation) = AsyncStream.makeStream(of: TrailLegEnds.self)
-        routingRequests = continuation
-        routingReader = Task { [weak self] in
-            for await ends in stream {
-                guard !Task.isCancelled, let self else { return }
-                // Not one that an edit has taken away since, the switch
-                // straightened or a finger drew over.
-                guard draft.isAwaitingRoute(ends) else {
-                    legsInFlight.remove(ends)
-                    continue
-                }
-                let openings = downloadOpenings
-                let route = await router.route(ends)
-                guard !Task.isCancelled else { return }
-                receive(route, for: ends)
-                if downloadOpenings != openings { askAgainWhereOutdated() }
-            }
-        }
-        return continuation
-    }
-
     private func cancelRouting() {
         outdatedCheck?.cancel()
-        routingRequests?.finish()
-        routingRequests = nil
         routingReader?.cancel()
         routingReader = nil
-        legsInFlight.removeAll()
         draft.stopRouting()
     }
 
@@ -717,11 +686,9 @@ extension TrailDraftController {
     /// Takes one answer, if the draft still wants it
     /// (``TrailDraft/apply(_:to:)``).
     ///
-    /// **A cancelled question is given back as well as released.** A leg left
-    /// marked as waiting is never asked about again, and would stay dashed for
-    /// the rest of the drawing.
+    /// **A leg whose question was cancelled is given back**, to be asked about
+    /// by the next pass. Left marked, it would be asked about again at once.
     private func receive(_ route: TrailLegRoute?, for ends: TrailLegEnds) {
-        legsInFlight.remove(ends)
         // Answered or given back, the line has settled by one leg. The quiet
         // period in ``TrailDraftElevation`` makes a run of these one question.
         defer { lineDidChange() }
