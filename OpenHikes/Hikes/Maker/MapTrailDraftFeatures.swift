@@ -48,12 +48,9 @@ extension MapView.Coordinator {
         mapView.deselectAnnotation(feature, animated: false)
         guard let controller = trailDraftController, controller.isEditing else { return true }
         let point = mapView.convert(feature.coordinate, toPointTo: mapView)
-        let leg = trailDraftLegIndex(at: point, in: mapView).flatMap { index in
-            trailDraftLegs.indices.contains(index) ? trailDraftLegs[index].ends : nil
-        }
         controller.dropPin(TrailDraftDroppedPinSpot(
             coordinate: feature.coordinate,
-            leg: leg,
+            leg: trailDraftLeg(at: point, in: mapView),
             name: BoundedText.boundedOrEmpty(feature.title ?? "", to: .title)
         ))
         HapticMoment.targetHit.play()

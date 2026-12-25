@@ -298,7 +298,7 @@ struct TrailDraftLoopWayBackTests {
     ) -> TrailDraftController {
         let maker = TrailDraftController(store: store, router: router, tracing: TrailDraftTracing(tracer: tracer))
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         return maker
     }
 
@@ -335,8 +335,8 @@ struct TrailDraftLoopWayBackTests {
         Self.closeALoop(on: maker)
 
         maker.trace(Self.wayHome)
-        #expect(store.load().waypoints.count == 3)
-        #expect(store.load().returnsToStart)
+        #expect(store.load()?.waypoints.count == 3)
+        #expect(store.load()?.returnsToStart == true)
 
         tracer.release()
         await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
@@ -358,7 +358,7 @@ struct TrailDraftLoopWayBackTests {
             tracing: TrailDraftTracing(tracer: tracer)
         )
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         Self.closeALoop(on: maker)
         maker.trace(Self.wayHome)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }

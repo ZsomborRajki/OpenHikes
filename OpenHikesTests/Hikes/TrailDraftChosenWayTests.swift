@@ -112,7 +112,7 @@ struct TrailDraftChosenWayTests {
         let maker = try await Self.drawnEast(store: store)
         maker.setEditing(false)
 
-        #expect(store.load().chosenLegs.map(\.coordinates) == [Self.east.coordinates], "written down on the tap")
+        #expect(store.load()?.chosenLegs.map(\.coordinates) == [Self.east.coordinates], "written down on the tap")
 
         let relaunched = TrailDraftController(store: store, router: TwoWayRouter())
         relaunched.setEditing(true)

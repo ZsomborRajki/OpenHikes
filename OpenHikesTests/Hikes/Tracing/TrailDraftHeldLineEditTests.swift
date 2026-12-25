@@ -291,7 +291,7 @@ struct TrailDraftHeldLineEditTests {
     ) -> TrailDraftController {
         let maker = TrailDraftController(store: store, router: router, tracing: TrailDraftTracing(tracer: tracer))
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         return maker
     }
 
@@ -331,7 +331,7 @@ struct TrailDraftHeldLineEditTests {
 
         maker.setEditing(false)
 
-        let stored = store.load()
+        let stored = try #require(store.load())
         #expect(stored.waypoints.map(\.routeCoordinate) == Self.coordinates(of: [.start, .hut, .peak]))
         #expect(!stored.returnsToStart)
     }

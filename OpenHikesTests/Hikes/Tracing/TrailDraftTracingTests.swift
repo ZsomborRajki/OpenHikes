@@ -39,7 +39,7 @@ struct TrailDraftTracingTests {
             tracing: TrailDraftTracing(tracer: tracer)
         )
         maker.setEditing(true)
-        maker.tracing.toggle()
+        maker.tracing.isOn.toggle()
         return maker
     }
 
@@ -49,31 +49,21 @@ struct TrailDraftTracingTests {
 
     // MARK: The switch
 
-    @Test("a tap turns drawing on, and the next turns it off")
-    func tapToggles() {
-        let tracing = TrailDraftTracing()
-
-        tracing.toggle()
-        #expect(tracing.isOn)
-        tracing.toggle()
-        #expect(!tracing.isOn)
-    }
-
     @Test("a stroke is taken only while drawing is on, and only if it is a line")
     func takesOnlyLinesWhileOn() {
         let maker = Self.maker(tracer: StubTrailStrokeTracer(holding: true))
 
-        maker.tracing.toggle()
-        maker.trace(Self.first)
+        maker.tracing.isOn.toggle()
+        #expect(!maker.trace(Self.first))
         #expect(maker.draft.isEmpty, "drawing is off")
         #expect(Self.held(maker).isEmpty)
 
-        maker.tracing.toggle()
-        maker.trace(Ground.stroke(through: [Ground.onRidge(47.7000), Ground.onRidge(47.7000, eastMeters: 6)]))
+        maker.tracing.isOn.toggle()
+        #expect(!maker.trace(Ground.stroke(through: [Ground.onRidge(47.7000), Ground.onRidge(47.7000, eastMeters: 6)])))
         #expect(maker.draft.isEmpty, "a slip is no line")
         #expect(Self.held(maker).isEmpty)
 
-        maker.trace(Self.first)
+        #expect(maker.trace(Self.first))
         #expect(Self.held(maker) == [Self.first])
     }
 
@@ -194,7 +184,7 @@ struct TrailDraftTracingTests {
         let maker = Self.maker(tracer: tracer)
         maker.trace(Self.first)
 
-        maker.tracing.turnOff()
+        maker.tracing.isOn = false
         tracer.release()
         await settleDelegateHop(until: "the line to settle") { Self.held(maker).isEmpty }
 

@@ -13,15 +13,15 @@ extension StoredTrailDraft {
         waypoints: [TrailWaypoint],
         places: [TrailPlace],
         snapsToPaths: Bool,
-        startIsOpen: Bool = Self.nothing.startIsOpen,
-        chosenLegs: [TrailLegChoice] = Self.nothing.chosenLegs,
-        returnsToStart: Bool = Self.nothing.returnsToStart
+        startIsOpen: Bool = false,
+        chosenLegs: [TrailLegChoice] = [],
+        returnsToStart: Bool = false
     ) -> Self {
         Self(
             waypoints: waypoints,
             places: places,
             snapsToPaths: snapsToPaths,
-            travelMode: Self.nothing.travelMode,
+            travelMode: .hiking,
             startIsOpen: startIsOpen,
             chosenLegs: chosenLegs,
             returnsToStart: returnsToStart

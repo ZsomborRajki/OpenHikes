@@ -41,6 +41,16 @@ struct TrailTracePlanTests {
         )
     }
 
+    /// A line that passes no place, on a route it neither begins from nor is
+    /// brought to, unless the test says otherwise.
+    private static func route(
+        for pieces: [TrailTracePiece],
+        passing passed: [TrailPlaceRow] = [],
+        between ends: TrailTraceEnds = TrailTraceEnds()
+    ) -> TrailTraceRoute {
+        TrailTracePlan.route(for: pieces, passing: passed, between: ends)
+    }
+
     /// The ways end to end, each joint once: the line the stops were cut
     /// from.
     private static func drawn(_ route: TrailTraceRoute) -> [RouteCoordinate] {
@@ -55,7 +65,7 @@ struct TrailTracePlanTests {
     func lineIsItsTwoEnds() {
         let line = Self.line(meters: 2000)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)])
+        let route = Self.route(for: [Self.matched(line)])
 
         #expect(route.stops.map(\.coordinate) == [line[0], line[20]])
         #expect(route.stops[0].way.isEmpty)
@@ -67,8 +77,8 @@ struct TrailTracePlanTests {
 
     @Test("no pieces come to nothing")
     func nothingComesToNothing() {
-        #expect(TrailTracePlan.route(for: []) == .nothing)
-        #expect(TrailTracePlan.route(for: [Self.matched([Self.line(meters: 100)[0]])]) == .nothing)
+        #expect(Self.route(for: []) == .nothing)
+        #expect(Self.route(for: [Self.matched([Self.line(meters: 100)[0]])]) == .nothing)
     }
 
     // MARK: Places
@@ -77,7 +87,7 @@ struct TrailTracePlanTests {
     func namedPlaceIsAStop() {
         let line = Self.line(meters: 2000)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], passing: [Self.place("Saddle Hut", at: 850)])
+        let route = Self.route(for: [Self.matched(line)], passing: [Self.place("Saddle Hut", at: 850)])
 
         #expect(route.stops.map(\.name) == ["", "Saddle Hut", ""])
         let hut = route.stops[1]
@@ -100,7 +110,7 @@ struct TrailTracePlanTests {
             Self.place("Summit Cross", at: 2950),
         ]
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], passing: passed)
+        let route = Self.route(for: [Self.matched(line)], passing: passed)
 
         #expect(route.stops.count == 2)
     }
@@ -115,7 +125,7 @@ struct TrailTracePlanTests {
             Self.place("Brook", at: 3000),
         ]
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], passing: passed)
+        let route = Self.route(for: [Self.matched(line)], passing: passed)
 
         #expect(route.stops.map(\.name) == ["", "Mill", "Brook", ""])
     }
@@ -125,7 +135,7 @@ struct TrailTracePlanTests {
         let line = Self.line(meters: 30_000)
         let passed = (1..<100).map { Self.place("Bench \($0)", at: Double($0) * 300) }
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], passing: passed)
+        let route = Self.route(for: [Self.matched(line)], passing: passed)
 
         let named = route.stops.filter { !$0.name.isEmpty }
         #expect(named.count <= TrailTracePlan.maximumPlaceStops)
@@ -138,7 +148,7 @@ struct TrailTracePlanTests {
     func cutsLongWays() {
         let line = Self.line(meters: 20_000)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)])
+        let route = Self.route(for: [Self.matched(line)])
 
         let ways = route.stops.map(\.way).filter { !$0.isEmpty }
         #expect(ways.count == 3)
@@ -156,7 +166,7 @@ struct TrailTracePlanTests {
         let points = Self.line(meters: 300)
         let loose = TrailTracePiece(coordinates: points, isMatched: false)
 
-        let route = TrailTracePlan.route(for: [loose], passing: [Self.place("Hut", at: 150)])
+        let route = Self.route(for: [loose], passing: [Self.place("Hut", at: 150)])
 
         #expect(route.stops.map(\.coordinate) == points)
         #expect(route.stops.allSatisfy { $0.way.isEmpty && $0.name.isEmpty })
@@ -168,7 +178,7 @@ struct TrailTracePlanTests {
         let joint = try #require(onPath.last)
         let off = [joint, RouteCoordinate(Ground.onRidge(47.7120, eastMeters: 700))]
 
-        let route = TrailTracePlan.route(for: [
+        let route = Self.route(for: [
             Self.matched(onPath),
             TrailTracePiece(coordinates: off, isMatched: false),
         ])
@@ -185,7 +195,7 @@ struct TrailTracePlanTests {
         let last = RouteCoordinate(Ground.onRidge(47.6998, eastMeters: 6))
         let ends = TrailTraceEnds(pointsBefore: 2, start: last)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], between: ends)
+        let route = Self.route(for: [Self.matched(line)], between: ends)
 
         #expect(route.stops.count == 1)
         let way = route.stops[0].way
@@ -199,7 +209,7 @@ struct TrailTracePlanTests {
         let destination = RouteCoordinate(Ground.onRidge(47.7091, eastMeters: -8))
         let ends = TrailTraceEnds(pointsBefore: 1, destination: destination)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], between: ends)
+        let route = Self.route(for: [Self.matched(line)], between: ends)
 
         #expect(route.stops.map(\.coordinate) == [line[0], destination])
         #expect(route.stops[1].way.last == destination)
@@ -210,7 +220,7 @@ struct TrailTracePlanTests {
         let line = Self.line(meters: 3000)
         let ends = TrailTraceEnds(closesOnItself: true)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], between: ends)
+        let route = Self.route(for: [Self.matched(line)], between: ends)
 
         #expect(route.returnsToStart)
         #expect(route.stops.count == TrailDraft.fewestPointsInALoop)
@@ -226,7 +236,7 @@ struct TrailTracePlanTests {
     func loopKeepsItsPlace() {
         let line = Self.line(meters: 3000)
 
-        let route = TrailTracePlan.route(
+        let route = Self.route(
             for: [Self.matched(line)],
             passing: [Self.place("Lookout", at: 900)],
             between: TrailTraceEnds(closesOnItself: true)
@@ -243,7 +253,7 @@ struct TrailTracePlanTests {
         let last = RouteCoordinate(Ground.onRidge(47.6999, eastMeters: -4))
         let ends = TrailTraceEnds(pointsBefore: 3, start: last, loopStart: first)
 
-        let route = TrailTracePlan.route(for: [Self.matched(line)], between: ends)
+        let route = Self.route(for: [Self.matched(line)], between: ends)
 
         #expect(route.returnsToStart)
         #expect(route.stops.isEmpty, "three points already: the line is the way back and nothing more")
@@ -258,7 +268,7 @@ struct TrailTracePlanTests {
         let points = [Self.line(meters: 100)[0], Self.line(meters: 100)[1]]
         let loose = TrailTracePiece(coordinates: points, isMatched: false)
 
-        let route = TrailTracePlan.route(for: [loose], between: TrailTraceEnds(closesOnItself: true))
+        let route = Self.route(for: [loose], between: TrailTraceEnds(closesOnItself: true))
 
         #expect(!route.returnsToStart)
         #expect(route.stops.count == 2)

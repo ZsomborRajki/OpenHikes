@@ -157,7 +157,7 @@ struct TrailPlaceCard: Equatable {
             previewLine = Self.line(draft.returnPreviewCoordinates)
         case let .addStop(_, ends, reach):
             // A leg that has gone since the pin went down is no leg.
-            let leg = ends.flatMap { ends in draft.legs.firstIndex { $0.ends == ends } }
+            let leg = draft.legIndex(of: ends)
             let placement = draft.placement(ofStopAt: coordinate, preferringLeg: leg, onLineWithin: reach)
             let hint = draft.placementHint(for: placement)
             guard draft.closesLoop(at: coordinate) else {

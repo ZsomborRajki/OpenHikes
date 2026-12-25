@@ -113,9 +113,6 @@ nonisolated struct TrailTraceEnds: Equatable, Sendable {
     var closesOnItself = false
 
     var closesLoop: Bool { loopStart != nil || closesOnItself }
-
-    /// A line on a route it neither begins from nor is brought to.
-    static let apart = Self()
 }
 
 nonisolated enum TrailTracePlan {
@@ -148,8 +145,8 @@ nonisolated enum TrailTracePlan {
     /// - Parameter ends: what the line was begun from or brought to.
     static func route(
         for pieces: [TrailTracePiece],
-        passing passed: [TrailPlaceRow] = [],
-        between ends: TrailTraceEnds = .apart
+        passing passed: [TrailPlaceRow],
+        between ends: TrailTraceEnds
     ) -> TrailTraceRoute {
         let drawn = pieces.filter { $0.coordinates.count > 1 }
         guard let first = drawn.first?.coordinates.first else { return .nothing }

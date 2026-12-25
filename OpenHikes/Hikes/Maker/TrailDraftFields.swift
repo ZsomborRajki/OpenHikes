@@ -176,20 +176,11 @@ struct TrailDraftLineHeader: View {
                 #endif
         }
         if let gain = climb?.gainMeters {
-            Label(Self.height(gain), systemImage: "arrow.up")
+            Label(HikeFormat.elevation(gain), systemImage: "arrow.up")
         }
         if let loss = climb?.lossMeters {
-            Label(Self.height(loss), systemImage: "arrow.down")
+            Label(HikeFormat.elevation(loss), systemImage: "arrow.down")
         }
-    }
-
-    private static func height(_ meters: Double) -> String {
-        HikeFormat.elevation(meters)
-    }
-
-    /// The same height with its unit said in full.
-    private static func spokenHeight(_ meters: Double) -> String {
-        HikeFormat.spokenElevation(meters)
     }
 
     /// The same figures as a sentence. It also says that a number is on its
@@ -206,10 +197,10 @@ struct TrailDraftLineHeader: View {
             travelTime.map(HikeFormat.spokenTravelTime),
             measuring ? String(localized: "measuring the climb") : nil,
             climb?.gainMeters.map { gain in
-                String(localized: "\(Self.spokenHeight(gain)) of climb")
+                String(localized: "\(HikeFormat.spokenElevation(gain)) of climb")
             },
             climb?.lossMeters.map { loss in
-                String(localized: "\(Self.spokenHeight(loss)) of descent")
+                String(localized: "\(HikeFormat.spokenElevation(loss)) of descent")
             },
         ]
         return parts.compacted().joined(separator: ", ")

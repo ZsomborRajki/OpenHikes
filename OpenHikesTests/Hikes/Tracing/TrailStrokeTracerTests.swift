@@ -82,7 +82,7 @@ struct TrailStrokeTracerTests {
 
     @Test("a line over a path is the path, from one end of the line to the other")
     func followsThePath() async throws {
-        let route = await Self.tracer().trace(Self.ridgeStroke(), followingPaths: true).route(between: .apart)
+        let route = await Self.tracer().trace(Self.ridgeStroke(), followingPaths: true).route(between: TrailTraceEnds())
 
         #expect(route.stops.count == 2)
         let way = try #require(route.stops.last).way
@@ -105,7 +105,7 @@ struct TrailStrokeTracerTests {
 
         let route = await Self.tracer(places: places)
             .trace(Self.ridgeStroke(), followingPaths: true)
-            .route(between: .apart)
+            .route(between: TrailTraceEnds())
 
         #expect(route.stops.map(\.name) == ["", "Saddle Hut", ""])
         let stop = route.stops[1]
@@ -136,7 +136,7 @@ struct TrailStrokeTracerTests {
 
         let route = await Self.tracer(places: places)
             .trace(Self.ridgeStroke(), followingPaths: false)
-            .route(between: .apart)
+            .route(between: TrailTraceEnds())
 
         #expect(route.stops.count == 2)
         let isLoose = route.stops.allSatisfy(\.way.isEmpty)
@@ -148,7 +148,7 @@ struct TrailStrokeTracerTests {
     func keptWhenDrawnTooWide() async {
         let wide = Self.ridgeStroke(reach: TrailStroke.maximumReachMeters + 50)
 
-        let route = await Self.tracer().trace(wide, followingPaths: true).route(between: .apart)
+        let route = await Self.tracer().trace(wide, followingPaths: true).route(between: TrailTraceEnds())
 
         #expect(!route.stops.isEmpty)
         let isLoose = route.stops.allSatisfy(\.way.isEmpty)
@@ -159,7 +159,9 @@ struct TrailStrokeTracerTests {
     func keptWithNoGraph(hasProvider: Bool) async {
         let provider: (any TrailGraphProviding)? = hasProvider ? OfflineProvider() : nil
 
-        let route = await Self.tracer(provider).trace(Self.ridgeStroke(), followingPaths: true).route(between: .apart)
+        let route = await Self.tracer(provider)
+            .trace(Self.ridgeStroke(), followingPaths: true)
+            .route(between: TrailTraceEnds())
 
         #expect(route.stops.count == 2)
         let isLoose = route.stops.allSatisfy(\.way.isEmpty)
@@ -173,20 +175,11 @@ struct TrailStrokeTracerTests {
             Ground.onRidge(Self.north, eastMeters: 2000),
         ])
 
-        let route = await Self.tracer().trace(far, followingPaths: true).route(between: .apart)
+        let route = await Self.tracer().trace(far, followingPaths: true).route(between: TrailTraceEnds())
 
         #expect(route.stops.count == 2)
         let isLoose = route.stops.allSatisfy(\.way.isEmpty)
         #expect(isLoose, "no stretch of it was put on a path")
-    }
-
-    @Test("a touch that is no line comes to nothing")
-    func slipComesToNothing() async {
-        let slip = TrailStroke([Ground.onRidge(Self.south), Ground.onRidge(Self.south, eastMeters: 5)], reachMeters: 40)
-
-        let route = await Self.tracer().trace(slip, followingPaths: true).route(between: .apart)
-
-        #expect(route == .nothing)
     }
 
     // MARK: The graph asked for
