@@ -118,22 +118,24 @@ struct TrailPointFinderTests {
     // MARK: - Which ones are added
 
     /// Asked of the ranking itself, because it only shows where there is more
-    /// to offer than room. The far place is two kilometers off the line and
-    /// nearer the map's center, so a ranking against the screen would keep
-    /// exactly the wrong one.
+    /// to offer than room. The far places are two kilometers off the line and
+    /// nearer the map's center, so a ranking against the screen would leave out
+    /// exactly the one to keep.
     @Test("what is added is what is nearest the line, not nearest the map")
     func placesAreRankedAgainstTheLine() {
         let near = Self.place(47.6005, 12.92, name: "Near the path")
-        let far = Self.place(47.62, 12.90, name: "Off in the woods")
+        let far = (0..<TrailPointQuery.maximumResults).map { index in
+            Self.place(47.62 + Double(index) / 100_000, 12.90, name: "Off in the woods")
+        }
 
         let chosen = TrailPointRanking.chosen(
-            from: [far, near],
+            from: far + [near],
             along: Self.line,
-            around: CLLocationCoordinate2D(latitude: 47.615, longitude: 12.90),
-            limit: 1
+            around: CLLocationCoordinate2D(latitude: 47.615, longitude: 12.90)
         )
 
-        #expect(chosen.map(\.name) == ["Near the path"])
+        #expect(chosen.count == TrailPointQuery.maximumResults)
+        #expect(chosen.first?.name == "Near the path")
     }
 
     @Test("no more than the ceiling of results is ever added")
