@@ -152,12 +152,10 @@ struct RouteHeightSamplesPauseTests {
     @Test("a pause named on the first point adds nothing to the request")
     func pauseOnTheFirstPointIsNotSampled() {
         var line = Self.route
-        line[0].boundary = .paused
         line[397].boundary = nil
+        let unpaused = CuratedElevationRequest.sampleIndexes(of: line)
+        line[0].boundary = .paused
 
-        #expect(
-            CuratedElevationRequest.sampleIndexes(of: line)
-                == CuratedElevationRequest.sampleIndexes(count: line.count)
-        )
+        #expect(CuratedElevationRequest.sampleIndexes(of: line) == unpaused)
     }
 }

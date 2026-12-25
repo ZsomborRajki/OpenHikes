@@ -130,7 +130,7 @@ struct CuratedElevationPauseBudgetTests {
         let even = CuratedElevationRequest.sampleIndexes(of: Self.line(pausedAt: tooMany))
 
         #expect(Self.ends(of: fitting).isSubset(of: read), "both ends of every one of the fifty")
-        #expect(even == CuratedElevationRequest.sampleIndexes(count: Self.pointCount), "the plain spread")
+        #expect(even == CuratedElevationRequest.sampleIndexes(of: Self.line(pausedAt: [])), "the plain spread")
     }
 
     /// A logger that starts a segment at every loss of signal: hundreds of
