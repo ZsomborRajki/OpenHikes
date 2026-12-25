@@ -154,11 +154,13 @@ final class BackgroundDeliveryTests {
         let profile = RouteProfile(route: hike.route)
         fixture.launch()
 
-        await deliver(fix(at: profile.coordinates[3]))
+        let location = fix(at: profile.coordinates[3], age: 120)
+        await deliver(location)
 
         let snapshot = try #require(SharedStore.load())
         #expect(snapshot.hikeID == hike.id, "the selection came from defaults, not from memory")
         let live = try #require(snapshot.liveFix)
+        #expect(live.timestamp == location.timestamp, "the widget counts the position's age from its fix")
         #expect(live.distanceAlongRouteMeters.isApproximatelyEqual(to: profile.distances[3], absoluteTolerance: 1))
     }
 

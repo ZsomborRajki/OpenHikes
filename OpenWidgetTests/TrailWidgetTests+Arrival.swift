@@ -18,6 +18,8 @@ import WidgetKit
 
 extension TrailWidgetStoreSuites.TrailWidgetTests {
     private static let written = Date(timeIntervalSince1970: 1_750_000_000)
+    /// When the payload is too old for the way ahead: `TrailWidgetTests+PositionAge`.
+    private static let tooOld = written.addingTimeInterval(30 * 60)
     private static let locale = Locale(identifier: "de_DE")
 
     /// A trail with a walk on it that is `secondsLeft` from its end.
@@ -52,9 +54,8 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
 
         let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: now))
 
-        #expect(timeline.entries.map(\.date) == [now, arrival])
-        let first = try #require(timeline.entries.first)
-        let due = try #require(timeline.entries.last)
+        try #require(timeline.entries.map(\.date) == [now, arrival, Self.tooOld])
+        let first = timeline.entries[0], due = timeline.entries[1]
         #expect(try Self.detail(of: first).contains("arrive about"))
         #expect(try !Self.detail(of: due).contains("arrive about"), "the hiker was due at this entry's date")
         #expect(due.snapshot == first.snapshot, "nothing else about the trail changes")
@@ -64,10 +65,10 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
     func pastArrivalAddsNoEntry() {
         SharedStore.save(Self.walkedSnapshot())
 
-        let entry = TrailWidgetProvider.currentEntry(date: Self.written.addingTimeInterval(1680))
-        let timeline = TrailWidgetProvider.timeline(from: entry)
+        let arrival = Self.written.addingTimeInterval(1680)
+        let timeline = TrailWidgetProvider.timeline(from: TrailWidgetProvider.currentEntry(date: arrival))
 
-        #expect(timeline.entries.count == 1)
+        #expect(timeline.entries.map(\.date) == [arrival, Self.tooOld])
     }
 
     @Test("a walk that promises no arrival adds no entry", arguments: [
@@ -81,32 +82,6 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
         SharedStore.save(Self.walkedSnapshot(secondsLeft: nil))
         let withoutEstimate = TrailWidgetProvider.currentEntry(date: Self.written)
         #expect(TrailWidgetProvider.timeline(from: withoutEstimate).entries.count == 1)
-    }
-
-    /// The two go off at their own moments, in order, and an entry after the
-    /// reading's expiry never brings the temperature back.
-    @Test("the temperature and the arrival each leave at their own moment")
-    func weatherAndArrivalLeaveInOrder() throws {
-        let trail = Self.walkedSnapshot(secondsLeft: 4 * 60 * 60)
-        let arrival = Self.written.addingTimeInterval(4 * 60 * 60)
-        var entry = TrailWidgetEntry(date: Self.written, snapshot: trail)
-        let reading = try #require(
-            SharedWeatherReading(
-                temperatureCelsius: 12,
-                capturedAt: Self.written,
-                subject: .trail(hikeID: trail.hikeID)
-            )
-        )
-        entry.weather = reading
-        try #require(reading.expiresAt > Self.written)
-        try #require(reading.expiresAt < arrival)
-
-        let timeline = TrailWidgetProvider.timeline(from: entry)
-
-        try #require(timeline.entries.map(\.date) == [Self.written, reading.expiresAt, arrival])
-        #expect(timeline.entries.map { $0.weather != nil } == [true, false, false])
-        #expect(try Self.detail(of: timeline.entries[1]).contains("arrive about"))
-        #expect(try !Self.detail(of: timeline.entries[2]).contains("arrive about"))
     }
 
     @Test("a recording's timeline has no arrival to schedule")

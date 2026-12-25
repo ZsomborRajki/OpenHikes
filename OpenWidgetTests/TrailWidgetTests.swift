@@ -156,7 +156,7 @@ struct TrailWidgetTests {
         )
         SharedStore.save(Self.snapshot(liveFix: fix))
 
-        let entry = TrailWidgetProvider.currentEntry()
+        let entry = TrailWidgetProvider.currentEntry(date: fix.timestamp)
         let snapshot = try #require(entry.snapshot)
         #expect(snapshot.liveFix?.distanceAlongRouteMeters == 2100)
         #expect(snapshot.fractionComplete == 0.5)
