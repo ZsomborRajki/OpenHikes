@@ -19,13 +19,6 @@ struct TrackJournalWidgetResumeTests {
 
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func sandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recording-journal-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
-    }
-
     private func time(_ index: Int) -> Date {
         start.addingTimeInterval(Double(index) * Self.secondsPerPoint)
     }
@@ -69,8 +62,7 @@ struct TrackJournalWidgetResumeTests {
 
     @Test("the widget's fix that is the first point after a pause is marked as the resume")
     func firstFixAfterAPauseOpensARun() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await pausedJournal(in: directory)
 
         // One before the pause, the first after it and one after that, in
@@ -90,8 +82,7 @@ struct TrackJournalWidgetResumeTests {
     /// The phone's own first fix after the resume already opens the run.
     @Test("a widget fix after the phone's first fix after a pause is not marked")
     func fixAfterThePhonesResumeIsWalked() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await pausedJournal(in: directory)
         try await journal.append(point(21, flags: .resumed))
 
@@ -103,8 +94,7 @@ struct TrackJournalWidgetResumeTests {
     /// Merged one at a time, as the widget's anchors usually are.
     @Test("a second widget fix after a pause, merged later, is not marked")
     func laterMergeAfterTheFirstIsWalked() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await pausedJournal(in: directory)
 
         #expect(try await journal.mergeWidgetFixes([widgetFix(22)]) == 1)
@@ -116,8 +106,7 @@ struct TrackJournalWidgetResumeTests {
 
     @Test("a widget fix in a journal never paused is not marked")
     func noPauseNoMark() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory, clock: TestClock(start).read)
         try await journal.start(sessionID: UUID(), startedAt: start)
         try await journal.append(point(0))

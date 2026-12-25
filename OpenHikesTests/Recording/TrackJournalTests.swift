@@ -12,19 +12,6 @@ import Testing
 struct TrackJournalTests {
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func sandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "recording-journal-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        return directory
-    }
-
     private func point(_ index: Int) -> RecordingPoint {
         RecordingPoint(
             latitude: 47.63 + Double(index) * 0.0001,
@@ -46,8 +33,7 @@ struct TrackJournalTests {
     /// downsampling and the GPX export do not.
     @Test("a non-finite height, course or speed reads back as absent")
     func nonFiniteFieldsAreAbsent() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory, clock: TestClock(start).read)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -78,8 +64,7 @@ struct TrackJournalTests {
     /// the session, so a launch that finds the journal finds them.
     @Test("a journal started with carried points holds them before any fix, and appends after them")
     func startCarryingPoints() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory, clock: TestClock(start).read)
         let carried = (0..<4).map(point)
 
@@ -98,8 +83,7 @@ struct TrackJournalTests {
 
     @Test("points and metadata round-trip through the fixed-width file")
     func roundTrip() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let clock = TestClock(start)
         let journal = TrackJournal(directory: directory, clock: clock.read)
         let sessionID = UUID()
@@ -133,8 +117,7 @@ struct TrackJournalTests {
 
     @Test("widget anchors merge once and retain their source flag")
     func widgetFixMerge() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -170,8 +153,7 @@ struct TrackJournalTests {
 
     @Test("widget deduplication includes both five-second boundaries")
     func widgetFixBoundaryIsInclusive() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -198,8 +180,7 @@ struct TrackJournalTests {
 
     @Test("reading an open journal does not make a stale session recent")
     func loadingDoesNotRefreshMetadata() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let clock = TestClock(start)
         let journal = TrackJournal(directory: directory, clock: clock.read)
 
@@ -216,8 +197,7 @@ struct TrackJournalTests {
 
     @Test("a torn tail record is ignored without losing complete points")
     func tornTailRecovery() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -236,8 +216,7 @@ struct TrackJournalTests {
 
     @Test("reopening truncates a torn tail before appending new points")
     func tornTailIsTruncatedBeforeResume() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -281,8 +260,7 @@ struct TrackJournalTests {
 
     @Test("reopening refuses a journal with bad magic")
     func badMagicIsRefusedBeforeAppending() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
         try await journal.start(sessionID: UUID(), startedAt: start)
         try await journal.close()
@@ -302,8 +280,7 @@ struct TrackJournalTests {
 
     @Test("reopening refuses an unsupported journal version")
     func unsupportedVersionIsRefusedBeforeAppending() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
         try await journal.start(sessionID: UUID(), startedAt: start)
         try await journal.close()
@@ -324,8 +301,7 @@ struct TrackJournalTests {
 
     @Test("pause intervals are completed when recording resumes")
     func pauseMetadata() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
 
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -340,8 +316,7 @@ struct TrackJournalTests {
 
     @Test("a session-scoped discard removes only that session's journal")
     func sessionScopedDiscard() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = TrackJournal(directory: directory)
         let abandoned = UUID()
         let current = UUID()

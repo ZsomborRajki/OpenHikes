@@ -40,13 +40,6 @@ struct OverpassFileStoreTests {
     /// What the system appends to a file's name while it stages a write of it.
     static let stagingSuffix = ".sb-5f3e2a1c-Qx7Lm2"
 
-    /// A directory per case. Removed by the case that made it, so a failure
-    /// leaves nothing behind for the next run to read.
-    static func scratch() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("overpass-files-\(UUID().uuidString)")
-    }
-
     static func store(
         in directory: URL,
         clock: TestClock,
@@ -84,8 +77,7 @@ extension OverpassFileStoreTests {
     /// value back twice.
     @Test("a staged copy of a file is not offered beside it")
     func aStagedCopyIsNotOffered() throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let store = Self.store(in: directory, clock: clock)
         store.save([(name: "spring", value: "Kalte Quelle")])
@@ -103,8 +95,7 @@ extension OverpassFileStoreTests {
     /// the oldest of them on a save that added nothing.
     @Test("a staged file does not count toward the ceiling")
     func aStagedFileIsNotCounted() throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let store = Self.store(in: directory, clock: clock, keeping: 2)
         store.save([(name: "spring", value: "Kalte Quelle")])
@@ -125,8 +116,7 @@ extension OverpassFileStoreTests {
     /// it stays: what tells the two apart is how long ago each was written.
     @Test("a staged file a killed save left goes at the next save, and a fresh one stays")
     func aLeftoverStagedFileIsSwept() throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let store = Self.store(in: directory, clock: clock)
         store.save([(name: "spring", value: "Kalte Quelle"), (name: "hut", value: "Kärlingerhaus")])

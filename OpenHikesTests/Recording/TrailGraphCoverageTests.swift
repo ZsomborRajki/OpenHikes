@@ -26,12 +26,10 @@ private actor GraphRequestRecorder {
 struct TrailGraphCoverageTests {
     @Test("a region is kept once it is downloaded, until it expires, whatever is kept beside it")
     func keptIsAskedOfOneRegion() async throws {
-        let directory = Self.makeDirectory("coverage")
-        defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = GraphRequestRecorder()
         let clock = TestClock()
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             clock: clock.read
         ) { _ in
             await recorder.record()
@@ -67,8 +65,6 @@ struct TrailGraphCoverageTests {
 
     @Test("assembling a route's graph downloads each missing region once")
     func graphCoveringPrefetchesEachMissingRegion() async throws {
-        let directory = Self.makeDirectory("covering")
-        defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = GraphRequestRecorder()
         let transport: OverpassTrailGraphProvider.Transport = { _ in
             await recorder.record()
@@ -79,7 +75,7 @@ struct TrailGraphCoverageTests {
             )
         }
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             transport: transport
         )
         let (west, east) = try Self.adjacentRegionCoordinates(for: provider)
@@ -116,8 +112,6 @@ struct TrailGraphCoverageTests {
 
     @Test("a region that fails still yields the rest of the route's graph")
     func partialFailureStillReturnsWhatDownloaded() async throws {
-        let directory = Self.makeDirectory("partial")
-        defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = GraphRequestRecorder()
         let transport: OverpassTrailGraphProvider.Transport = { _ in
             let attempt = await recorder.record()
@@ -129,7 +123,7 @@ struct TrailGraphCoverageTests {
             )
         }
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             transport: transport
         )
         let (west, east) = try Self.adjacentRegionCoordinates(for: provider)
@@ -143,8 +137,6 @@ struct TrailGraphCoverageTests {
     /// region it could not fetch for ground with no path on it.
     @Test("a region that fails is reported beside the rest of the route's graph")
     func partialFailureIsReportedBesideTheGraph() async throws {
-        let directory = Self.makeDirectory("assembled")
-        defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = GraphRequestRecorder()
         let transport: OverpassTrailGraphProvider.Transport = { _ in
             let failed = await recorder.record() > 1
@@ -154,7 +146,7 @@ struct TrailGraphCoverageTests {
                 headers: [:]
             )
         }
-        let provider = OverpassTrailGraphProvider(directory: directory, transport: transport)
+        let provider = OverpassTrailGraphProvider(directory: Scratch.path(), transport: transport)
         let (west, east) = try Self.adjacentRegionCoordinates(for: provider)
 
         let partial = try await provider.assembledGraph(covering: [west, east])
@@ -184,14 +176,6 @@ struct TrailGraphCoverageTests {
         )
         #expect(provider.region(containing: east) != region)
         return (west, east)
-    }
-
-    nonisolated private static func makeDirectory(_ name: String) -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-\(name)-\(UUID().uuidString)",
-                isDirectory: true
-            )
     }
 
     nonisolated private static let okCode = 200

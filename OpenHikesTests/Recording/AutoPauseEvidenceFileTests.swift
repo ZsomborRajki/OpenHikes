@@ -11,8 +11,7 @@ import Testing
 
 @Suite("Auto-pause evidence file")
 struct AutoPauseEvidenceFileTests {
-    private let root = FileManager.default.temporaryDirectory
-        .appendingPathComponent("auto-pause-evidence-\(UUID().uuidString)", isDirectory: true)
+    private let root = Scratch.path()
 
     private var directory: URL {
         root.appendingPathComponent("AutoPauseEvidence", isDirectory: true)
@@ -44,7 +43,6 @@ struct AutoPauseEvidenceFileTests {
 
     @Test("a launch keeps only the newest earlier files, and leaves other files alone")
     func prunesAllButTheNewest() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // Nine digits and ten, so an order by text would keep the wrong ones.
         let times = [
@@ -68,7 +66,6 @@ struct AutoPauseEvidenceFileTests {
 
     @Test("a directory named like an evidence file is neither kept in a file's place nor deleted")
     func pruneSkipsDirectories() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let times = [1_700_000_000, 1_700_000_100, 1_700_000_200, 1_700_000_300, 1_700_000_400]
         for time in times {
@@ -98,7 +95,6 @@ struct AutoPauseEvidenceFileTests {
 
     @Test("records are read back in the order they were handed over")
     func appendsInOrder() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
         let file = try #require(
             AutoPauseEvidenceFile(applicationSupport: root, now: Date(timeIntervalSince1970: 1_800_000_000))
         )
@@ -121,7 +117,6 @@ struct AutoPauseEvidenceFileTests {
 
     @Test("a second launch in the same second appends rather than overwrites")
     func reopenAppends() async throws {
-        defer { try? FileManager.default.removeItem(at: root) }
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let first = try #require(AutoPauseEvidenceFile(applicationSupport: root, now: now))
         first.append(fix(at: 1_800_000_000, kept: true))

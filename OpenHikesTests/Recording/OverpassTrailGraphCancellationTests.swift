@@ -42,12 +42,7 @@ struct OverpassTrailGraphCancellationTests {
         .timeLimit(.minutes(1))
     )
     func cancellationStopsTheDownload() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-cancel-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let requests = CancellableRequestGate()
         let provider = Self.provider(in: directory, waitingAt: requests)
         let coordinate = CLLocationCoordinate2D(
@@ -80,12 +75,7 @@ struct OverpassTrailGraphCancellationTests {
         .timeLimit(.minutes(1))
     )
     func cancellationIsReferenceCounted() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-shared-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let requests = CancellableRequestGate()
         let provider = Self.provider(in: directory, waitingAt: requests)
         let coordinate = CLLocationCoordinate2D(
@@ -135,12 +125,7 @@ struct OverpassTrailGraphCancellationTests {
         .timeLimit(.minutes(1))
     )
     func budgetRaceDoesNotWaitForTheSharedDownload() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-budget-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let requests = CancellableRequestGate()
         let provider = Self.provider(in: directory, waitingAt: requests)
         let coordinate = CLLocationCoordinate2D(

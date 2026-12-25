@@ -17,13 +17,6 @@ struct TrackJournalBackdatedPauseTests {
 
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func sandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recording-journal-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
-    }
-
     /// The point taken `index` tens of seconds into the walk.
     private func point(_ index: Int, flags: RecordingPointFlags = []) -> RecordingPoint {
         RecordingPoint(
@@ -51,8 +44,7 @@ struct TrackJournalBackdatedPauseTests {
 
     @Test("the points after the stop began are taken back, and the pause starts there")
     func pointsAfterTheStopAreTakenBack() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 12)
 
         try await journal.pause(backdatedTo: time(7))
@@ -67,8 +59,7 @@ struct TrackJournalBackdatedPauseTests {
     /// The walk away is written behind the cut, where the stop's wander was.
     @Test("a point appended after the cut follows the last point kept")
     func appendingAfterTheCut() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 12)
 
         try await journal.pause(backdatedTo: time(7))
@@ -87,8 +78,7 @@ struct TrackJournalBackdatedPauseTests {
     /// live recording showed.
     @Test("a journal reopened after a backdated pause reads as it was left")
     func reopenedJournal() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 12)
         try await journal.pause(backdatedTo: time(7))
         try await journal.close()
@@ -106,8 +96,7 @@ struct TrackJournalBackdatedPauseTests {
     /// not itself after the stop began.
     @Test("a record behind the cut that is older than the stop is kept")
     func olderRecordBehindTheCut() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 10)
         let late = RecordingPoint(
             latitude: 47.6301,
@@ -127,8 +116,7 @@ struct TrackJournalBackdatedPauseTests {
 
     @Test("a stop that began after every point takes nothing back")
     func nothingToTakeBack() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 5)
 
         try await journal.pause(backdatedTo: time(9))
@@ -143,8 +131,7 @@ struct TrackJournalBackdatedPauseTests {
     /// where the stop began, a fix the widget took since is the stop's.
     @Test("a widget fix taken inside a pause is not merged into the track")
     func widgetFixInsideAPause() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journal(in: directory, points: 12)
         try await journal.pause(backdatedTo: time(7))
         func widgetFix(at date: Date) -> RecordingPoint {

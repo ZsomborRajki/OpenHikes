@@ -182,12 +182,7 @@ struct OverpassTrailGraphProviderTests {
 
     @Test("prefetch identifies itself, is bounded, and reuses its disk cache")
     func prefetchAndCache() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let recorder = OverpassRequestRecorder()
         let clock = TestClock()
         let provider = OverpassTrailGraphProvider(
@@ -234,12 +229,6 @@ struct OverpassTrailGraphProviderTests {
 
     @Test("a final cache read waits for its in-flight prefetch")
     func cacheReadAwaitsPrefetch() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-in-flight-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
         let gate = TestGate()
         let transport: OverpassTrailGraphProvider.Transport = { _ in
             await gate.wait()
@@ -250,7 +239,7 @@ struct OverpassTrailGraphProviderTests {
             )
         }
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             transport: transport
         )
         let coordinate = CLLocationCoordinate2D(
@@ -276,17 +265,11 @@ struct OverpassTrailGraphProviderTests {
 
     @Test("an in-flight refresh wins over an expired graph")
     func refreshReplacesExpiredGraph() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "trail-graph-refresh-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        defer { try? FileManager.default.removeItem(at: directory) }
         let recorder = OverpassRequestRecorder()
         let gate = TestGate()
         let clock = TestClock()
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             clock: clock.read
         ) { request in
             await recorder.record(request)

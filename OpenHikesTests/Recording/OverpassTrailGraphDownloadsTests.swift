@@ -55,10 +55,6 @@ struct OverpassTrailGraphDownloadsTests {
         )
     }
 
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("trail-graph-downloads-\(UUID().uuidString)")
-    }
-
     private static func provider(
         in directory: URL,
         server: StubSquareServer,
@@ -83,13 +79,11 @@ struct OverpassTrailGraphDownloadsTests {
     /// region, kept as any region it read.
     @Test("with no signal, a provider has the graph of ground a download covers, and asks no one")
     func providerWithNoSignal() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer()
         server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory,
+            in: Scratch.path(),
             server: server,
             downloads: StubDownloadedSquares([Self.name: Self.square]),
             overpass: overpass
@@ -110,8 +104,7 @@ struct OverpassTrailGraphDownloadsTests {
     /// the next launch's provider, and the download is read once.
     @Test("a region kept from before a download came is read again out of the download, once")
     func keptRegionGivesWayToADownload() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let server = StubSquareServer(cells: [Self.name: .found(Self.empty)])
         let downloads = StubDownloadedSquares()
@@ -162,8 +155,6 @@ struct OverpassTrailGraphDownloadsTests {
     /// signal, the last region is read off the device all the same.
     @Test("a route past the network's budget is given every region a download holds")
     func pastTheNetworkBudget() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let count = OverpassTrailGraphProvider.maximumPrefetchRegions + 1
         let regions = (0..<count).map { TrailGraphRegion(zoom: 12, x: Self.region.x + $0, y: Self.region.y) }
         let middles = regions.map(Self.middle(of:))
@@ -173,7 +164,7 @@ struct OverpassTrailGraphDownloadsTests {
         server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: Scratch.path(), server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: middles)
@@ -192,8 +183,6 @@ struct OverpassTrailGraphDownloadsTests {
     /// warnings read the line again for.
     @Test("a route past the network's budget over ground no download holds is read in part")
     func pastTheNetworkBudgetWithoutADownload() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let regions = (0...OverpassTrailGraphProvider.maximumPrefetchRegions).map { step in
             TrailGraphRegion(zoom: 12, x: Self.region.x + step, y: Self.region.y)
         }
@@ -202,7 +191,7 @@ struct OverpassTrailGraphDownloadsTests {
         server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: Scratch.path(), server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
@@ -220,8 +209,6 @@ struct OverpassTrailGraphDownloadsTests {
     /// the graph holds it as it stands, and lacks nothing.
     @Test("a region past the network's budget that the provider has kept is not missing")
     func pastTheNetworkBudgetKept() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let regions = (0...OverpassTrailGraphProvider.maximumPrefetchRegions).map { step in
             TrailGraphRegion(zoom: 12, x: Self.region.x + step, y: Self.region.y)
         }
@@ -231,7 +218,7 @@ struct OverpassTrailGraphDownloadsTests {
         let server = StubSquareServer(cells: [Self.name(of: lastRegion): .found(Self.farSquare(around: last))])
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: Scratch.path(), server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
         try await provider.prefetch(around: last)
         server.fail(with: URLError(.notConnectedToInternet))
