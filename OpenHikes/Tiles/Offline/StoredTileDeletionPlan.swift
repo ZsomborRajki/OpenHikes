@@ -10,6 +10,7 @@
 
 import Foundation
 import OpenHikesData
+import SwiftData
 
 /// One hike's tile claim and every surviving hike's, copied on the main actor
 /// for the deletion that runs off it.
@@ -43,7 +44,7 @@ nonisolated extension StoredTileDeletionPlan {
     init?(removing hike: Hike, among hikes: [Hike]) {
         self.init(
             doomedClaim: { try hike.claimedTileKeys() },
-            survivingClaims: { try hikes.filter { $0.id != hike.id }.map { try $0.claimedTileKeys() } }
+            survivingClaims: { try hike.survivingTileClaims(among: hikes) }
         )
     }
 
@@ -70,6 +71,16 @@ extension Hike {
     /// listing it.
     func claimedTileKeys() throws -> [String] {
         try resolveLocalState()?.autoSavedTileKeys ?? []
+    }
+
+    /// What must stay when this hike's tiles go: the claims of the others among
+    /// `hikes`, and of every hike that is missing and has left its row.
+    func survivingTileClaims(among hikes: [Hike]) throws -> [[String]] {
+        let present = Set(hikes.map(\.id)).union([id])
+        let missing = try modelContext?.fetch(FetchDescriptor<HikeLocalState>())
+            .filter { !present.contains($0.hikeID) } ?? []
+        return try hikes.filter { $0.id != id }.map { try $0.claimedTileKeys() }
+            + missing.map(\.autoSavedTileKeys)
     }
 
     /// Whether this hike has any stored tiles: the cheap question a deletion

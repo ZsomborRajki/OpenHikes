@@ -129,10 +129,10 @@ struct StorageSettings: View {
     /// re-run this page on every write to a hike, though it draws none.
     ///
     /// It throws because the callers spend the result as a tile claim set: see
-    /// ``OpenHikesModel/savedHikes(in:)``.
-    private func fetchHikes() throws -> [Hike] {
+    /// ``OpenHikesModel/savedLocalStates(in:)``.
+    private func fetchLocalStates() throws -> [HikeLocalState] {
         guard let appModel else { throw SavedHikesUnavailable() }
-        return try appModel.savedHikes(in: modelContext)
+        return try appModel.savedLocalStates(in: modelContext)
     }
 }
 
@@ -144,9 +144,9 @@ private extension StorageSettings {
     /// drained first. Tiles auto-saved in the last couple of seconds are on
     /// disk with no claim yet: unflushed, they would measure as cache, and a
     /// cache clear would delete them.
-    func fetchHikesAfterFlush() throws -> [Hike] {
+    func fetchLocalStatesAfterFlush() throws -> [HikeLocalState] {
         autoSave.flushPendingKeys()
-        return try fetchHikes()
+        return try fetchLocalStates()
     }
 
     /// Leaves `usage` alone, and so the rows with no figure and both buttons
@@ -154,7 +154,7 @@ private extension StorageSettings {
     func refreshUsage() async {
         guard let measurement = OfflineStorageActions.measureDiskUsage(
             in: .shared,
-            fetchingHikes: fetchHikesAfterFlush
+            fetchingLocalStates: fetchLocalStatesAfterFlush
         ) else { return }
         usage = await measurement.value
     }
@@ -163,7 +163,7 @@ private extension StorageSettings {
     /// measured off the main actor, which ``HikePhotoStore/byteCount(of:)``
     /// asserts.
     func refreshPhotoBytes() async {
-        guard let hikes = try? fetchHikes() else { return }
+        guard let hikes = try? appModel?.savedHikes(in: modelContext) else { return }
         photoBytes = await Self.photoByteCount(
             of: hikes.flatMap(\.photos).map(HikePhotoStore.PhotoFiles.init)
         )
@@ -188,7 +188,7 @@ private extension StorageSettings {
     func clearMapCache() {
         guard let sweep = OfflineStorageActions.clearMapCache(
             in: .shared,
-            fetchingHikes: fetchHikesAfterFlush
+            fetchingLocalStates: fetchLocalStatesAfterFlush
         ) else { return }
         reportingUsage(after: sweep)
     }
@@ -198,7 +198,10 @@ private extension StorageSettings {
         // see ``AutoSaveController/beginStorageAction()``. Ended too where the
         // fetch failed and nothing was cleared.
         autoSave.beginStorageAction()
-        guard let sweep = OfflineStorageActions.deleteAllTiles(in: .shared, fetchingHikes: fetchHikes) else {
+        guard let sweep = OfflineStorageActions.deleteAllTiles(
+            in: .shared,
+            fetchingLocalStates: fetchLocalStates
+        ) else {
             autoSave.endStorageAction()
             return
         }

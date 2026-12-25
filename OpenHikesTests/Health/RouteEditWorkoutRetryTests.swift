@@ -222,6 +222,34 @@ struct RouteEditWorkoutRetryTests {
     /// A retry of the trim's line still writing when another edit files its
     /// own. The retry takes off only the line it wrote, so the edit's is
     /// still owed for the turn behind it.
+    /// Signing out of iCloud takes the hike and leaves its row, and Health has
+    /// a workout the row says is to be replaced. Nothing could be written in
+    /// its place.
+    @Test("a hike that is missing keeps its workout and what is owed, and a retry replaces it once it is back")
+    func aMissingHikeKeepsItsWorkout() async throws {
+        let harness = try Harness()
+        harness.writer.deleteFailure = .notDetermined
+        try await harness.replace(with: Self.trimmed, distanceMeters: 660)
+        harness.writer.deleteFailure = nil
+        try #require(harness.writer.deletedToReplace.count == 1)
+        let context = harness.container.mainContext
+        let hikeID = harness.hike.id
+        context.delete(harness.hike)
+        try context.save()
+
+        await harness.retry()
+
+        #expect(harness.writer.deletedToReplace.count == 1, "the old workout is still in Health")
+        #expect(HikeLocalState.existing(for: hikeID, in: ModelContext(harness.container))?.owedWorkoutFiling != nil)
+
+        Fixture.hike(in: context, route: Self.trimmed).id = hikeID
+        try context.save()
+        await harness.retry()
+
+        #expect(harness.writer.deletedToReplace.count == 2)
+        #expect(harness.writer.written.map(\.route) == [Self.trimmed])
+    }
+
     @Test("a line filed while an older one is being written stays owed")
     func aNewerFilingOutlivesAnOlderWrite() async throws {
         let harness = try Harness()

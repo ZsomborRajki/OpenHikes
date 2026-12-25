@@ -288,7 +288,7 @@ private extension MapSheetHikes {
             get: { isCustom ? nil : sort },
             set: { chosen in
                 guard let chosen else { return }
-                if HikeListOrder.isCustom(hikes) { HikeListOrder.reset(hikes) }
+                HikeListOrder.reset(hikes)
                 settings.setHikeListSort(chosen.rawValue)
                 orderRevision += 1
             }

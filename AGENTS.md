@@ -757,8 +757,16 @@ is promoted, and stamps the version at build time: the tags, not
   set. A failed fetch sweeps nothing. Nor may the in-memory fallback decide a
   deletion, because it reads without an error and holds no saved hike: what
   deletes by the hikes' claims asks `OpenHikesModel.storageIsDurable` first, and
-  a screen reads them through `OpenHikesModel.savedHikes(in:)`, which does. A
-  downloaded country's owner is an index of its own (*The offline countries*).
+  a screen reads them through `OpenHikesModel.savedHikes(in:)` or
+  `savedLocalStates(in:)`, which do. A downloaded country's owner is an index of
+  its own (*The offline countries*).
+- **A hike that is missing was not always deleted.** Signing out of iCloud takes
+  the synced hikes off the device, and signing in brings them back. So a
+  `HikeLocalState` row is swept only after an import has gone through
+  (`CloudSyncCoordinator.afterNextImport(_:)`), and can outlive its hike for as
+  long as the hiker stays signed out. A tile is claimed by the row
+  (`OpenHikesModel.tileClaims(fetchingLocalStates:)`), and what acts on a row
+  looks its hike up first.
 - **A hike's Health workout is owed from the save that keeps the hike**
   (`HikeWorkoutExport`, `HikeWorkoutExport.FirstWrite`), never from a save
   after it, and a refused save takes it back with the hike.

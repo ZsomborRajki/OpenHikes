@@ -37,6 +37,11 @@ struct TemporaryStorageDeletionTests {
         { try launch.model.savedHikes(in: launch.model.container.mainContext) }
     }
 
+    /// The same for Settings, which reads the claims.
+    private func savedRows(on launch: StartupModelProbe) -> () throws -> [HikeLocalState] {
+        { try launch.model.savedLocalStates(in: launch.model.container.mainContext) }
+    }
+
     private func hikeClaimingTheTile(on launch: StartupModelProbe) throws -> Hike {
         let context = launch.model.container.mainContext
         let hike = Fixture.hike(in: context, title: "Imported again, the library looking empty")
@@ -47,29 +52,38 @@ struct TemporaryStorageDeletionTests {
 
     @Test("Clear Map Cache is refused, and no saved map is counted as cache")
     func clearMapCacheIsRefused() async {
-        let unread = savedHikes(on: fallback)
-        let measurement = OfflineStorageActions.measureDiskUsage(in: sandbox.cache, fetchingHikes: unread)
-        let refused = OfflineStorageActions.clearMapCache(in: sandbox.cache, fetchingHikes: unread)
+        let unread = savedRows(on: fallback)
+        let measurement = OfflineStorageActions.measureDiskUsage(in: sandbox.cache, fetchingLocalStates: unread)
+        let refused = OfflineStorageActions.clearMapCache(in: sandbox.cache, fetchingLocalStates: unread)
         await refused?.value
 
         #expect(refused == nil)
         #expect(sandbox.isSaved(Self.key), "a map kept for a walk with no signal is one of these")
         #expect(measurement == nil)
 
-        let cleared = OfflineStorageActions.clearMapCache(in: sandbox.cache, fetchingHikes: savedHikes(on: healthy))
+        let cleared = OfflineStorageActions.clearMapCache(
+            in: sandbox.cache,
+            fetchingLocalStates: savedRows(on: healthy)
+        )
         await cleared?.value
         #expect(!sandbox.isSaved(Self.key))
     }
 
     @Test("Delete All Saved Tiles is refused, because the hikes would go on listing them")
     func deleteAllIsRefused() async {
-        let refused = OfflineStorageActions.deleteAllTiles(in: sandbox.cache, fetchingHikes: savedHikes(on: fallback))
+        let refused = OfflineStorageActions.deleteAllTiles(
+            in: sandbox.cache,
+            fetchingLocalStates: savedRows(on: fallback)
+        )
         await refused?.value
 
         #expect(refused == nil)
         #expect(sandbox.isSaved(Self.key))
 
-        let deleted = OfflineStorageActions.deleteAllTiles(in: sandbox.cache, fetchingHikes: savedHikes(on: healthy))
+        let deleted = OfflineStorageActions.deleteAllTiles(
+            in: sandbox.cache,
+            fetchingLocalStates: savedRows(on: healthy)
+        )
         await deleted?.value
         #expect(!sandbox.isSaved(Self.key))
     }

@@ -3,8 +3,8 @@
 //  OpenHikes
 //
 //  What Settings' storage page (``StorageSettings``) is allowed to measure and
-//  delete, and what authorises it: a claim set from a fetch of the saved hikes
-//  that succeeded (``OpenHikesModel/savedHikes(in:)``).
+//  delete, and what authorises it: a claim set from a fetch of the device's rows
+//  that succeeded (``OpenHikesModel/savedLocalStates(in:)``).
 //  `OpenHikesModel+LaunchSweeps.swift` says why a failed one must delete
 //  nothing, and why each entry point is `static` and is handed its fetch.
 //
@@ -29,45 +29,36 @@ enum OfflineStorageActions {
     /// keeps the one the view's `.task` gave it.
     static func measureDiskUsage(
         in cache: TileCache,
-        fetchingHikes fetch: () throws -> [Hike]
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
     ) -> Task<TileCache.DiskUsage?, Never>? {
-        guard let claims = try? fetch().map({ try $0.claimedTileKeys() }) else { return nil }
+        guard let claims = try? OpenHikesModel.tileClaims(fetchingLocalStates: fetch) else { return nil }
         return Task { await diskUsage(claimedBy: claims, in: cache) }
     }
 
     /// "Clear Map Cache": frees every tile no hike claims.
     static func clearMapCache(
         in cache: TileCache,
-        fetchingHikes fetch: () throws -> [Hike]
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
     ) -> Task<Void, Never>? {
-        guard let claims = try? fetch().map({ try $0.claimedTileKeys() }) else { return nil }
+        guard let claims = try? OpenHikesModel.tileClaims(fetchingLocalStates: fetch) else { return nil }
         return Task(priority: .utility) { await removeTiles(unclaimedBy: claims, from: cache) }
     }
 
     /// "Delete All Saved Tiles": empties every hike's manifest and then the
     /// cache itself, or touches neither. A fetch that failed would clear no
     /// manifest, and the hikes would go on listing tiles that are gone.
+    ///
+    /// The *Auto-Save Tiles* switch is left alone: reclaiming disk is not a
+    /// decision about whether browsing should keep saving tiles.
     static func deleteAllTiles(
         in cache: TileCache,
-        fetchingHikes fetch: () throws -> [Hike]
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
     ) -> Task<Void, Never>? {
-        guard (try? clearManifests(fetchingHikes: fetch)) != nil else { return nil }
-        return Task(priority: .utility) { await removeAllTiles(from: cache) }
-    }
-
-    /// Empties every hike's tile manifest, all of them or none, so every
-    /// sidecar is resolved before anything is written. The passthrough setter
-    /// would insert a fresh record beside one that cannot be read, and a
-    /// failure halfway would leave some hikes with empty manifests and their
-    /// tiles on disk.
-    private static func clearManifests(fetchingHikes fetch: () throws -> [Hike]) throws {
-        let hikes = try fetch()
-        let holders = try hikes.filter { try $0.resolveLocalState() != nil }
-        for hike in holders where hike.hasStoredTiles {
-            hike.autoSavedTileKeys.removeAll()
+        guard let states = try? fetch() else { return nil }
+        for state in states where !state.autoSavedTileKeys.isEmpty {
+            state.autoSavedTileKeys.removeAll()
         }
-        // The *Auto-Save Tiles* switch is left alone: reclaiming disk is not a
-        // decision about whether browsing should keep saving tiles.
+        return Task(priority: .utility) { await removeAllTiles(from: cache) }
     }
 
     @concurrent
