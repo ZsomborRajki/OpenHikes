@@ -285,10 +285,17 @@
     ]
   },
   {
-    "path": "OpenHikes/Hikes/Walks/TrailWalkSession+Launch.swift",
-    "reason": "A save operation’s diagnostic context; user-facing failure messages are localized by the caller.",
+    "path": "OpenHikes/Hikes/Walks/TrailWalkSession+Deletion.swift",
+    "reason": "The save log identifies the operation that failed.",
     "literals": [
-      "\"clearing an orphaned walk\""
+      "\"keeping a missing hike’s walk\""
+    ]
+  },
+  {
+    "path": "OpenHikes/Hikes/Walks/TrailWalkSession+Launch.swift",
+    "reason": "The save log identifies the operation that failed.",
+    "literals": [
+      "\"resuming a walk after its hike returned\""
     ]
   },
   {
