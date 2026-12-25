@@ -22,7 +22,6 @@ struct OfflineCountryRedrawTests {
     /// over Madrid, outside it.
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5825)
     private static let outside = VectorTileAddress(z: 14, x: 8023, y: 6178)
-    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
     private let source = VectorTileServerFixture.source
 
     private static func key(_ tile: VectorTileAddress) -> String { "osm/\(tile.z)/\(tile.x)/\(tile.y)" }
@@ -58,8 +57,8 @@ struct OfflineCountryRedrawTests {
 
             archives.replace(with: [try slovenia(in: directory, installedAt: .now)])
 
-            #expect(isDrawn(await stub.cache.loadTile(forKey: Self.key(Self.inside), url: rasterURL)))
-            let away = await stub.cache.loadTile(forKey: Self.key(Self.outside), url: rasterURL)
+            #expect(isDrawn(await stub.cache.loadTile(forKey: Self.key(Self.inside))))
+            let away = await stub.cache.loadTile(forKey: Self.key(Self.outside))
             #expect(away != nil && !isDrawn(away), "the copy outside the country is still current")
             #expect(StubTileProtocol.requests.isEmpty)
         }
@@ -106,7 +105,7 @@ struct OfflineCountryRedrawTests {
             let ahead = await stub.cache.loadStoredTileResult(forKey: key)
             #expect(ahead?.disposition == .stale)
             #expect(ahead.map { !isDrawn($0.image) } == true)
-            let redrawn = await stub.cache.refreshStaleTileResult(forKey: key, url: rasterURL)
+            let redrawn = await stub.cache.refreshStaleTileResult(forKey: key)
             #expect(redrawn.disposition == .loaded)
             #expect(isDrawn(redrawn.image))
             #expect(stub.isSaved(key) && !stub.isBrowsed(key))

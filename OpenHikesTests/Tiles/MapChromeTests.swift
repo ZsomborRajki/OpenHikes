@@ -37,15 +37,6 @@ struct MapChromeTests {
         #expect(apple.renderedBase.chrome == .system)
     }
 
-    /// A map that is not in the catalog is drawn by nobody; its chrome is a
-    /// light tile map's, the default every raster source has.
-    @Test("tiles of a provider the catalog does not know are taken for a light map")
-    func unknownProvider() {
-        let source = ActiveTileSource(providerID: "gone", urlTemplate: "https://example.invalid", maximumZ: 1)
-        let base = MapBase.tiles(source)
-        #expect(base.chrome == .light)
-    }
-
     @Test("each appearance is the map view's override and the color scheme of what is drawn over it")
     func bridges() {
         #expect(MapChrome.light.interfaceStyle == .light)

@@ -91,27 +91,21 @@ nonisolated enum TilePreviewSource: Equatable, Sendable {
     /// One of MapKit's own maps, snapshotted over the same block.
     case systemMap(SystemMapStyle)
     /// The provider's tiles, through the tile cache under its own id.
-    case tiles(providerID: String, urlTemplate: String)
+    case tiles(providerID: String)
 
     init(_ provider: TileProvider) {
         if let style = provider.systemStyle {
             self = .systemMap(style)
         } else {
-            self = .tiles(providerID: provider.id, urlTemplate: provider.urlTemplate)
+            self = .tiles(providerID: provider.id)
         }
     }
 
-    /// The URL for one tile of the block, or `nil` when this source draws no
-    /// tiles or its template does not form one.
-    func url(for tile: TilePreviewFrame.Tile) -> URL? {
-        guard case let .tiles(_, template) = self else { return nil }
-        return TileProvider.url(template: template, z: tile.z, x: tile.x, y: tile.y)
-    }
-
     /// The tile's key in ``TileCache``, the same the map's overlay files it
-    /// under, so a card and the map reuse each other's tiles.
+    /// under, so a card and the map reuse each other's tiles. `nil` when this
+    /// source draws no tiles.
     func cacheKey(for tile: TilePreviewFrame.Tile) -> String? {
-        guard case let .tiles(providerID, _) = self else { return nil }
+        guard case let .tiles(providerID) = self else { return nil }
         return TileCacheKey.namespaced(providerID: providerID, z: tile.z, x: tile.x, y: tile.y)
     }
 }

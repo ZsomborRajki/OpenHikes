@@ -20,7 +20,6 @@ struct TileProviderTests {
         let raster = TileProvider.openStreetMapRaster
         #expect(!raster.isDrawnFromVectorTiles)
         #expect(!TileProvider.vectorProviderIDs.contains(raster.id))
-        #expect(raster.urlTemplate == TileProvider.openStreetMap.urlTemplate)
         #expect(raster.attribution.credits == [.openStreetMap])
         #expect(TileProvider.all.firstIndex(of: raster) == 6, "after Apple's maps")
     }
@@ -36,33 +35,6 @@ struct TileProviderTests {
         #expect(!provider.attribution.plainText.isEmpty)
     }
 
-    /// The credits an ``ActiveTileSource`` reports are the provider's own, and
-    /// they are what ``MapAttributionView`` draws on the map. Projected rather
-    /// than stored — a source built before a catalog change must not go on
-    /// crediting the wrong party.
-    @Test("an active source carries its provider's credits", arguments: Fixture.rasterProviders)
-    func sourceAttributionMatchesProvider(provider: TileProvider) {
-        let source = ActiveTileSource(
-            providerID: provider.id,
-            urlTemplate: "https://example.invalid/{z}/{x}/{y}.png",
-            maximumZ: provider.maximumZ
-        )
-        #expect(source.attribution == provider.attribution)
-    }
-
-    /// An unknown id resolves to the default provider, so a source restored
-    /// from an older install credits OpenStreetMap rather than nobody.
-    @Test("an unknown source still credits somebody")
-    func unknownSourceStillAttributes() {
-        let source = ActiveTileSource(
-            providerID: "not-a-provider",
-            urlTemplate: "https://example.invalid/{z}/{x}/{y}.png",
-            maximumZ: 18
-        )
-        #expect(source.attribution == TileProvider.default.attribution)
-        #expect(source.attribution.hasLinks)
-    }
-
     /// OpenStreetMap requires a *working link*, not just the words. Apple's is
     /// the exception: MapKit draws its own Legal link and the app must not
     /// duplicate it.
@@ -74,22 +46,26 @@ struct TileProviderTests {
         }
     }
 
-    /// The half of the description only a real tile source has. Split from the
-    /// check above because the system base map has no template to fill and no
-    /// zoom ceiling to respect — it installs no overlay at all.
-    @Test("every raster source has a usable template", arguments: Fixture.rasterProviders)
-    func rasterCatalogIsComplete(provider: TileProvider) {
-        #expect(provider.maximumZ > 0)
-        #expect(provider.urlTemplate.contains("{z}"))
-        #expect(provider.urlTemplate.contains("{x}"))
-        #expect(provider.urlTemplate.contains("{y}"))
-        #expect(provider.urlTemplate.hasPrefix("https://"))
-        #expect(!provider.urlTemplate.contains("{key}"), "every map is the app's own or needs no key")
+    /// The two maps in OpenStreetMap's own colors share an address, so a
+    /// deadline the server names for one holds for both. A `nil` is what keeps
+    /// every other map's requests off that server.
+    @Test("only the maps in OpenStreetMap's colors have a raster tile", arguments: TileProvider.all)
+    func rasterAddress(provider: TileProvider) {
+        let isInItsColors = provider == .openStreetMap || provider == .openStreetMapRaster
+        #expect(TileProvider.rasterURL(forKey: "\(provider.id)/14/8723/5685")?.absoluteString
+            == (isInItsColors ? "https://tile.openstreetmap.org/14/8723/5685.png" : nil))
+    }
+
+    @Test("a retired map's tile, and a key that names no tile, have no raster tile", arguments: [
+        "stadia_outdoors/14/8723/5685", "stadia_stamen_terrain/14/8723/5685", "thunderforest_outdoors/14/8723/5685",
+        "/14/8723/5685", "14/8723/5685", "osm/14/8723", "osm/14/8723/", "not a key",
+    ])
+    func noRasterAddress(key: String) {
+        #expect(TileProvider.rasterURL(forKey: key) == nil)
     }
 
     /// The whole point of the option: nothing about it can reach the network.
-    /// A template would be enough to build an overlay from by accident, and an
-    /// overlay is what fetches, caches and auto-saves — so the absence of one
+    /// An overlay is what fetches, caches and auto-saves, so the absence of one
     /// is the mechanism, not a detail of it.
     @Test(
         "a system base map fetches nothing",
@@ -97,7 +73,6 @@ struct TileProviderTests {
     )
     func systemBaseMapHasNoTilePipeline(apple: TileProvider) throws {
         #expect(apple.usesSystemBaseMap)
-        #expect(apple.urlTemplate.isEmpty)
         #expect(apple.renderedBase.tileSource == nil)
         let style = try #require(apple.systemStyle)
         #expect(apple.renderedBase == .system(style))
@@ -119,9 +94,7 @@ struct TileProviderTests {
     @Test("only the system base maps have no rendered source", arguments: Fixture.rasterProviders)
     func rasterSourcesRender(provider: TileProvider) {
         #expect(provider.systemStyle == nil)
-        #expect(provider.renderedBase.tileSource != nil)
-        #expect(provider.renderedBase.tileSource?.providerID == provider.id)
-        #expect(provider.renderedBase.tileSource == ActiveTileSource(provider))
+        #expect(provider.renderedBase.tileSource == provider)
         #expect(provider.renderedBase.chrome != .system, "a tile map's controls never follow the phone")
     }
 
@@ -136,13 +109,8 @@ struct TileProviderTests {
         #expect(dark.id == "osm_dark")
         #expect(TileProvider.all.firstIndex(of: dark) == 1)
         #expect(dark.attribution == TileProvider.openStreetMap.attribution)
-        #expect(dark.maximumZ == TileProvider.openStreetMap.maximumZ)
         #expect(dark.vectorPalette == .dark)
         #expect(TileProvider.provider(id: "osm_dark") == dark)
-        // Its template is never asked, and could reach nobody's server but
-        // the app's own if it were.
-        #expect(dark.urlTemplate.hasPrefix(VectorTileArchives.server.absoluteString))
-        #expect(dark.urlTemplate != TileProvider.openStreetMap.urlTemplate)
     }
 
     /// Their position is a product decision — the cheapest map sits directly
@@ -198,33 +166,13 @@ struct TileProviderTests {
         #expect(SettingsKey.lastSelectedHikeID == "selection.lastHikeID")
     }
 
-    /// A resolved source is what the map compares to decide whether to
-    /// rebuild its overlay; two identical selections must not look different.
-    @Test("resolved sources compare by value")
-    func activeSourceEquality() {
-        func source(for provider: TileProvider) -> ActiveTileSource {
-            ActiveTileSource(
-                providerID: provider.id,
-                urlTemplate: provider.urlTemplate,
-                maximumZ: provider.maximumZ
-            )
-        }
-        let osmSource = source(for: .openStreetMap)
-        #expect(osmSource == source(for: .openStreetMap))
-        #expect(source(for: .openStreetMap) != source(for: .openStreetMapRaster))
-    }
-
-    /// Filling a template has to produce a URL that actually parses, and leave no
-    /// placeholder behind, since one ``TileProvider/url(template:z:x:y:)``
-    /// was never taught would ask the host for a tile the map never draws.
-    @Test("a filled template produces a usable tile URL", arguments: Fixture.rasterProviders)
-    func tileURLs(provider: TileProvider) throws {
-        let url = try #require(TileProvider.url(template: provider.urlTemplate, z: 14, x: 8723, y: 5685))
-        let filled = try #require(url.absoluteString.removingPercentEncoding)
-        #expect(filled.contains("14"))
-        #expect(filled.contains("8723"))
-        #expect(filled.contains("5685"))
-        #expect(url.host() != nil)
-        #expect(!filled.contains("{") && !filled.contains("}"), "\(filled) keeps a placeholder")
+    /// The map compares bases to decide whether to rebuild its overlay, which
+    /// loads every tile on screen again. Two maps that compared equal would
+    /// leave the first on screen.
+    @Test("a map's base equals itself, read afresh, and no other map's", arguments: TileProvider.all)
+    func basesTellMapsApart(provider: TileProvider) {
+        let same = TileProvider.all.filter { $0.renderedBase == provider.renderedBase }
+        #expect(same.map(\.id) == [provider.id])
+        #expect(TileProvider.provider(id: provider.id).renderedBase == provider.renderedBase)
     }
 }

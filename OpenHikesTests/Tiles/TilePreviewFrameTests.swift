@@ -84,9 +84,8 @@ struct TilePreviewFrameTests {
 
     // MARK: Source
 
-    /// The system maps draw through a snapshotter, never through a template:
-    /// they have none, and a URL built from an empty one would be a request to
-    /// nowhere. Each in its own style, or the satellite card would show the
+    /// The system maps draw through a snapshotter, and have no tile to ask the
+    /// cache for. Each in its own style, or the satellite card would show the
     /// street map.
     @Test(
         "Apple's maps are snapshotted, not fetched",
@@ -96,7 +95,6 @@ struct TilePreviewFrameTests {
         let source = TilePreviewSource(provider)
         #expect(source == .systemMap(style))
         let tile = TilePreviewFrame(around: TilePreviewFrame.fallbackCoordinate).tiles[0]
-        #expect(source.url(for: tile) == nil)
         #expect(source.cacheKey(for: tile) == nil)
     }
 
@@ -106,11 +104,10 @@ struct TilePreviewFrameTests {
     func tilesMatchTheMap() throws {
         let source = TilePreviewSource(.openStreetMapRaster)
         let tile = TilePreviewFrame(around: TilePreviewFrame.fallbackCoordinate).tiles[3]
-        let url = try #require(source.url(for: tile))
-        #expect(url.absoluteString
+        let key = try #require(source.cacheKey(for: tile))
+        #expect(key == TileCacheKey.namespaced(providerID: "osm_raster", z: tile.z, x: tile.x, y: tile.y))
+        #expect(TileProvider.rasterURL(forKey: key)?.absoluteString
             == "https://tile.openstreetmap.org/\(tile.z)/\(tile.x)/\(tile.y).png")
-        #expect(source.cacheKey(for: tile)
-            == TileCacheKey.namespaced(providerID: "osm_raster", z: tile.z, x: tile.x, y: tile.y))
     }
 }
 

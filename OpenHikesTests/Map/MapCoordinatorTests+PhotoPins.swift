@@ -555,8 +555,7 @@ private final class HostedPhotoMap {
         let controller = UIViewController()
         controller.view = map
         let tiles = TileOverlay(
-            providerID: MapCoordinatorTests.osm.providerID,
-            urlTemplate: MapCoordinatorTests.osm.urlTemplate,
+            providerID: MapCoordinatorTests.osm.id,
             cache: sandbox.cache,
             autoSaveStore: sandbox.store
         )

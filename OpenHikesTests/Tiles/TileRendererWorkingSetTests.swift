@@ -30,7 +30,6 @@ struct TileRendererWorkingSetTests {
     private func makeOverlay(maximumZ: Int? = nil) -> TileOverlay {
         let overlay = TileOverlay(
             providerID: "working_set_test",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: sandbox.cache,
             autoSaveStore: sandbox.store
         )

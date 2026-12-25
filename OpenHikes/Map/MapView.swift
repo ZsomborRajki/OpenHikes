@@ -20,13 +20,6 @@ typealias MapViewRepresentable = UIViewRepresentable
 struct MapView: MapViewRepresentable, Equatable {
     private static let logger = Logger(subsystem: "OpenHikes", category: "MapView")
 
-    /// The `tileSourceKey` of one of MapKit's own maps. A key rather than `nil`,
-    /// which is "nothing applied yet", or the first update pass would remove an
-    /// overlay it never added.
-    private static func systemBaseMapKey(_ style: SystemMapStyle) -> String {
-        "system-base-map|\(style.rawValue)"
-    }
-
     // The reference types below are observed by the coordinator and never read
     // by SwiftUI, so what they publish re-renders no view. Where one can be
     // `nil`, that is a suite that is not about it.
@@ -216,13 +209,8 @@ struct MapView: MapViewRepresentable, Equatable {
     /// it for one of MapKit's own maps, whose configuration it applies instead.
     /// No-op while the same base is installed.
     private func applyTileSource(to mapView: MKMapView, _ coordinator: Coordinator) {
-        let tileSource = base.tileSource
-        let key = switch base {
-        case let .tiles(source): "\(source.providerID)|\(source.urlTemplate)|\(source.maximumZ)"
-        case let .system(style): Self.systemBaseMapKey(style)
-        }
-        guard coordinator.tileSourceKey != key else { return }
-        coordinator.tileSourceKey = key
+        guard coordinator.appliedBase != base else { return }
+        coordinator.appliedBase = base
         // Apple's labels are only tappable where they are drawn.
         defer { coordinator.refreshTrailDraftFeatureSelection(on: mapView) }
 
@@ -259,21 +247,21 @@ struct MapView: MapViewRepresentable, Equatable {
 
         // `canReplaceMapContent` is what hides Apple's map, so leaving the
         // overlay off shows it, and no tile is asked for or saved.
-        guard let tileSource else {
+        guard let provider = base.tileSource else {
             #if DEBUG
             Self.logger.debug("Removed tile overlay; drawing the system base map")
             #endif
             return
         }
 
-        let overlay = TileOverlay(providerID: tileSource.providerID, urlTemplate: tileSource.urlTemplate)
+        let overlay = TileOverlay(providerID: provider.id)
         // Set before MapKit has the overlay, and never touched afterwards.
         overlay.canReplaceMapContent = true
-        overlay.maximumZ = tileSource.maximumZ
+        overlay.maximumZ = TileProvider.maximumZ
         coordinator.overlayStack.insert([overlay], at: .tiles, on: mapView)
         coordinator.tileOverlay = overlay
         #if DEBUG
-        Self.logger.debug("Installed tile overlay for \(key, privacy: .public)")
+        Self.logger.debug("Installed tile overlay for \(provider.id, privacy: .public)")
         #endif
     }
 

@@ -12,7 +12,7 @@ import Foundation
 
 nonisolated enum VectorTileServerFixture {
     static let vectorHost = "vector.example.invalid"
-    static let rasterHost = "raster.example.invalid"
+    static let rasterHost = "tile.openstreetmap.org"
 
     // swiftlint:disable force_unwrapping
     /// The tile server's root.
@@ -20,11 +20,6 @@ nonisolated enum VectorTileServerFixture {
 
     /// The basemap on the tile server, with no extras.
     static let source = VectorTileSource(archiveURL: URL(string: "https://\(vectorHost)/planet")!, maximumZ: 15)
-
-    /// The raster server's tile at `path`.
-    static func rasterURL(_ path: String) -> URL {
-        URL(string: "https://\(rasterHost)/\(path)")!
-    }
     // swiftlint:enable force_unwrapping
 
     /// The tile server answers every request with `vector`, and the raster

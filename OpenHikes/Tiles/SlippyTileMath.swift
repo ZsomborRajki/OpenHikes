@@ -82,7 +82,7 @@ nonisolated extension SlippyTileMath {
     static let zoomOfUnitScale: Double = log2(MKMapSize.world.width / standardTileWidth)
 
     /// The deepest level ``zoom(forScale:tileWidth:)`` will report. Deeper than
-    /// any provider's `maximumZ`, and small enough that `1 << zoom` stays
+    /// ``TileProvider/maximumZ``, and small enough that `1 << zoom` stays
     /// positive: at 64 it is zero, and ``wrap(_:to:)`` divides by it.
     static let maximumZoom = 30
 

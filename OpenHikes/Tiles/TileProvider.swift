@@ -18,11 +18,6 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     let name: String
     /// One-line description shown under the cards on *Map Modes*.
     let summary: String
-    /// URL template with `{z}/{x}/{y}`. For a provider that
-    /// ``isDrawnFromVectorTiles`` this is the fallback.
-    let urlTemplate: String
-    /// Highest real zoom level the source serves. Deeper zooms are overzoomed.
-    let maximumZ: Int
     /// Required credits, shown wherever the source is displayed. The links are
     /// terms of use too; see ``TileAttribution``.
     let attribution: TileAttribution
@@ -32,8 +27,9 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
     /// (``TileProvider/renderedBase``) and whether auto-save runs.
     let systemStyle: SystemMapStyle?
     /// Whether this provider's tiles are drawn from the archives
-    /// `VectorTileArchives` names, rather than fetched from ``urlTemplate``
-    /// alone. See `VectorTileClient` for when the template still answers.
+    /// `VectorTileArchives` names, rather than fetched from
+    /// ``rasterURL(forKey:)`` alone. See `VectorTileClient` for when that still
+    /// answers.
     let isDrawnFromVectorTiles: Bool
     /// The colors a provider that ``isDrawnFromVectorTiles`` is drawn in. Such
     /// providers share the archives and the downloaded countries, and differ
@@ -46,26 +42,12 @@ nonisolated struct TileProvider: Identifiable, Hashable, Sendable {
 
     /// Whether this entry draws MapKit's own base map.
     var usesSystemBaseMap: Bool { systemStyle != nil }
-
-    /// Whether ``urlTemplate``'s tiles can stand in for one the tile server
-    /// could not draw. They are Carto's, so only for a map in Carto's colors: a
-    /// light tile among dark ones would be filed for a week as one of them.
-    var fallsBackToRasterTiles: Bool { vectorPalette.isCarto }
-
-    /// The URL of one tile under `template`, or `nil` when the result does not
-    /// parse. The one place the tile placeholders are filled, so the previews
-    /// ask for the same URL.
-    static func url(template: String, z: Int, x: Int, y: Int) -> URL? {
-        let filled = template
-            .replacingOccurrences(of: "{z}", with: String(z))
-            .replacingOccurrences(of: "{x}", with: String(x))
-            .replacingOccurrences(of: "{y}", with: String(y))
-        return URL(string: filled)
-    }
 }
 
 nonisolated extension TileProvider {
-    private static let osmMaximumZ = 19
+    /// The deepest zoom a tile is loaded at, which is the deepest the raster
+    /// server has. Deeper ones are overzoomed.
+    static let maximumZ = 19
 
     /// The default, ``openHikesDark`` on a dark phone (``MapChoice``):
     /// OpenStreetMap's data, drawn on the device from the
@@ -85,8 +67,6 @@ nonisolated extension TileProvider {
             OpenStreetMap’s data, drawn by OpenHikes. Countries can be downloaded for \
             offline use.
             """),
-        urlTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover]),
         systemStyle: nil,
         isDrawnFromVectorTiles: true
@@ -106,8 +86,6 @@ nonisolated extension TileProvider {
             The map as openstreetmap.org draws it, to compare with the new one. Turn on \
             Auto-Save Tiles in Settings to save the tiles you view for offline use.
             """),
-        urlTemplate: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap]),
         systemStyle: nil,
         isDrawnFromVectorTiles: false
@@ -118,10 +96,7 @@ nonisolated extension TileProvider {
     /// An id of its own, because the two maps' pictures of one tile differ. The
     /// archives, the countries and the language are ``openStreetMap``'s.
     ///
-    /// No raster tiles stand behind it, so ``urlTemplate`` is never asked. It
-    /// still tells a tile's load apart by its address, and is on the OpenHikes
-    /// server so that no mistake could send a request for it to the
-    /// OpenStreetMap Foundation's.
+    /// No raster tiles stand behind it (``rasterURL(forKey:)``).
     static let openHikesDark = TileProvider(
         id: "osm_dark",
         name: String(
@@ -131,8 +106,6 @@ nonisolated extension TileProvider {
         summary: String(localized: """
             The OpenHikes map in dark colors. Countries you download are drawn on it too.
             """),
-        urlTemplate: "https://tiles.openhikes.app/dark/{z}/{x}/{y}.png",
-        maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover]),
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
@@ -157,8 +130,6 @@ nonisolated extension TileProvider {
             The OpenHikes map with shaded hills and contour lines. Countries you download are \
             drawn on it too.
             """),
-        urlTemplate: "https://tiles.openhikes.app/terrain/{z}/{x}/{y}.png",
-        maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
@@ -179,8 +150,6 @@ nonisolated extension TileProvider {
             The OpenHikes map in dark colors, with shaded hills and contour lines. Countries you \
             download are drawn on it too.
             """),
-        urlTemplate: "https://tiles.openhikes.app/terrain-dark/{z}/{x}/{y}.png",
-        maximumZ: osmMaximumZ,
         attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
         systemStyle: nil,
         isDrawnFromVectorTiles: true,
@@ -189,7 +158,7 @@ nonisolated extension TileProvider {
     )
 
     /// MapKit's own base map: the cheapest thing the app can draw. Nothing is
-    /// fetched, saved or downloaded, and `maximumZ` is never read.
+    /// fetched, saved or downloaded.
     static let appleMaps = TileProvider(
         id: "apple_maps",
         name: String(localized: "Apple Maps", comment: "The name of a map style on Map Modes"),
@@ -197,8 +166,6 @@ nonisolated extension TileProvider {
             The system’s built-in map. Uses the least battery and data, but OpenHikes \
             can’t save it for offline use.
             """),
-        urlTemplate: "",
-        maximumZ: 0,
         attribution: TileAttribution([.apple]),
         systemStyle: .standard,
         isDrawnFromVectorTiles: false
@@ -214,8 +181,6 @@ nonisolated extension TileProvider {
             Satellite imagery with road and place names. Needs a connection, and can’t be \
             saved for offline use.
             """),
-        urlTemplate: "",
-        maximumZ: 0,
         attribution: TileAttribution([.apple]),
         systemStyle: .hybrid,
         isDrawnFromVectorTiles: false
@@ -253,10 +218,20 @@ nonisolated extension TileProvider {
         reliefStyles[id]
     }
 
-    /// Whether the tile `key` names may come from its provider's raster
-    /// template. See ``fallsBackToRasterTiles``.
-    static func fallsBackToRasterTiles(forKey key: String) -> Bool {
-        TileCacheKey.named(key).map { vectorPalette(forProviderID: $0.providerID).isCarto } ?? true
+    /// The ids of the tile maps in Carto's colors, which are those of
+    /// tile.openstreetmap.org's tiles.
+    private static let rasterProviderIDs = Set(
+        all.filter { !$0.usesSystemBaseMap && $0.vectorPalette.isCarto }.map(\.id)
+    )
+
+    /// Where the raster tile behind `key` is, or `nil` for a map whose colors
+    /// those tiles do not have: a light tile among dark ones would be filed for
+    /// a week as one of them. `nil` too for Apple's maps and for a map the app
+    /// does not have, so that nothing asks the OpenStreetMap Foundation's
+    /// server on their behalf.
+    static func rasterURL(forKey key: String) -> URL? {
+        guard let tile = TileCacheKey.named(key), rasterProviderIDs.contains(tile.providerID) else { return nil }
+        return URL(string: "https://tile.openstreetmap.org/\(tile.z)/\(tile.x)/\(tile.y).png")
     }
 
     static let `default` = openStreetMap
@@ -295,50 +270,25 @@ nonisolated extension TileProvider {
     }
 }
 
-/// A tile source ready to draw. The map compares these to decide when to
-/// rebuild its overlay.
-struct ActiveTileSource: Equatable {
-    let providerID: String
-    let urlTemplate: String
-    let maximumZ: Int
-}
-
-extension ActiveTileSource {
-    /// The credits this source must display. Read from the catalog every time,
-    /// so a source never carries stale ones.
-    var attribution: TileAttribution {
-        TileProvider.provider(id: providerID).attribution
-    }
-
-    /// Not for deciding what the map draws, since a system map has no template:
-    /// that is ``TileProvider/renderedBase``.
-    init(_ provider: TileProvider) {
-        self.init(
-            providerID: provider.id,
-            urlTemplate: provider.urlTemplate,
-            maximumZ: provider.maximumZ
-        )
-    }
-}
-
 extension TileProvider {
     /// What the map draws underneath everything else for this provider.
     var renderedBase: MapBase {
-        systemStyle.map(MapBase.system) ?? .tiles(ActiveTileSource(self))
+        systemStyle.map(MapBase.system) ?? .tiles(self)
     }
 }
 
 /// What the map draws underneath the routes, pins and controls. One value, so
 /// nobody can ask for tiles *and* a satellite map: the overlay replaces
-/// MapKit's content, so one would be silently ignored.
+/// MapKit's content, so one would be silently ignored. The map compares these to
+/// decide when to rebuild its overlay.
 enum MapBase: Equatable {
     case system(SystemMapStyle)
-    case tiles(ActiveTileSource)
+    case tiles(TileProvider)
 
-    /// The overlay source, or `nil` when MapKit's own map is drawn and none of
-    /// the tile pipeline starts.
-    var tileSource: ActiveTileSource? {
-        guard case let .tiles(source) = self else { return nil }
-        return source
+    /// The overlay's provider, or `nil` when MapKit's own map is drawn and none
+    /// of the tile pipeline starts.
+    var tileSource: TileProvider? {
+        guard case let .tiles(provider) = self else { return nil }
+        return provider
     }
 }

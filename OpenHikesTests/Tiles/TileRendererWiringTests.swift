@@ -27,7 +27,6 @@ struct TileRendererWiringTests {
     private func overlay(for sandbox: TileSandbox) -> TileOverlay {
         TileOverlay(
             providerID: "osm_renderer_test",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: sandbox.cache,
             autoSaveStore: sandbox.store
         )

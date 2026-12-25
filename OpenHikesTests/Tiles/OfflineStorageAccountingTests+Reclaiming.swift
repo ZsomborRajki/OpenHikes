@@ -209,9 +209,8 @@ extension StorageAccountingTests {
         let stale = key(16, 25, 0)
         try sandbox.browse(key: stale)
         try sandbox.age(key: stale, byDays: 8)
-        let unavailableURL = try #require(URL(string: "file:///expired-tile-must-not-load"))
 
-        let image = await sandbox.cache.loadTile(forKey: stale, url: unavailableURL)
+        let image = await sandbox.cache.loadTile(forKey: stale)
 
         #expect(image == nil)
         #expect(!sandbox.isBrowsed(stale))

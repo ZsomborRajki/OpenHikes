@@ -78,7 +78,6 @@ struct TileRendererTileRangeTests {
         let sandbox = TileSandbox(reachable: false)
         let overlay = TileOverlay(
             providerID: "range_test",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: sandbox.cache,
             autoSaveStore: sandbox.store
         )

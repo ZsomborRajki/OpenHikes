@@ -60,8 +60,6 @@ struct OfflineCountryMissingExtrasTests {
     /// One map without relief and one with it, whose heights are on the device.
     nonisolated private static let maps = [TileProvider.openStreetMap.id, TileProvider.openHikesTerrain.id]
 
-    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
-
     private var source: VectorTileSource {
         var withExtras = VectorTileServerFixture.source
         withExtras.extras = .init(archiveURL: VectorTileServerFixture.server.appending(path: "extras"), minimumZ: 14)
@@ -147,7 +145,7 @@ struct OfflineCountryMissingExtrasTests {
         try await withCountry { try Self.slovenia(extras, in: $0) } _: { stub, _, _ in
             let key = Self.key(map)
 
-            let image = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+            let image = try #require(await stub.cache.loadTile(forKey: key))
 
             #expect(image.cgImage?.width == VectorTileRasterizer.pixelSize, "the map draws the basemap")
             #expect(stub.cache.memoryImage(forKey: key) != nil)
@@ -160,7 +158,7 @@ struct OfflineCountryMissingExtrasTests {
         try await withCountry { try Self.slovenia(extras, in: $0) } _: { stub, _, _ in
             let key = Self.key(map)
 
-            _ = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await stub.cache.loadTile(forKey: key))
 
             #expect(stub.isBrowsed(key))
         }
@@ -170,13 +168,13 @@ struct OfflineCountryMissingExtrasTests {
     func drawnAgain() async throws {
         try await withCountry { try Self.slovenia(.unopened, in: $0) } _: { stub, archives, directory in
             let key = Self.key(TileProvider.openStreetMap.id)
-            _ = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await stub.cache.loadTile(forKey: key))
             #expect(!stub.isBrowsed(key), "precondition: drawn without its extras")
 
             let lapsed = Date(timeIntervalSinceNow: TileCache.staleCoverageRecheckInterval + 1)
             #expect(stub.cache.memoryImage(forKey: key, referenceDate: lapsed) == nil)
             archives.replace(with: [try Self.slovenia(.held, in: directory)])
-            _ = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await stub.cache.loadTile(forKey: key))
 
             #expect(stub.isBrowsed(key))
         }
@@ -207,10 +205,10 @@ struct OfflineCountryMissingExtrasTests {
             }
             let key = Self.key(TileProvider.openHikesTerrain.id)
 
-            _ = try #require(await cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await cache.loadTile(forKey: key))
             #expect(!stub.isBrowsed(key), "precondition: drawn without its extras")
             #expect(cache.memoryImage(forKey: key) == nil, "the redraw the opening asks for loads it again")
-            _ = try #require(await cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await cache.loadTile(forKey: key))
 
             #expect(stub.isBrowsed(key))
             #expect(StubTileProtocol.requests.isEmpty)
@@ -238,7 +236,7 @@ struct OfflineCountryMissingExtrasTests {
         } _: { stub, _, _ in
             let key = Self.key(TileProvider.openStreetMap.id, Self.deeper)
 
-            _ = try #require(await stub.cache.loadTile(forKey: key, url: rasterURL))
+            _ = try #require(await stub.cache.loadTile(forKey: key))
 
             #expect(stub.isBrowsed(key) == !hasDetail)
         }

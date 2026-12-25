@@ -40,8 +40,8 @@ struct TileZoomLevelTests {
     /// off. Every scale here is an exact power of two, and therefore an exact
     /// `Double`: no row is decided by a rounding tie.
     ///
-    /// The range is the whole useful one — z0 is the single world tile and
-    /// nothing here declares a `maximumZ` past 22.
+    /// The range is the whole useful one: z0 is the single world tile, and no
+    /// tile is loaded past ``TileProvider/maximumZ``.
     nonisolated static let table: [ZoomCase] = [
         ZoomCase(scale: 0.000000476837158203125, level: 0),   // 2^-21, clamped up from -1
         ZoomCase(scale: 0.00000095367431640625, level: 0),    // 2^-20
@@ -184,12 +184,11 @@ struct TileZoomLevelTests {
         #expect(1 << level > 0)
     }
 
-    /// The clamp has to sit *below* the shift and *above* every real map, or
-    /// it would silently shorten a provider that declares more levels than it.
-    @Test("the clamp is deeper than any provider and still a valid shift")
-    func clampCoversEveryProvider() {
-        let deepest = TileProvider.all.map(\.maximumZ).max() ?? 0
-        #expect(SlippyTileMath.maximumZoom > deepest)
+    /// The clamp has to sit *below* the shift and *above* the deepest tile, or
+    /// it would silently cut the maps' own levels short.
+    @Test("the clamp is deeper than any tile and still a valid shift")
+    func clampCoversTheDeepestTile() {
+        #expect(SlippyTileMath.maximumZoom > TileProvider.maximumZ)
         #expect(1 << SlippyTileMath.maximumZoom > 0)
     }
 
@@ -251,23 +250,22 @@ struct TileZoomLevelTests {
         #expect((0...SlippyTileMath.maximumZoom).contains(level))
     }
 
-    /// What the level is *for*: a level deeper than the provider serves is
+    /// What the level is *for*: a level deeper than the maps' tiles go is
     /// not an error, it is an overzoom, and `fetchPath` folds it onto the
     /// deepest real ancestor covering the same ground. Pairing the two here
     /// is what makes the clamp above harmless — even at 30, nothing asks OSM
     /// for a tile it does not have.
-    @Test("a level past the provider's deepest is fetched as an ancestor", arguments: [19, 22, 30])
+    @Test("a level past the deepest tile is fetched as an ancestor", arguments: [19, 22, 30])
     func overzoomHandoff(_ zoom: Int) throws {
-        let provider = TileProvider.openStreetMap
         let path = MKTileOverlayPath(x: 1 << (zoom - 1), y: 1 << (zoom - 1), z: zoom, contentScaleFactor: 2)
         let resolved = try #require(
             CachingTileOverlayRenderer.fetchPath(
                 drawing: path,
-                maximumZ: provider.maximumZ,
+                maximumZ: TileProvider.maximumZ,
                 isCached: { _ in false }
             )
         )
-        #expect(resolved.z == min(zoom, provider.maximumZ))
+        #expect(resolved.z == 19, "the deepest tile.openstreetmap.org has")
         #expect(resolved.x == path.x >> (zoom - resolved.z))
         #expect(resolved.y == path.y >> (zoom - resolved.z))
     }

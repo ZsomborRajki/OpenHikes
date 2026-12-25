@@ -211,8 +211,8 @@ nonisolated final class TileCache: @unchecked Sendable {
     ///   - monitorsNetwork: `false` leaves reachability wherever
     ///     `setReachable(_:)` puts it.
     ///   - vectorArchives: what the providers drawn from vector tiles are drawn
-    ///     from. `nil`, the default, fetches every tile from its raster
-    ///     template.
+    ///     from. `nil`, the default, fetches every tile from
+    ///     ``TileProvider/rasterURL(forKey:)``.
     ///   - countryArchives: the downloaded countries those tiles are drawn from
     ///     before any server is asked. `nil` draws nothing from them.
     ///   - relief: where the heights are read for the providers that shade
@@ -290,7 +290,7 @@ nonisolated extension TileCache {
     /// disk (ephemeral, then durable), then the network, populating the faster
     /// tiers as it goes.
     ///
-    /// ``loadTile(forKey:url:)`` keeps only the image. The overlay needs the
+    /// ``loadTile(forKey:)`` keeps only the image. The overlay needs the
     /// rest, because only a request that failed earns a backoff, and one the
     /// policy never allowed does not.
     ///
@@ -305,13 +305,13 @@ nonisolated extension TileCache {
     /// ``TileLoadGate`` slots, where slow ones could hold that refresh for
     /// minutes, so it draws the saved copy first
     /// (``loadStoredTileResult(forKey:)``) and has it refreshed behind
-    /// (``refreshStaleTileResult(forKey:url:)``).
+    /// (``refreshStaleTileResult(forKey:)``).
     ///
     /// Asks ``TileNetworkPolicy`` as `.interactive`.
     @concurrent
-    func loadTileResult(forKey key: String, url: URL) async -> TileLoadResult {
+    func loadTileResult(forKey key: String) async -> TileLoadResult {
         assertOffMainThread(
-            "loadTileResult(forKey:url:) stats and reads tile files synchronously — call it off the main thread"
+            "loadTileResult(forKey:) stats and reads tile files synchronously — call it off the main thread"
         )
         let mutationToken = takeToken(forKey: key)
         defer { returnToken(mutationToken) }
@@ -319,17 +319,16 @@ nonisolated extension TileCache {
         if let answer = stored.answer { return answer }
         return await requestTile(
             forKey: key,
-            url: url,
             after: stored,
             answeringWithStaleCoverage: stored.hasStaleCoverage,
             token: mutationToken
         )
     }
 
-    /// The half of ``loadTileResult(forKey:url:)`` that needs no tile server.
+    /// The half of ``loadTileResult(forKey:)`` that needs no tile server.
     /// Saved coverage past its age is published to the memory tier and answered
     /// as ``TileLoadResult/stale(_:)``, so the map draws it now and asks
-    /// ``refreshStaleTileResult(forKey:url:)`` next. So is a downloaded
+    /// ``refreshStaleTileResult(forKey:)`` next. So is a downloaded
     /// country's tile whose relief still waits for heights. `nil` when only a
     /// request could answer.
     ///
@@ -359,9 +358,9 @@ nonisolated extension TileCache {
     /// with the saved copy, which is drawn already: the renderer backs off on
     /// the outcome.
     @concurrent
-    func refreshStaleTileResult(forKey key: String, url: URL) async -> TileLoadResult {
+    func refreshStaleTileResult(forKey key: String) async -> TileLoadResult {
         assertOffMainThread(
-            "refreshStaleTileResult(forKey:url:) writes tile files synchronously — call it off the main thread"
+            "refreshStaleTileResult(forKey:) writes tile files synchronously — call it off the main thread"
         )
         let mutationToken = takeToken(forKey: key)
         defer { returnToken(mutationToken) }
@@ -369,7 +368,6 @@ nonisolated extension TileCache {
         if let answer = stored.answer { return answer }
         return await requestTile(
             forKey: key,
-            url: url,
             after: stored,
             answeringWithStaleCoverage: false,
             token: mutationToken
@@ -377,7 +375,7 @@ nonisolated extension TileCache {
     }
 
     /// The half of a load that needs a tile server: the network policy, any
-    /// `Retry-After` standing for the URL, then one request, written back to
+    /// `Retry-After` standing for the tile, then one request, written back to
     /// the tier `stored` found the key in.
     ///
     /// `answeringWithStaleCoverage` has a request that brings nothing answered
@@ -385,7 +383,6 @@ nonisolated extension TileCache {
     /// already, so the outcome is the only news.
     private func requestTile(
         forKey key: String,
-        url: URL,
         after stored: StoredTileLookup,
         answeringWithStaleCoverage: Bool,
         token: MutationToken
@@ -421,8 +418,8 @@ nonisolated extension TileCache {
         // inside the `Retry-After`. With nothing saved this is `.failed`, and
         // the renderer reads the same deadline as its floor. A provider drawn
         // from vector tiles asks another server first, so its deadline is
-        // honored in `fetchTile`, on the way to the template.
-        if !isDrawnFromVectorTiles(key), retryDeadline(for: url) != nil {
+        // honored in `fetchTile`, on the way to the raster server.
+        if retryDeadline(forKey: key) != nil {
             return withheldFetch(
                 forKey: key,
                 reason: "retry-after",
@@ -432,7 +429,7 @@ nonisolated extension TileCache {
             )
         }
 
-        guard let fetched = await fetchTileOnce(forKey: key, url: url) else {
+        guard let fetched = await fetchTileOnce(forKey: key) else {
             // Allowed, and still didn't land: a timeout, a 500, a captive
             // portal.
             if answeringWithStaleCoverage,
@@ -467,7 +464,7 @@ nonisolated extension TileCache {
     ///
     /// The task clears its own entry, so a finished one is never handed out and
     /// a later caller never starts a second beside a running one.
-    private func fetchTileOnce(forKey key: String, url: URL) async -> FetchedTile? {
+    private func fetchTileOnce(forKey key: String) async -> FetchedTile? {
         let fetch = inFlightFetches.withLock { tasks -> Task<FetchedTile?, Never> in
             if let existing = tasks[key] { return existing }
             let task = Task { [weak self] () -> FetchedTile? in
@@ -475,7 +472,7 @@ nonisolated extension TileCache {
                 // A downloaded country may hold the tile and wait only for its
                 // heights.
                 var fetched = await countryTileWithFetchedHeights(forKey: key)
-                if fetched == nil { fetched = await fetchTile(forKey: key, url: url) }
+                if fetched == nil { fetched = await fetchTile(forKey: key) }
                 inFlightFetches.withLock { $0[key] = nil }
                 return fetched
             }
@@ -514,13 +511,13 @@ nonisolated extension TileCache {
     private static let httpSuccessRange = 100 * 2..<100 * 3
 
     /// One tile off the network, validated and decoded, with nothing written.
-    /// Go through ``fetchTileOnce(forKey:url:)``.
-    private func fetchTile(forKey key: String, url: URL) async -> FetchedTile? {
+    /// Go through ``fetchTileOnce(forKey:)``.
+    private func fetchTile(forKey key: String) async -> FetchedTile? {
         // A provider drawn from vector tiles asks the tile server first, and
-        // comes down to the raster template below when that brings nothing. Not
+        // comes down to the raster server below when that brings nothing. Not
         // when the device is offline, nor when the server is failing over a
         // saved copy, which stays the tile rather than be replaced for a week
-        // by the template's.
+        // by a raster one.
         switch await vectorTiles?.drawing(forKey: key) {
         case let .png(drawn):
             if let image = TileImage(data: drawn) { return FetchedTile(data: drawn, image: image) }
@@ -529,10 +526,11 @@ nonisolated extension TileCache {
         case .unavailable where hasSavedCopy(ofKey: key), .offline:
             return nil
         case .fallBack, .unavailable, nil:
-            // The template's tiles are another map's, so the load fails and is
-            // tried again.
-            guard TileProvider.fallsBackToRasterTiles(forKey: key) else { return nil }
+            break
         }
+        // With no raster tile in the map's own colors the load fails, and is
+        // tried again.
+        guard let url = TileProvider.rasterURL(forKey: key) else { return nil }
         // A deadline stands for its URL, whichever style asks: the comparison
         // style asks the very URL the vector style falls back to.
         if retryDeadline(for: url) != nil {

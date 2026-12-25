@@ -28,7 +28,6 @@ struct VectorTileLanguageTests {
     private static let key = "osm/14/8851/5825"
     private let vectorHost = VectorTileServerFixture.vectorHost
     private let server = VectorTileServerFixture.server
-    private let rasterURL = VectorTileServerFixture.rasterURL("14/8851/5825.png")
     /// The same archives at every launch.
     private let manifest = VectorTileArchiveManifest.fixture(revision: 1, basemap: "planet-a")
 
@@ -111,7 +110,7 @@ struct VectorTileLanguageTests {
     }
 
     /// The tile server answers `vector` (the tile, by default); the raster
-    /// template answers with the fixture's raster tile.
+    /// server answers with the fixture's raster tile.
     private func serve(vector: StubTileProtocol.Response? = nil) {
         VectorTileServerFixture.script(vector: vector ?? .init(data: VectorTileFixture.data(layers)))
     }
@@ -138,7 +137,7 @@ struct VectorTileLanguageTests {
             try placeDrawnInGerman(in: stub.browsedFile(for: Self.key))
 
             #expect((stub.cache.freshDiskImage(forKey: Self.key) == nil) == inAnotherLanguage)
-            let image = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let image = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(try isDrawn(image, in: inAnotherLanguage ? "fr" : "de"))
             #expect(paths == (inAnotherLanguage ? ["/planet-a/14/8851/5825.mvt"] : []))
@@ -160,7 +159,7 @@ struct VectorTileLanguageTests {
             let ahead = await stub.cache.loadStoredTileResult(forKey: Self.key)
             #expect(ahead?.disposition == .stale)
             #expect(try isDrawn(ahead?.image, in: "de"))
-            let redrawn = await stub.cache.refreshStaleTileResult(forKey: Self.key, url: rasterURL)
+            let redrawn = await stub.cache.refreshStaleTileResult(forKey: Self.key)
 
             #expect(redrawn.disposition == .loaded)
             #expect(try isDrawn(redrawn.image, in: "fr"))
@@ -169,7 +168,7 @@ struct VectorTileLanguageTests {
         }
     }
 
-    /// The raster template's tile would replace the saved copy for a week,
+    /// The raster server's tile would replace the saved copy for a week,
     /// with the local names, and the drawing in French would wait that long.
     @Test("a saved tile drawn in another language stays saved, and due, while the server fails")
     func savedTileWhileTheServerFails() async throws {
@@ -181,11 +180,11 @@ struct VectorTileLanguageTests {
             let file = stub.savedFile(for: Self.key)
             try placeDrawnInGerman(in: file)
 
-            let refreshed = await stub.cache.refreshStaleTileResult(forKey: Self.key, url: rasterURL)
-            let loaded = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let refreshed = await stub.cache.refreshStaleTileResult(forKey: Self.key)
+            let loaded = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(refreshed.disposition == .failed, "the map has the saved copy drawn already")
-            #expect(try isDrawn(loaded, in: "de"), "the saved copy, not the raster template's tile")
+            #expect(try isDrawn(loaded, in: "de"), "the saved copy, not the raster server's tile")
             #expect(try Data(contentsOf: file) == (try drawn(in: "de")))
             #expect(stub.cache.freshDiskImage(forKey: Self.key) == nil, "still to be drawn again")
             #expect(StubTileProtocol.requests.map { $0.url?.host() } == [vectorHost], "no raster request")
@@ -206,7 +205,7 @@ struct VectorTileLanguageTests {
             StubTileProtocol.respond { _ in .tile() }
             try placeDrawnInGerman(in: stub.browsedFile(for: Self.key))
 
-            let image = await stub.cache.loadTile(forKey: Self.key, url: rasterURL)
+            let image = await stub.cache.loadTile(forKey: Self.key)
 
             #expect(try isDrawn(image, in: inAnotherLanguage ? "fr" : "de"))
             #expect(StubTileProtocol.requests.isEmpty)

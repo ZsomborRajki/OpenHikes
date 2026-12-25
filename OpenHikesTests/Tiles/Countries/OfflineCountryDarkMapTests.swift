@@ -20,7 +20,6 @@ import UIKit
 struct OfflineCountryDarkMapTests {
     /// Zoom 14's tile over Ljubljana, inside the fixture's Slovenia.
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5825)
-    private let rasterURL = VectorTileServerFixture.rasterURL("tile.png")
     private let source = VectorTileServerFixture.source
 
     private static func key(_ provider: TileProvider) -> String {
@@ -36,8 +35,8 @@ struct OfflineCountryDarkMapTests {
             StubTileProtocol.respond { _ in .status(503) }
             archives.replace(with: [try OfflineCountryFixture.slovenia(in: directory, tile: Self.inside)])
 
-            let day = await stub.cache.loadTile(forKey: Self.key(.openStreetMap), url: rasterURL)
-            let night = await stub.cache.loadTile(forKey: Self.key(.openHikesDark), url: rasterURL)
+            let day = await stub.cache.loadTile(forKey: Self.key(.openStreetMap))
+            let night = await stub.cache.loadTile(forKey: Self.key(.openHikesDark))
 
             #expect(try VectorTileFixture.image(day, has: "#F2EFE9") && !VectorTileFixture.image(day, has: "#1C1E20"))
             #expect(
@@ -58,7 +57,6 @@ struct OfflineCountryDarkMapTests {
             let stub = TileSandbox(reachable: false, vectorSource: source, countryArchives: archives)
             let overlay = TileOverlay(
                 providerID: TileProvider.openHikesDark.id,
-                urlTemplate: nil,
                 cache: stub.cache,
                 autoSaveStore: stub.store
             )

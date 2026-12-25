@@ -105,7 +105,7 @@ extension TileRendererSavedTileTests {
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
         let (renderer, path, key) = try staleTile(on: stub)
-        let tileURL = try #require(URL(string: "https://tiles.example.invalid/14/8600/5800.png"))
+        let tileURL = try #require(TileProvider.rasterURL(forKey: key))
         let rateLimit = try #require(HTTPURLResponse(
             url: tileURL,
             statusCode: RetryAfterHeader.tooManyRequests,
@@ -153,8 +153,7 @@ extension TileRendererSavedTileTests {
         let retryAt = try #require(renderer.refreshRetryTime(at: path))
         let recheckAt = askedAt.advanced(by: .seconds(TileCache.staleCoverageRecheckInterval))
         #expect(retryAt >= recheckAt, "no sooner than a failed refresh was ever asked again")
-        let tileURL = try #require(URL(string: "https://tiles.example.invalid/14/8600/5800.png"))
-        if let serverDeadline = stub.cache.retryDeadline(for: tileURL) {
+        if let serverDeadline = stub.cache.retryDeadline(forKey: key) {
             #expect(retryAt >= serverDeadline, "no sooner than a server that named a deadline asked")
         }
         #expect(renderer.skipCounts.failed == 0, "and the tile itself is not skipped")

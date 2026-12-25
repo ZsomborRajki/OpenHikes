@@ -7,7 +7,7 @@
 //  scheme. A second archive, the extras, holds what the basemap leaves out,
 //  listed in `Scripts/lib/vector-extras.yml` and built by
 //  `Scripts/vector-extras.sh`. The raster tiles stand behind a map in Carto's
-//  colors alone (`TileProvider.fallsBackToRasterTiles`).
+//  colors alone (`TileProvider.rasterURL(forKey:)`).
 //
 
 import Foundation

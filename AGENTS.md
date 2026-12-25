@@ -964,7 +964,7 @@ is promoted, and stamps the version at build time: the tags, not
 - **Where the server cannot answer, the tile comes from
   `tile.openstreetmap.org`**, but never on a failure of the device's own
   connection, over a saved tile, or for a map not in Carto's colors
-  (`VectorTileClient.Drawing`, `TileProvider.fallsBackToRasterTiles`).
+  (`VectorTileClient.Drawing`, `TileProvider.rasterURL(forKey:)`).
 - **No suite reaches the tile server**, but for the App Store frames, which ask
   for it with `--ui-test-tile-server`.
 - **A new build gets a new archive name**, carrying its date, and the extras

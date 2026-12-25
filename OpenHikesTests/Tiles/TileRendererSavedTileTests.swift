@@ -38,7 +38,7 @@ struct TileRendererSavedTileTests {
         case browsed
     }
 
-    static let providerID = "osm_saved_tile_test"
+    static let providerID = TileProvider.openStreetMapRaster.id
 
     /// One row of tiles at one zoom, none of them stored until a test puts
     /// one there.
@@ -71,7 +71,6 @@ struct TileRendererSavedTileTests {
     func renderer(on stub: TileSandbox, gate: TileLoadGate) -> CachingTileOverlayRenderer {
         let overlay = TileOverlay(
             providerID: Self.providerID,
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )

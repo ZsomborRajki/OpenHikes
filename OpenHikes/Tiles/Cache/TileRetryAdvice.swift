@@ -9,7 +9,7 @@
 //  ``TileFailureLog``'s own delay, so nothing here makes the client more eager.
 //
 //  A deadline is kept for the URL that was refused, not for the tile. Two
-//  styles can ask one URL, since OpenStreetMap's raster template is both the
+//  styles can ask one URL, since OpenStreetMap's raster tiles are both the
 //  comparison style and the fallback of the vector one, and the OpenHikes tile
 //  server asked ahead of that fallback is not the server that refused.
 //
@@ -141,11 +141,13 @@ nonisolated extension TileCache {
         retryAdvice.withLock { $0.deadline(for: url.absoluteString, at: .now) }
     }
 
-    /// The deadline a renderer's backoff for `key` takes as its floor. None for
-    /// a provider drawn from vector tiles: a load of one asks the OpenHikes
-    /// tile server first, and meets its template's deadline only on the way to
-    /// it, so the tile is drawn as soon as that server can draw it.
-    func retryDeadline(forKey key: String, url: URL) -> ContinuousClock.Instant? {
-        isDrawnFromVectorTiles(key) ? nil : retryDeadline(for: url)
+    /// The deadline that holds back a load of `key`, and that a renderer's
+    /// backoff takes as its floor. None for a provider drawn from vector tiles:
+    /// a load of one asks the OpenHikes tile server first, and meets the raster
+    /// server's deadline only on the way to that one, so the tile is drawn as
+    /// soon as the first can draw it.
+    func retryDeadline(forKey key: String) -> ContinuousClock.Instant? {
+        guard !isDrawnFromVectorTiles(key), let url = TileProvider.rasterURL(forKey: key) else { return nil }
+        return retryDeadline(for: url)
     }
 }

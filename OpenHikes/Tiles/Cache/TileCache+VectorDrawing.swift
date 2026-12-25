@@ -34,8 +34,8 @@ nonisolated extension TileCache {
         vectorTiles?.archives.refresh()
     }
 
-    /// Whether a load of `key` asks the OpenHikes tile server before the
-    /// provider's raster template.
+    /// Whether a load of `key` asks the OpenHikes tile server before the raster
+    /// one.
     func isDrawnFromVectorTiles(_ key: String) -> Bool {
         vectorTiles?.draws(key) ?? false
     }

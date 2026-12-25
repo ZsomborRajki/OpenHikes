@@ -31,7 +31,7 @@ extension TileTransportTests {
             TileNetworkConditions(isOnline: true, isConstrained: true)
         )
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) == nil)
+        #expect(await stub.cache.loadTile(forKey: key) == nil)
         #expect(StubTileProtocol.requestCount == 0)
     }
 
@@ -47,7 +47,6 @@ extension TileTransportTests {
         )
         let overlay = TileOverlay(
             providerID: "osm",
-            urlTemplate: "https://tiles.example.invalid/{z}/{x}/{y}.png",
             cache: stub.cache,
             autoSaveStore: stub.store
         )
@@ -96,7 +95,7 @@ extension TileTransportTests {
         StubTileProtocol.alwaysRespond(with: .tile())
         stub.cache.setNetworkConditions(TileNetworkConditions(isOnline: true, isExpensive: true))
 
-        #expect(await stub.cache.loadTile(forKey: key, url: url()) != nil)
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
         #expect(StubTileProtocol.requestCount == 1)
     }
 }

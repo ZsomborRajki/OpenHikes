@@ -54,7 +54,7 @@ extension MapBase {
     /// The appearance of the controls over this base.
     var chrome: MapChrome {
         guard let tileSource else { return .system }
-        return TileProvider.vectorPalette(forProviderID: tileSource.providerID).isDark ? .dark : .light
+        return tileSource.vectorPalette.isDark ? .dark : .light
     }
 }
 
