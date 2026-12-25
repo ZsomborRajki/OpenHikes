@@ -56,7 +56,7 @@ struct TileProviderTests {
             == (isInItsColors ? "https://tile.openstreetmap.org/14/8723/5685.png" : nil))
     }
 
-    @Test("a retired map's tile, and a key that names no tile, have no raster tile", arguments: [
+    @Test("a retired map's tile, and a key of any other shape, have no raster tile", arguments: [
         "stadia_outdoors/14/8723/5685", "stadia_stamen_terrain/14/8723/5685", "thunderforest_outdoors/14/8723/5685",
         "/14/8723/5685", "14/8723/5685", "osm/14/8723", "osm/14/8723/", "not a key",
     ])
