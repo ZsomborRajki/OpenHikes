@@ -75,36 +75,52 @@ struct WatchInterruptionTests {
 
     /// The app can be killed as soon as its session has ended, and the next
     /// launch must then offer the walk the panel was showing.
-    @Test("the walk offered from memory is the one the journal replays")
+    @Test("the walk handed over is on disk, and is the one the journal replays")
     func memoryAndJournalAgree() throws {
         try withRecorder { recorder in
-            for step in 0...4 { try recorder.walk(to: step) }
-            try recorder.expectReplayMatches()
+            for step in 0...3 { try recorder.walk(to: step) }
+            // All still waiting: too few, and too soon, for a batch.
+            #expect(try recorder.journal.file.recover()?.accumulator.fixes.isEmpty == true)
+            #expect(try recorder.handOverMatchingTheJournal().accumulator.fixes.count == 4)
             // Minutes after the last fix, as at a rest.
             try recorder.pause(at: Fixture.time(step: 40))
-            try recorder.expectReplayMatches()
-            #expect(recorder.recording.lastRecordedAt == Fixture.time(step: 40))
+            #expect(try recorder.handOverMatchingTheJournal().lastRecordedAt == Fixture.time(step: 40))
 
+            // Nothing is recorded between a resume and the next fix.
             try recorder.resume(at: Fixture.time(step: 50))
+            #expect(try recorder.handOverMatchingTheJournal().lastRecordedAt == Fixture.time(step: 40))
             for step in 51...56 { try recorder.walk(to: step) }
             // Counted from a moment behind the last fix.
             try recorder.pause(since: Fixture.time(step: 53), decidedAt: Fixture.time(step: 60))
-            try recorder.expectReplayMatches()
-            #expect(recorder.recording.lastRecordedAt == Fixture.time(step: 56))
+            #expect(try recorder.handOverMatchingTheJournal().lastRecordedAt == Fixture.time(step: 56))
         }
     }
 
-    @Test("a walk the journal could not be given is offered whole, up to its last moment")
+    @Test("a Continue that ends before its first fix leaves the walk ending where it had stopped")
+    func refusedContinueKeepsTheEnd() throws {
+        try withRecorder { recorder in
+            for step in 0...4 { try recorder.walk(to: step) }
+            let stopped = recorder.handOver()
+
+            // By a relaunch, whose writer has written nothing yet.
+            var relaunched = try Recorder(continuing: stopped, in: recorder.journal.file, at: Fixture.time(step: 900))
+            let again = try relaunched.handOverMatchingTheJournal()
+            #expect(again.lastRecordedAt == Fixture.time(step: 4))
+            #expect(again.finishedWalk() == stopped.finishedWalk())
+        }
+    }
+
+    @Test("a walk the journal could not be given is offered whole, and says that it is not on disk")
     func refusedJournalLosesNothingInMemory() throws {
         try withRecorder { recorder in
             // Gone, so every write from here on is refused.
             try recorder.journal.file.remove()
             for step in 0...3 { try? recorder.walk(to: step) }
             #expect(throws: (any Error).self) { try recorder.pause(at: Fixture.time(step: 9)) }
-            #expect(throws: (any Error).self) { try recorder.journal.flush() }
 
-            let recording = recorder.recording
+            let recording = recorder.handOver()
             #expect(WatchInterruptedWalk(recording) == .offered(recording))
+            #expect(!recording.isWhollyOnDisk)
             #expect(recording.finishedWalk()?.fixes.count == 4)
             #expect(recording.finishedWalk()?.endedAt == Fixture.time(step: 9))
         }
@@ -122,15 +138,23 @@ struct WatchInterruptionTests {
             try journal.begin(Fixture.header)
         }
 
-        /// As `WatchRecorder.interrupt(_:by:)` hands it over.
-        var recording: WatchRecoveredRecording {
-            WatchRecoveredRecording(
-                header: Fixture.header,
-                accumulator: accumulator,
-                wasPaused: isPaused,
-                lastRecordedAt: journal.lastRecordedAt ?? .distantPast,
-                wasAutoPaused: isAutoPaused
-            )
+        init(continuing recovered: WatchRecoveredRecording, in file: WatchRecordingJournalFile, at date: Date) throws {
+            journal = WatchRecordingJournalWriter(file: file)
+            accumulator = recovered.accumulator
+            accumulator.pause()
+            try journal.record(.paused(recovered.lastRecordedAt), .resumed(date), at: date)
+        }
+
+        mutating func handOver() -> WatchRecoveredRecording {
+            journal.handOver(accumulator, under: Fixture.header, wasPaused: isPaused, wasAutoPaused: isAutoPaused)
+        }
+
+        mutating func handOverMatchingTheJournal(
+            sourceLocation: SourceLocation = #_sourceLocation
+        ) throws -> WatchRecoveredRecording {
+            let handed = handOver()
+            #expect(try journal.file.recover() == handed, sourceLocation: sourceLocation)
+            return handed
         }
 
         mutating func walk(to step: Int) throws {
@@ -155,11 +179,6 @@ struct WatchInterruptionTests {
             isPaused = false
             isAutoPaused = false
             try journal.record(.resumed(date), at: date)
-        }
-
-        mutating func expectReplayMatches(sourceLocation: SourceLocation = #_sourceLocation) throws {
-            try journal.flush()
-            #expect(try journal.file.recover() == recording, sourceLocation: sourceLocation)
         }
     }
 

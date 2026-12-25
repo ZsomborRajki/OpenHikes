@@ -7389,6 +7389,118 @@
         }
       }
     },
+    "Recording stopped at %@. This watch couldn’t store it all, so save the hike now." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam se zastavil v %@. Tyto hodinky ho nedokázaly uchovat celý, proto túru uložte hned."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufzeichnung um %@ beendet. Diese Watch konnte nicht alles sichern. Speichere die Wanderung jetzt."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η εγγραφή διακόπηκε στις %@. Αυτό το ρολόι δεν μπόρεσε να τη διατηρήσει ολόκληρη, γι’ αυτό αποθηκεύστε την πεζοπορία τώρα."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación se detuvo a las %@. Este reloj no ha podido conservarla entera, así que guarda la excursión ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement arrêté à %@. Cette montre n’a pas pu tout conserver. Sauvegardez la randonnée maintenant."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snimanje je zaustavljeno u %@. Ovaj sat nije mogao sačuvati sve, stoga odmah spremite turu."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rögzítés itt állt le: %@. Ez az óra nem tudta az egészet eltárolni, ezért mentse most a túrát."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrazione interrotta alle %@. Questo orologio non è riuscito a conservarla tutta, quindi salva ora l’escursione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に記録が停止しました。このApple Watchに記録の一部を保持できなかったため、今すぐハイキングを保存してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opname gestopt om %@. Dit horloge kon niet alles opslaan, dus bewaar de wandeling nu."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nagrywanie zatrzymało się o %@. Ten zegarek nie mógł zachować całości, więc zapisz wędrówkę teraz."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravação parou às %@. Este relógio não conseguiu armazenar tudo, então salve a trilha agora."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A gravação parou às %@. Este relógio não conseguiu armazenar tudo, por isso guarde a caminhada agora."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea s-a oprit la %@. Acest ceas nu a putut păstra totul, așa că salvați drumeția acum."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запись остановилась в %@. Часам не удалось сохранить ее целиком, поэтому сохраните поход сейчас."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen stoppades kl. %@. Klockan kunde inte lagra allt, så spara vandringen nu."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt şu saatte durdu: %@. Bu saat kaydın tamamını saklayamadı, bu yüzden yürüyüşü şimdi kaydedin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запис зупинився о %@. Годиннику не вдалося зберегти його повністю, тому збережіть похід зараз."
+          }
+        }
+      }
+    },
     "Records on this watch, with or without your iPhone. The hike goes to your iPhone when it’s back in range." : {
       "localizations" : {
         "cs" : {

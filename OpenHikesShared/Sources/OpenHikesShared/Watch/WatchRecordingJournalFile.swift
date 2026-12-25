@@ -10,6 +10,7 @@
 //
 
 import Foundation
+import OSLog
 
 public struct WatchRecordingJournalFile: Sendable {
     public let url: URL
@@ -99,13 +100,15 @@ public struct WatchRecordingJournalFile: Sendable {
 /// would replay under its header. A relaunch that takes up the journal it found
 /// has no header waiting and appends to it.
 public struct WatchRecordingJournalWriter: Sendable {
+    private static let logger = Logger(subsystem: "OpenHikesWatch", category: "Recorder")
+
     public let file: WatchRecordingJournalFile
     private var buffer = WatchRecordingJournalBuffer()
     /// The header of a recording whose journal is not on disk yet.
     private var waitingHeader: WatchRecordingJournalHeader?
     /// What a replay of every line so far, on disk or still waiting, would give
     /// as ``WatchRecoveredRecording/lastRecordedAt``. `nil` before the first.
-    public private(set) var lastRecordedAt: Date?
+    private var lastRecordedAt: Date?
 
     public init(file: WatchRecordingJournalFile) {
         self.file = file
@@ -128,7 +131,7 @@ public struct WatchRecordingJournalWriter: Sendable {
         var isDue = false
         for entry in entries {
             isDue = buffer.add(entry, at: date) || isDue
-            lastRecordedAt = max(lastRecordedAt ?? entry.date, entry.date)
+            if let reachedAt = entry.reachedAt { lastRecordedAt = max(lastRecordedAt ?? reachedAt, reachedAt) }
         }
         if isDue { try flush() }
     }
@@ -146,11 +149,42 @@ public struct WatchRecordingJournalWriter: Sendable {
         buffer.written()
     }
 
+    /// Hands over a recording that ended by itself, once every line of it is on
+    /// disk: with its workout session gone the app can be killed at any moment,
+    /// and then the next launch offers what the journal replays.
+    ///
+    /// A write the disk refuses leaves its lines waiting, and the recording says
+    /// so (``WatchRecoveredRecording/isWhollyOnDisk``). It loses nothing while
+    /// the app lives, because `accumulator` is the recorder's own.
+    public mutating func handOver(
+        _ accumulator: WatchWalkAccumulator,
+        under header: WatchRecordingJournalHeader,
+        wasPaused: Bool,
+        wasAutoPaused: Bool
+    ) -> WatchRecoveredRecording {
+        var isWhollyOnDisk = true
+        do {
+            try flush()
+        } catch {
+            isWhollyOnDisk = false
+            Self.logger.error("Recording journal not written: \(error.localizedDescription, privacy: .public)")
+        }
+        return WatchRecoveredRecording(
+            header: header,
+            accumulator: accumulator,
+            wasPaused: wasPaused,
+            wasAutoPaused: wasAutoPaused,
+            lastRecordedAt: lastRecordedAt ?? header.startedAt,
+            isWhollyOnDisk: isWhollyOnDisk
+        )
+    }
+
     /// Lets the journal go. Throws when it is still on disk: see
-    /// ``WatchRecordingJournalFile/remove()``.
+    /// ``WatchRecordingJournalFile/remove()``. What was waiting then stays so,
+    /// because the hiker can still carry the recording on.
     public mutating func close() throws {
+        try file.remove()
         buffer = WatchRecordingJournalBuffer()
         waitingHeader = nil
-        try file.remove()
     }
 }

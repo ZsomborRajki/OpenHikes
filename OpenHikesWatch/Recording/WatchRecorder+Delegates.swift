@@ -53,9 +53,10 @@ nonisolated extension WatchRecorder: HKWorkoutSessionDelegate {
     ) {
         Self.logger.debug("Workout session moved to state \(toState.rawValue, privacy: .public)")
         // Every other state is read and not obeyed: the hiker's buttons are the
-        // authority on whether a recording is running. One of these on the
-        // session still held is an end Stop did not ask for.
-        guard toState == .ended || toState == .stopped else { return }
+        // authority on whether a recording is running. A stopped session still
+        // keeps the app running, and so the fixes coming; an ended one does not,
+        // and on the session still held it is an end Stop did not ask for.
+        guard toState == .ended else { return }
         onMainActor { [weak self] in self?.interrupt(workoutSession, by: WatchInterruption(failure: nil)) }
     }
 

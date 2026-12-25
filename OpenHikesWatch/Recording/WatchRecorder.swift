@@ -163,7 +163,7 @@ final class WatchRecorder: NSObject {
     /// during is still called.
     @ObservationIgnored var autoPauseTimer: Task<Void, Never>?
     @ObservationIgnored private var trailTitle: String?
-    @ObservationIgnored private(set) var journal: WatchRecordingJournalWriter
+    @ObservationIgnored var journal: WatchRecordingJournalWriter
     /// The start waiting for the hiker to answer the location prompt, resumed
     /// by ``authorizationSettled(as:)`` alone.
     @ObservationIgnored private var authorizationWaiter: CheckedContinuation<CLAuthorizationStatus, Never>?
@@ -667,7 +667,8 @@ extension WatchRecorder {
     /// Carries on under the session HealthKit handed back, or leaves the choice
     /// with the hiker when there was none.
     private func adopt(_ recoveredSession: HKWorkoutSession?) {
-        guard case .interrupted(let recovered, _, _) = phase else {
+        // `nil`: a walk interrupted since the launch is not the one asked about.
+        guard case .interrupted(let recovered, nil, _) = phase else {
             // The hiker answered first, and a session nothing records into
             // would only hold the app awake.
             recoveredSession?.end()
@@ -701,18 +702,21 @@ extension WatchRecorder {
         // answer, and passes `paused` as false.
         let autoPaused = paused && recovered.wasAutoPaused && autoPause.isEnabled
         // The outage is a pause, so the next fix opens a new leg. Written down
-        // too, so a second interruption replays the same break.
+        // too, so a second interruption replays the same break, and dated to
+        // when the recording stopped, which is still what one before the next
+        // fix has to say.
         accumulator.pause()
         window = clock.window
+        let stoppedAt = recovered.lastRecordedAt
         journaling { journal in
             // As the app's, so that a second relaunch takes it up too. It takes
-            // nothing back: no fix is kept after `now`.
+            // nothing back: no kept fix is later than `stoppedAt`.
             if autoPaused {
-                try journal.record(.autoPaused(now), at: now)
+                try journal.record(.autoPaused(stoppedAt), at: now)
             } else if paused {
-                try journal.record(.paused(now), at: now)
+                try journal.record(.paused(stoppedAt), at: now)
             } else {
-                try journal.record(.paused(now), .resumed(now), at: now)
+                try journal.record(.paused(stoppedAt), .resumed(now), at: now)
             }
         }
         stats.reset()

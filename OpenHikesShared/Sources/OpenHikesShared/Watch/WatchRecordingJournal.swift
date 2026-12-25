@@ -47,12 +47,14 @@ public enum WatchRecordingJournalEntry: Codable, Sendable, Equatable {
     case paused(Date)
     case resumed(Date)
 
-    /// The moment this line vouches for.
-    var date: Date {
+    /// The moment this line shows the recording to have reached, or `nil` for a
+    /// resume, after which nothing is recorded until the next fix.
+    var reachedAt: Date? {
         switch self {
         case .began(let header): header.startedAt
         case .fix(let fix): fix.timestamp
-        case .autoPaused(let date), .paused(let date), .resumed(let date): date
+        case .autoPaused(let date), .paused(let date): date
+        case .resumed: nil
         }
     }
 
@@ -76,25 +78,15 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
     /// Whether that pause was one Auto-Pause made, which a relaunch under the
     /// recovered workout session takes up again.
     public var wasAutoPaused = false
-    /// The last moment the journal can vouch for: its latest fix, pause or
-    /// resume, or else the start.
+    /// The last moment the journal can vouch for: its latest fix or pause, or
+    /// else the start.
     public var lastRecordedAt: Date
+    /// Whether the journal holds all of it. `false` only for a recording handed
+    /// over in memory after the disk refused a write: what is missing goes with
+    /// the app unless the hiker saves it.
+    public var isWhollyOnDisk = true
 
     public var sessionID: UUID { header.sessionID }
-
-    public init(
-        header: WatchRecordingJournalHeader,
-        accumulator: WatchWalkAccumulator,
-        wasPaused: Bool,
-        lastRecordedAt: Date,
-        wasAutoPaused: Bool = false
-    ) {
-        self.header = header
-        self.accumulator = accumulator
-        self.wasPaused = wasPaused
-        self.lastRecordedAt = lastRecordedAt
-        self.wasAutoPaused = wasAutoPaused
-    }
 
     /// Rebuilds a recording from a journal's bytes, or `nil` when they have no
     /// header.
@@ -148,7 +140,7 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
             wasPaused = false
             wasAutoPaused = false
         }
-        lastRecordedAt = max(lastRecordedAt, entry.date)
+        if let reachedAt = entry.reachedAt { lastRecordedAt = max(lastRecordedAt, reachedAt) }
         return true
     }
 

@@ -14,23 +14,15 @@ import OpenHikesShared
 extension WatchRecorder {
     /// Ends the recording `ended` was keeping up, if it still is, and leaves
     /// its walk for the hiker to answer for.
-    ///
-    /// The journal is written out first: with its session gone the app can be
-    /// killed at any moment, and then the next launch offers what is on disk. A
-    /// write the disk refuses loses nothing while the app lives, because the
-    /// walk offered here is the recorder's own copy.
     func interrupt(_ ended: HKWorkoutSession, by interruption: WatchInterruption) {
         guard workout.failureEnds(ended, isRecording: phase.isActive) else { return }
-        journaling { try $0.flush() }
         let wasPaused = phase == .paused
-        let header = journalHeader
-        let recording = WatchRecoveredRecording(
-            header: header,
-            accumulator: accumulator,
+        // Before anything is let go of or shown: see
+        // ``WatchRecordingJournalWriter/handOver(_:under:wasPaused:wasAutoPaused:)``.
+        let recording = journal.handOver(
+            accumulator,
+            under: journalHeader,
             wasPaused: wasPaused,
-            // Not now: HealthKit can deliver this long after the session ended,
-            // to an app that was suspended until then.
-            lastRecordedAt: journal.lastRecordedAt ?? header.startedAt,
             wasAutoPaused: isAutoPaused
         )
         letGoOfFeedAndSession()
