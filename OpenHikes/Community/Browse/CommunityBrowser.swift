@@ -142,12 +142,10 @@ final class CommunityBrowser {
     @ObservationIgnored let blockList: CommunityBlockList
     @ObservationIgnored private var nearbyTask: Task<Void, Never>?
     @ObservationIgnored private var nameTask: Task<Void, Never>?
-    /// The outline fetches for the published hikes the nearby list holds. More
-    /// than one, because the merged answer asks only for the rows its first
-    /// half did not bring. Apart from the nearby task, so that the lines never
-    /// delay the rows.
-    @ObservationIgnored private var outlineTasks: [Task<Void, Never>] = []
-    /// The listings those requests cover, landed or in flight. See
+    /// The outline fetch for the published hikes the nearby list holds. Apart
+    /// from the nearby task, so that the lines never delay the rows.
+    @ObservationIgnored private var outlineTask: Task<Void, Never>?
+    /// The listings with a line, landed or in flight. See
     /// ``drawOutlines(of:keepingHeld:)``.
     @ObservationIgnored private var outlinedIDs: Set<String> = []
     /// Whether the rows on screen are the first half of a nearby answer whose
@@ -404,8 +402,8 @@ final class CommunityBrowser {
     /// is cancelled, and what it had not brought is asked for again.
     ///
     /// With `keepingHeld`, the merged answer landing over its own first half,
-    /// the request still out is kept too, and only the other half's rows are
-    /// asked for.
+    /// the request still out is kept too, and only published hikes it does not
+    /// cover are asked for: the other half's, or all of them once it failed.
     ///
     /// Failing is silent: the hiker still has the rows and the pins.
     private func drawOutlines(of answer: CommunityNearbyAnswer, keepingHeld: Bool = false) {
@@ -414,15 +412,15 @@ final class CommunityBrowser {
         let brought = CommunityOutline.made(of: answer.outlines, among: listed.subtracting(held.keys))
         nearbyOutlines = held.merging(brought) { held, _ in held }
         if !keepingHeld {
-            outlineTasks.forEach { $0.cancel() }
-            outlineTasks = []
+            outlineTask?.cancel()
+            outlineTask = nil
             outlinedIDs = Set(held.keys)
         }
         let unasked = answer.listings.filter { !$0.isCurated && !outlinedIDs.contains($0.id) }
         guard let transport, !unasked.isEmpty else { return }
         outlinedIDs.formUnion(unasked.map(\.id))
         requestsInFlight += 1
-        outlineTasks.append(Task { [weak self] in
+        outlineTask = Task { [weak self] in
             defer { self?.requestsInFlight -= 1 }
             do {
                 let routes = try await transport.outlines(for: unasked)
@@ -446,7 +444,7 @@ final class CommunityBrowser {
                     """
                 )
             }
-        })
+        }
     }
 
     /// Keeps the lines of the rows still held: a newer answer or a takedown can
