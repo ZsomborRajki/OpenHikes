@@ -151,7 +151,7 @@ final class LocationManager: NSObject {
     /// Whether the scene is in front. The authorization callback cannot stand
     /// in for this: a grant made in Settings arrives while the app is in the
     /// background.
-    @ObservationIgnored private var isForeground = true
+    @ObservationIgnored private(set) var isForeground = true
     /// Whether the next fix is a move wherever it is, because the app has been
     /// away. Set by ``stop()``.
     @ObservationIgnored private var nextFixIsMove = false

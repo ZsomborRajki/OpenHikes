@@ -20,9 +20,9 @@ import Testing
 @MainActor
 final class HeldJunctionFeed: JunctionLocationFeeding {
     private(set) var isRunning = false
-    private var deliver: (@MainActor (JunctionFix) -> Void)?
+    private var deliver: (@MainActor (CLLocation) -> Void)?
 
-    func start(deliver: @escaping @MainActor (JunctionFix) -> Void) {
+    func start(deliver: @escaping @MainActor (CLLocation) -> Void) {
         isRunning = true
         self.deliver = deliver
     }
@@ -33,7 +33,11 @@ final class HeldJunctionFeed: JunctionLocationFeeding {
     }
 
     func send(_ coordinate: CLLocationCoordinate2D) {
-        deliver?(JunctionFix(coordinate: coordinate, course: nil))
+        send(CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+    }
+
+    func send(_ location: CLLocation) {
+        deliver?(location)
     }
 }
 

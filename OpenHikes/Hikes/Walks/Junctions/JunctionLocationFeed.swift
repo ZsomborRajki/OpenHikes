@@ -16,18 +16,11 @@
 import CoreLocation
 import Foundation
 
-nonisolated struct JunctionFix: Sendable {
-    let coordinate: CLLocationCoordinate2D
-    /// When the receiver's is worth reading: see
-    /// ``LocationFixPolicy/course(of:)``.
-    let course: CLLocationDirection?
-}
-
 /// A test seam.
 @MainActor
 protocol JunctionLocationFeeding: AnyObject {
     /// Delivers accepted fixes on the main actor, in the order they were taken.
-    func start(deliver: @escaping @MainActor (JunctionFix) -> Void)
+    func start(deliver: @escaping @MainActor (CLLocation) -> Void)
     func stop()
 }
 
@@ -35,7 +28,7 @@ protocol JunctionLocationFeeding: AnyObject {
 /// the test.
 @MainActor
 final class DormantJunctionLocationFeed: JunctionLocationFeeding {
-    func start(deliver _: @MainActor (JunctionFix) -> Void) { /* nothing to deliver */ }
+    func start(deliver _: @MainActor (CLLocation) -> Void) { /* nothing to deliver */ }
     func stop() { /* nothing running */ }
 }
 
@@ -47,7 +40,7 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
     nonisolated static let maximumHorizontalAccuracy: CLLocationAccuracy = 50
 
     private let manager = CLLocationManager()
-    private var deliver: (@MainActor (JunctionFix) -> Void)?
+    private var deliver: (@MainActor (CLLocation) -> Void)?
     /// What `manager` was last given, so that an unchanged answer makes no
     /// call into Core Location.
     private var appliedProfile: RecordingEnergyProfile?
@@ -60,7 +53,7 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
         manager.delegate = self
     }
 
-    func start(deliver: @escaping @MainActor (JunctionFix) -> Void) {
+    func start(deliver: @escaping @MainActor (CLLocation) -> Void) {
         self.deliver = deliver
         manager.activityType = .fitness
         updateEnergyProfile()
@@ -83,11 +76,11 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
         backgroundSession = nil
     }
 
-    private func receive(_ fixes: [JunctionFix]) {
-        guard let deliver else { return }
+    private func receive(_ fixes: [CLLocation]) {
+        guard deliver != nil else { return }
         // Before the fixes, because one of them can stop the feed.
         updateEnergyProfile()
-        for fix in fixes { deliver(fix) }
+        for fix in fixes { deliver?(fix) }
     }
 
     /// Asked at every batch of fixes and not observed, so a change that comes
@@ -118,15 +111,13 @@ final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
 
 extension SystemJunctionLocationFeed: CLLocationManagerDelegate {
     nonisolated func locationManager(_: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let fixes = locations
-            .filter { location in
-                LocationFixPolicy.accepts(
-                    location,
-                    maximumAge: LocationFixPolicy.foregroundMaximumAge,
-                    maximumHorizontalAccuracy: Self.maximumHorizontalAccuracy
-                )
-            }
-            .map { JunctionFix(coordinate: $0.coordinate, course: LocationFixPolicy.course(of: $0)) }
+        let fixes = locations.filter { location in
+            LocationFixPolicy.accepts(
+                location,
+                maximumAge: LocationFixPolicy.foregroundMaximumAge,
+                maximumHorizontalAccuracy: Self.maximumHorizontalAccuracy
+            )
+        }
         // An empty batch too, or a feed whose fixes are all too coarse would
         // never be given the accuracy back.
         onMainActor { [weak self] in self?.receive(fixes) }
