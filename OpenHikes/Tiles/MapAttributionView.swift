@@ -137,7 +137,8 @@ final class MapAttributionView: UIView {
 
         NSLayoutConstraint.activate([
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
+            // Equal: a view wider than its glass takes the taps of what is beside it.
+            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
             glass.topAnchor.constraint(equalTo: topAnchor),
             glass.bottomAnchor.constraint(equalTo: bottomAnchor),
 
