@@ -8,6 +8,7 @@
 //  (``OpenHikesModel/makeHikeLinkPublisher()``).
 //
 
+import Algorithms
 import Foundation
 import Security
 
@@ -40,51 +41,23 @@ nonisolated struct HikeLinkWithdrawal: Equatable, Sendable {
     var failure: HikeLinkFailure?
 }
 
-/// Deletes in batches a single CloudKit request takes, halving one the server
-/// says is too large, so that no number of links can make it impossible to stop
-/// them.
 nonisolated enum HikeLinkBatches {
-    enum Refusal: Error, Equatable {
-        case failed(HikeLinkFailure)
-        /// The server's limit on one request: try smaller.
-        case tooMany
-    }
-
     /// Half CloudKit's documented 400 items a request.
-    static let largest = 200
+    private static let largest = 200
 
-    /// Stops at the first batch that fails other than for its size, keeping
-    /// what the batches before it took away.
+    /// Stops at the first failure, keeping every deletion that succeeded,
+    /// including those in the last batch.
     static func withdraw(
         _ linkIDs: [String],
-        largest: Int = largest,
-        delete: ([String]) async throws(Refusal) -> HikeLinkWithdrawal
+        delete: (ArraySlice<String>) async -> HikeLinkWithdrawal
     ) async -> HikeLinkWithdrawal {
         var result = HikeLinkWithdrawal()
-        var batches = stride(from: 0, to: linkIDs.count, by: max(1, largest)).map { start in
-            Array(linkIDs[start..<min(start + max(1, largest), linkIDs.count)])
-        }
-        while !batches.isEmpty {
-            let batch = batches.removeFirst()
-            do throws(Refusal) {
-                let done = try await delete(batch)
-                result.gone.formUnion(done.gone)
-                if let failure = done.failure {
-                    result.failure = failure
-                    return result
-                }
-            } catch {
-                switch error {
-                case .tooMany where batch.count > 1:
-                    let half = batch.count / 2
-                    batches.insert(contentsOf: [Array(batch[..<half]), Array(batch[half...])], at: 0)
-                case .tooMany:
-                    result.failure = .unavailable
-                    return result
-                case .failed(let failure):
-                    result.failure = failure
-                    return result
-                }
+        for batch in linkIDs.chunks(ofCount: largest) {
+            let done = await delete(batch)
+            result.gone.formUnion(done.gone)
+            if let failure = done.failure {
+                result.failure = failure
+                break
             }
         }
         return result

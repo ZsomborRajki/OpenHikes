@@ -23,13 +23,12 @@ final class HikeLinkRequest {
         case idle
         case creating
         /// The link is made, and is handed out as the share sheet comes up.
-        case ready
+        case ready(String)
         case confirmingStop
         case failed(HikeLinkFailure)
     }
 
     private(set) var stage: Stage = .idle
-    private(set) var link: String?
     /// The hike's name as the link carries it.
     @ObservationIgnored private(set) var linkTitle = ""
     /// Where the *Share* tile is in the view that hosts it, which the share
@@ -54,11 +53,6 @@ final class HikeLinkRequest {
         }
     }
 
-    var failure: HikeLinkFailure? {
-        if case .failed(let failure) = stage { return failure }
-        return nil
-    }
-
     var isConfirmingStop: Bool {
         get { stage == .confirmingStop }
         set { if !newValue, stage == .confirmingStop { stage = .idle } }
@@ -77,33 +71,23 @@ final class HikeLinkRequest {
         stage = .creating
         linkTitle = HikeLinkDocument.title(source.title)
         return Task {
-            switch await sharing.share(hike, source: source) {
+            let result = await sharing.share(hike, source: source)
+            guard request == generation, stage == .creating else { return }
+            switch result {
             case .success(let linkID):
-                guard let url = HikeLink.url(for: linkID) else { return fail(.unavailable, for: request) }
-                show(url.absoluteString, for: request)
+                stage = HikeLink.url(for: linkID).map { .ready($0.absoluteString) } ?? .failed(.unavailable)
             case .failure(let failure):
-                fail(failure, for: request)
+                stage = .failed(failure)
             }
         }
-    }
-
-    private func show(_ url: String, for request: Int) {
-        guard request == generation, stage == .creating else { return }
-        link = url
-        stage = .ready
     }
 
     /// Puts the link on the pasteboard and returns it, as the share sheet
     /// holding it comes up.
     func handOut() -> String? {
-        guard stage == .ready, let link else { return nil }
+        guard case .ready(let link) = stage else { return nil }
         copy(link)
         return link
-    }
-
-    private func fail(_ failure: HikeLinkFailure, for request: Int) {
-        guard request == generation, stage == .creating else { return }
-        stage = .failed(failure)
     }
 
     // MARK: Stopping

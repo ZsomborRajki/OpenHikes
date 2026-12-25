@@ -2,15 +2,14 @@
 //  CloudKitHikeLinkTransportTests.swift
 //  OpenHikesTests
 //
-//  What an iCloud account status means for saving a link. Nothing here
-//  reaches CloudKit.
+//  Account checks and save conflicts, without reaching CloudKit.
 //
 
 import CloudKit
 @testable import OpenHikes
 import Testing
 
-@Suite("A link's account check")
+@Suite("Saving a link to CloudKit")
 struct CloudKitHikeLinkTransportTests {
     @Test("only no account, or a restricted one, is the hiker's to sign in to")
     func accountStatuses() async {
@@ -24,6 +23,16 @@ struct CloudKitHikeLinkTransportTests {
     @Test("an account that cannot be asked for is iCloud out of reach")
     func accountOutOfReach() async {
         #expect(await failure(for: .failure(CKError(.networkUnavailable))) == .unreachable)
+    }
+
+    @Test("a partial failure confirms only the link whose name was taken")
+    func conflictNamesTheLink() {
+        let saved = CKRecord.ID(recordName: "saved")
+        let other = CKRecord.ID(recordName: "other")
+        let error = CKError.partialFailure([saved: CKError(.serverRecordChanged)])
+        #expect(CKError.isAlreadySaved(error, recordID: saved))
+        #expect(!CKError.isAlreadySaved(error, recordID: other))
+        #expect(!CKError.isAlreadySaved(HikeLinkFailure.unreachable, recordID: saved))
     }
 
     /// What the check throws for one answer.

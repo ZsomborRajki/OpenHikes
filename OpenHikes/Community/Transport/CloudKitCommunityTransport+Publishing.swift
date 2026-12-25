@@ -28,12 +28,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// or when the question fails. A delete between the question and the save
     /// goes unseen, and leaves a publication to take down.
     ///
-    /// That CloudKit answers `serverRecordChanged` for a taken name is assumed
-    /// (``isAlreadySaved(_:recordID:)``). Any other answer is thrown, a
-    /// permission failure included, so the worst a different one costs is a
-    /// publication reported as failed when it is live. A collision with a
-    /// record that is not this submission's publication is thrown too: anybody
-    /// signed in may choose the name of a record they create.
+    /// Even a name collision needs a check that this submission owns the
+    /// publication. Anybody signed in may choose the name of a record they create.
     ///
     /// - Parameter corrections: The fields a reviewer can have changed between
     ///   two attempts. The record that is there takes them from `record`, or
@@ -47,7 +43,7 @@ nonisolated extension CloudKitCommunityTransport {
         _ = try await fetch(CKRecord.ID(recordName: submissionID), reading: [kind.smallField])
         do {
             return try await database.save(record)
-        } catch where Self.isAlreadySaved(error, recordID: record.recordID) {
+        } catch where CKError.isAlreadySaved(error, recordID: record.recordID) {
             guard let live = try await publication(
                 named: record.recordID,
                 of: kind,
@@ -198,26 +194,6 @@ nonisolated extension CloudKitCommunityTransport {
             return false
         } catch {
             throw Self.thrown(from: error, while: "checking whether an upload is still there")
-        }
-    }
-
-    /// Whether a failed save of a new record means one of its name is already
-    /// there.
-    ///
-    /// That a save with no change tag is then answered with
-    /// `serverRecordChanged` is assumed and not yet observed (*Rules that hold
-    /// it up* in `AGENTS.md`). It is read directly and inside a
-    /// `partialFailure`.
-    static func isAlreadySaved(_ error: any Error, recordID: CKRecord.ID) -> Bool {
-        guard let ckError = error as? CKError else { return false }
-        switch ckError.code {
-        case .serverRecordChanged:
-            return true
-        case .partialFailure:
-            let inner = ckError.partialErrorsByItemID?[recordID] as? CKError
-            return inner?.code == .serverRecordChanged
-        default:
-            return false
         }
     }
 }

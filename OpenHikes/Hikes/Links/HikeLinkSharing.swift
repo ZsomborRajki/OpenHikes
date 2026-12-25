@@ -5,11 +5,8 @@
 //  The writes behind *Share Link* and *Stop Sharing Link*, and their order: one
 //  per launch, so every screen of a hike shares the same queue.
 //
-//  A link's row goes once its record is gone *and* nothing can bring it back:
-//
-//  - it is confirmed, so its save is over;
-//  - its save landed here, in this launch;
-//  - or the row is older than ``settleSeconds`` by its creation date.
+//  Keep a link's row until its record is gone. Even then, wait for the
+//  save's confirmation or for ``settleSeconds`` to pass since creation.
 //
 //  A stop that has to keep a name says so (``HikeLinkFailure/stillSaving``),
 //  and the launch sweep finishes it once its time is up. Any other unconfirmed
@@ -53,10 +50,6 @@ final class HikeLinkSharing {
     @ObservationIgnored private let now: @MainActor () -> Date
     /// The last operation queued for each hike, which the next one waits on.
     @ObservationIgnored private var tails: [UUID: Task<Void, Never>] = [:]
-    /// How many operations each hike has running or waiting.
-    @ObservationIgnored private var queued: [UUID: Int] = [:]
-    /// Links whose save landed in this launch: nothing can bring one back.
-    @ObservationIgnored private var landed: Set<String> = []
 
     static let logger = Logger(subsystem: "OpenHikes", category: "HikeLinks")
 
@@ -71,8 +64,6 @@ final class HikeLinkSharing {
     }
 
     func activity(of hikeID: UUID) -> Activity? { activities[hikeID] }
-
-    func operations(for hikeID: UUID) -> Int { queued[hikeID] ?? 0 }
 
     // MARK: Making a link
 
@@ -145,20 +136,20 @@ final class HikeLinkSharing {
             _ = await publisher.withdraw([linkID])
             throw error
         }
-        landed.insert(linkID)
-        // Read again rather than through `row`: the hike may have been deleted,
-        // or the row let go or stopped elsewhere, while the record saved. A
-        // record with nothing left to show is taken back.
-        guard hike.isAttached,
-              let confirmed = try rows(of: hikeID, in: context).first(where: { $0.linkID == linkID }),
-              !confirmed.digest.isEmpty
-        else {
+        // Read again because the row may have been stopped or removed during
+        // the save. Confirm even a stopped link so a failed withdrawal can be
+        // retried immediately, including after a relaunch.
+        let saved = try? rows(of: hikeID, in: context).first { $0.linkID == linkID }
+        if let saved {
+            saved.isConfirmed = true
+            if !hike.isAttached { saved.digest = "" }
+            try? save(context)
+        }
+        guard let saved, !saved.digest.isEmpty else {
             let withdrawal = await publisher.withdraw([linkID])
             forget(withdrawal.gone, of: hikeID, in: context)
             throw .unavailable
         }
-        confirmed.isConfirmed = true
-        try? save(context)
         return linkID
     }
 
@@ -261,8 +252,7 @@ final class HikeLinkSharing {
     }
 
     private func isSettled(_ row: HikeShareLink) -> Bool {
-        row.isConfirmed || landed.contains(row.linkID)
-            || now().timeIntervalSince(row.createdAt) > Self.settleSeconds
+        row.isConfirmed || now().timeIntervalSince(row.createdAt) > Self.settleSeconds
     }
 
     // MARK: Rows
@@ -294,19 +284,12 @@ final class HikeLinkSharing {
         _ activity: Activity,
         _ work: @escaping @MainActor () async -> Value
     ) async -> Value {
-        let previous = tails[hikeID]
-        queued[hikeID, default: 0] += 1
         activities[hikeID] = activity
-        let turn = Task {
-            await previous?.value
-            return await work()
-        }
+        let turn = TaskChain.next(after: tails[hikeID], work)
         let tail = Task { _ = await turn.value }
         tails[hikeID] = tail
         let value = await turn.value
-        queued[hikeID, default: 1] -= 1
-        if queued[hikeID] == 0 {
-            queued[hikeID] = nil
+        if tails[hikeID] == tail {
             tails[hikeID] = nil
             activities[hikeID] = nil
         }

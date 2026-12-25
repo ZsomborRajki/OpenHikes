@@ -18,13 +18,21 @@ final class TaskChain {
 
     /// Answers the piece's own task, for a caller that hands it on.
     @discardableResult func append(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
-        let previous = tail
-        let next = Task {
-            await previous?.value
-            await work()
-        }
+        let next = Self.next(after: tail, work)
         tail = next
         return next
+    }
+
+    /// The same ordering for chains whose pieces return different types of
+    /// value, such as a hike's shares and stops.
+    static func next<Value: Sendable>(
+        after previous: Task<Void, Never>?,
+        _ work: @escaping @MainActor () async -> Value
+    ) -> Task<Value, Never> {
+        Task {
+            await previous?.value
+            return await work()
+        }
     }
 
     /// Waits for everything asked for so far, and for what is asked for while

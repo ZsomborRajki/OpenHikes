@@ -48,11 +48,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
     @concurrent
     func publish(_ document: Data, as linkID: String) async throws(HikeLinkFailure) {
         let container = CKContainer(identifier: containerIdentifier)
+        let recordID = CKRecord.ID(recordName: linkID)
         do {
-            let record = CKRecord(
-                recordType: CommunitySchema.linkType,
-                recordID: CKRecord.ID(recordName: linkID)
-            )
+            let record = CKRecord(recordType: CommunitySchema.linkType, recordID: recordID)
             // A string field, as the reader asks for it.
             guard let text = String(bytes: document, encoding: .utf8) else { throw HikeLinkFailure.unavailable }
             record[CommunitySchema.Link.document] = text
@@ -63,11 +61,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
             }
         } catch let failure as HikeLinkFailure {
             throw failure
+        } catch where CKError.isAlreadySaved(error, recordID: recordID) {
+            return
         } catch {
-            // An earlier save of the same link landed and its answer did not.
-            // Assumed from the error a re-save without a change tag gets, and
-            // not yet observed against a container.
-            if Self.isAlreadySaved(error, linkID: linkID) { return }
             throw Self.failure(from: error, while: "publishing a link")
         }
     }
@@ -93,7 +89,7 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
     @concurrent
     func withdraw(_ linkIDs: [String]) async -> HikeLinkWithdrawal {
         let database = CKContainer(identifier: containerIdentifier).publicCloudDatabase
-        return await HikeLinkBatches.withdraw(linkIDs) { batch throws(HikeLinkBatches.Refusal) in
+        return await HikeLinkBatches.withdraw(linkIDs) { batch in
             do {
                 let (_, deletions) = try await database.modifyRecords(
                     saving: [],
@@ -112,20 +108,9 @@ nonisolated struct CloudKitHikeLinkTransport: HikeLinkPublishing {
                 }
                 return done
             } catch {
-                if (error as? CKError)?.code == .limitExceeded { throw .tooMany }
-                throw .failed(Self.failure(from: error, while: "stopping a link"))
+                return HikeLinkWithdrawal(failure: Self.failure(from: error, while: "stopping a link"))
             }
         }
-    }
-
-    /// Whether `error` says a record under `linkID` already exists.
-    static func isAlreadySaved(_ error: any Error, linkID: String) -> Bool {
-        guard let ckError = error as? CKError else { return false }
-        if ckError.code == .serverRecordChanged { return true }
-        guard ckError.code == .partialFailure,
-              let inner = ckError.partialErrorsByItemID?[CKRecord.ID(recordName: linkID)] as? CKError
-        else { return false }
-        return inner.code == .serverRecordChanged
     }
 
     /// Whether `error` says the record is not there, which a delete wanted.
