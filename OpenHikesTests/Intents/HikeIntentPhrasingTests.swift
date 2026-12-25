@@ -12,6 +12,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import Testing
 
 @Suite("Hike intent phrasing")
@@ -86,12 +87,12 @@ struct HikeIntentPhrasingTests {
 
     @Test("a finished hike is named, measured and dated")
     func aFinishedHikeReadsBackInFull() {
-        let summary = FinishedHikeReport(
+        let summary = SharedHikeSummary(
             id: UUID(),
-            title: "Ridge Loop",
+            name: "Ridge Loop",
             date: Date(timeIntervalSince1970: 1_750_000_000),
-            distance: Measurement(value: 8000, unit: .meters),
-            duration: 7200
+            distanceMeters: 8000,
+            durationSeconds: 7200
         ).spokenSummary
 
         #expect(summary.hasPrefix("Ridge Loop:"))
@@ -100,12 +101,11 @@ struct HikeIntentPhrasingTests {
 
     @Test("an imported route with no clock reports distance without a duration")
     func aHikeWithoutAClockOmitsItsDuration() {
-        let summary = FinishedHikeReport(
+        let summary = SharedHikeSummary(
             id: UUID(),
-            title: "Imported Track",
+            name: "Imported Track",
             date: Date(timeIntervalSince1970: 1_750_000_000),
-            distance: Measurement(value: 8000, unit: .meters),
-            duration: nil
+            distanceMeters: 8000
         ).spokenSummary
 
         #expect(summary.hasPrefix("Imported Track:"))

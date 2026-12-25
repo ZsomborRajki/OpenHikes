@@ -271,7 +271,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder
     private func watchButtons(through watch: WatchSessionCoordinator) -> some View {
         Button {
-            watch.sendToWatch(SharedHikeSummary(watchRowOf: hike))
+            watch.sendToWatch(SharedHikeSummary(hike))
             watchSends += 1
             AccessibilityNotification.Announcement(String(localized: "Sent to Apple Watch")).post()
         } label: {

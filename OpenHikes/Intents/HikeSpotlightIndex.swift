@@ -20,11 +20,11 @@ import os
 nonisolated enum HikeSpotlightIndex {
     private static let logger = Logger(subsystem: "OpenHikes", category: "Spotlight")
 
-    /// Replaces the app's Spotlight entries with `reports`. A library that could
+    /// Replaces the app's Spotlight entries with `hikes`. A library that could
     /// not be read never reaches here, so a failed read empties nothing. Silent on
     /// failure, because nothing a hiker does waits on it.
-    static func replaceEntries(with reports: [FinishedHikeReport]) async {
-        let entities = reports.map(HikeEntity.init)
+    static func replaceEntries(with hikes: [SharedHikeSummary]) async {
+        let entities = hikes.map(HikeEntity.init)
         let index = CSSearchableIndex.default()
         do {
             // Deleted before indexed: a hike deleted last session has no other way out.

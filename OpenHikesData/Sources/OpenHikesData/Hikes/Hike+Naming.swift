@@ -22,12 +22,6 @@ public extension Hike {
         return title
     }
 
-    /// `nonisolated` for the same reason: the intents' library read builds a
-    /// report of every hike from a context of its own, off the main actor.
-    nonisolated var distance: Measurement<UnitLength> {
-        Measurement(value: distanceMeters, unit: .meters)
-    }
-
     /// The stored line pattern as the map and the picker use it. An id no build
     /// recognises resolves to the default, so the route is always drawable.
     var routeLinePattern: RouteLinePattern {

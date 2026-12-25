@@ -17,7 +17,7 @@
 
 import Foundation
 
-/// One saved hike, as a picker row.
+/// One saved hike, as a picker row, and as Siri reports it.
 public struct SharedHikeSummary: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: UUID
     /// The hike's display name, which the app has already resolved.

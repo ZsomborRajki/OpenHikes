@@ -262,9 +262,9 @@ extension HikeIntentCoordinator {
         }
     }
 
-    private func saveStoppedRecording() async throws(HikeIntentFailure) -> FinishedHikeReport {
+    private func saveStoppedRecording() async throws(HikeIntentFailure) -> SharedHikeSummary {
         do {
-            return Self.report(for: try await recorder.stop())
+            return SharedHikeSummary(try await recorder.stop())
         } catch let failure as RecordingFailure {
             throw .recording(failure)
         } catch {
@@ -388,7 +388,10 @@ extension HikeIntentCoordinator {
     /// stamps lie ahead of now is passed over until it has begun, and a recording
     /// still going is left out by the sweep. A hike asked about by name is
     /// ``finishedHike(withID:)``'s.
-    func lastOuting() async throws(HikeIntentFailure) -> FinishedHikeReport {
+    ///
+    /// The day, the length and the time are the outing's and not the row's, so
+    /// this is never a row of the catalogue.
+    func lastOuting() async throws(HikeIntentFailure) -> SharedHikeSummary {
         let library = try await readLibrary()
         let trails = Dictionary(
             library.hikes.map { ($0.hikeID, $0) },
@@ -403,7 +406,7 @@ extension HikeIntentCoordinator {
             // A library of plans is not an empty one.
             throw library.hikes.isEmpty ? .noHikesYet : .nothingWalkedYet
         }
-        return Self.report(for: latest.outing, along: latest.trail)
+        return Self.summary(of: latest.outing, along: latest.trail)
     }
 
     /// The outings *Totals* counts that began today, by the hiker's calendar and
@@ -444,12 +447,12 @@ extension HikeIntentCoordinator {
         return .storage
     }
 
-    /// Every finished hike, newest first, as reports, for Spotlight, the App
-    /// Group's catalogue and the watch, which all take it for the whole library.
+    /// Every finished hike, newest first, for Spotlight, the App Group's
+    /// catalogue and the watch, which all take it for the whole library.
     ///
     /// Read off the main actor, because the launch asks while the map is coming
     /// up.
-    func finishedHikes() async throws(HikeIntentFailure) -> [FinishedHikeReport] {
+    func finishedHikes() async throws(HikeIntentFailure) -> [SharedHikeSummary] {
         guard storageIsDurable else { throw .storage }
         do {
             return try await Self.readFinishedHikes(from: container, using: libraryReads)
@@ -467,18 +470,18 @@ extension HikeIntentCoordinator {
     nonisolated private static func readFinishedHikes(
         from container: ModelContainer,
         using reads: LibraryTotalsSweep.Reads
-    ) async throws -> [FinishedHikeReport] {
+    ) async throws -> [SharedHikeSummary] {
         assertOffMainThread("Reading the whole library must stay off the main thread")
         return try reads.hikes(ModelContext(container))
             .filter { !$0.isRecording }
-            .map(report(for:))
+            .map { SharedHikeSummary($0) }
             .sorted { $0.date > $1.date }
     }
 
     /// One named hike, or the failure that says it is gone, or, where the store
     /// could not be opened, that the hikes could not be read. An identifier can
     /// outlive its hike, in a shortcut or a Spotlight result.
-    func finishedHike(withID id: UUID) throws(HikeIntentFailure) -> FinishedHikeReport {
+    func finishedHike(withID id: UUID) throws(HikeIntentFailure) -> SharedHikeSummary {
         let hike: Hike?
         do {
             // A context for each question: a long-lived one would go on serving
@@ -490,42 +493,26 @@ extension HikeIntentCoordinator {
         guard let hike, !hike.isRecording else {
             throw storageIsDurable ? .hikeNotFound : .storage
         }
-        return Self.report(for: hike)
-    }
-
-    /// Reads the clock the row stores, ``Hike/durationSeconds``, and never the
-    /// route, which is external storage decoded whole. This runs for the whole
-    /// library at launch, and on the main actor when an intent stops a recording.
-    ///
-    /// The column is written by the rule `HikeRouteStatistics` measures
-    /// *Duration* by, so this is what the hike's own screen says.
-    nonisolated static func report(for hike: Hike) -> FinishedHikeReport {
-        FinishedHikeReport(
-            id: hike.id,
-            title: hike.displayTitle,
-            date: hike.date,
-            distance: hike.distance,
-            duration: hike.durationSeconds
-        )
+        return SharedHikeSummary(hike)
     }
 
     /// An outing by the figures *Totals* sums for it, dated by when it began: a
     /// clocked hike's first stamp, not the date its file gave the row.
     ///
     /// Its time is the one its own screen shows. A clocked hike's is first stamp
-    /// to last, as ``report(for:)`` has it. A walk's is its active time, never
-    /// the clock of the recording or file its trail came from.
-    private static func report(
-        for outing: LibraryOuting,
+    /// to last, as its row has it. A walk's is its active time, never the clock of
+    /// the recording or file its trail came from.
+    private static func summary(
+        of outing: LibraryOuting,
         along trail: LibraryHikeFacts
-    ) -> FinishedHikeReport {
+    ) -> SharedHikeSummary {
         let seconds = outing.isWalk ? outing.movingSeconds : trail.clock?.duration
-        return FinishedHikeReport(
+        return SharedHikeSummary(
             id: trail.hikeID,
-            title: trail.title,
+            name: trail.title,
             date: outing.date,
-            distance: Measurement(value: outing.distanceMeters, unit: .meters),
-            duration: seconds.flatMap { $0 > 0 ? $0 : nil }
+            distanceMeters: outing.distanceMeters,
+            durationSeconds: seconds.flatMap { $0 > 0 ? $0 : nil }
         )
     }
 }

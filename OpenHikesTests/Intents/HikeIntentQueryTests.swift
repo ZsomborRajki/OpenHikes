@@ -11,6 +11,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -36,9 +37,9 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.title == "Kalvarienberg")
-        #expect(last.distance.value == 4000)
-        #expect(last.duration == 3600)
+        #expect(last.name == "Kalvarienberg")
+        #expect(last.distanceMeters == 4000)
+        #expect(last.durationSeconds == 3600)
         #expect(last.date == walked)
     }
 
@@ -58,10 +59,24 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
         let last = try await coordinator().lastOuting()
 
         #expect(last.id == trail.id)
-        #expect(last.title == "Thumsee Loop")
-        #expect(last.distance.value == 3000)
-        #expect(last.duration == 2700)
+        #expect(last.name == "Thumsee Loop")
+        #expect(last.distanceMeters == 3000)
+        #expect(last.durationSeconds == 2700)
         #expect(last.date == walked)
+    }
+
+    /// Both answers are one type, and only the last hike's has an outing's figures.
+    @Test("a walked trail asked about by name is reported as it was saved, not as it was walked")
+    func aNamedTrailIsReportedAsItWasSaved() async throws {
+        let saved = daysAgo(90)
+        let trail = try insertHike(title: "Thumsee Loop", distanceMeters: 8000, clock: nil, date: saved)
+        let walked = daysAgo(1)
+        try insertWalk(on: trail, from: walked, to: walked.addingTimeInterval(3600), coveredMeters: 3000)
+
+        let named = try coordinator().finishedHike(withID: trail.id)
+
+        #expect(named == SharedHikeSummary(id: trail.id, name: "Thumsee Loop", date: saved, distanceMeters: 8000))
+        #expect(try await coordinator().lastOuting().distanceMeters == 3000)
     }
 
     @Test("the latest of a trail's walks is the one reported, whole or part")
@@ -74,8 +89,8 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.distance.value == 800)
-        #expect(last.duration == 900)
+        #expect(last.distanceMeters == 800)
+        #expect(last.durationSeconds == 900)
         #expect(last.date == part)
     }
 
@@ -90,9 +105,9 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.title == "Newest")
-        #expect(last.distance.value == 1000)
-        #expect(last.duration == 3600)
+        #expect(last.name == "Newest")
+        #expect(last.distanceMeters == 1000)
+        #expect(last.durationSeconds == 3600)
     }
 
     @Test("an afternoon recorded and followed at once is the recording")
@@ -108,8 +123,8 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.title == "Kalvarienberg")
-        #expect(last.distance.value == 5000)
+        #expect(last.name == "Kalvarienberg")
+        #expect(last.distanceMeters == 5000)
     }
 
     @Test("the last hike is the latest begun by now, not one stamped for later today or another day")
@@ -124,8 +139,8 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.title == "Begun now")
-        #expect(last.distance.value == 2500)
+        #expect(last.name == "Begun now")
+        #expect(last.distanceMeters == 2500)
     }
 
     @Test("the last hike is the latest by its first stamp, not by the date saved with it")
@@ -146,7 +161,7 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
 
         let last = try await coordinator().lastOuting()
 
-        #expect(last.title == "This morning")
+        #expect(last.name == "This morning")
         #expect(last.date == morning)
     }
 
@@ -172,7 +187,7 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
             hike.importedFromListingID = "untimed"
         }
 
-        #expect(try await coordinator().lastOuting().title == "Kalvarienberg")
+        #expect(try await coordinator().lastOuting().name == "Kalvarienberg")
     }
 
     @Test("a library of plans alone says nothing has been walked, not that it is empty")
@@ -196,7 +211,7 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
             hike.isRecording = true
         }
 
-        #expect(try await coordinator().lastOuting().title == "Finished")
+        #expect(try await coordinator().lastOuting().name == "Finished")
     }
 
     @Test("an empty store says so rather than inventing a hike")
@@ -243,7 +258,7 @@ final class HikeIntentQueryTests: OutingLibrarySuite {
             hike.customName = "Kalvarienberg"
         }
 
-        #expect(try await coordinator().lastOuting().title == "Kalvarienberg")
+        #expect(try await coordinator().lastOuting().name == "Kalvarienberg")
     }
 
     // MARK: - Harness

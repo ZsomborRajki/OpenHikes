@@ -9,6 +9,7 @@
 
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 
 nonisolated struct LiveRecordingReport: Equatable, Sendable {
     let distance: Measurement<UnitLength>
@@ -27,16 +28,6 @@ nonisolated struct LiveRecordingReport: Equatable, Sendable {
     var sessionID: UUID?
 }
 
-/// A hike that is finished and saved.
-nonisolated struct FinishedHikeReport: Equatable, Sendable {
-    let id: UUID
-    let title: String
-    let date: Date
-    let distance: Measurement<UnitLength>
-    /// `nil` for a route with no clock (``Hike/durationSeconds``).
-    let duration: TimeInterval?
-}
-
 /// What a Stop asked for by Siri, Control Center or the watch came to. A
 /// recording with no line is ended, which is neither saved nor a failure to
 /// save.
@@ -44,13 +35,34 @@ nonisolated enum StoppedRecordingReport: Equatable, Sendable {
     /// Too short to be a hike, with nothing of the hiker's on it. No draft is
     /// left behind.
     case endedEmpty
-    case saved(FinishedHikeReport)
+    case saved(SharedHikeSummary)
 }
 
 /// Everything walked in a day.
 nonisolated struct HikeTotalsReport: Equatable, Sendable {
     let hikeCount: Int
     let distance: Measurement<UnitLength>
+}
+
+nonisolated extension SharedHikeSummary {
+    /// `hike` under the name the hiker sees, for the catalogue, the watch, and
+    /// what Siri says of it.
+    ///
+    /// Reads the clock the row stores, ``Hike/durationSeconds``, and never the
+    /// route, which is external storage decoded whole. This runs for the whole
+    /// library at launch, and on the main actor when an intent stops a recording.
+    ///
+    /// The column is written by the rule `HikeRouteStatistics` measures
+    /// *Duration* by, so this is what the hike's own screen says.
+    init(_ hike: Hike) {
+        self.init(
+            id: hike.id,
+            name: hike.displayTitle,
+            date: hike.date,
+            distanceMeters: hike.distanceMeters,
+            durationSeconds: hike.durationSeconds
+        )
+    }
 }
 
 // MARK: - What gets said
@@ -74,14 +86,14 @@ nonisolated extension LiveRecordingReport {
     }
 }
 
-nonisolated extension FinishedHikeReport {
+nonisolated extension SharedHikeSummary {
     var spokenSummary: String {
-        let length = HikeFormat.spokenLength(distance.converted(to: .meters).value)
+        let length = HikeFormat.spokenLength(distanceMeters)
         let day = date.formatted(date: .abbreviated, time: .omitted)
-        guard let duration else {
-            return String(localized: "\(title): \(length) on \(day).")
+        guard let durationSeconds else {
+            return String(localized: "\(name): \(length) on \(day).")
         }
-        return String(localized: "\(title): \(length) in \(HikeFormat.spokenDuration(duration)) on \(day).")
+        return String(localized: "\(name): \(length) in \(HikeFormat.spokenDuration(durationSeconds)) on \(day).")
     }
 }
 

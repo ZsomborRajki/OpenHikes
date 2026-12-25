@@ -40,7 +40,7 @@ struct WatchSentTrailRecoveryTests {
         let hike = Fixture.hike(in: context, title: "Last season's ridge")
         try context.save()
         var sent = WatchSentHikes()
-        sent.send(SharedHikeSummary(watchRowOf: hike), at: .now.addingTimeInterval(-3600))
+        sent.send(SharedHikeSummary(hike), at: .now.addingTimeInterval(-3600))
         sent.sessionTook(WatchSentTrailStamp(hikeID: hike.id, readAt: readAt))
         sent.store(in: defaults)
         return hike

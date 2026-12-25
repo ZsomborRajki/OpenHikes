@@ -50,20 +50,6 @@ public struct HikeEntity: AppEntity {
         duration = summary.durationSeconds
     }
 
-    public init(
-        id: UUID,
-        name: String,
-        date: Date,
-        distance: Measurement<UnitLength>,
-        duration: TimeInterval? = nil
-    ) {
-        self.id = id
-        self.name = name
-        self.date = date
-        self.distance = distance
-        self.duration = duration
-    }
-
     private static func subtitle(date: Date, distance: Measurement<UnitLength>) -> String {
         let day = date.formatted(date: .abbreviated, time: .omitted)
         let length = WidgetFormat.length(meters: distance.converted(to: .meters).value)

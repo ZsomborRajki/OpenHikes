@@ -107,12 +107,12 @@ struct WatchSentHikesPublicationTests {
     }
 
     @Test("a hike sent from its screen is the row the next sweep reads for it")
-    func sentRowIsTheSweptRow() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, title: "Thumsee Loop")
-        try context.save()
+    func sentRowIsTheSweptRow() async throws {
+        let container = try Fixture.modelContainer()
+        let hike = Fixture.hike(in: container.mainContext, title: "Thumsee Loop")
+        try container.mainContext.save()
+        let coordinator = HikeIntentCoordinator(recorder: Fixture.recorder(in: container), container: container)
 
-        let swept = SharedHikeCatalogPublisher.catalog(from: [HikeIntentCoordinator.report(for: hike)])
-        #expect(SharedHikeSummary(watchRowOf: hike) == swept.hikes.first)
+        #expect(try await coordinator.finishedHikes() == [SharedHikeSummary(hike)])
     }
 }
