@@ -34,13 +34,16 @@ extension HikeRecorder {
             isRecording: true
         )
         container.mainContext.insert(hike)
+        // A draft deleted on another device leaves its local state here, with
+        // the tiles saved for it.
+        let hadLocalState = hike.localState != nil
         hike.ownsRecordingDraft = true
         do {
             try saveModelContext(container.mainContext)
             currentHike = hike
             return hike
         } catch {
-            hike.deleteLocalState()
+            if !hadLocalState { hike.deleteLocalState() }
             container.mainContext.delete(hike)
             throw .save.logging(error)
         }

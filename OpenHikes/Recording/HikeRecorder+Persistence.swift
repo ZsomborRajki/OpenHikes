@@ -26,17 +26,13 @@ extension HikeRecorder {
     func prepareForSave(
         _ session: TrackJournalSession
     ) async throws(RecordingFailure) -> PreparedRecording {
-        guard session.metadata.endedAt != nil else {
-            Self.logger.error("A recording was to be saved before its journal was finished")
-            throw .save
-        }
-
-        let (normalized, graph, gapEvidence) = await normalizeSession(session)
+        let normalized = await RecordingPreparation.normalizedPointsOffMain(session.points)
+        let graph = await trailGraph(covering: normalized)
         let prepared = try await RecordingPreparation.forSave(
             points: normalized,
             startedAt: session.metadata.startedAt,
             graph: graph,
-            gapDistances: gapEvidence
+            gapDistances: gapDistances(for: normalized)
         )
         Self.logger.debug(
             """
@@ -46,19 +42,6 @@ extension HikeRecorder {
             """
         )
         return prepared
-    }
-
-    func normalizeSession(
-        _ session: TrackJournalSession
-    ) async -> (        normalized: [RecordingPoint],
-        graph: TrailGraph?,
-        gapEvidence: [Int: Double]
-    ) {
-        let normalized = await RecordingPreparation
-            .normalizedPointsOffMain(session.points)
-        let graph = await trailGraph(covering: normalized)
-        let gapEvidence = await gapDistances(for: normalized)
-        return (normalized, graph, gapEvidence)
     }
 
     /// The trail graph this recording is matched against.
@@ -198,7 +181,6 @@ extension HikeRecorder {
         prepared: PreparedRecording,
         customName: String? = nil
     ) throws(RecordingFailure) -> Hike {
-        let hikeID = session.metadata.sessionID
         // Where no name was shown (Siri, the watch, a recovered walk),
         // measured against the prepared distance and shape, which are the last
         // word on the walk: see
@@ -208,53 +190,25 @@ extension HikeRecorder {
             shape: prepared.shape,
             startedAt: prepared.startedAt
         )
-        if let existing = try existingHike(sessionID: hikeID) {
-            guard existing.isRecording else { return existing }
-            return try finalizeDraft(
-                existing,
-                session: session,
-                prepared: prepared,
-                customName: customName,
-                suggestedTitle: suggestedTitle
-            )
-        }
-
-        let hike = Hike(
-            title: suggestedTitle ?? Self.defaultTitle(for: prepared.startedAt),
-            distanceMeters: prepared.distanceMeters,
-            id: hikeID,
-            date: prepared.startedAt,
-            tintHex: Hike.randomTintHex(),
-            route: prepared.route,
-            rawRoute: prepared.rawRoute,
-            isRecording: false
-        )
-        hike.customName = customName
-        hike.routeEdit = Self.routeEdit(of: prepared)
-        container.mainContext.insert(hike)
-        let walk = insertRecordedWalk(
-            for: hike,
+        // Made again where another device has deleted the draft.
+        let hike = try ensureRecordingHike(sessionID: session.metadata.sessionID, startedAt: prepared.startedAt)
+        // A caller's own answer is from before a wait, in which iCloud can
+        // have brought the hike in as saved.
+        guard hike.isRecording else { return hike }
+        return try finalizeDraft(
+            hike,
             session: session,
-            prepared: prepared
+            prepared: prepared,
+            customName: customName,
+            suggestedTitle: suggestedTitle
         )
-        let firstWrite = oweHealth(hikeID, session: session, prepared: prepared)
-        do {
-            try saveModelContext(container.mainContext)
-            exportToHealth(firstWrite)
-            return hike
-        } catch {
-            firstWrite?.rollBack(in: container.mainContext)
-            discardRecordedWalk(walk)
-            container.mainContext.delete(hike)
-            throw .save.logging(error)
-        }
     }
 
     /// Files the workout the hike owes Health, if the hiker asked for that,
     /// for the save that keeps the hike to commit with it.
     ///
     /// Staged in the hike's own save, never one after it: a process ended
-    /// between the two would leave a saved hike owing nothing. Each caller
+    /// between the two would leave a saved hike owing nothing. The caller
     /// takes it back if that save is refused
     /// (``HikeWorkoutExport/FirstWrite/rollBack(in:)``). See *Owed until it
     /// lands* in `HikeWorkoutExport.swift`.
@@ -414,7 +368,12 @@ extension HikeRecorder {
             predicate: #Predicate { $0.id == sessionID }
         )
         do {
-            return try container.mainContext.fetch(descriptor).first
+            guard let hike = try container.mainContext.fetch(descriptor).first else { return nil }
+            // A draft with unsaved changes, as a refused save leaves it, is
+            // found even once another device has deleted it, and a save to it
+            // then succeeds and keeps nothing.
+            if hike.hasChanges, StoredHikeRow.look(for: hike.persistentModelID, in: container) == .gone { return nil }
+            return hike
         } catch {
             throw .save.logging(error)
         }
@@ -527,7 +486,6 @@ extension HikeRecorder {
         pendingFixMergeTask?.cancel()
         pendingFixMergeTask = nil
         lastSharedSnapshotAt = nil
-        lastSharedSnapshotPointCount = 0
         stats.reset()
         trace.reset()
     }
