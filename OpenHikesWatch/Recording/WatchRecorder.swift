@@ -35,67 +35,7 @@ import os
 final class WatchRecorder: NSObject {
     nonisolated static let logger = Logger(subsystem: "OpenHikesWatch", category: "Recorder")
 
-    /// Where a recording is.
-    enum Phase: Equatable {
-        case idle
-        /// Asking for location and Health permission, for as long as the hiker
-        /// takes to answer. Nothing is timed yet: see ``WatchRecordingClock``.
-        case preparing
-        case recording
-        case paused
-        /// Stopped, and the walk is being written to the disk queue, off the
-        /// main actor. It is called kept only once it has landed.
-        case saving
-        /// Reading the journal the last process left, at launch and each time
-        /// an unreadable one is asked for again. Start waits on it. Not
-        /// ``saving``: leaving that for `.idle` plays the haptic of a save.
-        case checkingJournal
-        /// Stopped, and the walk is on disk waiting for the phone.
-        case saved(WatchRecordedWalk)
-        /// Stopped, and the walk could not be written. This is the only copy of
-        /// it, so nothing starts over it until ``retrySave()`` writes it or
-        /// ``discard()`` throws it away.
-        case unsaved(WatchRecordedWalk)
-        /// A recording nobody stopped, waiting for the hiker to say what
-        /// becomes of it: one whose workout session ended `by` something, or,
-        /// with `nil` there, one the last process never finished.
-        ///
-        /// `continueRefusal` is why the last Continue could not start. It is in
-        /// the phase so that leaving the phase drops it.
-        case interrupted(
-            WatchRecoveredRecording,
-            by: WatchInterruption? = nil,
-            continueRefusal: WatchContinueRefusal? = nil
-        )
-        /// A journal that could not be read. It may be the only copy of a walk,
-        /// so Start waits until it reads or the hiker throws it away.
-        case unreadableJournal
-        /// Shown to the hiker as it is, so each site words it with
-        /// `String(localized:)`: a bare literal here never reaches the String
-        /// Catalog.
-        case failed(String)
-
-        var isActive: Bool {
-            switch self {
-            case .recording, .paused: true
-            case .idle, .preparing, .saving, .checkingJournal, .saved, .unsaved, .interrupted, .unreadableJournal,
-                .failed: false
-            }
-        }
-
-        /// Whether Start may begin a recording from here.
-        var canStart: Bool {
-            switch self {
-            case .idle, .saved, .failed: true
-            // `.preparing` waits on a permission prompt, and a second tap
-            // before it is answered would start a second `HKWorkoutSession` and
-            // leak the first. The others would reset the accumulator, or start
-            // a journal, over what may be the only copy of a walk.
-            case .preparing, .recording, .paused, .saving, .checkingJournal, .unsaved, .interrupted,
-                .unreadableJournal: false
-            }
-        }
-    }
+    typealias Phase = WatchRecordingPhase
 
     /// Set only by this type, across its files.
     var phase: Phase = .checkingJournal

@@ -25,11 +25,7 @@ struct WatchRecordingView: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
-        let panels = WatchRecordPanels(
-            isPhoneRecording: model.isPhoneRecording,
-            isWatchRecording: model.recorder.phase.isActive,
-            holdsUnkeptWalk: model.recorder.phase.holdsUnkeptWalk
-        )
+        let panels = WatchRecordPanels(isPhoneRecording: model.isPhoneRecording, watch: model.recorder.phase)
         ScrollView {
             VStack(spacing: 10) {
                 if panels.showsPhone, let phone = model.phoneRecording {
@@ -40,7 +36,7 @@ struct WatchRecordingView: View {
                 }
                 // One place for it, whatever the phone does: a move would close
                 // an open Discard question.
-                if panels.showsWatch { watchRecording(offersContinue: panels.offersContinue) }
+                if panels.showsWatch { watchRecording(offersRecording: panels.offersRecording) }
                 if !panels.showsPhone { commandRefusal }
             }
             .padding(.horizontal, 4)
@@ -60,7 +56,7 @@ struct WatchRecordingView: View {
         }
     }
 
-    private func watchRecording(offersContinue: Bool) -> some View {
+    private func watchRecording(offersRecording: Bool) -> some View {
         VStack(spacing: 10) {
             switch model.recorder.phase {
             case .idle:
@@ -83,10 +79,10 @@ struct WatchRecordingView: View {
                     recovered: recovered,
                     interruption: interruption,
                     continueRefusal: continueRefusal,
-                    offersContinue: offersContinue
+                    offersContinue: offersRecording
                 )
             case .unreadableJournal:
-                UnreadableJournalPanel()
+                UnreadableJournalPanel(offersRecording: offersRecording)
             case .failed(let message):
                 failed(message)
             }

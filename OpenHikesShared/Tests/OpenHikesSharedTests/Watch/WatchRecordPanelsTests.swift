@@ -3,46 +3,71 @@
 //  OpenHikesSharedTests
 //
 
-import OpenHikesShared
+import Foundation
+@testable import OpenHikesShared
 import Testing
 
 @Suite("What the watch's Record screen shows")
 struct WatchRecordPanelsTests {
-    @Test("while the phone records, a walk not kept yet stands under it, without the Continue it would refuse")
-    func unkeptWalkStandsUnderThePhones() {
-        let panels = WatchRecordPanels(isPhoneRecording: true, isWatchRecording: false, holdsUnkeptWalk: true)
+    @Test(
+        "while the phone records, a walk that has ended stands under it, with no way to record",
+        arguments: Fixture.ended
+    )
+    func endedWalkStandsUnderThePhones(phase: WatchRecordingPhase) {
+        let panels = WatchRecordPanels(isPhoneRecording: true, watch: phase)
         #expect(panels.showsPhone)
         #expect(panels.showsWatch)
-        #expect(!panels.offersContinue)
+        #expect(!panels.offersRecording)
     }
 
-    @Test("while the phone records, an idle watch offers nothing of its own")
-    func phoneStandsAloneOverAnIdleWatch() {
-        let panels = WatchRecordPanels(isPhoneRecording: true, isWatchRecording: false, holdsUnkeptWalk: false)
+    @Test("while the phone records, a watch with no walk shows nothing of its own", arguments: Fixture.withoutWalk)
+    func phoneStandsAloneOverAnIdleWatch(phase: WatchRecordingPhase) {
+        let panels = WatchRecordPanels(isPhoneRecording: true, watch: phase)
         #expect(panels.showsPhone)
         #expect(!panels.showsWatch)
     }
 
-    @Test("the watch's own recording has the screen to itself, whatever the phone does", arguments: [true, false])
-    func watchRecordingStandsAlone(isPhoneRecording: Bool) {
-        let panels = WatchRecordPanels(
-            isPhoneRecording: isPhoneRecording,
-            isWatchRecording: true,
-            holdsUnkeptWalk: false
-        )
+    @Test("the watch's own recording has the screen to itself", arguments: Fixture.active)
+    func watchRecordingStandsAlone(phase: WatchRecordingPhase) {
+        let panels = WatchRecordPanels(isPhoneRecording: true, watch: phase)
         #expect(!panels.showsPhone)
         #expect(panels.showsWatch)
     }
 
-    @Test("with no phone recording the watch's panel is all there is, Continue with it", arguments: [true, false])
-    func watchStandsAloneWithoutThePhone(holdsUnkeptWalk: Bool) {
-        let panels = WatchRecordPanels(
-            isPhoneRecording: false,
-            isWatchRecording: false,
-            holdsUnkeptWalk: holdsUnkeptWalk
-        )
+    @Test(
+        "with no phone recording the watch's panel is all there is",
+        arguments: Fixture.ended + Fixture.withoutWalk + Fixture.active
+    )
+    func watchStandsAloneWithoutThePhone(phase: WatchRecordingPhase) {
+        let panels = WatchRecordPanels(isPhoneRecording: false, watch: phase)
         #expect(!panels.showsPhone)
         #expect(panels.showsWatch)
-        #expect(panels.offersContinue)
+        #expect(panels.offersRecording)
+    }
+
+    private enum Fixture {
+        static let ended: [WatchRecordingPhase] = [
+            .interrupted(recording),
+            .interrupted(recording, by: .anotherWorkout, continueRefusal: WatchContinueRefusal("No location")),
+            .unreadableJournal, .checkingJournal, .unsaved(walk), .saving, .saved(walk),
+        ]
+        static let withoutWalk: [WatchRecordingPhase] = [.idle, .preparing, .failed("No location")]
+        static let active: [WatchRecordingPhase] = [.recording, .paused]
+
+        private static let start = Date(timeIntervalSince1970: 1_700_000_000)
+        private static let recording = WatchRecoveredRecording(
+            header: WatchRecordingJournalHeader(sessionID: UUID(), startedAt: start),
+            accumulator: WatchWalkAccumulator(),
+            wasPaused: false,
+            lastRecordedAt: start
+        )
+        private static let walk = WatchRecordedWalk(
+            sessionID: UUID(),
+            startedAt: start,
+            endedAt: start.addingTimeInterval(600),
+            distanceMeters: 800,
+            activeSeconds: 600,
+            fixes: []
+        )
     }
 }

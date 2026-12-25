@@ -19,7 +19,7 @@ import SwiftUI
 /// picks up from where the hiker is now and draws no line across the gap.
 struct InterruptedWalkPanel: View {
     let recovered: WatchRecoveredRecording
-    /// Both as ``WatchRecorder/Phase/interrupted(_:by:continueRefusal:)`` has
+    /// Both as ``WatchRecordingPhase/interrupted(_:by:continueRefusal:)`` has
     /// them.
     let interruption: WatchInterruption?
     let continueRefusal: WatchContinueRefusal?
@@ -82,16 +82,29 @@ struct InterruptedWalkPanel: View {
 /// comes to the front and on Try Again, and Discard is the way out for one that
 /// never reads.
 struct UnreadableJournalPanel: View {
+    let offersRecording: Bool
+
     @Environment(WatchModel.self) private var model
 
     var body: some View {
         VStack(spacing: 6) {
             Label("Hike Interrupted", systemImage: "exclamationmark.arrow.circlepath")
                 .foregroundStyle(.orange)
-            Text("This watch can’t read the interrupted hike right now. Try again, or discard it to record a new one.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
+            Group {
+                if offersRecording {
+                    Text(
+                        """
+                        This watch can’t read the interrupted hike right now. \
+                        Try again, or discard it to record a new one.
+                        """
+                    )
+                } else {
+                    Text("This watch can’t read the interrupted hike right now. Try again, or discard it.")
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
             Button("Try Again") { model.recorder.checkJournalAgain() }
             DiscardHikeButton()
         }

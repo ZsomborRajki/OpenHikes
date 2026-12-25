@@ -10080,6 +10080,118 @@
         }
       }
     },
+    "This watch can’t read the interrupted hike right now. Try again, or discard it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tyto hodinky teď nemohou přerušenou túru načíst. Zkuste to znovu, nebo ji zahoďte."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Watch kann die unterbrochene Wanderung gerade nicht lesen. Versuche es erneut oder verwirf sie."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αυτό το ρολόι δεν μπορεί να διαβάσει τη διακοπείσα πεζοπορία αυτήν τη στιγμή. Δοκιμάστε ξανά ή απορρίψτε την."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este reloj no puede leer la excursión interrumpida en este momento. Inténtalo de nuevo o descártala."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette montre ne peut pas lire la randonnée interrompue pour le moment. Réessayez, ou supprimez-la."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ovaj sat trenutačno ne može pročitati prekinutu turu. Pokušajte ponovno ili je odbacite."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ez az óra most nem tudja beolvasni a megszakadt túrát. Próbálja újra, vagy vesse el."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo orologio non riesce a leggere l’escursione interrotta in questo momento. Riprova, oppure scartala."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このApple Watchは現在、中断されたハイキングを読み込めません。もう一度試すか、破棄してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit horloge kan de onderbroken wandeling nu niet lezen. Probeer het opnieuw, of verwijder haar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten zegarek nie może teraz odczytać przerwanej wędrówki. Spróbuj ponownie lub ją odrzuć."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este relógio não consegue ler a trilha interrompida agora. Tente novamente ou descarte-a."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este relógio não consegue ler a caminhada interrompida neste momento. Volte a tentar ou elimine-a."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acest ceas nu poate citi acum drumeția întreruptă. Reîncercați sau abandonați-o."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Часы сейчас не могут прочитать прерванный поход. Повторите попытку или удалите его."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klockan kan inte läsa den avbrutna vandringen just nu. Försök igen, eller kasta den."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu saat, kesintiye uğrayan yürüyüşü şu anda okuyamıyor. Yeniden deneyin ya da onu silin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Годинник зараз не може прочитати перерваний похід. Спробуйте ще раз або видаліть його."
+          }
+        }
+      }
+    },
     "This watch can’t start a workout, so a recording couldn’t stay running." : {
       "localizations" : {
         "cs" : {

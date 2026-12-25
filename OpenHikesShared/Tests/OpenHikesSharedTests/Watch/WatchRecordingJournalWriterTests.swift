@@ -156,7 +156,7 @@ struct WatchRecordingJournalWriterTests {
             let directory = writer.file.url.deletingLastPathComponent()
             try Data().write(to: directory)
             #expect(throws: (any Error).self) { try writer.begin(Fixture.header) }
-            #expect(!writer.isAsFound)
+            #expect(!writer.holdsFoundRecording)
             #expect(throws: (any Error).self) {
                 try writer.record(.fix(Fixture.fix(step: 0)), at: Fixture.time(step: 0))
             }
@@ -294,19 +294,20 @@ struct WatchRecordingJournalWriterTests {
         }
     }
 
-    @Test("A walk the journal was found with may be kept already, and one recorded since is not")
-    func foundWalkMayBeKept() throws {
+    @Test("A recording found at launch stays one the phone may have, carried on or not, until the next Start")
+    func foundRecordingMayBeKept() throws {
         try withWriter { writer in
-            #expect(writer.isAsFound)
             let stopped = try beginAndLose(&writer)
-            #expect(!writer.isAsFound)
+            #expect(!writer.holdsFoundRecording)
 
             var relaunched = WatchRecordingJournalWriter(file: writer.file)
-            // As a Save Hike the disk refused does.
-            try relaunched.flush()
-            #expect(relaunched.isAsFound)
+            #expect(relaunched.holdsFoundRecording)
+            // It can end again before its next fix, and is then the walk that was found.
             _ = relaunched.carryOn(stopped, paused: false, autoPaused: false, at: Fixture.time(step: 90))
-            #expect(!relaunched.isAsFound)
+            #expect(relaunched.holdsFoundRecording)
+            try relaunched.close()
+            try relaunched.begin(Fixture.header)
+            #expect(!relaunched.holdsFoundRecording)
         }
     }
 
