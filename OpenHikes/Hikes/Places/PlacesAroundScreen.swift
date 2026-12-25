@@ -145,6 +145,21 @@ struct PlacesAroundRows {
     }
 }
 
+/// Does not say that the places are in the area on the map: the hiker can have
+/// moved it since the search.
+struct PlacesAroundFooter: View {
+    var body: some View {
+        Text(
+            """
+            Places from OpenStreetMap. Press and hold the map to add a place \
+            of your own anywhere, on the trail or off it.
+            """
+        )
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+    }
+}
+
 // MARK: - What a search has to say
 
 /// Read off ``HikePlacesAroundSearch``, which outlives a turn and a push, and

@@ -81,7 +81,7 @@ struct HikePlacesAroundView: View {
                     )
                     section("On This Trail", entries: listing.onTrail, rows: rows, identifier: "places-around-on-trail")
                     section("Nearby", entries: listing.nearby, rows: rows, identifier: "places-around-nearby")
-                    footer
+                    PlacesAroundFooter()
                 }
             }
         )
@@ -135,17 +135,6 @@ struct HikePlacesAroundView: View {
                 .accessibilityIdentifier(identifier)
             }
         }
-    }
-
-    private var footer: some View {
-        Text(
-            """
-            Places from OpenStreetMap. Press and hold the map to add a place \
-            of your own anywhere, on the trail or off it.
-            """
-        )
-        .font(.footnote)
-        .foregroundStyle(.secondary)
     }
 
     // MARK: - What the screen does

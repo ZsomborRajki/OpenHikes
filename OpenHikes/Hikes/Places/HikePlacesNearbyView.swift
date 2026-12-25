@@ -42,10 +42,8 @@ struct HikePlacesNearbyView: View {
 
     var body: some View {
         let held = hike.orderedPlaces(preparedBy: placePins?.placeRows)
-        // Measured again only when a place or the origin has changed: see
-        // ``HikePlacesNearbySession``.
-        let candidates = session.candidates(showing: filter.shown, held: held.map(\.place))
-        let entries = session.entries(held: held, candidates: candidates)
+        let candidates = session.search.candidates(showing: filter.shown, held: held.map(\.place))
+        let entries = PlacesNearbyEntry.sorted(held: held, candidates: candidates, from: session.origin)
         PlacesAroundScreen(
             hike: hike,
             line: nil,
@@ -80,7 +78,7 @@ struct HikePlacesNearbyView: View {
                         onRetry: retry
                     )
                     list(entries, rows: rows)
-                    footer
+                    PlacesAroundFooter()
                 }
             }
         )
@@ -105,12 +103,6 @@ struct HikePlacesNearbyView: View {
             .placeCardGroup()
             .accessibilityIdentifier("places-nearby-list")
         }
-    }
-
-    private var footer: some View {
-        Text("Places from OpenStreetMap in the area on the map. Press and hold the map to add your own.")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
     }
 
     // MARK: - What the screen does

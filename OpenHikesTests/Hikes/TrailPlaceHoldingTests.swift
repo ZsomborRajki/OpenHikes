@@ -165,7 +165,7 @@ struct TrailPlaceHoldingTests {
         let (hike, context) = try hike()
         let session = HikePlacesNearbySession()
         session.search.receive(TrailPointAnswer(places: Self.answer()))
-        let offered = { session.candidates(showing: Self.everything, held: hike.places).map(\.place.name) }
+        let offered = { session.search.candidates(showing: Self.everything, held: hike.places).map(\.place.name) }
         #expect(Set(offered()) == ["Hut", "Spring"])
         let hut = try #require(session.search.found.first { $0.place.name == "Hut" })
 
