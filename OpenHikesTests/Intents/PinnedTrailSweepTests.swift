@@ -2,22 +2,11 @@
 //  PinnedTrailSweepTests.swift
 //  OpenHikesTests
 //
-//  The launch sweep keeps a snapshot and a map for every trail a placed widget
-//  is pinned to, and WidgetKit's answer is its only evidence of which those
-//  are. That answer can fail. Read as "nothing is pinned", a failure deleted
-//  the snapshot a pinned widget draws its trail from while sparing the map
-//  under it, and the widget drew its empty state until the next launch's
-//  sweep (#995).
-//
-//  The answer is injected, and so is every write, for the reasons
-//  `SharedHikeCatalogPublisher.PinnedTrailSweep` gives: the test host has no
-//  placed widgets, and what is worth asserting is what the sweep does with
-//  each answer.
-//
-//  A pin is no proof its hike exists either. One deleted on another device
-//  kept its snapshot for good, because every pin was kept whatever its read
-//  found (#1378). `PinnedTrailSweepTests+Store.swift` drives the same sweep
-//  through the real read, writer and App Group files.
+//  What the launch sweep does with each answer about what is pinned, and about
+//  whether a pinned hike still exists. The answers and every write are
+//  injected, for the reasons `SharedHikeCatalogPublisher.PinnedTrailSweep`
+//  gives. `PinnedTrailSweepTests+Store.swift` drives the same sweep through the
+//  real read, writer and App Group files.
 //
 
 import Foundation
@@ -76,10 +65,6 @@ struct PinnedTrailSweepTests {
         )
     }
 
-    /// The report: no answer is not an empty answer. Publishing nothing is
-    /// right, since every hike is not the alternative; deleting anything is
-    /// not, because what a pinned widget draws from is on disk and nothing
-    /// says it is no longer wanted.
     @Test("when WidgetKit cannot say what is pinned, nothing is published or pruned")
     func unknownPinsTouchNothing() async {
         let log = WriteLog()
@@ -91,8 +76,6 @@ struct PinnedTrailSweepTests {
         #expect(log.recorded == Writes())
     }
 
-    /// A known empty inventory is the case the prune exists for: only the
-    /// selection's own files survive, snapshot and map alike.
     @Test("with nothing pinned, only the selected trail's snapshot and map are kept")
     func noPinsKeepOnlyTheSelection() async {
         let selected = UUID()
@@ -124,10 +107,6 @@ struct PinnedTrailSweepTests {
         )
     }
 
-    /// The report: a widget pinned to a hike deleted elsewhere kept drawing
-    /// its route, because the pin alone kept the files. A trail that is gone
-    /// leaves the keep set, and the widgets redraw so the one pinned to it
-    /// stops drawing the route now rather than at its next scheduled reload.
     @Test("a pinned hike that is gone loses its snapshot and map, and the widgets redraw")
     func goneHikesLoseTheirFiles() async {
         let gone = UUID()
@@ -149,9 +128,6 @@ struct PinnedTrailSweepTests {
         )
     }
 
-    /// Selected as well as pinned, a hike that is gone still goes. The one
-    /// selection whose files must stay is the trail the live feed holds, and
-    /// publication answers that one by keeping it.
     @Test("a pinned hike that is gone goes even when it is also the selection")
     func aGoneSelectionGoesToo() async {
         let gone = UUID()

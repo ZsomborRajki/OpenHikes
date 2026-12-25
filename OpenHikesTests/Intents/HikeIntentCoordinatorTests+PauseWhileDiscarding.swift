@@ -3,17 +3,12 @@
 //  OpenHikesTests
 //
 //  A Pause that reaches a recording a Stop is ending with nothing in it.
-//  `discard()` lets go of the Start and throws the journal away before its
-//  last wait, and leaves the phase as it was until the end, so for those
-//  waits the recording still reads as one taking fixes. A Pause there used
-//  to be told it landed, and queued a journal write that failed the
-//  recording being ended with "No recording session is open": with the
-//  Start's session still to be made, and with one made and already thrown
-//  away. Now it is refused, as a Resume asked for there is, and the Stop
-//  ends the recording as it would have.
+//  `discard()` leaves the phase as it was until its end, so in its waits the
+//  recording still reads as one taking fixes.
 //
-//  The Stop is held in its last wait, clearing the shared state, which is
-//  past the journal's discard and before the reset.
+//  The Stop is held in its last wait, clearing the shared state, which is past
+//  the journal's discard and before the reset. A journal write queued there
+//  would fail the recording being ended.
 //
 
 import Foundation

@@ -26,7 +26,8 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
     var secondary: Secondary?
     var metrics: [TrailWidgetMetric]
     /// How much of the trail is done, `0...1`, or `nil` with nothing to measure
-    /// against: every recording, and a follow with no live fix.
+    /// against: every recording, and a follow with neither a walk nor a live
+    /// fix.
     var progress: Double?
     var accessibilityLabel: String
     var accessibilityValue: String

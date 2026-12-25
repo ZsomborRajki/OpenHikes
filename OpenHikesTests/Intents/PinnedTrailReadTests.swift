@@ -2,20 +2,11 @@
 //  PinnedTrailReadTests.swift
 //  OpenHikesTests
 //
-//  The launch sweep's read of each trail a placed widget is pinned to. It
-//  reads the hike's route, which is external storage decoded whole, and a
-//  long recording is the likeliest thing to pin, so *where* the read runs is
-//  the property worth pinning. It used to run inside `MainActor.run`, one
-//  route-sized stall per pinned widget at every launch (#1025).
-//
-//  Asserted through the read's fetch seam, as `HikeIntentLibrarySweepTests`
-//  asserts the library read: the fetch records the thread it ran on, and the
-//  route decode runs after it in the same context.
-//
-//  The read also says *what* it found, because the sweep after it acts on
-//  the difference: a hike that is gone loses its pin's snapshot and map, and
-//  a read that failed keeps them (#1378). `PinnedTrailSweepTests` holds the
-//  sweep to that.
+//  The launch sweep's read of each trail a placed widget is pinned to: that it
+//  leaves the main actor, because it decodes the hike's route whole, and that a
+//  hike that is gone is told from a read that failed, on which
+//  `PinnedTrailSweepTests` holds the sweep. The thread is read in the fetch
+//  seam, as in `HikeIntentLibrarySweepTests`.
 //
 
 import Foundation
@@ -74,8 +65,6 @@ final class PinnedTrailReadTests {
         #expect(input.route == Fixture.ridgeRoute)
     }
 
-    /// A widget pinned to a hike deleted since it was configured: nothing to
-    /// draw, and the prune after the sweep takes its file.
     @Test("a pinned hike that is gone reads as gone")
     func aDeletedHikeReadsAsGone() async {
         let read = await SharedHikeCatalogPublisher.routeInput(for: UUID(), in: container)
@@ -86,8 +75,6 @@ final class PinnedTrailReadTests {
         }
     }
 
-    /// A store that could not answer says nothing about the row, so the
-    /// sweep must not hear it as a deletion and take a pinned widget's trail.
     @Test("a fetch that fails reads as a failure, not as a hike that is gone")
     func aFailedFetchIsNotADeletion() async throws {
         let hike = Fixture.hike(in: context, title: "Thumsee Loop")

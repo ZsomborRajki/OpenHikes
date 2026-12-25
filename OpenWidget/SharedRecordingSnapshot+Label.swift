@@ -17,14 +17,9 @@ nonisolated extension SharedRecordingSnapshot {
         "\(WidgetFormat.length(meters: distanceMeters, locale: locale, width: .wide)), \(pointCountText)"
     }
 
-    /// The half of ``statusText`` the Home Screen widget's chips do not
-    /// already say.
-    ///
-    /// The distance is a chip there now — "Hiked 1.4 km" — so an
-    /// accessibility value built from ``statusText`` would read "1.4 km · 320
-    /// pts, Ascent 180 m, Hiked 1.4 km". The Lock Screen families draw
-    /// ``statusText`` and no chips, so they keep both figures. See
-    /// ``TrailWidgetSpeech`` in the widget target.
+    /// The half of ``statusText`` that no chip of the Home Screen widget
+    /// carries, which is all VoiceOver is given of it there
+    /// (``TrailWidgetSpeech``).
     var pointCountText: String {
         String(localized: "\(pointCount) pts")
     }

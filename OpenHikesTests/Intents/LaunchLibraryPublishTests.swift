@@ -2,16 +2,9 @@
 //  LaunchLibraryPublishTests.swift
 //  OpenHikesTests
 //
-//  The launch reads the library once and hands the one list to the App
-//  Group's catalogue and to Spotlight. Each read fetches every hike into a
-//  context of its own, and the two consumers used to make that read for
-//  themselves from two detached tasks at once, so a launch held the library
-//  twice, in two readings free to disagree (#1025).
-//
-//  Counted through the coordinator's read seam, `LibraryTotalsSweep.Reads`,
-//  and asserted on what each consumer was handed. The consumers are injected
-//  because the app's are the App Group, the watch link and the system's
-//  Spotlight index, none of which a suite may touch.
+//  That the launch reads the library once, for every consumer: two readings
+//  would hold it in memory twice, and be free to disagree. Counted through the
+//  coordinator's read seam, `LibraryTotalsSweep.Reads`.
 //
 
 import Foundation
@@ -74,10 +67,6 @@ final class LaunchLibraryPublishTests {
         #expect(recorded.spotlights == recorded.catalogs)
     }
 
-    /// A hike sent to the watch while the read ran may be missing from the
-    /// catalogue, which then must not read as a catalogue made after the
-    /// send, or the watch is told the hike is gone — see
-    /// `WatchSentHikes.rows(in:)`.
     @Test("the catalogue is stamped as the read begins, not as it ends")
     func catalogIsStampedAtTheReadsStart() async throws {
         try insertHike(title: "Thumsee Loop")
@@ -94,8 +83,6 @@ final class LaunchLibraryPublishTests {
         #expect(stamp <= fetched)
     }
 
-    /// An empty list would replace the catalogue and the index with an empty
-    /// library; a failed read must leave both as they were.
     @Test("a library that cannot be read reaches neither the catalogue nor Spotlight")
     func aFailedReadReachesNoConsumer() async throws {
         try insertHike(title: "Thumsee Loop")
@@ -119,7 +106,6 @@ final class LaunchLibraryPublishTests {
         #expect(recorded.spotlights.isEmpty)
     }
 
-    /// The in-memory fallback's store reads without an error and holds no hike.
     @Test("a launch on the in-memory store hands no consumer its empty library")
     func anInMemoryLaunchReachesNoConsumer() async {
         let log = Log()
@@ -131,8 +117,6 @@ final class LaunchLibraryPublishTests {
         #expect(log.recorded.spotlights.isEmpty)
     }
 
-    /// The launch prunes by the pins it read as it began. A trail filed beside it
-    /// for a pin made since would lose its file again.
     @Test("a return to the front waits until the launch's sweep is done", .timeLimit(.minutes(1)))
     func aReturnToTheFrontWaitsForTheLaunch() async {
         let earlier = UUID()

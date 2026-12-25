@@ -2,19 +2,10 @@
 //  TrailFollowActivityTests.swift
 //  OpenHikesTests
 //
-//  That following an imported trail reaches the Lock Screen, and leaves it.
-//
-//  The counterpart to `HikeRecorderTests+LiveActivity`, and the same division:
-//  the policy is `HikeLiveActivityControllerTests`, and what is asserted here
-//  is that ``BackgroundTrailTracker`` is wired to it correctly — including the
-//  two rules that are specific to a follow rather than a recording. An
-//  activity must not appear merely because a hiker opened a trail to look at
-//  it, and it must come down when they stop following, because nothing else
-//  would ever take it down.
-//
-//  Hosted by the same App Group probe the widget feed suites are: the activity
-//  is published from the write path, so a machine with no provisioned
-//  container has nothing to observe.
+//  That following a trail reaches the Lock Screen, and leaves it: how
+//  ``BackgroundTrailTracker`` is wired to the policy
+//  `HikeLiveActivityControllerTests` holds. In ``WidgetFeedSuites``, because
+//  the activity is published from the path that writes the App Group.
 //
 
 import CoreLocation
@@ -65,10 +56,6 @@ final class TrailFollowActivityTests {
         Fixture.hike(in: context)
     }
 
-    /// Selecting a trail publishes its whole shape to the widget. It must not
-    /// put anything on the Lock Screen: browsing is not following, and an
-    /// activity for every trail a hiker taps would be the app talking over
-    /// them.
     @Test("selecting a trail alone starts no activity")
     func selectionAloneStartsNothing() async {
         tracker.hikeSelectionChanged(to: hike())
@@ -95,9 +82,6 @@ final class TrailFollowActivityTests {
         #expect(state.offRouteMeters != nil)
     }
 
-    /// The activity's numbers are the widget's, taken from the same snapshot
-    /// the store just received — which is the whole reason the hook sits on
-    /// the write path rather than beside it.
     @Test("the activity and the widget read the same snapshot")
     func activityMatchesTheStoredSnapshot() async throws {
         let hike = hike()
@@ -115,8 +99,6 @@ final class TrailFollowActivityTests {
         #expect(presenter.startedStates.first == stored)
     }
 
-    /// Switching trails ends the old activity rather than relabelling it:
-    /// ActivityKit cannot deliver new attributes, and the title is one.
     @Test("changing the selection takes the activity down")
     func changingSelectionEndsTheActivity() async throws {
         let hike = hike()
@@ -137,9 +119,6 @@ final class TrailFollowActivityTests {
         #expect(presenter.endCount == 1)
     }
 
-    /// Clearing the selection is the same statement, and reaches the same
-    /// place. Asserted separately because `nil` took a different branch
-    /// through `hikeSelectionChanged` before this hook existed.
     @Test("clearing the selection takes the activity down")
     func clearingSelectionEndsTheActivity() async throws {
         let hike = hike()
@@ -157,10 +136,8 @@ final class TrailFollowActivityTests {
         #expect(controller.activeSubject == nil)
     }
 
-    /// Turning auto-follow off stops the foreground feed, so an activity left
-    /// running would report the hiker's last known position for as long as
-    /// the app lived. `HikeDetailView` calls this; the assertion is that the
-    /// tracker honours it.
+    /// Turning auto-follow off stops the foreground feed, and a panel that goes
+    /// stale is not taken down for it.
     @Test("ending the follow explicitly takes the activity down")
     func endingTheFollowRemovesTheActivity() async throws {
         let hike = hike()
@@ -180,9 +157,6 @@ final class TrailFollowActivityTests {
         )
     }
 
-    /// A follow whose panel the system refused has nothing on screen to take
-    /// down, and still has to be forgotten: coming to the front asks again
-    /// for whatever was refused.
     @Test("a refused follow that has ended is not offered again", arguments: [true, false])
     func endedRefusedFollowIsNotOffered(byDeselecting: Bool) async throws {
         let hike = hike()
@@ -210,9 +184,6 @@ final class TrailFollowActivityTests {
         #expect(controller.activeSubject == nil)
     }
 
-    /// A follow ending must never take a recording's activity with it — and
-    /// both are ended from paths that fire regardless of which one holds the
-    /// screen.
     @Test("ending the follow leaves a recording's activity alone")
     func endingTheFollowSparesARecording() async {
         let sessionID = UUID()
@@ -235,8 +206,6 @@ final class TrailFollowActivityTests {
         #expect(presenter.endCount == 0)
     }
 
-    /// A tracker built without a controller has to behave exactly as it did
-    /// before the feature existed.
     @Test("a tracker with no controller publishes normally")
     func trackerWithoutAControllerIsUnaffected() async throws {
         let plain = BackgroundTrailTracker(

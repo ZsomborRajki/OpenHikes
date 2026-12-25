@@ -2,16 +2,10 @@
 //  PinnedTrailSweepTests+Store.swift
 //  OpenHikesTests
 //
-//  The same sweep end to end, from a pinned hike's read to the files a
-//  widget draws: the real read of an in-memory store, the live feed's own
-//  writer and the App Group's snapshot files, under `SharedStore`'s
-//  task-local temporary root. Only the map lane is a log, because a pinned
-//  trail's map is a MapKit render and its prune belongs to the renderer
-//  singleton.
-//
-//  A hike deleted on another device is a row this store never held: made in
-//  a container of its own, with its old snapshot left on disk as an earlier
-//  launch would have left it (#1378).
+//  The same sweep end to end, from a pinned hike's read to the files a widget
+//  draws, under `SharedStore`'s task-local temporary root. Only the map lane is
+//  a log, because a pinned trail's map is a MapKit render and its prune belongs
+//  to the renderer singleton.
 //
 
 import Foundation
@@ -53,8 +47,6 @@ extension PinnedTrailSweepTests {
         }
     }
 
-    /// The other half of the distinction: a store that could not answer is
-    /// not a deletion, and the widget keeps drawing the trail it had.
     @Test("a pinned hike whose read failed keeps its snapshot and map, and nothing redraws")
     func aFailedReadKeepsTheSnapshot() async throws {
         let here = try Fixture.modelContainer()
@@ -79,10 +71,6 @@ extension PinnedTrailSweepTests {
         }
     }
 
-    /// A launch whose store would not open runs on an empty in-memory one,
-    /// which finds every pin gone without failing. That is no answer about
-    /// the store the pins were made from, and a map deleted on it comes back
-    /// only with a render, on a launch that has the network.
     @Test("a launch on the in-memory fallback keeps every pinned trail's snapshot and map")
     func theFallbackStoreKeepsEveryPin() async throws {
         let fallback = try Fixture.modelContainer()
@@ -107,9 +95,6 @@ extension PinnedTrailSweepTests {
         }
     }
 
-    /// The live feed's trail is the feed's, as #1160 made its static route:
-    /// its next write would put the mirror back, so a prune in between only
-    /// blanks the pinned widget for the length of a fix.
     @Test("a hike that is gone keeps its snapshot while the live feed holds it")
     func theLiveFeedKeepsItsOwnTrail() async throws {
         let here = try Fixture.modelContainer()
@@ -130,9 +115,6 @@ extension PinnedTrailSweepTests {
         }
     }
 
-    /// The takeover rule survives: the files still go, since nothing should
-    /// draw them, but the redraw is the trail feed's and a recording owns
-    /// the widget. Its own end redraws unconditionally, and finds them gone.
     @Test("while a recording owns the widget, a gone pin's snapshot goes without a redraw")
     func aRecordingKeepsTheWidget() async throws {
         let here = try Fixture.modelContainer()

@@ -2,15 +2,11 @@
 //  HikeIntentPhrasingTests.swift
 //  OpenHikesTests
 //
-//  What the hiker is actually told.
-//
-//  Nothing here asserts a rendered length or duration *literally*. These
-//  sentences are read out in the reader's own units and their own language, so
-//  a test spelling "1h 15m" would be asserting the region the machine happens
-//  to be set to. What is pinned instead is the shape: that the sentence is
-//  built out of the app's own formatting, that a paused hike says so, and that
-//  a fact the hiker doesn't have — an unnamed trail, a route with no clock —
-//  is left out rather than read back blank.
+//  What the hiker is told. No rendered length or duration is asserted
+//  literally, because it follows the region the machine is set to. What is
+//  pinned is that the sentence is built out of the app's own formatting, that a
+//  paused hike says so, and that a fact the hiker doesn't have, such as a
+//  trail's name, is left out and not read back blank.
 //
 
 import Foundation
@@ -31,9 +27,6 @@ struct HikeIntentPhrasingTests {
         ).spokenSummary
 
         #expect(summary.contains("You’re"))
-        // The *spoken* duration: `HikeFormat.duration` is narrow because a stat
-        // tile has room for "1h 25m" and a synthesiser handed it is guessing,
-        // which is the same reason the distance beside it is `.wide`.
         #expect(summary.contains(HikeFormat.spokenDuration(4500)))
         #expect(!summary.contains(HikeFormat.duration(4500)))
     }
@@ -65,11 +58,6 @@ struct HikeIntentPhrasingTests {
         #expect(!summary.contains("last on"))
     }
 
-    /// The recording screen dims this same card when newer fixes have
-    /// overtaken the match. This surface is the one used when the hiker
-    /// cannot look at that screen, so it is the last place to drop the hedge:
-    /// somebody who stepped off the path a minute ago must not hear that they
-    /// are still on it.
     @Test("a match newer fixes have overtaken is hedged rather than stated")
     func aStaleTrailIsHedged() {
         let summary = LiveRecordingReport(
@@ -157,10 +145,8 @@ struct HikeIntentPhrasingTests {
         #expect(failure.recoverySuggestion?.contains("Open OpenHikes") == true)
     }
 
-    /// `.storage` is read aloud as its description *and* its recovery
-    /// suggestion in one breath, so a suggestion carrying SwiftData's own
-    /// words would have Siri say "Your hikes couldn't be read." followed by a
-    /// developer's error string.
+    /// The description and the recovery suggestion are read aloud in one
+    /// breath, so neither may carry SwiftData's own words.
     @Test("a store failure is spoken in the app's words rather than the store's")
     func aStoreFailureDoesNotReadOutItsOwnDiagnostics() {
         let storage = HikeIntentFailure.storage

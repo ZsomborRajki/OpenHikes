@@ -4,8 +4,9 @@
 //
 //  What Siri and Spotlight offer without the hiker building a shortcut first.
 //
-//  Every phrase has to carry `\(.applicationName)`. One that does not is never
-//  matched, and nothing says so.
+//  Every phrase has to carry `\(.applicationName)`, or it is never matched. The
+//  build refuses one without it in `AppShortcuts.xcstrings`, and says nothing
+//  of one that is only here.
 //
 //  **All ten shortcuts the system allows are taken.** It drops any after the
 //  tenth in silence, so a new one takes another's place.

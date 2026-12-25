@@ -2,13 +2,9 @@
 //  RecordingIntentCategoryTests.swift
 //  OpenHikesTests
 //
-//  The heading Shortcuts files the recording actions under.
-//
-//  English says "Recording" for that heading and for the status badge on a
-//  hike being recorded, and Spanish does not: the badge says what is
-//  happening now, «Grabando», and the heading names the activity,
-//  «Grabación». So the heading reads a key of its own, and every recording
-//  action has to name the same one, or Shortcuts files them under two.
+//  The heading Shortcuts files the recording actions under. Every one of them
+//  has to name the same key, or Shortcuts files them under two. Why the key is
+//  its own is in `RecordingIntents.swift`.
 //
 
 import AppIntents

@@ -2,16 +2,13 @@
 //  HikeIntentCoordinatorTests+PauseBeforeSession.swift
 //  OpenHikesTests
 //
-//  A Pause that reaches a Start still waiting on the hiker's answer, at the
-//  location prompt or at the precision sheet (#1683). The Start reads as
-//  recording, finding GPS, but there is no session behind it yet, so no
-//  journal: the Pause used to mark one that did not exist, and failed the
-//  Start with a storage error that left the answer, when it came, starting
-//  nothing. Now a Pause there is refused, and the Start goes on to its answer.
+//  A Pause that reaches a Start still waiting on the hiker's answer, which
+//  reads as a recording with no session behind it
+//  (`HikeRecorder+StartAnswer.swift`): it is refused, and the Start goes on to
+//  its answer.
 //
-//  The phone's Start is the recording screen's, `start()` on the recorder,
-//  because that is the one the watch sees and offers Pause for: a watch's
-//  own Start on an unasked phone is refused before it asks anything.
+//  The Start is the recording screen's, `start()` on the recorder, because a
+//  watch's own Start on an unasked phone is refused before it asks anything.
 //
 
 import CoreLocation
@@ -21,9 +18,6 @@ import OpenHikesShared
 import Testing
 
 extension HikeIntentCoordinatorTests {
-    /// The watch shows the Start as the recording it is about to be, and
-    /// offers Pause. Its reply says what the recording waits on, beside the
-    /// reading it shows, rather than that nothing is recording.
     @Test(
         "a watch's Pause while the phone's location prompt is up is refused with why, and the Allow records",
         .timeLimit(.minutes(1))
@@ -51,9 +45,6 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 1)
     }
 
-    /// Allowed at approximate location, the Start waits on the precision
-    /// sheet, still with no session: the same refusal, and the same Start
-    /// once the sheet is answered.
     @Test(
         "a Pause while the start's precision sheet is up is refused with why, and the grant records",
         .timeLimit(.minutes(1))
@@ -81,9 +72,8 @@ extension HikeIntentCoordinatorTests {
     }
 
     /// The recording bar's and the map capsule's Pause call the recorder
-    /// directly. Neither offers Pause before the session, but a tap that
-    /// reaches it anyway — a Mac's prompt is a window beside the app's — is
-    /// a Pause of nothing, and leaves the Start to its answer.
+    /// directly. Neither offers it before the session, but a tap can reach one
+    /// anyway: a Mac's prompt is a window beside the app's.
     @Test(
         "the recorder's own Pause before the session does nothing, and the Allow records",
         .timeLimit(.minutes(1))

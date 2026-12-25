@@ -2,17 +2,10 @@
 //  WidgetFeedTests+Pauses.swift
 //  OpenHikesTests
 //
-//  The foreground live fix on a route a pause has split (#1350). A pause is
-//  no distance (see ``RouteBoundary``), so a piece a recording resumed on and
-//  never moved along has the very distance of the fix before the pause, and
-//  a distance alone cannot tell the two apart. Read back through
-//  ``RouteProfile/coordinate(atDistance:)``, a hiker standing where the
-//  recording resumed was drawn on the widget a drive away, at the other end
-//  of the pause or at the start of the next piece — the read #1334 found in
-//  the photo picker.
-//
-//  Split from ``WidgetFeedTests`` as an extension, because one test type
-//  goes in a file and these share its tracker. The fixtures are
+//  The foreground live fix on a route a pause has split. A piece a recording
+//  resumed on and never moved along has the very distance of the fix before the
+//  pause, so read back through ``RouteProfile/coordinate(atDistance:)`` it
+//  would be drawn at the other end of the pause. The fixtures are
 //  ``StationaryResume``'s.
 //
 
@@ -24,7 +17,7 @@ import OpenHikesShared
 import Testing
 
 extension WidgetFeedSuites.WidgetFeedTests {
-    /// A few metres beside where the recording resumed, matched the way the
+    /// A few meters beside where the recording resumed, matched the way the
     /// hike's screen matches a fix, and published.
     @Test("a live fix where a recording resumed without moving is drawn there", arguments: StationaryResume.allCases)
     func liveFixOnAStationaryPiece(piece: StationaryResume) async throws {
