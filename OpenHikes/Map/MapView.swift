@@ -137,6 +137,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // representable's identity, which throws away all of MapKit's state.
         let mapView = MKMapView()
         mapView.delegate = coordinator
+        coordinator.map = mapView
         mapView.showsUserLocation = true
         // First: a color taken from the map before this could miss a turn.
         coordinator.observeMapAppearance(on: mapView)
@@ -145,9 +146,10 @@ struct MapView: MapViewRepresentable, Equatable {
         //
         // Every `observe…` below re-arms itself and is started from here alone:
         // none can be cancelled, so starting one again would do each change's
-        // work twice. Each also applies what is there already on this first
-        // pass, because a map can be built with a selection, a recording or a
-        // refused location already in place and no change coming to say so.
+        // work twice. Each but `observeMapController` also applies what is there
+        // already on this first pass, because a map can be built with a selection,
+        // a recording or a refused location already in place and no change coming
+        // to say so.
         coordinator.observeHighlight(highlight, on: mapView)
         coordinator.observeWalkHighlight(walkHighlight, on: mapView)
         coordinator.observeRecordingTrace(recordingTrace, on: mapView)
@@ -295,7 +297,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // The order is the constraints': the pills stand on the credit line and
         // on the capsule, and the junction button on whichever of the three
         // after them is up.
-        addAttribution(to: mapView, coordinator, alignedTo: guide)
+        addAttribution(to: mapView, coordinator, alignedTo: guide, beside: glass)
         if let activityCapsule {
             addActivityCapsule(activityCapsule, to: mapView, coordinator, alignedTo: guide, beside: glass)
         }
@@ -306,8 +308,8 @@ struct MapView: MapViewRepresentable, Equatable {
         addPlacesAroundSearchControl(to: mapView, coordinator, alignedTo: guide)
         addTraceButton(to: mapView, coordinator, alignedTo: guide)
         addJunctionButton(to: mapView, coordinator, alignedTo: guide)
-        // Replaces the placeholders with real positions as soon as the map has
-        // a height, and again whenever that height changes.
+        // Replaces the placeholder with a real position as soon as the map has a
+        // height, and again whenever that height changes.
         coordinator.applySheetTop(on: mapView)
         addLayoutObserver(to: mapView, coordinator)
         #endif
@@ -319,31 +321,22 @@ struct MapView: MapViewRepresentable, Equatable {
     /// sheet. It stays on the map rather than in the sheet, as the providers'
     /// terms require: see ``MapAttributionView``.
     ///
-    /// Its bottom is the one number the sheet drives, through
-    /// ``Coordinator/applySheetTop(on:)``, and the rest of the column is
-    /// constrained to it, so a credit that wraps or grows with the text size
-    /// needs no arithmetic.
+    /// Its bottom is `trackingPill`'s, which the sheet drives, and the rest of the
+    /// column is constrained to it, so a credit that wraps or grows with the text
+    /// size needs no arithmetic.
     private func addAttribution(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
-        alignedTo guide: UILayoutGuide
+        alignedTo guide: UILayoutGuide,
+        beside trackingPill: UIView
     ) {
         let attribution = MapAttributionView()
         attribution.translatesAutoresizingMaskIntoConstraints = false
         mapView.addSubview(attribution)
         coordinator.attributionView = attribution
 
-        let initialAttributionY: CGFloat = 400
-        // A placeholder until `applySheetTop(on:)` has a height to measure
-        // against.
-        let bottom = attribution.bottomAnchor.constraint(
-            equalTo: mapView.topAnchor,
-            constant: initialAttributionY
-        )
-        coordinator.attributionBottomConstraint = bottom
-
         NSLayoutConstraint.activate([
-            bottom,
+            attribution.bottomAnchor.constraint(equalTo: trackingPill.bottomAnchor),
             // The guide rather than the map: in landscape the map's edge is
             // under the notch and behind the side panel.
             attribution.leadingAnchor.constraint(

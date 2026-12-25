@@ -30,18 +30,18 @@ enum MapGlassPill {
         )
     }
 
-    /// One glass capsule with a glyph-only button inside it, sized to
-    /// ``AccessibilityMetrics/minimumTapTarget`` and not to its symbol, with a
-    /// spoken name of its own. Both halves are handed back, for a pill that
-    /// re-dresses a button in place.
-    static func button(
+    /// A glyph-only button with a spoken name of its own, and no glass or size: it
+    /// fills what it is put in. No `color` leaves the glyph in the tint around it.
+    static func glyphButton(
         symbol: String,
         label: String,
         identifier: String,
+        color: UIColor? = nil,
         action: @escaping () -> Void
-    ) -> (glass: UIVisualEffectView, button: UIButton) {
+    ) -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.image = Self.symbol(symbol)
+        configuration.baseForegroundColor = color
         let button = UIButton(
             configuration: configuration,
             primaryAction: UIAction { _ in action() }
@@ -49,7 +49,20 @@ enum MapGlassPill {
         button.translatesAutoresizingMaskIntoConstraints = false
         button.accessibilityLabel = label
         button.accessibilityIdentifier = identifier
+        return button
+    }
 
+    /// One glass capsule with a ``glyphButton(symbol:label:identifier:color:action:)``
+    /// inside it, sized to ``AccessibilityMetrics/minimumTapTarget`` and not to its
+    /// symbol. Both halves are handed back, for a pill that re-dresses a button in
+    /// place.
+    static func button(
+        symbol: String,
+        label: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> (glass: UIVisualEffectView, button: UIButton) {
+        let button = glyphButton(symbol: symbol, label: label, identifier: identifier, action: action)
         let glass = MapGlass.view(.capsule)
         glass.contentView.addSubview(button)
 

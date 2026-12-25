@@ -234,9 +234,9 @@ extension MapView.Coordinator {
 
     private func applyMarkerTint(to view: MKMarkerAnnotationView) {
         #if os(macOS)
-        view.markerTintColor = NSColor(routeTint)
+        view.markerTintColor = NSColor(drawnStyle.tint)
         #else
-        view.markerTintColor = UIColor(routeTint)
+        view.markerTintColor = UIColor(drawnStyle.tint)
         #endif
     }
 

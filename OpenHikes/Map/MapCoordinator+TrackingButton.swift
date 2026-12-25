@@ -94,16 +94,14 @@ extension MapView.Coordinator {
     /// Positions the row just above the sheet's top edge, and fades it out once
     /// the sheet is past the middle detent.
     ///
-    /// The constant is the controls' bottom in the map's coordinates, and `limit`
-    /// a floor on it. The pill and the credit line take the same constant, and
-    /// the leading pills are constrained to the credit line.
+    /// The constant is the pill's bottom in the map's coordinates, and `limit` a
+    /// floor on it. The credit line is constrained to the pill, and the leading
+    /// pills to the credit line.
     func applySheetTop(on mapView: MKMapView) {
         guard mapView.bounds.height > 0 else { return }
         let wanted = sheetTop(in: mapView) - Self.trackingButtonSpacing
         let limit = trackingButtonLimit(in: mapView)
-        let controls = max(wanted, limit)
-        trackingBottomConstraint?.constant = controls
-        attributionBottomConstraint?.constant = controls
+        trackingBottomConstraint?.constant = max(wanted, limit)
         applyControlAlpha(
             encroachment: limit - wanted,
             over: fadeDistance(from: limit, in: mapView)
@@ -343,36 +341,26 @@ extension MapView {
     /// The upper half of the pill: what opens *Map Modes*, through
     /// ``MapControlModals``.
     private func makeMapModesButton() -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = MapGlassPill.symbol("map.fill")
-        configuration.baseForegroundColor = .label
-
-        let button = UIButton(
-            configuration: configuration,
-            primaryAction: UIAction { [weak mapControls] _ in mapControls?.showsMapModes = true }
-        )
-        button.accessibilityLabel = String(localized: "Map Modes")
-        button.accessibilityIdentifier = "map-modes-button"
-        return button
+        MapGlassPill.glyphButton(
+            symbol: "map.fill",
+            label: String(localized: "Map Modes"),
+            identifier: "map-modes-button",
+            color: .label
+        ) { [weak mapControls] in mapControls?.showsMapModes = true }
     }
 
     /// The button that stands in the capsule when the hiker has refused location.
     /// A second button, because MapKit's cannot be told to do anything else: its
     /// tap goes to the map view, which spins an indicator and gives up.
     private func makeRefusedTrackingButton() -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.image = MapGlassPill.symbol("location.slash")
-        configuration.baseForegroundColor = .secondaryLabel
-
-        let button = UIButton(
-            configuration: configuration,
-            primaryAction: UIAction { [weak mapControls] _ in mapControls?.showsLocationAccess = true }
-        )
-        button.translatesAutoresizingMaskIntoConstraints = false
+        let button = MapGlassPill.glyphButton(
+            symbol: "location.slash",
+            label: String(localized: "Location access off"),
+            identifier: "location-access-refused",
+            color: .secondaryLabel
+        ) { [weak mapControls] in mapControls?.showsLocationAccess = true }
         button.isHidden = true
-        button.accessibilityLabel = String(localized: "Location access off")
         button.accessibilityHint = String(localized: "Explains why OpenHikes can’t show your location.")
-        button.accessibilityIdentifier = "location-access-refused"
         return button
     }
 }

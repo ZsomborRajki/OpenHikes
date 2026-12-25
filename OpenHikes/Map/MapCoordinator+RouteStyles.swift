@@ -58,20 +58,20 @@ extension MapView.Coordinator {
     /// The chevrons and the border are the renderer's own to draw.
     func applyStyle(to renderer: DirectionalPolylineRenderer, on mapView: MKMapView) {
         #if os(macOS)
-        renderer.strokeColor = NSColor(routeTint)
+        renderer.strokeColor = NSColor(drawnStyle.tint)
         #else
-        renderer.strokeColor = UIColor(routeTint)
+        renderer.strokeColor = UIColor(drawnStyle.tint)
         #endif
-        renderer.lineWidth = CGFloat(routeWidth)
+        renderer.lineWidth = CGFloat(drawnStyle.width)
         renderer.lineJoin = .round
-        renderer.lineCap = routePattern.lineCap
-        let dashes = routePattern.dashLengths(forWidth: routeWidth)
+        renderer.lineCap = drawnStyle.pattern.lineCap
+        let dashes = drawnStyle.pattern.dashLengths(forWidth: drawnStyle.width)
         // `lineDashPattern` is an `[NSNumber]?`; an empty array is not a
         // documented way to say "unbroken", so a solid line clears it.
         // swiftlint:disable:next legacy_objc_type
         renderer.lineDashPattern = dashes.isEmpty ? nil : dashes.map { NSNumber(value: $0) }
-        renderer.pattern = routePattern
-        renderer.borderColor = routeBorder.map(Self.borderColor) ?? Self.mapBorderColor(on: mapView)
+        renderer.pattern = drawnStyle.pattern
+        renderer.borderColor = drawnStyle.border.map(Self.borderColor) ?? Self.mapBorderColor(on: mapView)
     }
 
     /// The route's own tint, dashed and faded. The same color and not a warning
@@ -91,11 +91,11 @@ extension MapView.Coordinator {
     /// fainter, and without chevrons for the same reason.
     func applyPausedStyle(to renderer: MKPolylineRenderer) {
         #if os(macOS)
-        let tint = NSColor(routeTint)
+        let tint = NSColor(drawnStyle.tint)
         #else
-        let tint = UIColor(routeTint)
+        let tint = UIColor(drawnStyle.tint)
         #endif
-        Self.applyPausedStyle(to: renderer, tint: tint, lineWidth: CGFloat(routeWidth))
+        Self.applyPausedStyle(to: renderer, tint: tint, lineWidth: CGFloat(drawnStyle.width))
     }
 
     #if os(macOS)
@@ -116,13 +116,13 @@ extension MapView.Coordinator {
 
     func applyInferredStyle(to renderer: MKPolylineRenderer) {
         #if os(macOS)
-        renderer.strokeColor = NSColor(routeTint)
+        renderer.strokeColor = NSColor(drawnStyle.tint)
             .withAlphaComponent(Self.inferredRouteAlpha)
         #else
-        renderer.strokeColor = UIColor(routeTint)
+        renderer.strokeColor = UIColor(drawnStyle.tint)
             .withAlphaComponent(Self.inferredRouteAlpha)
         #endif
-        renderer.lineWidth = CGFloat(routeWidth) * Self.inferredRouteWidthFactor
+        renderer.lineWidth = CGFloat(drawnStyle.width) * Self.inferredRouteWidthFactor
         // swiftlint:disable:next legacy_objc_type
         renderer.lineDashPattern = Self.inferredRouteDashPattern.map { NSNumber(value: $0) }
         renderer.lineJoin = .round

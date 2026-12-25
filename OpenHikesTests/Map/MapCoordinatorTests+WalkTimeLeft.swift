@@ -208,16 +208,23 @@ extension MapCoordinatorTests {
         defer {
             NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         }
+        // Made after the notification, so it is still drawing: once its bubble has
+        // moved with the walk, the one held back has had the same chance to.
+        let foreground = MapView.Coordinator()
+        let foregroundMap = makeMap(view, foreground)
+        defer { detach(foregroundMap) }
+        view.update(foregroundMap, foreground)
+        let twin = try #require(foreground.walkTimeLeft.annotation)
         walk.walk(from: 4, through: 6)
-        await settle(until: "the walk's move to be noted for the return") {
-            coordinator.walkTimeLeft.isPending
+        await settle(until: "the foreground twin to move its time left") {
+            twin.coordinate.latitude != before.latitude || twin.coordinate.longitude != before.longitude
         }
         #expect(drawn.coordinate.latitude == before.latitude && drawn.coordinate.longitude == before.longitude)
 
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         let mark = try #require(walk.session.timeLeftMark())
-        #expect(!coordinator.walkTimeLeft.isPending)
         Self.expectSamePlace(drawn, as: mark)
+        #expect(drawn.seconds == mark.seconds)
     }
     #endif
 }

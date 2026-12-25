@@ -375,7 +375,7 @@ extension MapCoordinatorTests {
             coordinator.mapView(map, viewFor: annotation) as? MKMarkerAnnotationView
         )
 
-        coordinator.routeTint = .purple
+        coordinator.drawnStyle.tint = .purple
         coordinator.refreshPhotoPinColor(on: map)
 
         // `refreshPhotoPinColor` reaches the views MapKit holds. With the map

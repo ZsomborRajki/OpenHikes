@@ -40,7 +40,7 @@ extension MapView.Coordinator {
     func applyRouteShades() {
         guard let renderer = routeRenderer else { return }
         let belongs = shadedHikeID != nil && shadedHikeID == routeID
-        let alpha = Self.alpha(of: routeTint)
+        let alpha = Self.alpha(of: drawnStyle.tint)
         let shades = belongs
             ? shadedStretches.map { stretch in
                 DirectionalPolylineRenderer.Shade(

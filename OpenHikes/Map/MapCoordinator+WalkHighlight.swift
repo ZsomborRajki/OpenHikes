@@ -63,7 +63,7 @@ extension MapView.Coordinator {
             #else
             renderer.strokeColor = UIColor.white.withAlphaComponent(Self.walkCasingAlpha)
             #endif
-            renderer.lineWidth = CGFloat(routeWidth) * Self.walkCasingWidthFactor
+            renderer.lineWidth = CGFloat(drawnStyle.width) * Self.walkCasingWidthFactor
             renderer.lineJoin = .round
             renderer.lineCap = .round
             return renderer
@@ -72,11 +72,11 @@ extension MapView.Coordinator {
             let renderer = MKPolylineRenderer(polyline: polyline)
             // At full strength whatever alpha the hiker gave the line.
             #if os(macOS)
-            renderer.strokeColor = NSColor(routeTint).withAlphaComponent(1)
+            renderer.strokeColor = NSColor(drawnStyle.tint).withAlphaComponent(1)
             #else
-            renderer.strokeColor = UIColor(routeTint).withAlphaComponent(1)
+            renderer.strokeColor = UIColor(drawnStyle.tint).withAlphaComponent(1)
             #endif
-            renderer.lineWidth = CGFloat(routeWidth) * Self.walkLineWidthFactor
+            renderer.lineWidth = CGFloat(drawnStyle.width) * Self.walkLineWidthFactor
             renderer.lineJoin = .round
             renderer.lineCap = .round
             return renderer

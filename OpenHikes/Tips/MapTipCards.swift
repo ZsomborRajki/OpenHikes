@@ -22,8 +22,6 @@ import UIKit
 struct MapTipCardState {
     /// Where the tips come from, or `nil` for a launch that shows none.
     weak var tips: AppTips?
-    /// The map the card is drawn on.
-    weak var mapView: MKMapView?
     /// What the card on the map is for, or `nil` while there is none.
     var shown: MapTipPlacement?
 
@@ -87,7 +85,7 @@ extension MapView {
     /// ``makeMapView(_:)`` and gets none.
     func makeMapView(_ coordinator: Coordinator, drawingTips tips: AppTips?) -> MKMapView {
         let mapView = makeMapView(coordinator)
-        coordinator.observeTips(tips, on: mapView)
+        coordinator.observeTips(tips)
         return mapView
     }
 }
@@ -101,11 +99,10 @@ extension MapView.Coordinator {
     private static let tipCardSpacing: CGFloat = 8
     #endif
 
-    /// Starts drawing the main screen's tips on `mapView`, once.
-    func observeTips(_ tips: AppTips?, on mapView: MKMapView) {
+    /// Starts drawing the main screen's tips on the map, once.
+    func observeTips(_ tips: AppTips?) {
         guard let tips, tipCards.tips == nil else { return }
         tipCards.tips = tips
-        tipCards.mapView = mapView
         trackTips(tips, animated: false)
     }
 
@@ -123,7 +120,7 @@ extension MapView.Coordinator {
     /// longer does.
     func syncMapTips(animated: Bool) {
         #if os(iOS)
-        guard let tips = tipCards.tips, let mapView = tipCards.mapView else { return }
+        guard let tips = tipCards.tips, let map else { return }
         let due = tips.main.currentTip
         let wanted = MapTipPlacement(
             tipID: due?.id,
@@ -135,7 +132,7 @@ extension MapView.Coordinator {
         removeTipCard(animated: animated)
         // Every tip a placement is decided for is one of the map's own.
         guard let wanted, let mapTip = due as? any MapTip else { return }
-        addTipCard(for: mapTip, at: wanted, on: mapView, animated: animated)
+        addTipCard(for: mapTip, at: wanted, on: map, animated: animated)
         #endif
     }
 

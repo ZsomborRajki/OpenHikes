@@ -153,6 +153,8 @@ extension MapCoordinatorTests {
         let refused = try #require(coordinator.refusedTrackingButton)
         #expect(refused.accessibilityLabel?.isEmpty == false)
         #expect(refused.accessibilityHint?.isEmpty == false)
+        #expect(refused.accessibilityIdentifier == "location-access-refused")
+        #expect(refused.configuration?.baseForegroundColor == .secondaryLabel)
     }
 }
 #endif

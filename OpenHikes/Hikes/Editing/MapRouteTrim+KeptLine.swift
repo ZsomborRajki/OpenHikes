@@ -85,11 +85,11 @@ extension MapView.Coordinator {
             applyPausedStyle(to: renderer)
         } else {
             #if os(macOS)
-            renderer.strokeColor = NSColor(routeTint).withAlphaComponent(1)
+            renderer.strokeColor = NSColor(drawnStyle.tint).withAlphaComponent(1)
             #else
-            renderer.strokeColor = UIColor(routeTint).withAlphaComponent(1)
+            renderer.strokeColor = UIColor(drawnStyle.tint).withAlphaComponent(1)
             #endif
-            renderer.lineWidth = CGFloat(routeWidth)
+            renderer.lineWidth = CGFloat(drawnStyle.width)
             renderer.lineJoin = .round
             renderer.lineCap = .round
         }
