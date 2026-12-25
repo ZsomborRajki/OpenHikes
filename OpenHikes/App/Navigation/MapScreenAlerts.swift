@@ -104,10 +104,10 @@ private struct MapScreenAlerts: ViewModifier {
             }
             .photoCaptureAlerts($photoCapture)
             // In the words the detail's End uses: see ``WalkControls``.
-            .alert("Could not end this hike", isPresented: $walkEndRefused) {
+            .alert("Couldn’t end this hike", isPresented: $walkEndRefused) {
                 Button("OK", role: .cancel) { /* dismiss */ }
             } message: {
-                Text("Its record could not be saved, so the hike is still under way. Try ending it again.")
+                Text("Its record couldn’t be saved, so the hike is still under way. Try ending it again.")
             }
             // In the words a refused place removal uses: see
             // ``HikePlaceRefusal``. A refusal is what a full disk does.

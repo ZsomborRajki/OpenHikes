@@ -67,9 +67,9 @@ struct HikeDeletionPromptTests {
     /// described as though the hiker were about to lose photographs.
     @Test("photographs are named when there are any, and not when there are none")
     func photographs() {
-        #expect(Self.prompt(photos: 0).message.contains("photograph") == false)
-        #expect(Self.prompt(photos: 1).message.contains("1 photograph"))
-        #expect(Self.prompt(photos: 3).message.contains("3 photographs"))
+        #expect(Self.prompt(photos: 0).message.contains("photo") == false)
+        #expect(Self.prompt(photos: 1).message.contains("1 photo are deleted"))
+        #expect(Self.prompt(photos: 3).message.contains("3 photos"))
     }
 
     /// The recorded history cascades with the hike, and nothing on screen says so
@@ -85,7 +85,7 @@ struct HikeDeletionPromptTests {
     @Test("a hike with both names both, photographs first")
     func bothNamedPhotographsFirst() throws {
         let message = Self.prompt(photos: 2, walks: 3).message
-        let photographs = try #require(message.range(of: "2 photographs"))
+        let photographs = try #require(message.range(of: "2 photos"))
         let walks = try #require(message.range(of: "3 activities"))
         #expect(photographs.lowerBound < walks.lowerBound)
     }

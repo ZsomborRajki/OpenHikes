@@ -126,7 +126,7 @@ struct CommunityHikeView: View {
             Button("Cancel", role: .cancel) { /* intentionally empty */ }
         } message: {
             Text("""
-            It stops appearing for everybody, and the route and photographs \
+            It stops appearing for everybody, and the route and photos \
             behind it are deleted for good. This can’t be undone.
             """)
         }

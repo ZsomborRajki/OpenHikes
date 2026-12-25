@@ -67,7 +67,7 @@ struct CommunityReportTests {
         #expect(report.body.contains("CommunityHikeSubmission: submission-42"))
         #expect(report.body.hasSuffix("""
         Deleting the CommunityHike record unlists the hike; deleting the
-        CommunityHikeSubmission record removes the route and photographs behind it.
+        CommunityHikeSubmission record removes the route and photos behind it.
         """))
     }
 

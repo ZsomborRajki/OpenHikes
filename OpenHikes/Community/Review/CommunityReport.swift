@@ -157,7 +157,7 @@ nonisolated struct CommunityReport: Equatable, Sendable {
             "\(CommunitySchema.submissionType): \(submissionID)",
             "",
             "Deleting the \(CommunitySchema.listingType) record unlists the hike; deleting the",
-            "\(CommunitySchema.submissionType) record removes the route and photographs behind it.",
+            "\(CommunitySchema.submissionType) record removes the route and photos behind it.",
         ])
         return lines.joined(separator: "\n")
     }

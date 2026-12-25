@@ -239,6 +239,17 @@ extension StringCatalogTests {
         #expect(names[0] != nil && names[0] == names[1], "\(language) names a track point \(names)")
     }
 
+    /// "Start" on the watch is only the first point of a trail, and these
+    /// languages have another word for a button that starts something.
+    @Test("the watch names where a trail starts as the phone does", arguments: ["cs", "hr", "hu", "sv", "tr"])
+    func watchNamesTheStartAsAPlace(language: String) throws {
+        let names = try ["OpenHikes", "OpenHikesWatch"].map { folder in
+            let entry = try #require(Self.catalog(in: folder)["Start"] as? [String: Any], "no Start in \(folder)")
+            return Self.forms(of: Self.localization(language, of: entry)).first?.text
+        }
+        #expect(names[0] != nil && names[0] == names[1], "\(language) names a trail's start \(names)")
+    }
+
     /// A shared hike that has gone sends the hiker to a button on the map, which
     /// they have to find by the words on it.
     @Test("the way back from a gone shared hike names the area search as its button does", arguments: Self.translations)

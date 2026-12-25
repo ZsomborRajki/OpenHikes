@@ -86,8 +86,8 @@
       "\"The hiker who sent these photos is asking to withdraw them before review.\"",
       "\"Deleting the \\(kind.publishedType) record unlists it; deleting the\"",
       "\"There is no \\(kind.publishedType) record yet. Deleting the\"",
-      "\"\\(kind.submissionType) record removes the route and photographs behind it.\"",
-      "\"\\(kind.submissionType) record removes the photographs behind it.\""
+      "\"\\(kind.submissionType) record removes the route and photos behind it.\"",
+      "\"\\(kind.submissionType) record removes the photos behind it.\""
     ]
   },
   {
@@ -123,7 +123,7 @@
       "\"(not recorded)\"",
       "\"Published: \\(Self.reviewerDate.string(from: listing.publishedAt))\"",
       "\"Deleting the \\(CommunitySchema.listingType) record unlists the hike; deleting the\"",
-      "\"\\(CommunitySchema.submissionType) record removes the route and photographs behind it.\"",
+      "\"\\(CommunitySchema.submissionType) record removes the route and photos behind it.\"",
       "\"To: \\(recipient)\\nSubject: \\(subject)\\n\\n\\(body)\""
     ]
   },

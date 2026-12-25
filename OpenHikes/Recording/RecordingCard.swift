@@ -43,7 +43,7 @@ struct RecordingCard: View {
         switch recorder.phase {
         case .failed(let failure) where recorder.canRetrySave:
             VStack(alignment: .leading, spacing: 12) {
-                Text(failure.errorDescription ?? String(localized: "The hike could not be saved."))
+                Text(failure.errorDescription ?? String(localized: "The hike couldn’t be saved."))
                     .font(.headline)
                 if let suggestion = failure.recoverySuggestion {
                     Text(suggestion)

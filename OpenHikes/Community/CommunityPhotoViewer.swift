@@ -275,7 +275,7 @@ private struct CommunityPhotoPage: View {
         VStack(spacing: 8) {
             Image(systemName: PhotoUnavailability.unreadable.symbolName)
                 .font(.largeTitle)
-            Text("This photograph couldn\u{2019}t be opened.")
+            Text("This photo couldn’t be opened.")
                 .font(.subheadline)
         }
         .foregroundStyle(.secondary)

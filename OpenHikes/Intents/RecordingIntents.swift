@@ -46,7 +46,7 @@ struct StartHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCoo
 struct PauseHikeRecordingIntent: AppIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Pause Hike Recording"
     static let description = IntentDescription(
-        "Pauses the hike being recorded, and turns the GPS off until you resume.",
+        "Pauses the hike being recorded, until you resume it.",
         categoryName: LocalizedStringResource("intent.category.recording", defaultValue: "Recording")
     )
     @available(iOS 26.0, *) static let supportedModes: IntentModes = .background

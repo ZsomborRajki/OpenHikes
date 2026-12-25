@@ -91,6 +91,11 @@ final class WalkEndQuestion {
         }
     }
 
+    static func message(locale: Locale = .autoupdatingCurrent) -> String {
+        let shortest = HikeFormat.length(TrailWalkPolicy.minimumCoverageMeters, locale: locale)
+        return String(localized: "What it covered so far is kept as a record. A hike under \(shortest) is not.")
+    }
+
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailWalk")
 }
 
@@ -120,12 +125,12 @@ private struct WalkEndAlerts: ViewModifier {
                 Button("End and Save Hike", role: .destructive) { question.end() }
                 Button("Cancel", role: .cancel) { /* no-op */ }
             } message: {
-                Text("What it covered so far is kept as a record. A hike under 100 m is not.")
+                Text(WalkEndQuestion.message())
             }
-            .alert("Could not end this hike", isPresented: modals.binding($question.isRefused, for: presenter)) {
+            .alert("Couldn’t end this hike", isPresented: modals.binding($question.isRefused, for: presenter)) {
                 Button("OK", role: .cancel) { /* no-op */ }
             } message: {
-                Text("Its record could not be saved, so the hike is still under way. Try ending it again.")
+                Text("Its record couldn’t be saved, so the hike is still under way. Try ending it again.")
             }
             .walkPhaseRefusalAlert(refusedPhase)
     }

@@ -91,7 +91,7 @@ struct HikePhotoViewer: View {
             if isEmpty { gallery?.close(.withItsPhotograph) }
         }
         .confirmationDialog(
-            "Delete this photograph?",
+            "Delete this photo?",
             isPresented: $showDeleteConfirmation,
             titleVisibility: .visible,
             presenting: current
