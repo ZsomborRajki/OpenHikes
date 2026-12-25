@@ -150,6 +150,31 @@ struct HikeActivityFigureTests {
         #expect(try Self.controls(.needsPreciseLocation, saysRefusal: true).width <= HikeActivityLayout.refusalWidth)
     }
 
+    /// Beside the buttons there is no room for it, and with a second line the largest
+    /// text's runs out of the panel.
+    @Test("the foot of the opened island says a refusal, on one line", arguments: typeSizes)
+    func islandSaysARefusal(typeSize: DynamicTypeSize) throws {
+        func height(_ refusal: HikeActivityControlRefusal?) throws -> CGFloat {
+            let state = State(
+                distanceMeters: 4200,
+                elevationGainMeters: 320,
+                runState: .paused,
+                controlRefusal: refusal
+            )
+            let bottom = HikeActivityExpandedBottom(
+                presentation: Self.recording.presentation(for: state, isStale: false),
+                attributes: Self.recording,
+                state: state
+            )
+            return try Self.image(of: bottom.environment(\.dynamicTypeSize, typeSize), width: 311).size.height
+        }
+        let caption = Text(verbatim: "Settings").font(.caption2).environment(\.dynamicTypeSize, typeSize)
+        let line = try Self.image(of: caption).size.height
+        let added = try height(.needsPreciseLocation) - height(nil)
+        #expect(added > 0)
+        #expect(added < 2 * line)
+    }
+
     /// The Smart Stack's cell, and the banner beside a refused Resume's sentence on the
     /// narrowest phone and on an iPhone 18 Pro.
     nonisolated private static let headerWidths: [CGFloat] = [140, 161, 192]

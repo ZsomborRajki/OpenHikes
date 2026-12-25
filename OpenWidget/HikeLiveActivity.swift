@@ -65,15 +65,11 @@ struct HikeLiveActivity: Widget {
                 expandedCenter(for: context)
             }
             DynamicIslandExpandedRegion(.bottom) {
-                VStack(alignment: .leading, spacing: 6) {
-                    expandedBottom(presentation, tint: tint)
-                    HikeActivityRefusal(
-                        subject: context.attributes.subject,
-                        state: context.state,
-                        lineLimit: HikeActivityLayout.expandedRefusalLineLimit
-                    )
-                }
-                .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
+                HikeActivityExpandedBottom(
+                    presentation: presentation,
+                    attributes: context.attributes,
+                    state: context.state
+                )
             }
         } compactLeading: {
             Image(systemName: presentation.symbolName)
@@ -106,32 +102,8 @@ struct HikeLiveActivity: Widget {
         }
     }
 
-    /// The trail's name, its status, its progress and the chips.
-    ///
-    /// The one region that speaks: the expanded island is read as one element, so
-    /// the label and the value are attached here.
-    private func expandedBottom(
-        _ presentation: HikeActivityPresentation,
-        tint: Color
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HikeActivityHeader(presentation: presentation, tint: tint)
-            if let progress = presentation.progress {
-                TrailWidgetProgressBar(
-                    fraction: progress,
-                    tint: tint,
-                    onMap: false
-                )
-            }
-            HikeActivityMetricRow(metrics: presentation.metrics)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(presentation.accessibilityLabel)
-        .accessibilityValue(presentation.accessibilityValue)
-    }
-
-    /// The pause, the resume and the Stop. Outside ``expandedBottom(_:tint:)``,
-    /// because VoiceOver cannot press a button inside a combined element.
+    /// The pause, the resume and the Stop. Outside ``HikeActivityExpandedBottom``'s
+    /// element, because VoiceOver cannot press a button inside a combined one.
     private func expandedCenter(
         for context: ActivityViewContext<HikeActivityAttributes>
     ) -> some View {

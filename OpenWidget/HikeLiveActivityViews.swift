@@ -382,6 +382,41 @@ struct HikeActivitySummary: View {
     }
 }
 
+/// The foot of the opened island: the trail's name, its status, its progress and the
+/// chips, over what the last tap could not do.
+struct HikeActivityExpandedBottom: View {
+    let presentation: HikeActivityPresentation
+    let attributes: HikeActivityAttributes
+    let state: HikeActivityAttributes.ContentState
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            said
+            HikeActivityRefusal(
+                subject: attributes.subject,
+                state: state,
+                lineLimit: HikeActivityLayout.expandedRefusalLineLimit
+            )
+        }
+        .padding(.bottom, HikeActivityLayout.expandedBottomPadding)
+    }
+
+    /// The one part of the island that speaks, with the figures at the top of it: they
+    /// are read as one element, so the label and the value are attached here.
+    private var said: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HikeActivityHeader(presentation: presentation, tint: attributes.tint)
+            if let progress = presentation.progress {
+                TrailWidgetProgressBar(fraction: progress, tint: attributes.tint, onMap: false)
+            }
+            HikeActivityMetricRow(metrics: presentation.metrics)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(presentation.accessibilityLabel)
+        .accessibilityValue(presentation.accessibilityValue)
+    }
+}
+
 /// Which layout the activity's content draws: `.small` on the paired watch's
 /// Smart Stack, and the banner everywhere else. A view, because
 /// `activityFamily` is an environment value and the `ActivityConfiguration`
