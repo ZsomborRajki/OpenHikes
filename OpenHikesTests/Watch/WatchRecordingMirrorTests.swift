@@ -81,7 +81,9 @@ final class WatchRecordingMirrorTests {
         source.walk(clock)
 
         await mirror.publishCurrentState()
+        clock.advance(by: 20)
         await mirror.publishCurrentState()
+        clock.advance(by: 20)
         await mirror.publishCurrentState()
 
         // `updatedAt` moves on every read, so equality would send on every
@@ -163,6 +165,7 @@ final class WatchRecordingMirrorTests {
         hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
         _ = try await starting.value
         await mirror.publishCurrentState()
+        clock.advance(by: 20)
         await mirror.publishCurrentState()
 
         #expect(published.readings.map(\.state) == [.recording, .recording])

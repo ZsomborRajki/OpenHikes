@@ -8,7 +8,7 @@ import Foundation
 import SwiftData
 
 extension Fixture {
-    /// Has no live location and none of the app's settings. The caller holds `tiles`, whose folder goes with it.
+    /// Has no live location, weather or settings of the app's. The caller holds `tiles`, whose folder goes with it.
     static func appModel(
         in container: ModelContainer,
         tiles: TileSandbox,
@@ -26,12 +26,13 @@ extension Fixture {
                 monitor: StubLocationMonitor(),
                 regionMonitor: FakeTrailRegionMonitor(),
                 defaults: defaults,
+                widgetReload: TrailWidgetReload(reload: { /* No widget is redrawn for a test. */ }),
                 lines: lines
             ),
             autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil, lines: lines),
             hikeRecorder: recorder ?? Self.recorder(in: container),
             locationManager: location ?? LocationManager(manager: DormantLocationSource()),
-            weatherManager: weather ?? WeatherManager(widgetPublisher: .inert),
+            weatherManager: weather ?? WeatherManager(widgetPublisher: .inert, readings: PromptForecasts()),
             routingGraphProvider: routingGraph,
             selectedLine: lines,
             defaults: defaults
