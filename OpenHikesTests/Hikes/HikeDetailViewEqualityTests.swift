@@ -22,7 +22,7 @@ import Testing
 struct HikeDetailViewEqualityTests {
     /// Everything the screen is handed, made once, so that two copies share all
     /// of it but what a case varies.
-    private struct Dependencies {
+    struct Dependencies {
         let container: ModelContainer
         let sandbox = TileSandbox()
         let highlight = RouteHighlight()

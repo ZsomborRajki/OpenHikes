@@ -42,9 +42,9 @@ extension HikeDetailView {
             )
             let appearance = CommunityShareButtonAppearance(state)
             communityControl(state.tap, appearance, transport)
+                // Where the hike is. What a tap does is the hint, which each
+                // control gives itself: one written here would replace it.
                 .accessibilityLabel(appearance.label)
-                // The label says where the hike is, the hint what a tap does.
-                .accessibilityHint(appearance.hint)
                 .accessibilityIdentifier("community-share-button")
                 .disabled(state.needsLine && line.pointCount < 2)
                 // Asks only for a hike that was sent and not yet seen live.
@@ -121,11 +121,13 @@ extension HikeDetailView {
     ) -> some View {
         switch tap {
         case .shareForm:
-            communityButton(appearance) { isSharingToCommunity = true }
+            communityButton(appearance, menuHint: "") { isSharingToCommunity = true }
         case .waitingMenu:
             communityMenu(appearance) { waitingMenuItems(transport) }
         case .photoForm(let target):
-            communityButton(appearance) { contributionTarget = target }
+            // The menu of a trail with this hiker's photographs on it.
+            let menuHint = CommunityShareButtonAppearance(.photographs(target, .published)).hint
+            communityButton(appearance, menuHint: menuHint) { contributionTarget = target }
         case .waitingPhotosMenu:
             communityMenu(appearance) { waitingPhotosMenuItems(transport) }
         case .publishedMenu(let contribution):
@@ -141,12 +143,12 @@ extension HikeDetailView {
 
     private func communityButton(
         _ appearance: CommunityShareButtonAppearance,
+        menuHint: String,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            Self.shareButtonRow(appearance)
+        CommunityFormControl(hike: hike, appearance: appearance, menuHint: menuHint, openForm: action) {
+            isWithdrawingPhotosFromCommunity = true
         }
-        .buttonStyle(.plain)
     }
 
     private func communityMenu(
@@ -158,6 +160,7 @@ extension HikeDetailView {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
+        .accessibilityHint(appearance.hint)
     }
 
     /// For a hike that was sent and not seen live. The check is there because
@@ -169,6 +172,9 @@ extension HikeDetailView {
             checkWhetherStillWaiting(.route, transport)
         }
         .accessibilityIdentifier("community-waiting-check-button")
+        PhotoRemovalMenuButton(hike: hike) {
+            isWithdrawingPhotosFromCommunity = true
+        }
         Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
             isWithdrawingFromCommunity = true
         }
@@ -201,6 +207,9 @@ extension HikeDetailView {
             isSharingToCommunity = true
         }
         .accessibilityIdentifier("community-finish-button")
+        PhotoRemovalMenuButton(hike: hike) {
+            isWithdrawingPhotosFromCommunity = true
+        }
         Button("Ask for Removal", systemImage: "envelope", role: .destructive) {
             isWithdrawingFromCommunity = true
         }
@@ -290,7 +299,7 @@ extension HikeDetailView {
         if contribution == .awaitingReview {
             waitingPhotosCheckButton(transport)
         }
-        PhotoRemovalMenuButton(hike: hike, isLastSetKnown: contribution != .notShared) {
+        PhotoRemovalMenuButton(hike: hike) {
             isWithdrawingPhotosFromCommunity = true
         }
         Button("Check Whether It’s Still Live", systemImage: "arrow.clockwise") {
@@ -407,17 +416,53 @@ extension HikeDetailView {
     }
 }
 
-/// *Ask for Photo Removal* on a hike that is live, for as long as any set sent
-/// from it is known: the last one can be gone and an earlier one still up.
+/// The button that opens a form, or a menu of that form and *Ask for Photo
+/// Removal* for as long as any set of photographs sent from the hike is known.
 ///
 /// A view of its own, because the screen never reads ``Hike/photos``.
+struct CommunityFormControl: View {
+    let hike: Hike
+    let appearance: CommunityShareButtonAppearance
+    /// What a tap does while there is a menu, in place of the appearance's.
+    let menuHint: String
+    let openForm: () -> Void
+    let askForPhotoRemoval: () -> Void
+
+    var body: some View {
+        Group {
+            if CommunityWithdrawal(contributedPhotosOf: hike) == nil {
+                Button(action: openForm) { row }
+                    .accessibilityHint(appearance.hint)
+            } else {
+                Menu {
+                    Button(appearance.label, systemImage: appearance.symbol, action: openForm)
+                        .accessibilityIdentifier("community-form-button")
+                    PhotoRemovalMenuButton(hike: hike, action: askForPhotoRemoval)
+                } label: {
+                    row
+                }
+                .menuStyle(.button)
+                .accessibilityHint(menuHint)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var row: some View {
+        PlaceCardActionLabel(title: appearance.label, systemImage: appearance.symbol)
+    }
+}
+
+/// *Ask for Photo Removal*, for as long as any set sent from the hike is known:
+/// the last one can be gone and an earlier one still up.
+///
+/// A view of its own for the reason ``CommunityFormControl`` is.
 private struct PhotoRemovalMenuButton: View {
     let hike: Hike
-    let isLastSetKnown: Bool
     let action: () -> Void
 
     var body: some View {
-        if isLastSetKnown || !hike.contributedPhotoSubmissions.isEmpty {
+        if CommunityWithdrawal(contributedPhotosOf: hike) != nil {
             Button("Ask for Photo Removal", systemImage: "photo.badge.exclamationmark", action: action)
                 .accessibilityIdentifier("community-photo-withdraw-button")
         }

@@ -82,7 +82,8 @@ enum CommunityShareState: Equatable {
 }
 
 /// What a tap on the community button does: opens one form where there is one
-/// thing to do, and a menu where there is a choice.
+/// thing to do, and a menu where there is a choice. The form comes in a menu too
+/// while photographs can be asked back, which only ``CommunityFormControl`` sees.
 enum CommunityShareTap: Equatable {
     /// *Finish Sending*, or ask for the hike back.
     case finishMenu
