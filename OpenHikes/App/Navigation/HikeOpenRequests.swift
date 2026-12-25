@@ -21,16 +21,7 @@ import OpenHikesShared
 final class HikeOpenRequests {
     private let feed = EventFeed<URL>()
 
-    init() {
-        // Nothing pending.
-    }
-
-    /// The requests made from now on, for one reader.
-    func links() -> AsyncStream<URL> {
-        feed.events()
-    }
-
-    /// The same requests, yielded to a reader of several feeds: see
+    /// The requests made from now on, yielded to a reader of several feeds: see
     /// ``EventFeed/events(into:as:)``.
     func links<Merged: Sendable>(
         into continuation: AsyncStream<Merged>.Continuation,

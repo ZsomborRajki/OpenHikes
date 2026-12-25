@@ -50,12 +50,12 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     /// Write-only: see ``HikeWorkoutWriting``.
     private var shareTypes: Set<HKSampleType> { Set(Self.savedTypes) }
 
-    /// `false` where there is no Health store, as on a Mac.
+    /// `false` where there is no Health store, as on a Mac. Asked before a
+    /// writer is made, because the writer never asks.
     static var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     private var isAuthorizationDetermined: Bool {
-        guard store.isHealthDataAvailable else { return false }
-        return store.authorizationStatus(for: HKQuantityType.workoutType()) != .notDetermined
+        store.authorizationStatus(for: HKQuantityType.workoutType()) != .notDetermined
     }
 
     /// What came of asking is read from the store afterwards, type by type.
@@ -70,7 +70,6 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     }
 
     func write(_ request: HikeWorkoutRequest) async throws {
-        guard store.isHealthDataAvailable else { throw HikeWorkoutFailure.unavailable }
         // Asked at the first write and not when the switch is flipped, and
         // once: HealthKit answers a second request for a refused type by doing
         // nothing.
@@ -134,7 +133,6 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     /// A count of zero is no error: the hiker may have deleted the workout in
     /// the Health app.
     func deleteWorkout(of hikeID: UUID) async throws {
-        guard store.isHealthDataAvailable else { throw HikeWorkoutFailure.unavailable }
         var refusal: (any Error)?
         for type in Self.savedTypes {
             do {
@@ -152,7 +150,6 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     /// A hiker never asked has let this app save nothing, so there is nothing
     /// to take out, and the write after this one asks.
     func deleteWorkoutToReplace(of hikeID: UUID) async throws {
-        guard store.isHealthDataAvailable else { throw HikeWorkoutFailure.unavailable }
         guard isAuthorizationDetermined else { return }
         let workout = HKQuantityType.workoutType()
         guard isSharingAuthorized(workout) else {
@@ -282,8 +279,6 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
 /// stays in ``HealthKitWorkoutWriter``. It can ask to share only.
 @MainActor
 protocol HealthWorkoutStore {
-    var isHealthDataAvailable: Bool { get }
-
     func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus
     func requestAuthorization(toShare types: Set<HKSampleType>) async throws
     func workoutBuilder(for configuration: HKWorkoutConfiguration) -> any HealthWorkoutBuilding
@@ -312,8 +307,6 @@ protocol HealthWorkoutBuilding {
 @MainActor
 struct HealthKitStore: HealthWorkoutStore {
     private let store = HKHealthStore()
-
-    var isHealthDataAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
 
     func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus {
         store.authorizationStatus(for: type)
@@ -388,6 +381,4 @@ nonisolated enum HikeWorkoutFailure: Error, Equatable {
     /// in the background, leaves it open. Not an answer, so the walk stays
     /// owed.
     case notDetermined
-    /// The device has no Health store.
-    case unavailable
 }

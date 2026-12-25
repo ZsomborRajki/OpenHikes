@@ -50,10 +50,6 @@ struct BackgroundTrackingSection: View {
             if warnings.needsAlwaysAccess {
                 warning("OpenHikes doesn’t have Always location access, so this can’t run.")
                     .accessibilityIdentifier("background-tracking-needs-always")
-            }
-            // Under the warning it puts right, and under that one alone. See
-            // ``BackgroundTrackingWarnings/offersAppSettings``.
-            if warnings.offersAppSettings {
                 OpenSettingsLink.link
                     .accessibilityIdentifier("background-tracking-open-settings")
             }

@@ -261,7 +261,7 @@ struct HikeHealthExportTests {
     @Test("a failed write keeps its mark, so the hike's deletion still asks Health")
     func aFailedWriteKeepsItsMark() async throws {
         let harness = try harness(savesToHealth: .on)
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
 
         let hike = try harness.persist()
         await harness.settle(hike)
@@ -276,7 +276,7 @@ struct HikeHealthExportTests {
     @Test("the hike is saved whether or not Health accepts it")
     func aFailedExportDoesNotCostTheHike() async throws {
         let harness = try harness(savesToHealth: .on)
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
 
         let hike = try harness.persist()
         await harness.settle(hike)

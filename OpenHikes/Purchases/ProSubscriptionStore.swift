@@ -72,10 +72,6 @@ final class ProSubscriptionStore {
     /// transaction arrives.
     private(set) var isWorking = false
 
-    /// Never gated on the product having loaded: a returning subscriber whose
-    /// product query failed is exactly the person who needs the button.
-    var canRestore: Bool { !isWorking }
-
     /// Reads every ``SubscriptionEvent`` for the life of the process, as the
     /// store does.
     private var listenerTask: Task<Void, Never>?

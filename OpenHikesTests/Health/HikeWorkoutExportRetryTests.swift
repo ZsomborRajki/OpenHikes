@@ -28,7 +28,7 @@ struct HikeWorkoutExportRetryTests {
     @Test("a recording Health would not take is written once it will, and once only")
     func aFailedWriteIsRetried() async throws {
         let harness = try Self.harness()
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
 
         let hike = try harness.persist()
         await harness.settle(hike)
@@ -72,7 +72,7 @@ struct HikeWorkoutExportRetryTests {
     /// system could not put is not an answer.
     @Test(
         "only a write that can still land is owed",
-        arguments: [(HikeWorkoutFailure.unavailable, true), (.notDetermined, true), (.notAuthorized, false)]
+        arguments: [(HikeWorkoutFailure.notDetermined, true), (.notAuthorized, false)]
     )
     func onlyAPassingFailureIsOwed(failure: HikeWorkoutFailure, isOwed: Bool) async throws {
         let harness = try Self.harness()
@@ -90,7 +90,7 @@ struct HikeWorkoutExportRetryTests {
     @Test("with the switch off the retry waits, and the line stays owed for when it is on")
     func theSwitchHoldsTheRetry() async throws {
         let harness = try Self.harness()
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
         let hike = try harness.persist()
         await harness.settle(hike)
         harness.writer.failure = nil
