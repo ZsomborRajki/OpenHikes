@@ -26,9 +26,7 @@ struct WatchWalkFileTests {
     @Test("a walk of any length arrives as the file the watch queued")
     func aFileBecomesAHike() async throws {
         let walk = Fixture.walk(fixCount: 12_000)
-        let directory = FileManager.default.temporaryDirectory.appending(path: "watch-walk-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let queue = WatchWalkQueue(directory: directory)
+        let queue = WatchWalkQueue(directory: Scratch.path())
         _ = await queue.enqueue(walk)
         let file = try #require(await queue.file(of: walk.sessionID))
         let container = try Fixture.modelContainer()
