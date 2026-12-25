@@ -51,6 +51,7 @@ nonisolated public enum HikeTitleEdit: Equatable {
 
     public static func of(_ draft: String, against displayTitle: String) -> Self {
         let bounded = HikeTitle.bounded(draft)
-        return (bounded ?? "") == displayTitle ? .unchanged : .renamed(bounded)
+        // As it stands too: a stored name can be older than the bound.
+        return draft == displayTitle || (bounded ?? "") == displayTitle ? .unchanged : .renamed(bounded)
     }
 }

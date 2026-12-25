@@ -74,8 +74,8 @@ enum HikePlaceChange {
 
     /// Changes what `draft` changed of one of the hiker's own places and saves
     /// it: see ``Hike/editPlace(id:name:symbolID:note:)``. A refused save writes
-    /// that back, from the columns, because a kind only a later build knows
-    /// reads as none.
+    /// back that and no more, from the columns, because a kind only a later
+    /// build knows reads as none.
     static func edit(
         id: UUID,
         on hike: Hike,
@@ -84,13 +84,17 @@ enum HikePlaceChange {
         save: Save = { try $0.save() }
     ) throws(HikePlaceRefusal) {
         guard let row = hike.trailPoints?.first(where: { $0.id == id }) else { return }
-        let before = (name: row.name, symbolID: row.symbolID, note: row.note)
+        let before = (
+            name: draft.changedName.map { _ in row.name },
+            symbolID: draft.changedSymbolID.map { _ in row.symbolID },
+            note: draft.changedNote.map { _ in row.note }
+        )
         guard hike.editPlace(
             id: id,
             name: draft.changedName,
             symbolID: draft.changedSymbolID,
             note: draft.changedNote
-        ) else { return }
+        ), row.hasChanges else { return }
         do {
             try save(context)
         } catch {

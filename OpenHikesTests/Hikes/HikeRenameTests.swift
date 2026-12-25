@@ -66,8 +66,8 @@ struct HikeRenameTests {
     /// *Rename* and Return, with `draft` typed over something else in between,
     /// or nothing typed.
     ///
-    /// - Parameter elsewhere: What another device calls the hike meanwhile.
-    private func applyRename(to hike: Hike, draft: String?, elsewhere: String? = nil) {
+    /// - Parameter elsewhere: What another device does to the hike meanwhile.
+    private func applyRename(to hike: Hike, draft: String?, elsewhere: (Hike) -> Void = { _ in /* nothing */ }) {
         let interaction = HikeDetailInteraction()
         interaction.startRenaming(hike)
         #expect(interaction.isEditingTitle && interaction.titleDraft == hike.displayTitle)
@@ -75,7 +75,7 @@ struct HikeRenameTests {
             interaction.titleDraft = "Typed first"
             interaction.titleDraft = draft
         }
-        if let elsewhere { hike.customName = elsewhere }
+        elsewhere(hike)
         interaction.finishRenaming(hike)
         #expect(!interaction.isEditingTitle)
     }
@@ -120,7 +120,7 @@ struct HikeRenameTests {
     )
     func unchangedDraftKeepsANewerName(draft: String?) {
         let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
-        applyRename(to: hike, draft: draft, elsewhere: "Renamed elsewhere")
+        applyRename(to: hike, draft: draft) { $0.customName = "Renamed elsewhere" }
         #expect(hike.displayTitle == "Renamed elsewhere")
     }
 
@@ -128,9 +128,17 @@ struct HikeRenameTests {
     func changedDraftWins() {
         let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
         hike.customName = "Old Custom Name"
-        applyRename(to: hike, draft: "Ridge with Anna", elsewhere: "Renamed elsewhere")
+        applyRename(to: hike, draft: "Ridge with Anna") { $0.customName = "Renamed elsewhere" }
         #expect(hike.customName == "Ridge with Anna")
-        applyRename(to: hike, draft: "", elsewhere: "Renamed elsewhere")
+        applyRename(to: hike, draft: "") { $0.customName = "Renamed elsewhere" }
+        #expect(hike.customName == nil)
+    }
+
+    @Test("the hike's own title typed after another device put it back is no custom name")
+    func ownTitleIsNoCustomName() {
+        let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)
+        hike.customName = "Old Custom Name"
+        applyRename(to: hike, draft: "Ridge Loop") { $0.customName = nil }
         #expect(hike.customName == nil)
     }
 
