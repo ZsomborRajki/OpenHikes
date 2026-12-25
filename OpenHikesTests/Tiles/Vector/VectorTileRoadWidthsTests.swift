@@ -139,6 +139,12 @@ struct VectorTileRoadWidthsTests {
             casing: [0.55, 0.55, 0.6, 0.8, 0.8, 0.8],
             bridgeCasing: [0.5, 0.5, 0.75, 0.8, 0.8, 0.8]
         ),
+        Row(
+            road: "minor_road/road",
+            widths: [1, 1, 1, 1, 2, 2, 3.5, 7, 8.5, 11],
+            casing: [0.55, 0.55, 0.6, 0.8, 0.8, 0.8],
+            bridgeCasing: [0.5, 0.5, 0.75, 0.8, 0.8, 0.8]
+        ),
     ] + ["driveway", "parking_aisle", "drive-through"].map { service in
         Row(
             road: "minor_road/service/\(service)",
@@ -181,7 +187,7 @@ struct VectorTileRoadWidthsTests {
         let gray = VectorTileStyle.color("#BBBBBB")
         let far = [
             (kind: "minor_road", detail: "residential", last: 12), ("minor_road", "unclassified", 12),
-            ("major_road", "secondary", 11), ("major_road", "secondary_link", 11),
+            ("minor_road", "road", 13), ("major_road", "secondary", 11), ("major_road", "secondary_link", 11),
             ("major_road", "tertiary", 11), ("major_road", "tertiary_link", 11),
         ]
         for (kind, detail, last) in far {
@@ -219,6 +225,11 @@ struct VectorTileRoadWidthsTests {
         }
     }
 
+    /// The rows of a ``column(in:_:z:)`` its road is drawn on.
+    private static func drawn(_ column: [[Int]]) -> [Int] {
+        column.indices.filter { column[$0] != column[0] }
+    }
+
     /// At zoom 16 a driveway is two pixels wide in all, so four of the
     /// picture's, the outer two its casing.
     @Test("a driveway is drawn as wide as Carto's, with its casing inside that width")
@@ -227,13 +238,26 @@ struct VectorTileRoadWidthsTests {
         let column = try Self.column(in: layer, ["service": .string("driveway")], z: 16)
         let middle = column.count / 2
 
-        #expect(column.indices.filter { column[$0] != column[0] } == Array((middle - 2)..<(middle + 2)))
+        #expect(Self.drawn(column) == Array((middle - 2)..<(middle + 2)))
         for row in [middle - 2, middle + 1] {
             #expect(column[row].allSatisfy { abs($0 - 0xBB) <= 3 }, "the casing, \(column[row])")
         }
         for row in [middle - 1, middle] {
             #expect(column[row].allSatisfy { $0 > 0xE0 }, "the road between its sides, \(column[row])")
         }
+    }
+
+    @Test("a road in a tunnel, which is given no casing, is as wide as one with its casing")
+    func tunnelsKeepTheWholeWidth() throws {
+        let layer = VectorTileRasterizer.serviceRoadsLayer
+        let driveway: [String: VectorTileFixture.Value] = ["service": .string("driveway")]
+        let ground = try Self.column(in: layer, driveway, z: 16)
+        let tunnel = try Self.column(in: layer, driveway.merging(["is_tunnel": .bool(true)]) { $1 }, z: 16)
+        let rows = Self.drawn(tunnel)
+
+        #expect(rows.count == 4)
+        #expect(rows == Self.drawn(ground))
+        #expect(Set(rows.map { tunnel[$0] }).count == 1, "one color, with no casing at its sides")
     }
 
     /// At zoom 14 a side of a secondary road's casing is 0.7 of the picture's
@@ -245,11 +269,10 @@ struct VectorTileRoadWidthsTests {
         ]
         let ground = try Self.column(in: "roads", secondary, z: 14)
         let bridge = try Self.column(in: "roads", secondary.merging(["is_bridge": .bool(true)]) { $1 }, z: 14)
-        let drawn = { (column: [[Int]]) in column.indices.filter { column[$0] != column[0] } }
-        let outer = try #require(drawn(ground).first)
+        let outer = try #require(Self.drawn(ground).first)
 
-        #expect(drawn(ground).count == 10)
-        #expect(drawn(bridge) == drawn(ground))
+        #expect(Self.drawn(ground).count == 10)
+        #expect(Self.drawn(bridge) == Self.drawn(ground))
         #expect(zip(bridge[outer], [0x70, 0x7D, 0x05]).allSatisfy { abs($0 - $1) <= 3 }, "\(bridge[outer])")
         #expect(zip(ground[outer], bridge[outer]).allSatisfy { $0 > $1 + 20 }, "\(ground[outer])")
     }

@@ -32,10 +32,9 @@ nonisolated extension VectorTilePainter {
     private struct StyledRoad {
         let outline: CGPath
         let line: VectorTileStyle.Line
-        /// How wide it is drawn at the tile's zoom, and how much of that is
-        /// casing on each side: 0 for a way with none, and for a road from too
-        /// far off to have one.
+        /// How wide it is drawn at the tile's zoom.
         let width: CGFloat
+        /// How much of that is casing on each side: 0 where it has none.
         let casingSide: CGFloat
         let order: Int
         let level: Level
@@ -52,7 +51,7 @@ nonisolated extension VectorTilePainter {
         let paths = styledPaths()
         for level in Level.allCases {
             let surfaces = roads.filter { $0.level == level }
-            for road in surfaces where level != .tunnel { strokeCasing(road) }
+            for road in surfaces { strokeCasing(road) }
             paint(paths.filter { $0.level == level }, on: level)
             if level == .ground { paintConstruction() }
             for road in surfaces { strokeInside(road) }
@@ -116,15 +115,23 @@ nonisolated extension VectorTilePainter {
     ) -> StyledRoad {
         let line = road.line(at: z)
         let level = Level(feature)
-        let side = line.casing.map { level == .bridge ? $0.side.bridge : $0.side.ground }
         return StyledRoad(
             outline: geometry.path(of: feature),
             line: line,
             width: line.width.value(at: z),
-            casingSide: side?.value(at: z) ?? 0,
+            casingSide: line.casing.map { width(of: $0.side, on: level) } ?? 0,
             order: road.order,
             level: level
         )
+    }
+
+    /// None in a tunnel, where the road itself is drawn over the whole width.
+    private func width(of side: VectorTileStyle.CasingSide, on level: Level) -> CGFloat {
+        switch level {
+        case .bridge: side.bridge.value(at: z)
+        case .ground: side.ground.value(at: z)
+        case .tunnel: 0
+        }
     }
 
     private func strokeCasing(_ road: StyledRoad) {
