@@ -169,7 +169,7 @@ final class TrailWalkSession {
     ///
     /// Always so for a hike found deleted: its screen can still be up.
     func hasEndedWalk(hikeID: UUID) -> Bool {
-        endedHikeIDs.contains(hikeID) || hikeWatch.gone.values.contains(hikeID)
+        endedHikeIDs.contains(hikeID) || hikeWatch.goneHikeIDs.contains(hikeID)
     }
 
     func payload(for hikeID: UUID) -> SharedTrailSnapshot.Walk? {
@@ -388,23 +388,18 @@ final class TrailWalkSession {
         finish(reason: .ended, at: clock())
     }
 
-    /// Forgets the walk along a hike that is being deleted. No row: a walk has
-    /// to hang off a hike.
+    /// Forgets the walk along a hike that was deleted. No row: a walk has to
+    /// hang off a hike.
+    ///
+    /// Only a deletion on this device takes the open walk's sidecar with it. One
+    /// this fails to clear is cleared by the next launch.
     func discardWalk(forDeletedHike hikeID: UUID) {
         guard let record, record.hikeID == hikeID else { return }
         // The once-per-walk warnings must re-arm for the next walk.
         reminders?.walkDidStopFollowing()
         clearState()
+        hikeWatch.goneHikeIDs.insert(hikeID)
         tracker?.walkDidEnd(final: nil)
-    }
-
-    /// The same, for a hike the store was found without: see
-    /// ``discardWalkIfHikeGone()``. An open walk this fails to clear is cleared
-    /// by the next launch.
-    func discardWalk(ofGoneRow row: PersistentIdentifier) {
-        guard let hikeID = record?.hikeID else { return }
-        discardWalk(forDeletedHike: hikeID)
-        hikeWatch.gone[row] = hikeID
         if let state = HikeLocalState.existing(for: hikeID, in: context) { clearOrphanedWalk(on: state) }
     }
 
@@ -565,7 +560,7 @@ extension TrailWalkSession {
     func canStartByHand(_ hike: Hike) -> Bool {
         record == nil
             && !isRecording
-            && !isGone(hike)
+            && hike.isAttached
             && !hike.belongsToActiveRecording(currentHikeID: activeRecordingHikeID())
     }
 

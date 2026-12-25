@@ -182,7 +182,11 @@ final class ShownLine {
         }
         if let own { return own.lines }
         let lines = SelectedLine(fetch: fetch)
-        own = OwnLines(lines: lines, watch: SelectedLineStoreWatch { lines.refresh() })
+        let watch = SelectedLineStoreWatch(
+            hikeIsGone: { [selectionWatch] in selectionWatch?.hikeIsGone($0) },
+            lineMayHaveChanged: { lines.refresh() }
+        )
+        own = OwnLines(lines: lines, watch: watch)
         return lines
     }
 

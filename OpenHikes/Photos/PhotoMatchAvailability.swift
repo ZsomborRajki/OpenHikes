@@ -59,7 +59,9 @@ final class PhotoMatchAvailability {
         self.evaluate = evaluate
     }
 
+    /// Never for a deleted hike, whose walks trap when read.
     func canMatchLibraryPhotos(_ hike: Hike, along route: [RouteCoordinate]) -> Bool {
+        guard hike.isAttached else { return false }
         let inputs = Inputs(hike, along: route)
         if let prepared, prepared.inputs == inputs { return prepared.canMatch }
         let canMatch = evaluate(hike, route)

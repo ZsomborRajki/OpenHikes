@@ -359,6 +359,7 @@ private extension OpenHikesView {
                 appModel.trailMaker.openRequests(into: requests, as: .maker),
                 photoCapture.placeRequests(into: requests, as: .place),
                 appModel.activityEndings.events(into: requests) { .ending($0) },
+                appModel.hikesFoundGone.events(into: requests) { .hikeGone($0) },
                 sceneDelegate?.quickActions.actions(into: requests) { .quickAction($0) },
             ].compactMap(\.self)
         } handle: { request in
@@ -367,6 +368,8 @@ private extension OpenHikesView {
             case .maker: openMaker()
             case .place: openPlaceAdder()
             case .ending(let ending): end(ending)
+            case .hikeGone(let hikeID):
+                appModel.letGo(ofDeletedHike: hikeID, selectedHike: $selectedHike, sheet: sheet, highlight: highlight)
             case .quickAction(.recordHike):
                 mapControls.recordFromHomeScreen(model: appModel)
             }

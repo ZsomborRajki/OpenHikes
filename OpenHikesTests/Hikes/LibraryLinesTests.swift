@@ -433,6 +433,6 @@ nonisolated private final class FailingLooks: Sendable {
     @concurrent
     func look(_ request: StoreHistoryCheck.Request) async -> StoreHistoryCheck.Answer {
         looks.withLock { $0 += 1 }
-        return StoreHistoryCheck.Answer(token: nil, savedRows: request.rows, wasRead: false)
+        return StoreHistoryCheck.Answer(token: nil, savedRows: request.rows, deletedRows: request.rows, wasRead: false)
     }
 }

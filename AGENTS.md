@@ -696,6 +696,13 @@ is promoted, and stamps the version at build time: the tags, not
     the schema). The lines are left out: a reader of a hike's line asks
     `isAttached` first, or, where it reads a hike with unsaved edits in place,
     `Hike.hasLeftItsStore` (`SelectedLine`, `HikePhotoSearchPlan.SourceRead`).
+  - **A hike deleted on another device reads as attached until the store is
+    asked for its row** (`StoredHikeRow`), where a read that failed is no
+    answer. `SelectedLineStoreWatch` asks for the hike selected or on screen and
+    `TrailWalkSession` for the walked one, and what they find gone they mark
+    (`Hike.noteDeletedElsewhere()`), so a guard on `isAttached` covers both
+    kinds of deletion. What else goes with a hike is let go of in
+    `OpenHikesModel.letGo(ofDeletedHike:…)`, which *Delete Hike* calls too.
 - **A route is written only through `Hike.replaceRoute(with:)`**, which keeps
   `Hike.durationSeconds` describing it. That column is the synced clock Siri,
   Spotlight and the widget's catalogue read instead of decoding every route.

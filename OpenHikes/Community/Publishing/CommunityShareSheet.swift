@@ -400,7 +400,10 @@ private extension CommunityShareSheet {
     /// Puts what the hiker changed on the hike, on the way out of the form. A
     /// field left alone can be older than the hike, which another device can
     /// have changed since. May be repeated.
+    ///
+    /// Not for a hike deleted meanwhile, which closes the form.
     func commitChanges() {
+        guard hike.isAttached else { return }
         if notes.isChanged { commitNotes() }
         if title.isChanged { commitTitle() }
     }

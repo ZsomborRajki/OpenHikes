@@ -110,4 +110,27 @@ struct HikeAttachmentTests {
         #expect(dropped.hasLeftItsStore == false, "it never reached the store")
         #expect(dropped.route.count == Fixture.ridgeRoute.count, "and still holds its line in memory")
     }
+
+    /// The first half is the framework's, and why the second exists.
+    @Test("a hike another context deleted reads as attached until it is told")
+    func deletedElsewhereIsNotAttachedOnceTold() async throws {
+        let container = try Scratch.container()
+        let context = container.mainContext
+        let hike = Fixture.hike(in: context)
+        hike.addPlace(TrailPlace(latitude: 47, longitude: 12, name: "Hut"), in: context)
+        try context.save()
+        #expect(hike.places.count == 1)
+
+        try await SelectedLineStoreWatchTests.saveElsewhere(hike.id, in: container) { stored in
+            stored.modelContext?.delete(stored)
+        }
+        #expect(hike.isAttached)
+        #expect(hike.hasLeftItsStore == false)
+
+        hike.noteDeletedElsewhere()
+
+        #expect(hike.isAttached == false)
+        #expect(hike.hasLeftItsStore)
+        #expect(hike.places.isEmpty, "with none of its rows read")
+    }
 }
