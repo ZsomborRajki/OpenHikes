@@ -31,18 +31,18 @@ extension TrailMakerUITests {
         map.coordinate(withNormalizedOffset: spots[0])
             .press(forDuration: Self.grabPress, thenDragTo: map.coordinate(withNormalizedOffset: Self.draggedSpot))
 
-        let add = element("trail-place-add-stop", in: app)
-        let remove = element("trail-place-remove-stop", in: app)
+        let title = element("trail-place-title", in: app)
         dropPin(at: spots[0], on: map)
         XCTAssertTrue(
-            add.waitForExistence(timeout: UITestTimeout.navigation),
+            element("trail-place-add-stop", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "the stop should have left open ground where it was"
         )
+        dropPin(at: Self.draggedSpot, on: map)
+        XCTAssertTrue(waitUntil { title.label == "Start" }, "the stop should be where the finger lifted")
         dropPin(at: spots[1], on: map)
         XCTAssertTrue(
-            remove.waitForExistence(timeout: UITestTimeout.navigation),
-            "the other stop should still be under the spot it was put down at"
+            waitUntil { title.label == "Destination" },
+            "the other stop should still be under the spot it was put down at, or the map moved"
         )
-        XCTAssertFalse(add.exists, "a map that moved would have left open ground there, too")
     }
 }

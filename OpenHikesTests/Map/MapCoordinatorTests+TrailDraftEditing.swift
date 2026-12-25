@@ -252,7 +252,10 @@ extension MapCoordinatorTests {
         press.hold(at: map.convert(Self.drawnCoordinate(Drawn.north), toPointTo: map))
         await settle(until: "the press to take hold of the pin") { trailMaker.draft.drag != nil }
         press.drag(to: CGPoint(x: map.bounds.midX + 60, y: map.bounds.midY))
-        await settle(until: "the pin to follow the finger") { trailMaker.draft.drag?.latitude != Drawn.north }
+        await settle(until: "the pin to follow the finger") {
+            trailMaker.draft.drag.map { $0.latitude != Drawn.north } ?? false
+        }
+        #expect(!map.isScrollEnabled)
 
         press.takeAway()
 
