@@ -43,7 +43,7 @@ extension HikeIntentCoordinatorTests {
         #expect(paused.phase == .idle)
     }
 
-    @Test("the panel's Resume the walk was discarded under says nothing is recording")
+    @Test("the panel's Resume the walk was discarded under records nothing")
     func panelResumeOvertakenByDiscardIsRefused() async throws {
         let (coordinator, paused) = try await pausedWalkMeetingPrecisionPrompt()
         let tapping = Task { await coordinator.performHikeActivityControl(.resume) }
@@ -54,7 +54,7 @@ extension HikeIntentCoordinatorTests {
         await paused.discard()
         source.answerFullAccuracyRequests(granted: true)
 
-        #expect(await tapping.value == .refused(.notRecording))
+        await tapping.value
         #expect(paused.phase == .idle)
         #expect(source.startCount == 1, "no GPS for the walk thrown away")
     }

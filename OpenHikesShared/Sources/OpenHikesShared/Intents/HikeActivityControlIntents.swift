@@ -18,16 +18,16 @@
 //  **A refusal is drawn on the panel.** A resume without precise location fails
 //  with `.preciseLocationRequired`, because the prompt cannot be shown from the
 //  background, and a `LiveActivityIntent` has no `continueInForeground(_:)` to
-//  fall back on, as ``ToggleHikeRecordingIntent`` has. Carried back as an
-//  outcome, the refusal is said; otherwise the tap does nothing in silence.
+//  fall back on, as ``ToggleHikeRecordingIntent`` has. The app puts the refusal
+//  in the panel's own state, or the tap would do nothing in silence.
 //
 
 import AppIntents
 
 /// What a tap on the panel asked for.
-public enum HikeActivityControlAction: String, Sendable {
-    case pause = "pause"
-    case resume = "resume"
+public enum HikeActivityControlAction: Sendable {
+    case pause
+    case resume
 }
 
 /// Why a tap could not do what it said.
@@ -43,11 +43,6 @@ public enum HikeActivityControlRefusal: String, Codable, Hashable, Sendable {
     case needsPreciseLocation = "needsPreciseLocation"
     /// The recording ended before the tap landed.
     case notRecording = "notRecording"
-}
-
-public enum HikeActivityControlOutcome: Equatable, Sendable {
-    case completed
-    case refused(HikeActivityControlRefusal)
 }
 
 // `LiveActivityIntent` is unavailable on macOS, where `swift test` compiles this
@@ -72,7 +67,7 @@ public struct PauseHikeActivityIntent: LiveActivityIntent {
     }
 
     public func perform() async -> some IntentResult {
-        _ = await activityControl.performHikeActivityControl(.pause)
+        await activityControl.performHikeActivityControl(.pause)
         return .result()
     }
 }
@@ -95,7 +90,7 @@ public struct ResumeHikeActivityIntent: LiveActivityIntent {
     }
 
     public func perform() async -> some IntentResult {
-        _ = await activityControl.performHikeActivityControl(.resume)
+        await activityControl.performHikeActivityControl(.resume)
         return .result()
     }
 }

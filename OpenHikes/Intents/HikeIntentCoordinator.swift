@@ -534,23 +534,18 @@ extension HikeIntentCoordinator {
 
 /// The Live Activity's half of ``HikeRecordingControlHandling``. A Lock Screen
 /// tap cannot go on in the foreground and ask Core Location, as a Control Center
-/// tap can: this never throws, and gives back a refusal the panel can draw
+/// tap can: this never throws, and has the panel say a refusal
 /// (``HikeActivityControlRefusal``).
 extension HikeIntentCoordinator {
-    func performHikeActivityControl(
-        _ action: HikeActivityControlAction
-    ) async -> HikeActivityControlOutcome {
+    func performHikeActivityControl(_ action: HikeActivityControlAction) async {
         do {
             switch action {
             case .pause: _ = try await pauseRecording()
             case .resume: _ = try await resumeRecording()
             }
-            return .completed
         } catch {
-            let refusal = Self.refusal(for: error)
             // The controller decides whether it is cheap enough to push now.
-            recorder.liveActivityController?.noteControlRefusal(refusal)
-            return .refused(refusal)
+            recorder.liveActivityController?.noteControlRefusal(Self.refusal(for: error))
         }
     }
 

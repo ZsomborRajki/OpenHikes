@@ -63,7 +63,7 @@ extension HikeRecorderTests {
         on recorder: HikeRecorder,
         _ harness: RefusalHarness,
         after delay: TimeInterval = HikeLiveActivityController.minimumFlipInterval
-    ) async -> HikeActivityControlOutcome {
+    ) async {
         await recorder.start()
         source.deliver(fix(latitude: Self.refusedWalkLatitude))
         clock.advance(by: Self.refusedWalkFixSpacing)
@@ -73,9 +73,8 @@ extension HikeRecorderTests {
         await harness.controller.settle()
         source.hasFullAccuracy = false
         clock.advance(by: delay)
-        let outcome = await coordinator(for: recorder).performHikeActivityControl(.resume)
+        await coordinator(for: recorder).performHikeActivityControl(.resume)
         await harness.controller.settle()
-        return outcome
     }
 
     @Test("a Lock Screen Resume refused for precise location keeps the paused panel up and says why")
@@ -83,9 +82,8 @@ extension HikeRecorderTests {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
 
-        let outcome = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
-        #expect(outcome == .refused(.needsPreciseLocation))
         #expect(harness.presenter.endCount == 0, "the panel stays up to say why")
         let shown = harness.presenter.updatedStates.last
         #expect(shown?.controlRefusal == .needsPreciseLocation)
@@ -101,9 +99,8 @@ extension HikeRecorderTests {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
 
-        let outcome = await refusedLockScreenResume(on: recorder, harness, after: 1)
+        await refusedLockScreenResume(on: recorder, harness, after: 1)
 
-        #expect(outcome == .refused(.needsPreciseLocation))
         #expect(harness.presenter.updatedStates.last?.controlRefusal == .needsPreciseLocation)
         #expect(harness.presenter.updatedStates.last?.runState == .paused)
     }
@@ -115,16 +112,36 @@ extension HikeRecorderTests {
     func refusedResumeTappedAgainAsksAgain() async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
         clock.advance(by: HikeLiveActivityController.minimumFlipInterval)
-        let again = await coordinator(for: recorder).performHikeActivityControl(.resume)
+        await coordinator(for: recorder).performHikeActivityControl(.resume)
         await harness.controller.settle()
 
-        #expect(again == .refused(.needsPreciseLocation))
+        #expect(source.fullAccuracyRequests == 2)
         #expect(harness.presenter.endCount == 0)
         #expect(harness.presenter.updatedStates.last?.controlRefusal == .needsPreciseLocation)
         #expect(recorder.phase == .failed(.preciseLocationRequired))
+    }
+
+    /// A tap on a panel that has not caught up with the recording yet.
+    @Test("a Pause of a paused walk and a Resume of a running one are refused on the panel", arguments: [
+        HikeActivityControlAction.pause, .resume,
+    ])
+    func lateTapIsSaidOnThePanel(_ action: HikeActivityControlAction) async {
+        let harness = refusalHarness()
+        let recorder = makeRecorder(liveActivityController: harness.controller)
+        await recorder.start()
+        source.deliver(fix(latitude: Self.refusedWalkLatitude))
+        if action == .pause { recorder.pause() }
+        await harness.controller.settle()
+        let before = recorder.phase
+
+        await coordinator(for: recorder).performHikeActivityControl(action)
+        await harness.controller.settle()
+
+        #expect(harness.presenter.updatedStates.last?.controlRefusal == .notRecording)
+        #expect(recorder.phase == before)
     }
 
     /// Put right in Settings, and straight back to the Lock Screen: the
@@ -133,14 +150,13 @@ extension HikeRecorderTests {
     func refusedResumeIsPutRightFromThePanel() async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
         source.hasFullAccuracy = true
         clock.advance(by: HikeLiveActivityController.minimumFlipInterval)
-        let again = await coordinator(for: recorder).performHikeActivityControl(.resume)
+        await coordinator(for: recorder).performHikeActivityControl(.resume)
         await harness.controller.settle()
 
-        #expect(again == .completed)
         #expect(recorder.phase == .recording)
         #expect(harness.presenter.updatedStates.last?.runState == .running)
         #expect(harness.presenter.updatedStates.last?.controlRefusal == nil)
@@ -152,7 +168,7 @@ extension HikeRecorderTests {
     func refusedResumeIsPutRight() async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
         recorder.dismissFailure()
         #expect(recorder.phase == .paused)
@@ -172,7 +188,7 @@ extension HikeRecorderTests {
     func refusedResumeAnswersThePanelsStop() async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
         let question = RecordingStopQuestion(recorder: recorder, endings: EventFeed())
 
         await question.ask()
@@ -186,7 +202,7 @@ extension HikeRecorderTests {
     func refusedResumeIsStoppedBySiri() async throws {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
         let stopped = try await coordinator(for: recorder).stopRecording()
 
@@ -203,7 +219,7 @@ extension HikeRecorderTests {
     func refusalGoesWithItsWalk() async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
 
         await recorder.discard()
         await harness.controller.settle()
@@ -229,7 +245,7 @@ extension HikeRecorderTests {
         let harness = refusalHarness()
         let sharedStore = StubRecordingSharedStateStore()
         let recorder = makeRecorder(sharedStateStore: sharedStore, liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
         recorder.dismissFailure()
         source.hasFullAccuracy = true
         await recorder.resume()
@@ -275,7 +291,7 @@ extension HikeRecorderTests {
     func permissionReportedWhileTheResumeWaits(granted: Bool) async {
         let harness = refusalHarness()
         let recorder = makeRecorder(liveActivityController: harness.controller)
-        _ = await refusedLockScreenResume(on: recorder, harness)
+        await refusedLockScreenResume(on: recorder, harness)
         source.holdsFullAccuracyRequests = true
         clock.advance(by: HikeLiveActivityController.minimumFlipInterval)
         let asked = source.fullAccuracyRequests
@@ -287,10 +303,10 @@ extension HikeRecorderTests {
         recorder.locationManagerDidChangeAuthorization(CLLocationManager())
         await settleDelegateHop()
         source.answerFullAccuracyRequests(granted: granted)
-        let outcome = await again.value
+        await again.value
         await harness.controller.settle()
 
-        #expect(outcome == (granted ? .completed : .refused(.needsPreciseLocation)))
+        #expect(recorder.phase == (granted ? .recording : .failed(.preciseLocationRequired)))
         #expect(harness.presenter.endCount == 0)
         #expect(harness.presenter.updatedStates.last?.controlRefusal == (granted ? nil : .needsPreciseLocation))
     }

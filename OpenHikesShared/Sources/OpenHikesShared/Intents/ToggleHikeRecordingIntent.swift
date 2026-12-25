@@ -24,12 +24,11 @@ public protocol HikeRecordingControlHandling: Sendable {
         canPromptForLocation: Bool
     ) async throws -> HikeRecordingControlOutcome
 
-    /// Performs a Live Activity button's `action` against the recorder. It does
-    /// not throw, because a `LiveActivityIntent` has nowhere to show an error:
-    /// every failure comes back as something the panel can draw.
-    func performHikeActivityControl(
-        _ action: HikeActivityControlAction
-    ) async -> HikeActivityControlOutcome
+    /// Performs a Live Activity button's `action` against the recorder. It
+    /// neither throws nor answers, because a `LiveActivityIntent` has nowhere to
+    /// show an error: a refusal is said on the panel
+    /// (``HikeActivityControlRefusal``).
+    func performHikeActivityControl(_ action: HikeActivityControlAction) async
 }
 
 public enum HikeRecordingControlOutcome: Equatable, Sendable {
