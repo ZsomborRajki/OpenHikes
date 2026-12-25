@@ -619,7 +619,9 @@ is promoted, and stamps the version at build time: the tags, not
   A redraw names every kind (`WidgetCenter.reloadTrailWidgets()`), never one. A
   figure a widget shows is in the payload, which way a walk is going included
   (`SharedTrailSnapshot.Walk.direction`, `TrailWayBehind`): neither widget
-  works one out.
+  works one out. One that depends on the hiker's position leaves with it, half
+  an hour after the fix and not after the last write
+  (`SharedTrailSnapshot.droppingOldPosition(at:)`).
 - **The Trail widget's content is held in by the system's margins as well as
   its own padding, and its background is not.** A hosted render has no margins,
   so what is drawn in the background and has to meet or clear the content

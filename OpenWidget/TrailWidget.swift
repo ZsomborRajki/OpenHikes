@@ -17,9 +17,10 @@ import SwiftUI
 import WidgetKit
 
 struct TrailWidgetEntry: TimelineEntry {
-    /// `var` for ``advanced(to:)`` alone, which moves a copy forward.
+    /// `var`, as ``subject`` is, for ``advanced(to:)`` alone, which moves a copy
+    /// forward.
     var date: Date
-    let subject: Subject
+    private(set) var subject: Subject
     /// The map images the app rendered for the trail. Only the manifest, so that
     /// an entry never holds a decoded bitmap.
     var basemaps: TrailBasemapSet?
@@ -98,15 +99,17 @@ struct TrailWidgetEntry: TimelineEntry {
     }
 
     /// This entry at `date`: without the temperature once it has expired by
-    /// then, and dated so that a walk's arrival is read at `date`.
+    /// then, without the hiker once their position is too old, and dated so that a
+    /// walk's arrival is read at `date`.
     ///
-    /// This is what empties the corner on time. A reload is only a request, which
+    /// This is what takes them away on time. A reload is only a request, which
     /// WidgetKit defers for a widget over its budget or in Low Power Mode, and an
     /// entry already in the timeline needs no permission.
     func advanced(to date: Date) -> Self {
         var later = self
         later.date = date
         if let expiry = weather?.expiresAt, expiry <= date { later.weather = nil }
+        if case let .trail(trail) = subject { later.subject = .trail(trail.droppingOldPosition(at: date)) }
         return later
     }
 
@@ -262,6 +265,8 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
             recordingSnapshot: SharedStore.loadRecording(),
             isPinned: pinnedHikeID != nil
         )
+        // To its own date, for a position that is too old already.
+        .advanced(to: date)
     }
 
     /// The gallery entry and the redacted placeholder, with the basemaps shipped
@@ -295,13 +300,14 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     }
 
     /// `entry`, and the same entry again at each moment something it draws stops
-    /// being true: when the temperature expires, and when a walk's arrival time
-    /// has come. The next reload can be six hours away, and "arrive about 16:40"
-    /// would stand until then.
+    /// being true: when the temperature expires, when the hiker's position is too
+    /// old, and when a walk's arrival time has come. The next reload can be six
+    /// hours away, and "arrive about 16:40" would stand until then.
     static func timeline(from entry: TrailWidgetEntry) -> Timeline<TrailWidgetEntry> {
         let date = entry.date
         let expiry = entry.weather?.expiresAt
-        let changes = Set([expiry, entry.snapshot?.arrival].compactMap(\.self).filter { $0 > date })
+        let moments = [expiry, entry.snapshot?.positionExpiresAt, entry.snapshot?.arrival]
+        let changes = Set(moments.compactMap(\.self).filter { $0 > date })
         let entries = [entry] + changes.sorted().map(entry.advanced(to:))
         return Timeline(
             entries: entries,

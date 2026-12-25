@@ -57,6 +57,11 @@ public extension SharedTrailSnapshot {
     /// Whether somebody is on this trail: a position on it, or a walk along it.
     var isUnderWay: Bool { liveFix != nil || walk != nil }
 
+    /// Whether there is anything to say of the way ahead of the hiker, by
+    /// distance or by time. A walk off the trail, or one whose position is too
+    /// old (``droppingOldPosition(at:)``), can have nothing.
+    var knowsWayAhead: Bool { remainingDistanceMeters != nil || walk?.secondsLeft != nil }
+
     /// How much of the route the walk under way has covered, in metres, or
     /// `nil` with no walk.
     var coveredMeters: Double? {
@@ -92,13 +97,16 @@ public extension SharedTrailSnapshot {
     /// Under way, it is the climb ahead, the height the hiker is at and the one
     /// they are going to, then what is behind them. The route's own climb and
     /// descent come last, and are drawn only where a figure before them is missing.
-    /// With nobody on the trail it is the two heights the trail runs between.
+    /// With no way ahead to speak of it is the two heights the trail runs between,
+    /// and what a walk has behind it.
     func statsGrid(locale: Locale = .current) -> [TrailWidgetMetric] {
-        guard isUnderWay else {
+        guard knowsWayAhead else {
             return TrailWidgetMetric.band(
                 [
                     TrailWidgetMetric.highPoint(meters: elevationHighMeters, locale: locale),
                     TrailWidgetMetric.lowPoint(meters: elevationLowMeters, locale: locale),
+                    TrailWidgetMetric.elapsed(seconds: walk?.activeSeconds),
+                    TrailWidgetMetric.distance(meters: coveredMeters, locale: locale),
                 ],
                 limit: TrailStatsFigures.gridLimit
             )

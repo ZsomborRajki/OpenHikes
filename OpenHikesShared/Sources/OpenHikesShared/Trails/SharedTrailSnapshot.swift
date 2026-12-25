@@ -156,6 +156,9 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         /// The *trail's* elevation where the hiker was matched, not the
         /// receiver's altitude, so it agrees with the app's elevation chart.
         public var elevationMeters: Double?
+        /// When the fix came. A later write of the payload, for a pause or the end
+        /// of a walk, leaves it as it is: the widgets count the position's age from
+        /// it (``SharedTrailSnapshot/positionExpiresAt``).
         public var timestamp: Date
 
         public init(
@@ -186,13 +189,13 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
     }
 
     /// Distance from the live fix to the end a walk under way is going for, and
-    /// otherwise to the route's stored end.
+    /// otherwise to the route's stored end. A paused walk needs no fix for it:
+    /// what it has left stands until it is resumed.
     public var remainingDistanceMeters: Double? {
-        guard let liveFix else { return nil }
-        return walk?.metersLeft ?? RouteProgress.remaining(
-            along: liveFix.distanceAlongRouteMeters,
-            of: totalDistanceMeters
-        )
+        guard liveFix != nil || walk?.state == .paused else { return nil }
+        return walk?.metersLeft ?? liveFix.map { fix in
+            RouteProgress.remaining(along: fix.distanceAlongRouteMeters, of: totalDistanceMeters)
+        }
     }
 
     /// Fraction of the route completed at the live fix, 0...1.

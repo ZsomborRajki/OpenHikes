@@ -56,7 +56,7 @@ final class HikeLiveActivityController {
     /// the background a follow may hear of significant location changes alone,
     /// so half an hour without an update is ordinary.
     static let recordingStaleAfter: TimeInterval = 10 * 60
-    static let followingStaleAfter: TimeInterval = 30 * 60
+    static let followingStaleAfter: TimeInterval = SharedTrailSnapshot.positionMaximumAge
 
     /// How long a finished walk's final figures stay on the Lock Screen. A
     /// discarded recording gets `nil`, because it has no result to show.

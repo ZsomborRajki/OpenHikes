@@ -13,14 +13,15 @@
 //  | Lines    | climb ahead, heights   | heights              | climb so far       |
 //  | Grid     | six figures            | high and low point   | its four figures   |
 //
-//  **The time left stands still between two writes; the arrival stays true**, and
-//  is dropped once it is behind the entry's own date. The timeline holds an entry
-//  dated at the arrival for that (`TrailWidgetProvider.timeline(from:)`).
+//  A walk that knows nothing of the way ahead (off the trail, or with a position
+//  too old) is drawn as a trail nobody is on, with its bar and what it has hiked.
 //
-//  **A recording's clock runs through a pause.** It is the session's clock, as
-//  on the app's recording bar, and the app publishes it again while paused, so a
-//  heading standing still would jump at each write. The glyph before the title
-//  says the recording is paused.
+//  **The time left stands still between two writes; the arrival stays true**, and
+//  is dropped once it is behind the entry's own date, for which the timeline holds
+//  an entry (`TrailWidgetProvider.timeline(from:)`).
+//
+//  **A recording's clock runs through a pause.** It is the session's, published
+//  again while paused, so a heading standing still would jump at each write.
 //
 
 import Foundation
@@ -90,10 +91,13 @@ nonisolated extension TrailStatsPresentation {
         title = snapshot.title
         grid = snapshot.statsGrid(locale: locale)
         profile = snapshot.statsProfile
+        progress = snapshot.progressFraction.map { fraction in
+            Progress(fraction: fraction, percent: WidgetFormat.percent(fraction, locale: locale))
+        }
         gridRepeatsDetail = false
         spokenDetail = []
 
-        guard snapshot.isUnderWay else {
+        guard snapshot.knowsWayAhead else {
             stateGlyph = nil
             heading = .text(WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale))
             detail = nil
@@ -101,10 +105,10 @@ nonisolated extension TrailStatsPresentation {
                 TrailWidgetMetric.ascent(meters: snapshot.elevationGainMeters, locale: locale),
                 TrailWidgetMetric.descent(meters: snapshot.elevationLossMeters, locale: locale),
             ].compactMap(\.self)
-            progress = nil
             lines = [Self.heightsLine(snapshot, locale: locale)].compactMap(\.self)
             let length = WidgetFormat.length(meters: snapshot.totalDistanceMeters, locale: locale, width: .wide)
             spokenLead = [.words(String(localized: "\(length) long"))]
+                + (snapshot.walk.map { [.words(WalkWords.percentage($0.coveredFraction, walking: true))] } ?? [])
             return
         }
 
@@ -120,9 +124,6 @@ nonisolated extension TrailStatsPresentation {
         heading = .text(drawn.heading)
         detail = drawn.detail
         chips = []
-        progress = snapshot.progressFraction.map { fraction in
-            Progress(fraction: fraction, percent: WidgetFormat.percent(fraction, locale: locale))
-        }
         lines = [
             Self.climbAheadLine(snapshot, locale: locale),
             Self.heightsLine(snapshot, locale: locale),
