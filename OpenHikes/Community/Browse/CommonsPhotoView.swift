@@ -34,22 +34,6 @@ struct CommonsPhotoView: View {
     /// `nil` until MapKit answers, and for a spot it cannot place.
     @State private var address: String?
 
-    init(
-        _ photo: CommonsPhoto,
-        among found: CommunityCommonsPhotos,
-        map: MapController,
-        maker: TrailDraftController,
-        claimsFirstFraming: @escaping () -> Bool,
-        onOpenGallery: @escaping (_ photos: [CommonsPhoto], _ opening: CommonsPhoto) -> Void
-    ) {
-        self.photo = photo
-        self.found = found
-        mapController = map
-        self.maker = maker
-        self.claimsFirstFraming = claimsFirstFraming
-        self.onOpenGallery = onOpenGallery
-    }
-
     var body: some View {
         Group {
             if let camera = photo.pin.coordinate {
