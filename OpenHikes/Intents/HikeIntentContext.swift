@@ -19,10 +19,6 @@ nonisolated enum HikeIntentContext {
     /// The coordinator an intent performed inside ``$override`` sees. `nil` in
     /// every real launch.
     @TaskLocal static var override: HikeIntentCoordinator?
-
-    /// The same for ``HikeOpeningIntent``, whose dependency is registered on its
-    /// own.
-    @TaskLocal static var openRequestsOverride: HikeOpenRequests?
 }
 
 /// An intent that acts on the app. Each declares its own `@Dependency`, because
@@ -35,16 +31,5 @@ nonisolated protocol HikeCoordinatingIntent: AppIntent {
 nonisolated extension HikeCoordinatingIntent {
     var coordinator: HikeIntentCoordinator {
         HikeIntentContext.override ?? appCoordinator
-    }
-}
-
-/// An intent that opens a hike in the view tree.
-nonisolated protocol HikeOpeningIntent: AppIntent {
-    var openRequests: HikeOpenRequests { get }
-}
-
-nonisolated extension HikeOpeningIntent {
-    var requests: HikeOpenRequests {
-        HikeIntentContext.openRequestsOverride ?? openRequests
     }
 }

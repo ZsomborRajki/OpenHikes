@@ -34,9 +34,8 @@ final class OpenHikesModel {
     /// way, while the hiker has it on — see ``JunctionGuide``.
     let junctionGuide: JunctionGuide
     let locationManager: LocationManager
-    /// Where ``OpenHikeIntent`` leaves a request for the view tree to pick up.
-    /// Registered at launch, because the system can launch this process to run
-    /// an intent, with no view to hold it.
+    /// What asks the view tree to open a hike from outside it. The root view
+    /// reads this instance alone.
     let hikeOpenRequests = HikeOpenRequests()
     let weatherManager: WeatherManager
     /// What the weather badge is about. `WeatherSubject.swift` says what sets
