@@ -382,6 +382,9 @@ final class BackgroundTrailTracker: NSObject {
                 // can happen with the phone in a pocket.
                 walkSession?.recordOffRoute(hikeID: hikeID)
             }
+            // The match can have taken up a walk the launch could not read,
+            // along another trail than the one this fix is on.
+            guard selectionGeneration.matches(revision) else { return }
             walkSession?.recordRouteDistance(
                 hikeID: hikeID,
                 offRouteMeters: matched.offRouteMeters,
@@ -431,8 +434,10 @@ final class BackgroundTrailTracker: NSObject {
     func walkDidEnd(final: SharedTrailSnapshot.Walk?) {
         guard let hikeID = walkedHikeID else {
             // The launch closed a walk it never took up. The panel is one an
-            // earlier launch left.
+            // earlier launch left, and so is the trail on the widget.
             liveActivityController?.endUnowned(.following)
+            deferredSelection = DeferredSelection(hikeID: trackedHikeID)
+            applyDeferredSelection()
             return
         }
         walkedHikeID = nil
@@ -755,14 +760,16 @@ extension BackgroundTrailTracker {
         isTrackingEnabled && monitor.isAlwaysAuthorized
     }
 
-    /// Brings the registered region in line with the settings switch and the
-    /// grant. A launch may have one to remove, because a condition outlives the
-    /// process that added it.
+    /// Brings the registered region in line with the settings switch, the grant
+    /// and whether a trail is tracked. A launch may have one to remove, because
+    /// a condition outlives the process that added it.
     func syncTrailRegion() {
         guard wantsTrailRegion else {
             clearTrailRegion()
             return
         }
+        // Watched all the same, for the region a selection will register.
+        if trackedHikeID == nil { clearTrailRegion() }
         startWatchingTrailRegion()
     }
 

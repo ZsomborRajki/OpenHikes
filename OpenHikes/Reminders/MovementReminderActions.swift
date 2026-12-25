@@ -51,8 +51,15 @@ final class MovementReminderActions: NSObject {
         case .afterDark, .leftTheTrail, .longAutoPause, .severeWeather: break
         case .pauseRecording: await pauseRecording()
         case .resumeRecording: await resumeRecording()
-        case .resumeWalk: walkSession?.resume()
+        case .resumeWalk: await resumeWalk()
         }
+    }
+
+    /// After the launch's recovery, because no walk is taken up while the
+    /// recorder may still find a recording.
+    private func resumeWalk() async {
+        await recording.settleRecorder()
+        walkSession?.resume()
     }
 
     private func resumeRecording() async {

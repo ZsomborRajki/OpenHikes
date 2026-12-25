@@ -32,6 +32,7 @@ final class RecordingEntry {
     private let isLive: @MainActor () -> Bool
     private let start: @MainActor (RecordingSeed?) async -> Void
     private let walkUnderWay: @MainActor () -> String?
+    private let takeUpOwedWalk: @MainActor () -> Void
     private let endWalk: @MainActor () -> Bool
     private let takeOverWalk: @MainActor () async -> WalkHandOff
     private let unclaimedSeed: @MainActor () -> RecordingSeed?
@@ -47,7 +48,7 @@ final class RecordingEntry {
     /// ``recordInsteadOfWalk()`` has its question asked again instead.
     var walkEndRefused = false
 
-    /// The walk ``requestFromHomeScreen(underAlert:)`` would have to end before
+    /// The walk a request no button has asked about would have to end before
     /// recording, while the hiker is asked — see
     /// ``SwiftUICore/View/quickActionWalkAlert(_:from:model:)``.
     var walkAskedAbout: AskedWalk?
@@ -67,6 +68,10 @@ final class RecordingEntry {
     ///     walked.
     ///   - walkUnderWay: the title of the trail being walked, or `nil`. Read
     ///     inside the map's observation, like `isLive`.
+    ///   - takeUpOwedWalk: has a walk this launch could not read read again, so
+    ///     that `walkUnderWay` can name it — see
+    ///     ``TrailWalkSession/settleOwedLaunchRestore()``. Apart from
+    ///     `walkUnderWay`, which bodies read.
     ///   - endWalk: ends that walk, and says whether it did — a commit the
     ///     store refused leaves it under way.
     ///   - takeOverWalk: ends that walk for a recording that begins with what
@@ -92,6 +97,7 @@ final class RecordingEntry {
         isLive: @escaping @MainActor () -> Bool,
         start: @escaping @MainActor (RecordingSeed?) async -> Void,
         walkUnderWay: @escaping @MainActor () -> String? = { nil },
+        takeUpOwedWalk: @escaping @MainActor () -> Void = { /* nothing owed */ },
         endWalk: @escaping @MainActor () -> Bool = { true },
         takeOverWalk: @escaping @MainActor () async -> WalkHandOff = { .noWalk },
         unclaimedSeed: @escaping @MainActor () -> RecordingSeed? = { nil },
@@ -105,6 +111,7 @@ final class RecordingEntry {
         self.isLive = isLive
         self.start = start
         self.walkUnderWay = walkUnderWay
+        self.takeUpOwedWalk = takeUpOwedWalk
         self.endWalk = endWalk
         self.takeOverWalk = takeOverWalk
         self.unclaimedSeed = unclaimedSeed
@@ -121,6 +128,7 @@ final class RecordingEntry {
             isLive: { [weak recorder] in recorder?.isActive == true },
             start: { [weak recorder] seed in await recorder?.start(carrying: seed) },
             walkUnderWay: { [weak walkSession] in walkSession?.walkUnderWayTitle },
+            takeUpOwedWalk: { [weak walkSession] in walkSession?.settleOwedLaunchRestore() },
             endWalk: { [weak walkSession] in
                 guard let walkSession else { return true }
                 let end = walkSession.end()
@@ -154,7 +162,9 @@ final class RecordingEntry {
     /// which a tap only reopens. What has the button ask first.
     var walkToEnd: String? { isLive() ? nil : walkUnderWay() }
 
-    /// Opens the recording under way, or starts one when there is none.
+    /// Opens the recording under way, or starts one when there is none. A walk
+    /// in its way is asked about: the buttons ask before this is reached, but
+    /// only about a walk that was read.
     ///
     /// - Parameter fromRecordingScreen: whether this is the recording screen's
     ///   own Start. The screen is where a handoff whose start failed is
@@ -162,9 +172,11 @@ final class RecordingEntry {
     ///   see ``HikeRecorder/unclaimedSeed``. Every other request begins with
     ///   nothing.
     func requestRecording(fromRecordingScreen: Bool = false) {
-        // The button asks before this can be reached mid-walk; a recording
-        // started beside a walk anyway would be the overlap this refuses.
-        guard walkToEnd == nil else { return }
+        takeUpOwedWalk()
+        if let trail = walkToEnd {
+            walkAskedAbout = AskedWalk(trail: trail, walk: walkIdentity())
+            return
+        }
         Task { await record(carrying: fromRecordingScreen ? unclaimedSeed() : nil) }
     }
 
@@ -197,14 +209,13 @@ final class RecordingEntry {
     func requestFromHomeScreen(underAlert isAlertUp: Bool = false) {
         Task {
             await settleRecovery()
-            if hasFailureToShow() || refusesStart() {
+            guard !hasFailureToShow(), !refusesStart() else {
                 openRequests.openRecording()
-            } else if let trail = walkToEnd {
-                guard !isAlertUp, !isOffTrailAsked() else { return }
-                walkAskedAbout = AskedWalk(trail: trail, walk: walkIdentity())
-            } else {
-                requestRecording()
+                return
             }
+            takeUpOwedWalk()
+            guard walkToEnd == nil || !(isAlertUp || isOffTrailAsked()) else { return }
+            requestRecording()
         }
     }
 

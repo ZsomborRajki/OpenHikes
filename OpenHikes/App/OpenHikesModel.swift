@@ -320,7 +320,7 @@ final class OpenHikesModel {
             recording: HikeIntentCoordinator(
                 recorder: hikeRecorder,
                 container: container,
-                walkUnderWay: { [weak walkSession] in walkSession?.walkUnderWayTitle }
+                walkUnderWay: { [weak walkSession] in walkSession?.walkBesideNewRecording() }
             ),
             walkSession: walkSession
         ).registerAsNotificationDelegate()
