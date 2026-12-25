@@ -33,7 +33,7 @@ public enum HikeActivityControlAction: String, Sendable {
 /// Why a tap could not do what it said.
 ///
 /// A closed set and not a message, because the panel's payload has 4 KB; the
-/// words are `HikeActivityControls.wording(for:)`'s. A case crosses the wire in
+/// words are `HikeActivityRefusal.wording(for:)`'s. A case crosses the wire in
 /// the activity's content state, so its raw value is not to be renamed.
 public enum HikeActivityControlRefusal: String, Codable, Hashable, Sendable {
     /// The recorder refused for a reason the panel has no room to explain.
