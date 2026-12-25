@@ -34,6 +34,13 @@ final class PlaceOfTwoKindsTests {
         }
     }
 
+    /// Answers with the peak as a summit, whatever it is asked for.
+    private struct EagerServer: TrailPointSourcing {
+        func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) -> [TrailPlace] {
+            [PlaceOfTwoKindsTests.peak(showing: [.summit])].compactMap(\.self)
+        }
+    }
+
     nonisolated private static let here = CLLocationCoordinate2D(latitude: 47.60, longitude: 12.90)
     private static let line = [
         RouteCoordinate(latitude: 47.60, longitude: 12.90),
@@ -190,6 +197,17 @@ final class PlaceOfTwoKindsTests {
 
         #expect(delivered == [.viewpoint])
         #expect(finder.notice == nil)
+    }
+
+    @Test("a peak answered as a summit is taken as the kind that was asked for")
+    func anAnswerOfMoreThanWasAsked() async throws {
+        let area = CommunitySearchArea(coordinate: Self.here, radiusMeters: 1000)
+
+        let asViewpoint = try await EagerServer().placesOrKept(near: area, showing: Self.summitsOff)
+        let asWater = try await EagerServer().placesOrKept(near: area, showing: [.water])
+
+        #expect(asViewpoint.places.map(\.symbol) == [.viewpoint])
+        #expect(asWater.places.isEmpty)
     }
 
     // MARK: - A place found twice

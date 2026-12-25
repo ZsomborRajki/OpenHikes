@@ -185,20 +185,11 @@ nonisolated enum TrailPlaceCorridorSearch {
         var outage: CuratedTrailOutage?
         for area in areas(along: route, reaching: reach) {
             try Task.checkCancellation()
-            do {
-                found += try await source.places(near: area, showing: symbols)
-            } catch {
-                guard let refusal = CuratedTrailOutage(error) else { throw CancellationError() }
-                outage = outage ?? refusal
-                found += await source.cachedPlaces(
-                    near: area,
-                    showing: symbols,
-                    limit: TrailPointQuery.maximumStoredResults
-                )
-            }
+            let stretch = try await source.placesOrKept(near: area, showing: symbols)
+            found += stretch.places
+            outage = outage ?? stretch.outage
         }
-        let wanted = found.filter { place in place.symbol.map(symbols.contains) ?? true }
-        return Outcome(rows: kept(wanted, along: route, reaching: reach), outage: outage)
+        return Outcome(rows: kept(found, along: route, reaching: reach), outage: outage)
     }
 
     /// Of `found`, the ones within `reach` of the line, in walking order. One

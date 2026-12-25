@@ -201,22 +201,10 @@ final class TrailPointFinder {
         along route: [RouteCoordinate],
         avoiding placed: [TrailPlace]
     ) async -> TrailPointAnswer? {
-        // Filtered here as well as in the request, before the ranking spends
-        // any of its limit on a kind that is switched off: a source is only
-        // asked to leave the others out.
-        let wanted = { (place: TrailPlace) in place.symbol.map(symbols.contains) ?? true }
-        do {
-            let found = try await source.places(near: area, showing: symbols).filter(wanted)
-            return await TrailPointRanking.offered(from: found, along: route, in: area, excluding: placed)
-        } catch {
-            guard let outage = CuratedTrailOutage(error) else { return nil }
-            let stored = await source
-                .cachedPlaces(near: area, showing: symbols, limit: TrailPointQuery.maximumStoredResults)
-                .filter(wanted)
-            var standingIn = await TrailPointRanking.offered(from: stored, along: route, in: area, excluding: placed)
-            standingIn.outage = outage
-            return standingIn
-        }
+        guard let found = try? await source.placesOrKept(near: area, showing: symbols) else { return nil }
+        var answer = await TrailPointRanking.offered(from: found.places, along: route, in: area, excluding: placed)
+        answer.outage = found.outage
+        return answer
     }
 
     /// Hands over what landed, drawn as the kinds that are on now: one switched
