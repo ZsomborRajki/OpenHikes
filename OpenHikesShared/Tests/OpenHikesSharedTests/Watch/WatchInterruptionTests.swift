@@ -112,7 +112,7 @@ struct WatchInterruptionTests {
             let stopped = recorder.handOver()
 
             // By a relaunch, whose writer has written nothing yet.
-            var relaunched = try Recorder(continuing: stopped, in: recorder.journal.file, at: Fixture.time(step: 900))
+            var relaunched = Recorder(continuing: stopped, in: recorder.journal.file, at: Fixture.time(step: 900))
             let again = try relaunched.handOverMatchingTheJournal()
             #expect(again.lastRecordedAt == Fixture.time(step: 4))
             #expect(again.sessionID != stopped.sessionID)
@@ -151,12 +151,11 @@ struct WatchInterruptionTests {
             try journal.begin(header)
         }
 
-        init(continuing recovered: WatchRecoveredRecording, in file: WatchRecordingJournalFile, at date: Date) throws {
+        init(continuing recovered: WatchRecoveredRecording, in file: WatchRecordingJournalFile, at date: Date) {
             journal = WatchRecordingJournalWriter(file: file)
             accumulator = recovered.accumulator
             accumulator.pause()
-            header.sessionID = UUID()
-            try journal.carryOn(recovered, as: header.sessionID, paused: false, autoPaused: false, at: date)
+            header.sessionID = journal.carryOn(recovered, paused: false, autoPaused: false, at: date)
         }
 
         mutating func handOver() -> WatchRecoveredRecording {

@@ -116,9 +116,9 @@ struct WatchRecordingRecoveryTests {
             let recovered = try #require(offered(await WatchRecordingRecovery.checking(journal, against: queue)))
             #expect(recovered.finishedWalk()?.sessionID == confirmed.sessionID)
 
-            try Fixture.carryOn(recovered, through: 9...12, in: journal)
+            let sessionID = try Fixture.carryOn(recovered, through: 9...12, in: journal)
             let carriedOn = try #require(try journal.recover()?.finishedWalk())
-            #expect(carriedOn.sessionID != confirmed.sessionID)
+            #expect(carriedOn.sessionID == sessionID && sessionID != confirmed.sessionID)
             #expect(carriedOn.fixes.count == 8)
         }
     }
@@ -136,7 +136,7 @@ struct WatchRecordingRecoveryTests {
             let recovered = try #require(offered(await WatchRecordingRecovery.checking(journal, against: queue)))
             try manager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
 
-            try Fixture.carryOn(recovered, through: 9...12, in: journal)
+            _ = try Fixture.carryOn(recovered, through: 9...12, in: journal)
             let stopped = try #require(try journal.recover()?.finishedWalk())
             #expect(await queue.enqueue(stopped)?.sessionIDs == [copy.sessionID, stopped.sessionID])
             #expect(await queue.walk(copy.sessionID) == copy)
@@ -146,7 +146,8 @@ struct WatchRecordingRecoveryTests {
 
     /// 1.8.1 and earlier carried a recording on under the same session. The
     /// queue sends the shorter copy whatever the hiker is being asked, and
-    /// saved under its session the whole walk would be dropped as a repeat.
+    /// saved under its session the whole walk would be dropped as a repeat, at
+    /// this launch or, with the copy confirmed and gone, at the next.
     @Test("A journal ahead of its queued walk is offered whole, as a session the phone cannot have")
     func journalAheadOfItsQueuedWalkIsOfferedAsAnother() async throws {
         try await withStore { journal, queue in
@@ -159,6 +160,9 @@ struct WatchRecordingRecoveryTests {
             let saved = try #require(recovered.finishedWalk())
             #expect(saved.fixes.count == 7)
             #expect(saved.sessionID != copy.sessionID)
+
+            #expect(await relaunched.remove(copy.sessionID).isEmpty)
+            #expect(await WatchRecordingRecovery.checking(journal, against: relaunched) == .offer(recovered))
         }
     }
 
@@ -294,17 +298,19 @@ struct WatchRecordingRecoveryTests {
             try journal.append((0...steps).map { .fix(fix(step: $0)) })
         }
 
-        /// What Continue and the fixes after it write, by a relaunch.
+        /// What Continue and the fixes after it write, by a relaunch. Answers
+        /// the session they are under.
         static func carryOn(
             _ recovered: WatchRecoveredRecording,
             through steps: ClosedRange<Int>,
             in journal: WatchRecordingJournalFile
-        ) throws {
+        ) throws -> UUID {
             var writer = WatchRecordingJournalWriter(file: journal)
             let now = fix(step: steps.lowerBound).timestamp.addingTimeInterval(-1)
-            try writer.carryOn(recovered, as: UUID(), paused: false, autoPaused: false, at: now)
+            let sessionID = writer.carryOn(recovered, paused: false, autoPaused: false, at: now)
             for step in steps { try writer.record(.fix(fix(step: step)), at: fix(step: step).timestamp) }
             try writer.flush()
+            return sessionID
         }
 
         /// The walk Stop would have queued for a recording of `0...steps`.

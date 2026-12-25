@@ -111,8 +111,9 @@ final class WatchRecorder: NSObject {
     /// this feed rather than by a second `CLLocationManager`.
     var onFix: (@MainActor (CLLocation) -> Void)?
 
-    /// Called once whenever a recording ends with a walk it wrote to the disk
-    /// queue, with the queue as the write left it.
+    /// Called once whenever a recording ends with its walk on the disk queue,
+    /// with the queue as the write left it, or as it stood when the walk was
+    /// already there.
     var onWalkQueued: (@MainActor (WatchRecordedWalk, WatchQueuedWalks) -> Void)?
 
     /// Called once whenever a recording ends and has taken the location
@@ -606,15 +607,19 @@ extension WatchRecorder {
     ///
     /// A copy the last Stop queued goes in place of the journal's walk when it
     /// holds every fix the journal does, because the journal may lack its last
-    /// ones.
+    /// ones. It is sent as it is: written again, a full disk would refuse a
+    /// walk that is already on it.
     func saveInterrupted() async {
         guard case .interrupted(let recovered, _, _) = phase else { return }
         phase = .saving
-        if let queued = await store.walks.walk(recovered.sessionID), recovered.isHeld(by: queued) {
-            await settle(queued)
-        } else {
-            await settle(recovered.finishedWalk())
+        if let copy = await store.walks.walk(recovered.sessionID), recovered.isHeld(by: copy) {
+            let queued = await store.walks.pending()
+            closeJournal()
+            phase = .saved(copy)
+            onWalkQueued?(copy, queued)
+            return
         }
+        await settle(recovered.finishedWalk())
     }
 
     /// Asks HealthKit for the workout session the last process was running. At
@@ -655,14 +660,13 @@ extension WatchRecorder {
 
     /// Puts an interrupted recording back on the recorder and the feed, under a
     /// session of its own: see
-    /// ``WatchRecordingJournalWriter/carryOn(_:as:paused:autoPaused:at:)``.
+    /// ``WatchRecordingJournalWriter/carryOn(_:paused:autoPaused:at:)``.
     private func resume(_ recovered: WatchRecoveredRecording, paused: Bool) {
         let now = Date.now
         // The start the recording already had, and a window opened at the
         // break: what the feed still holds from before it is ground nobody
         // observed. A recovery that stays paused reopens it at ``resume()``.
         let clock = WatchRecordingClock(continuing: recovered.header, at: now)
-        sessionID = UUID()
         startedAt = clock.startedAt
         trailHikeID = recovered.header.trailHikeID
         trailTitle = recovered.header.title
@@ -676,7 +680,7 @@ extension WatchRecorder {
         // too, so a second interruption replays the same break.
         accumulator.pause()
         window = clock.window
-        journaling { try $0.carryOn(recovered, as: sessionID, paused: paused, autoPaused: autoPaused, at: now) }
+        sessionID = journal.carryOn(recovered, paused: paused, autoPaused: autoPaused, at: now)
         stats.reset()
         stats.update(from: snapshot)
         locations.startUpdatingLocation()
