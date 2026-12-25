@@ -76,7 +76,6 @@ final class TemporaryStorageRecordingTests {
             storageIsDurable: launch == .savedHikes,
             openJournalHandle: openJournalHandle,
             clock: clock.read,
-            journalFlushDelay: .zero,
             automaticallyRecovers: false
         )
         launches.append(recorder)

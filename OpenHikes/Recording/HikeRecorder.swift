@@ -130,7 +130,6 @@ final class HikeRecorder: NSObject {
     /// phone sleeps, as it may all through a pause, and a change of the date
     /// does not move them.
     @ObservationIgnored let uptime: @Sendable () -> TimeInterval
-    @ObservationIgnored let journalFlushDelay: Duration
     @ObservationIgnored var sessionID: UUID? {
         didSet { releaseStartWaiters() }
     }
@@ -230,7 +229,6 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var liveMatchNeedsRun = false
     @ObservationIgnored var pendingPreparedSave: PendingPreparedSave?
     @ObservationIgnored let journalQueue = SerialAsyncQueue()
-    @ObservationIgnored var journalFlushTask: Task<Void, Never>?
     @ObservationIgnored var pendingFixMergeTask: Task<Void, Never>?
     /// The recovery pass of a launch that recovers automatically, or the last
     /// ``retryRecovery()``, held so that a caller that switches on ``phase``
@@ -348,7 +346,6 @@ final class HikeRecorder: NSObject {
             // `CLOCK_MONOTONIC` follows the corrections of the wall clock.
             TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / TimeInterval(NSEC_PER_SEC)
         },
-        journalFlushDelay: Duration = .seconds(5),
         autoPausePolicy: AutoPausePolicy = .standard,
         autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)? = nil,
         automaticallyRecovers: Bool = !AppLaunchEnvironment.isRunningTests
@@ -383,7 +380,6 @@ final class HikeRecorder: NSObject {
         }
         self.clock = clock
         self.uptime = uptime
-        self.journalFlushDelay = journalFlushDelay
         autoPause = RecordingAutoPause(watch: AutoPauseWatch(policy: autoPausePolicy))
         self.autoPauseEvidence = autoPauseEvidence
         super.init()
@@ -451,8 +447,6 @@ extension HikeRecorder {
         phase = .paused
         cancelLiveMatching(clearWindow: false)
         publishSharedRecordingSnapshot(force: true)
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         let pausedAt = clock()
         hasParkedPausedSensors = false
         // Told before the journal write, because the prompt this puts up
@@ -628,8 +622,6 @@ extension HikeRecorder {
         movementReminders?.recordingDidEnd()
         cancelLiveMatching(clearWindow: false)
         cancelTrailGraphPrefetches()
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         publishSharedRecordingSnapshot(force: true)
         await pendingFixMergeTask?.value
         pendingFixMergeTask = nil
@@ -693,8 +685,6 @@ extension HikeRecorder {
         cancelLiveMatching(clearWindow: true)
         cancelTrailGraphPrefetches()
         stopLocationSensors()
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         await pendingFixMergeTask?.value
         pendingFixMergeTask = nil
         await journalQueue.drain()
@@ -720,8 +710,8 @@ extension HikeRecorder {
         // has yet to read.
         guard isActive, phase != .recovering, !isJournalUnreadable else { return }
         publishSharedRecordingSnapshot(force: true)
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
+        // Every fix is written as it comes, so only a write that failed can be
+        // waiting, and this may be the last chance to make it.
         enqueueJournalOperation { journal in
             try await journal.flush()
         }

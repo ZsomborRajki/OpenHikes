@@ -274,22 +274,16 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.phase == .waitingForFix)
     }
 
-    @Test("a lone accepted fix is flushed without waiting for ten points")
-    func sparseFixesAreFlushedOnDeadline() async throws {
+    @Test("an accepted fix is on disk at once, with no other and no time to wait for")
+    func fixIsWrittenAtOnce() async throws {
         let hikeRecorder = makeRecorder()
         await hikeRecorder.start()
         source.deliver(fix(latitude: 47.63))
 
-        let journal = TrackJournal(directory: directory)
-        await settleDelegateHop(until: "the fix to reach the journal file") {
-            (try? await journal.loadSession())?.points.isEmpty == false
-        }
+        await hikeRecorder.journalQueue.drain()
 
-        let flushed = try #require(
-            try await journal.loadSession(),
-            "the accepted fix never reached the journal file"
-        )
-        #expect(flushed.points.count == 1)
+        let onDisk = try #require(try await TrackJournal(directory: directory).loadSession())
+        #expect(onDisk.points.count == 1)
     }
 
     @Test("pause and resume do not add the distance crossed while paused")

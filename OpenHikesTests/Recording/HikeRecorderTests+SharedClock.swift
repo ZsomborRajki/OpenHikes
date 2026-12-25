@@ -31,7 +31,6 @@ extension HikeRecorderTests {
             journalDirectory: directory,
             clock: clock.read,
             uptime: { uptime.now.timeIntervalSince1970 },
-            journalFlushDelay: .zero,
             automaticallyRecovers: false
         )
     }

@@ -261,23 +261,6 @@ extension HikeRecorder {
         }
     }
 
-    func scheduleJournalFlush() {
-        guard journalFlushTask == nil else { return }
-        let delay = journalFlushDelay
-        journalFlushTask = Task { [weak self] in
-            do {
-                try await Task.sleep(for: delay)
-            } catch {
-                return
-            }
-            guard let self, !Task.isCancelled else { return }
-            journalFlushTask = nil
-            enqueueJournalOperation { journal in
-                try await journal.flush()
-            }
-        }
-    }
-
     // MARK: Widget fix merge
 
     func schedulePendingWidgetFixMerge() {

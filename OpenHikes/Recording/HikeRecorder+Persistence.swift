@@ -464,8 +464,6 @@ extension HikeRecorder {
         if endLocationUpdates {
             stopLocationSensors()
         }
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         failureIsRefusedResume = false
         // A handoff whose start failed before a session took its walk keeps
         // the walk for a retry: see ``unclaimedSeed``.
@@ -526,8 +524,6 @@ extension HikeRecorder {
         hasAskedForStartPlace = false
         offeredTitle = nil
         journalWriteFailure = nil
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         pendingFixMergeTask?.cancel()
         pendingFixMergeTask = nil
         lastSharedSnapshotAt = nil

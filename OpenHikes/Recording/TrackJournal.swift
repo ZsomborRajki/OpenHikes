@@ -43,11 +43,9 @@ actor TrackJournal {
 
     private static let magic = Data("OTRK".utf8)
     private static let version: UInt16 = 1
-    private static let batchSize = 10
     /// The most points one write takes. With the disk full, each fix tries one
     /// such write again, however long the walk has grown behind it.
     private static let maximumWriteSize = 256
-    private static let maximumFlushInterval: TimeInterval = 5
     private static let timestampMatchTolerance: TimeInterval = 0.001
     // Byte offsets within a record (latitude=0, longitude=8, timestamp=16 implicit)
     private static let recordElevationOffset = 24
@@ -77,7 +75,6 @@ actor TrackJournal {
     private var pending: [RecordingPoint] = []
     private var metadata: TrackJournalMetadata?
     private var isMetadataOwed = false
-    private var lastFlushAt: Date?
     /// Why the last write failed, until one has written everything.
     private(set) var writeFailure: TrackJournalWriteFailure?
 
@@ -139,7 +136,6 @@ actor TrackJournal {
             hasTailToCut = false
             owedCutoff = nil
             pending = []
-            lastFlushAt = clock()
             writeFailure = nil
         } catch {
             // Left on disk, the Start that failed would come back as a
@@ -149,13 +145,10 @@ actor TrackJournal {
         }
     }
 
+    /// Writes a fix at once, so that an app ended a moment later has lost none.
     func append(_ point: RecordingPoint) throws {
         pending.append(point)
-        let now = clock()
-        let elapsed = lastFlushAt.map { now.timeIntervalSince($0) } ?? .infinity
-        if pending.count >= Self.batchSize || elapsed >= Self.maximumFlushInterval {
-            try flush()
-        }
+        try flush()
     }
 
     /// Adds the widget's fixes the journal has none for to the points to be
@@ -338,7 +331,6 @@ actor TrackJournal {
             committedByteCount = completeSize
             hasTailToCut = size != completeSize
             metadata = reopenedMetadata
-            lastFlushAt = clock()
         } catch {
             try? fileHandle?.close()
             fileHandle = nil
@@ -354,7 +346,6 @@ actor TrackJournal {
         owedCutoff = nil
         metadata = nil
         isMetadataOwed = false
-        lastFlushAt = nil
         writeFailure = nil
     }
 
@@ -454,7 +445,9 @@ private extension TrackJournal {
             }
             try appendRecords(bytes, to: fileHandle)
             pending.removeFirst(points.count)
-            lastFlushAt = clock()
+            // For more than its time, which the points tell too: a full volume
+            // refuses this file while the journal's last block still takes
+            // records, so the hiker is told before a fix is at risk.
             isMetadataOwed = true
         }
     }
