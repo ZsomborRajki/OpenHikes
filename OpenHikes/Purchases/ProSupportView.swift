@@ -43,6 +43,7 @@ struct ProSupportView: View {
                 marketingContent
             }
             .subscriptionStoreControlStyle(.prominentPicker)
+            // App Review 3.1.2(a) wants both policy links on the purchase screen.
             // StoreKit gives each policy link only the height of its text
             // (14 pt on iOS 27). The bar gives each a full tap target.
             .storeButton(.hidden, for: .policies)
