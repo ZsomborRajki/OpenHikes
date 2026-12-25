@@ -62,7 +62,7 @@ final class CommunityReviewQueue {
     private(set) var isReviewer = false
 
     @ObservationIgnored private let transport: (any CommunityPublishing)?
-    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
     /// The submissions dropped since the last read went out, whose answer can
     /// still hold them.
     @ObservationIgnored private var droppedSinceRead: Set<String> = []
