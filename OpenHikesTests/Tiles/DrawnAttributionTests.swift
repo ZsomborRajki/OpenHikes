@@ -15,7 +15,7 @@ import Testing
 
 @Suite("Drawn attribution")
 struct DrawnAttributionTests {
-    private let layer = TileLayer.hikingRoutes.attribution
+    private let layer = TileAttribution.hikingRoutes
 
     @Test("with no layer the map's credits are unchanged", arguments: TileProvider.all)
     func noLayerLeavesTheMapsCredits(provider: TileProvider) {
@@ -47,6 +47,7 @@ struct DrawnAttributionTests {
             layer: layer
         ))
         #expect(drawn == layer)
+        #expect(drawn.credits == [.openStreetMap], "whose data the routes are")
         #expect(drawn.hasLinks, "a line with links is a line that is shown")
     }
 

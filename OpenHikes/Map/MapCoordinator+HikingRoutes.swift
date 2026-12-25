@@ -1,5 +1,5 @@
 //
-//  MapCoordinator+TileLayer.swift
+//  MapCoordinator+HikingRoutes.swift
 //  OpenHikes
 //
 //  The hiking-route layer: one ``HikingRoutesOverlay`` on top of the base
@@ -21,28 +21,21 @@ extension MapView.Coordinator {
         return nil
     }
 
-    /// Installs `layer` over the map, drawn from `squares`, or removes it. A launch
-    /// with no squares draws none, but still credits it, so the credit line does not
-    /// depend on where the squares came from.
+    /// Installs the layer over the map, drawn from `squares`, or removes it. A
+    /// launch with no squares draws none, but still credits it, so the credit line
+    /// does not depend on where the squares came from.
     ///
     /// - Returns: Whether anything changed, so the caller re-credits the map only
     ///   when it did.
-    @discardableResult func applyTileLayer(
-        _ layer: TileLayer?,
-        squares: HikingRouteSquares?,
-        on mapView: MKMapView
-    ) -> Bool {
-        // The empty string for "no layer", so a map built with the switch off
-        // remembers its first pass, and every pass after it is free.
-        let key = layer?.id ?? ""
-        guard tileLayerKey != key else { return false }
-        tileLayerKey = key
+    func applyHikingRoutes(_ isShown: Bool, squares: HikingRouteSquares?, on mapView: MKMapView) -> Bool {
+        guard appliedHikingRoutes != isShown else { return false }
+        appliedHikingRoutes = isShown
 
         if let existing = layerOverlay {
             mapView.removeOverlay(existing)
             layerOverlay = nil
         }
-        guard layer != nil, let squares else { return true }
+        guard isShown, let squares else { return true }
 
         let overlay = HikingRoutesOverlay(squares: squares)
         overlayStack.insert([overlay], at: .hikingRoutes, on: mapView)

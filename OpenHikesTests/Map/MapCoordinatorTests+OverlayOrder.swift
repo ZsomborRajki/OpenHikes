@@ -210,7 +210,7 @@ private final class OverlayStage {
                 self.coordinator.countryOutlineMap.polygons.count == countries.count
             }
         case .hikingRoutes:
-            view.tileLayer = MapCoordinatorTests.routesLayer
+            view.showsHikingRoutes = true
             view.hikingRouteSquares = MapCoordinatorTests.routeSquares
             view.update(map, coordinator)
         case .library:
@@ -236,7 +236,7 @@ private final class OverlayStage {
                 self.coordinator.countryOutlineMap.polygons.isEmpty
             }
         case .hikingRoutes:
-            view.tileLayer = nil
+            view.showsHikingRoutes = false
             view.update(map, coordinator)
         case .tiles:
             view.base = .system(.standard)

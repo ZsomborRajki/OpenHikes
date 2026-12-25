@@ -19,7 +19,7 @@ nonisolated struct SettingsSwitch: Sendable {
 
     /// Whether OpenStreetMap's hiking routes are drawn over the selected map.
     /// Synced, as what the map looks like is the person's choice rather than
-    /// the phone's. See ``TileLayer/hikingRoutes``.
+    /// the phone's.
     static let hikingRoutes = Self(key: "settings.showsHikingRoutes", initial: true)
     /// Whether Background Trail Tracking is on. Turning it on raises the
     /// system's Always-location prompt.
