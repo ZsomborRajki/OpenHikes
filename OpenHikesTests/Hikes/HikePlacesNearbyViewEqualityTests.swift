@@ -89,6 +89,20 @@ struct HikePlacesNearbyViewEqualityTests {
         #expect(screen != dependencies.screen(of: hike, around: TrailPlacesAround()))
     }
 
+    /// The session is compared by identity, so its contents reach the screen
+    /// only through what the body reads.
+    @Test("another origin to measure the rows from draws the same screen again")
+    func theBodyReadsTheOrigin() async throws {
+        let dependencies = try Dependencies()
+        let screen = dependencies.screen(of: Fixture.hike(in: dependencies.container.mainContext))
+        let passes = ObservationCounter { _ = screen.body }
+
+        dependencies.session.origin = CLLocationCoordinate2D(latitude: 47.60, longitude: 12.90)
+        await passes.settle()
+
+        #expect(passes.count == 1)
+    }
+
     /// The inputs `==` compares, by name.
     private static let compared: Set = ["hike", "around", "mapController", "placePins", "photoPins", "session"]
 
