@@ -75,17 +75,31 @@ struct WatchInterruptionTests {
 
     /// With location turned off the refusal comes in the turn of the press, so
     /// the haptics see the panel that was there and the panel with the refusal.
-    @Test("every refused Continue is felt, the second for the same reason too, and nothing else is")
-    func refusedContinueIsFelt() {
-        let first = WatchContinueRefusal("No location")
-        let second = WatchContinueRefusal("No location")
-        #expect(HapticMoment.refusedContinue(from: nil, to: first) == .walkFailed)
+    @Test(
+        "every refused Continue is felt, the second for the same reason too, and nothing else is",
+        arguments: [nil, WatchInterruption.anotherWorkout]
+    )
+    func refusedContinueIsFelt(interruption: WatchInterruption?) {
+        let walk = Fixture.recording(of: [Fixture.fix(step: 0), Fixture.fix(step: 1)])
+        let asked = WatchRecordingPhase.interrupted(walk, by: interruption)
+        let first = WatchRecordingPhase.interrupted(
+            walk, by: interruption, continueRefusal: WatchContinueRefusal("No location")
+        )
+        let second = WatchRecordingPhase.interrupted(
+            walk, by: interruption, continueRefusal: WatchContinueRefusal("No location")
+        )
+        for before in [asked, .preparing] {
+            #expect(HapticMoment.refusedContinue(from: before, to: first) == .walkFailed)
+        }
+        // `sensoryFeedback` asks only when the phase is another one.
+        #expect(first != second)
         #expect(HapticMoment.refusedContinue(from: first, to: second) == .walkFailed)
 
         #expect(HapticMoment.refusedContinue(from: first, to: first) == nil)
-        // The next press, or a Discard.
-        #expect(HapticMoment.refusedContinue(from: first, to: nil) == nil)
-        #expect(HapticMoment.refusedContinue(from: nil, to: nil) == nil)
+        // The next press, and Discards: refused and taken.
+        for after in [.preparing, asked, .idle] {
+            #expect(HapticMoment.refusedContinue(from: first, to: after) == nil)
+        }
     }
 
     /// The app can be killed as soon as its session has ended, and the next

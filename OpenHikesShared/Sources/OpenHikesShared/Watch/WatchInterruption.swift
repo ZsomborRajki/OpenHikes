@@ -75,10 +75,8 @@ public extension HapticMoment {
     /// What a Continue that could not start feels like. Not left to
     /// ``walk(from:to:)``: a refusal can come in the same turn as the press,
     /// and the walk is then seen going from interrupted to interrupted.
-    static func refusedContinue(
-        from old: WatchContinueRefusal?,
-        to new: WatchContinueRefusal?
-    ) -> HapticMoment? {
-        new == nil || new == old ? nil : .walkFailed
+    static func refusedContinue(from old: WatchRecordingPhase, to new: WatchRecordingPhase) -> HapticMoment? {
+        let refusal = new.continueRefusal
+        return refusal == nil || refusal == old.continueRefusal ? nil : .walkFailed
     }
 }

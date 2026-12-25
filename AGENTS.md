@@ -1639,9 +1639,8 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
     (`WatchRecordingMirror`).
 - **A phone recording outranks the watch's own.** The watch refuses to start
   while the phone records. The reverse is unguarded: the phone never learns of
-  a watch recording. A walk of the watch's that has ended still stands under
-  the phone's recording, until the hiker has answered for it or seen it kept
-  (`WatchRecordPanels`).
+  a watch recording. What the watch still has to ask or say of a recording of
+  its own stands under the phone's (`WatchRecordPanels`).
 - **Which `WCSession` door a payload uses is a decision.** The library goes as
   the application context (latest wins). The live recording mirror goes by
   `sendMessage` with no reply and is dropped when the watch is out of reach.

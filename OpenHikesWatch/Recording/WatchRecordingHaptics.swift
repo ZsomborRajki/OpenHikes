@@ -53,7 +53,7 @@ struct RecordingHaptics: View {
             .frame(width: 0, height: 0)
             .accessibilityHidden(true)
             .sensoryFeedback(trigger: model.recorder.phase) { old, new in
-                let moment = HapticMoment.refusedContinue(from: old.continueRefusal, to: new.continueRefusal)
+                let moment = HapticMoment.refusedContinue(from: old, to: new)
                     ?? HapticMoment.walk(from: old.hapticWalkState, to: new.hapticWalkState)
                 return moment?.feedback
             }
