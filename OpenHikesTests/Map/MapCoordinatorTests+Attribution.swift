@@ -235,6 +235,7 @@ extension MapCoordinatorTests {
         let leadingPill = try #require(coordinator.trailDraftControls)
         credit.update(with: TileProvider.openHikesTerrain.attribution)
         setTextSize(.accessibilityExtraExtraExtraLarge, on: map)
+        try #require(map.bounds.size == shape.size)
 
         #expect(credit.frame.maxX <= pill.frame.minX - MapView.creditLineTrailingGap)
         for button in [0.25, 0.75] {
@@ -299,9 +300,16 @@ extension MapCoordinatorTests {
         map.removeOverlays(map.overlays)
         map.addOverlay(tiles, level: .aboveLabels)
         let controller = UIViewController()
-        controller.view = map
         controller.additionalSafeAreaInsets = insets
-        return try HostedWindow(controller: controller, size: size)
+        // UIKit resizes a window matching the screen’s rotated bounds back
+        // to the scene’s orientation. Give the window one extra point and
+        // keep the map itself at the size under test.
+        let windowSize = CGSize(width: size.width, height: size.height + 1)
+        let host = try HostedWindow(controller: controller, size: windowSize)
+        map.frame = CGRect(origin: .zero, size: size)
+        controller.view.addSubview(map)
+        host.render()
+        return host
     }
 
     /// Laid out twice: the first pass says how wide the credit's row is, which
