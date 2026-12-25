@@ -102,7 +102,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
-        coordinator.routeTint = .red
+        coordinator.drawnStyle.tint = .red
 
         browser.preview.scrubbed(to: PreviewDot.partWay, of: listing)
         await settle(until: "the preview's dot to reach the map") {

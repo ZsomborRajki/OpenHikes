@@ -2,8 +2,8 @@
 //  MapCoordinatorTests+SheetInsets.swift
 //  OpenHikesTests
 //
-//  Where the "my location" button ends up, given where the sheet is. The
-//  credit line shares its row and its constant.
+//  Where the "my location" button ends up, given where the sheet is, and the
+//  credit line with it, which is constrained to its pill.
 //
 //  The button's bottom is pinned to the map's top edge, so the constraint's
 //  constant is a Y on the axis `SheetMetrics.topY` reports in. The test maps
@@ -209,8 +209,8 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// Compared by the views' own frames, because the pill above the line is
-    /// placed against the line and not by the constant they share.
+    /// Compared by the views' own frames, because only the tracking button is
+    /// placed by a constant: the line stands on it, and the pill on the line.
     @Test("the credit line rides the sheet with the tracking button")
     func attributionRidesTheSheetWithTheButton() throws {
         #if os(iOS)

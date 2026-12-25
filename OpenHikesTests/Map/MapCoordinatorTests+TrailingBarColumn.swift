@@ -46,13 +46,6 @@ extension MapCoordinatorTests {
         return (map, column)
     }
 
-    /// Lays `map` out again. Asked for by name, because a constraint that
-    /// changes on a view no window holds marks nothing as needing layout.
-    private func layOut(_ map: MKMapView) {
-        map.setNeedsLayout()
-        map.layoutIfNeeded()
-    }
-
     @Test("the pill stands in the column the system keeps beyond the safe area, and leaves it again")
     func trackingPillStandsInTheTrailingColumn() throws {
         let coordinator = MapView.Coordinator()
@@ -94,13 +87,14 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let (map, _) = try coverMap(coordinator)
         defer { detach(map) }
-        let tracking = try #require(coordinator.trackingBottomConstraint)
-        let credit = try #require(coordinator.attributionBottomConstraint)
+        let pill = try #require(coordinator.trackingButton)
+        let credit = try #require(coordinator.attributionView)
 
         sheetMetrics.topY = Self.coverMiddleDetent
         coordinator.applySheetTop(on: map)
-        #expect(tracking.constant == Self.coverMiddleDetent - Self.rowSpacing)
-        #expect(credit.constant == tracking.constant)
+        layOut(map)
+        #expect(pill.frame.maxY == Self.coverMiddleDetent - Self.rowSpacing)
+        #expect(credit.frame.maxY == pill.frame.maxY)
     }
 
     /// The cover display gives the map no top inset, and its status items
@@ -112,15 +106,14 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let (map, column) = try coverMap(coordinator)
         defer { detach(map) }
-        let tracking = try #require(coordinator.trackingBottomConstraint)
-        let credit = try #require(coordinator.attributionBottomConstraint)
+        let credit = try #require(coordinator.attributionView)
         let pill = try #require(coordinator.trackingButton)
 
         sheetMetrics.topY = Self.nearTheTop
         coordinator.applySheetTop(on: map)
         layOut(map)
         #expect(pill.frame.minY == column.topInset + Self.rowSpacing)
-        #expect(credit.constant == tracking.constant)
+        #expect(credit.frame.maxY == pill.frame.maxY)
 
         // Unfolded, there is no column and the map's own inset is the limit.
         coordinator.trackingPillPlacement?.stand(in: nil)

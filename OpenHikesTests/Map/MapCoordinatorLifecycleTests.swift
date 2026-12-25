@@ -125,6 +125,7 @@ struct MapCoordinatorLifecycleTests {
             Self.restoreForeground()
             Self.detach(backgroundedMap)
         }
+        backgrounded.map = backgroundedMap
         backgrounded.observeRecordingTrace(trace, on: backgroundedMap)
         let seededOverlay = try #require(backgrounded.recordingTailOverlay)
         #expect(seededOverlay.pointCount == seededPoints)
@@ -207,6 +208,7 @@ struct MapCoordinatorLifecycleTests {
             Self.restoreForeground()
             Self.detach(map)
         }
+        coordinator.map = map
         coordinator.observeRecordingTrace(trace, on: map)
         let seededOverlay = try #require(coordinator.recordingTailOverlay)
         let addsBeforeLeaving = map.addOverlayCount
@@ -260,6 +262,7 @@ struct MapCoordinatorLifecycleTests {
             Self.restoreForeground()
             Self.detach(map)
         }
+        coordinator.map = map
         coordinator.observeRecordingTrace(trace, on: map)
         let addsBeforeLeaving = map.addOverlayCount
 
@@ -283,6 +286,30 @@ struct MapCoordinatorLifecycleTests {
             map.addOverlayCount == addsBeforeLeaving + 2,
             "298 deferred fixes are worth one chunk and one tail, whatever else happened while away"
         )
+    }
+
+    /// The catch-up runs on every return, not only on one that owes a fix.
+    @Test("a return that finds nothing new draws nothing")
+    func aReturnWithNothingNewDrawsNothing() throws {
+        let trace = RecordingTrace()
+        Self.route(3).forEach { trace.append($0) }
+        let coordinator = MapView.Coordinator()
+        let map = Self.makeMap()
+        defer {
+            Self.restoreForeground()
+            Self.detach(map)
+        }
+        coordinator.map = map
+        coordinator.observeRecordingTrace(trace, on: map)
+        let drawn = try #require(coordinator.recordingTailOverlay)
+        let addsBeforeLeaving = map.addOverlayCount
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        #expect(coordinator.recordingTailOverlay === drawn)
+        #expect(map.addOverlayCount == addsBeforeLeaving)
+        #expect(map.removeOverlayCount == 0)
     }
 
     /// The shading lives for the whole launch, so an observation holding its

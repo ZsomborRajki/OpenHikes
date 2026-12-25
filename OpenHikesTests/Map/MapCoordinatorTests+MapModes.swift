@@ -39,6 +39,8 @@ extension MapCoordinatorTests {
         #expect(modesFrame.height == MapGlassPill.controlSize, "a whole tap target of its own")
         #expect(modesFrame.maxY <= locationFrame.minY, "over the arrow, not on it")
         #expect(modes.accessibilityLabel == "Map Modes")
+        #expect(modes.accessibilityIdentifier == "map-modes-button")
+        #expect(modes.configuration?.baseForegroundColor == .label)
     }
 
     @Test("a tap on the map-modes button asks for Map Modes")

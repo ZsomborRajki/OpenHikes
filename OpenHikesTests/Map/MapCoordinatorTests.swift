@@ -343,7 +343,7 @@ extension MapCoordinatorTests {
 
         let line = try #require(coordinator.routeOverlay)
         let renderer = try #require(coordinator.mapView(map, rendererFor: line) as? DirectionalPolylineRenderer)
-        #expect(renderer.lineWidth == CGFloat(coordinator.routeWidth), "the line is drawn in the current style")
+        #expect(renderer.lineWidth == CGFloat(coordinator.drawnStyle.width), "the line is drawn in the current style")
         #expect(coordinator.routeRenderer === renderer, "kept, so a colour drag can recolour it in place")
     }
 
@@ -410,7 +410,7 @@ extension MapCoordinatorTests {
         routeStyle.follow(hike)
         await settle()
 
-        #expect(coordinator.routeWidth == 9)
+        #expect(coordinator.drawnStyle.width == 9)
         #expect(renderer.lineWidth == 9, "the drawn line, not just the coordinator's copy of the number")
         #expect(
             renderer.borderColor?.alpha == 1 && renderer.borderColor != unfollowed,
@@ -442,7 +442,7 @@ extension MapCoordinatorTests {
         routeStyle.follow(hike)
         await settle()
 
-        #expect(coordinator.routePattern == .dashed)
+        #expect(coordinator.drawnStyle.pattern == .dashed)
         #expect(renderer.pattern == .dashed)
         #expect(renderer.lineCap == .butt, "round caps would grow each dash into its own gap")
         let dash = try #require(renderer.lineDashPattern).map(\.doubleValue)
@@ -592,7 +592,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(route: Self.route()), coordinator)
         defer { detach(map) }
-        coordinator.routeTint = .red
+        coordinator.drawnStyle.tint = .red
 
         highlight.move(to: CLLocationCoordinate2D(latitude: 37.3320, longitude: -122.0300))
         await settle()

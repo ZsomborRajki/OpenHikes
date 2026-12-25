@@ -262,7 +262,7 @@ extension MapView.Coordinator {
         #else
         renderer.strokeColor = UIColor.systemGray
         #endif
-        renderer.lineWidth = CGFloat(routeWidth) * Self.trimCoverWidthFactor
+        renderer.lineWidth = CGFloat(drawnStyle.width) * Self.trimCoverWidthFactor
         renderer.lineJoin = .round
         renderer.lineCap = .butt
         return renderer
@@ -303,7 +303,7 @@ extension MapView.Coordinator {
         #if canImport(UIKit)
         let layer = view.layer
         layer.backgroundColor = UIColor.white.cgColor
-        layer.borderColor = UIColor(routeTint).withAlphaComponent(1).cgColor
+        layer.borderColor = UIColor(drawnStyle.tint).withAlphaComponent(1).cgColor
         layer.cornerRadius = diameter / 2
         layer.borderWidth = Self.trimHandleRingWidth
         layer.shadowColor = CGColor(gray: 0, alpha: 1)

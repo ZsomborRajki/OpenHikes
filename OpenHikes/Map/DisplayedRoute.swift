@@ -215,6 +215,17 @@ final class RouteStyle {
     /// map and against the stretches it is colored by.
     static func defaultBorder(onDarkMap isDark: Bool) -> Color { isDark ? .white : .black }
 
+    /// The four in one value, which the map keeps beside the line it drew.
+    struct Look: Equatable {
+        var tint = RouteStyle.defaultTint
+        var width = RouteStyle.defaultWidth
+        var pattern = RouteStyle.defaultPattern
+        var border: Color?
+    }
+
+    /// Reads each of the four, so whoever observes it hears of a change to any.
+    var look: Look { Look(tint: tint, width: width, pattern: pattern, border: border) }
+
     /// Written only through ``apply(tint:width:pattern:border:)``.
     ///
     /// SwiftData notifies on a write that changes nothing. What stops it here is

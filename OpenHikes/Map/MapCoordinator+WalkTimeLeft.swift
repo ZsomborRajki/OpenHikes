@@ -7,8 +7,8 @@
 //
 //  Only over the walked hike's own line, because the walk outlives its screen
 //  and the map may be drawing another trail. Moved and not replaced, so a fix
-//  slides the bubble along the line. In the background a change is only noted,
-//  and drawn once on return.
+//  slides the bubble along the line. In the background nothing is moved, and the
+//  return puts the bubble where the walk is by then.
 //
 //  A tap on it opens the walked hike, as a tap on the line beside it does. The
 //  bubble is a view, so it takes the touch from the route's own recognizer
@@ -24,10 +24,7 @@ import UIKit
 
 struct WalkTimeLeftMapState {
     weak var walk: TrailWalkSession?
-    weak var mapView: MKMapView?
     var annotation: WalkTimeLeftAnnotation?
-    /// Whether the walk moved in the background, and the bubble is owed a pass.
-    var isPending = false
 }
 
 /// The time left on the walk under way, halfway along the way ahead.
@@ -73,7 +70,6 @@ final class WalkTimeLeftView: TravelTimeBubbleView {
 extension MapView.Coordinator {
     func observeWalkTimeLeft(_ walk: TrailWalkSession, on mapView: MKMapView) {
         walkTimeLeft.walk = walk
-        walkTimeLeft.mapView = mapView
         applyWalkTimeLeft(on: mapView)
         reobserving(self, mapView, walk) {
             _ = walk.walkedHikeID
@@ -85,14 +81,10 @@ extension MapView.Coordinator {
     }
 
     /// Puts the bubble where the walk now says, moves it there, or takes it away.
-    /// In the background, notes that it is owed a pass. Asked when the walk moves,
-    /// and when the route under it changes.
+    /// Does nothing in the background. Asked when the walk moves, when the route
+    /// under it changes, and on the return.
     func applyWalkTimeLeft(on mapView: MKMapView) {
-        guard isForeground else {
-            walkTimeLeft.isPending = true
-            return
-        }
-        walkTimeLeft.isPending = false
+        guard isForeground else { return }
         let mark = walkTimeLeft.walk?.timeLeftMark().flatMap { $0.hikeID == routeID ? $0 : nil }
         guard let mark else {
             if let drawn = walkTimeLeft.annotation {
@@ -123,12 +115,6 @@ extension MapView.Coordinator {
         HapticMoment.targetHit.play()
         drawnRouteTap?.open()
         return true
-    }
-
-    /// The pass the bubble is owed for a walk that moved in the background.
-    func applyPendingWalkTimeLeft() {
-        guard walkTimeLeft.isPending, let mapView = walkTimeLeft.mapView else { return }
-        applyWalkTimeLeft(on: mapView)
     }
 
     /// The bubble's view, or `nil` for an annotation that is not the walk's.

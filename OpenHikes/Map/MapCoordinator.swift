@@ -8,9 +8,7 @@
 //
 
 import MapKit
-import OpenHikesData
 import OpenHikesShared
-import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -27,6 +25,8 @@ extension MapView {
         var launchMapStart = AppLaunchEnvironment.launch.mapStart
         /// `observeLocation` is called on every update pass and must start once.
         private var isObservingLocation = false
+        /// The map this coordinator draws on, the same one for its whole life.
+        weak var map: MKMapView?
         var routeID: UUID?
         /// Which line of `routeID`'s hike is drawn, see ``DisplayedRoute/revision``.
         /// Beside the id, because a new hike is fitted to and a new line for the
@@ -73,9 +73,7 @@ extension MapView {
         /// accumulating. The walk's time left waits the same way. Notifications
         /// rather than `scenePhase`, which would put this on SwiftUI's render path.
         private(set) var isForeground = true
-        private var pendingRecordingTrace = false
         private weak var observedRecordingTrace: RecordingTrace?
-        private weak var observedRecordingMapView: MKMapView?
         /// Held because releasing a ``LifecycleObservation`` ends it: dropped here,
         /// the registration would be gone before the first fix. It is also the whole
         /// of the deregistration, so there is no `deinit`.
@@ -97,11 +95,7 @@ extension MapView {
         var appliedHikingRoutes: Bool? // swiftlint:disable:this discouraged_optional_boolean
         /// The style the line is drawn in, kept current by `observeRouteStyle` and
         /// read by `rendererFor`.
-        var routeTint: Color = RouteStyle.defaultTint
-        var routeWidth: Double = RouteStyle.defaultWidth
-        var routePattern: RouteLinePattern = RouteStyle.defaultPattern
-        /// `nil` where the hiker picked none and the map decides.
-        var routeBorder: Color?
+        var drawnStyle = RouteStyle.Look()
         /// The stretches the line is colored by, and the hike they were measured
         /// along.
         var shadedStretches: [(shade: RouteShade, polyline: MKPolyline)] = []
@@ -166,8 +160,6 @@ extension MapView {
         #endif
 
         // MARK: Attribution
-
-        var attributionBottomConstraint: NSLayoutConstraint?
 
         #if canImport(UIKit)
         weak var attributionView: MapAttributionView?
@@ -386,41 +378,20 @@ extension MapView {
         /// Restyles the line as its style changes. A color well and a width slider
         /// write at touch frequency, which must not travel through SwiftUI.
         func observeRouteStyle(_ style: RouteStyle, on mapView: MKMapView) {
-            applyRouteStyle(
-                tint: style.tint,
-                width: style.width,
-                pattern: style.pattern,
-                border: style.border,
-                on: mapView
-            )
+            applyRouteStyle(style.look, on: mapView)
             reobserving(self, mapView, style) {
-                _ = style.tint
-                _ = style.width
-                _ = style.pattern
-                _ = style.border
+                _ = style.look
             } onChange: { coordinator, map, model in
                 coordinator.observeRouteStyle(model, on: map)
             }
         }
 
         /// Restyles the drawn line without rebuilding its overlay. With no renderer
-        /// yet, recording the values is enough: `rendererFor` styles from them.
-        private func applyRouteStyle(
-            tint: Color,
-            width: Double,
-            pattern: RouteLinePattern,
-            border: Color?,
-            on mapView: MKMapView
-        ) {
-            let tintChanged = routeTint != tint
-            let widthChanged = routeWidth != width
-            let patternChanged = routePattern != pattern
-            let borderChanged = routeBorder != border
-            guard tintChanged || widthChanged || patternChanged || borderChanged else { return }
-            routeTint = tint
-            routeWidth = width
-            routePattern = pattern
-            routeBorder = border
+        /// yet, keeping the style is enough: `rendererFor` styles from it.
+        private func applyRouteStyle(_ style: RouteStyle.Look, on mapView: MKMapView) {
+            guard drawnStyle != style else { return }
+            let tintChanged = drawnStyle.tint != style.tint
+            drawnStyle = style
             if let renderer = routeRenderer {
                 applyStyle(to: renderer, on: mapView)
                 renderer.setNeedsDisplay()
@@ -460,14 +431,10 @@ extension MapView {
         /// Applies the live recording's immutable chunks and its bounded tail.
         func observeRecordingTrace(_ trace: RecordingTrace, on mapView: MKMapView) {
             observedRecordingTrace = trace
-            observedRecordingMapView = mapView
             startObservingScenePhaseIfNeeded()
-            if isForeground {
-                applyRecordingTrace(trace, on: mapView)
-            } else {
-                // Still re-registered below: the work is deferred, not dropped.
-                pendingRecordingTrace = true
-            }
+            // Re-registered below in the background too: the work is deferred, not
+            // dropped.
+            if isForeground { applyRecordingTrace(trace, on: mapView) }
             reobserving(self, mapView, trace) {
                 _ = trace.revision
             } onChange: { coordinator, map, model in
@@ -501,19 +468,13 @@ private extension MapView.Coordinator {
     }
 
     /// One catch-up pass for everything that arrived while the app was away: the
-    /// trace is a snapshot of the whole recording, not a stream of changes.
+    /// trace is a snapshot of the whole recording, not a stream of changes. Run on
+    /// every return, because a pass that finds nothing new draws nothing.
     func resumeForegroundDrawing() {
         isForeground = true
-        applyPendingWalkTimeLeft()
-        guard pendingRecordingTrace,
-              let trace = observedRecordingTrace,
-              let mapView = observedRecordingMapView
-        else {
-            pendingRecordingTrace = false
-            return
-        }
-        pendingRecordingTrace = false
-        applyRecordingTrace(trace, on: mapView)
+        guard let map else { return }
+        applyWalkTimeLeft(on: map)
+        if let observedRecordingTrace { applyRecordingTrace(observedRecordingTrace, on: map) }
     }
 
     func applyRecordingTrace(
@@ -604,7 +565,7 @@ extension MapView.Coordinator {
         if let previewDot = communityPreviewHighlightView(for: annotation, on: mapView) { return previewDot }
 
         // What is left is the selected hike's own dot.
-        return highlightDotView(for: annotation, tint: routeTint, reuseIdentifier: "routeHighlight", on: mapView)
+        return highlightDotView(for: annotation, tint: drawnStyle.tint, reuseIdentifier: "routeHighlight", on: mapView)
     }
 
     func mapView(_ mapView: MKMapView, didUpdate userLocation: MKUserLocation) {

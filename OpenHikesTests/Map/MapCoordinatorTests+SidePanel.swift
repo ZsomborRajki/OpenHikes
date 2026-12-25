@@ -138,13 +138,14 @@ extension MapCoordinatorTests {
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         view.update(map, coordinator)
-        let credit = try #require(coordinator.attributionBottomConstraint)
-        let tracking = try #require(coordinator.trackingBottomConstraint)
+        let credit = try #require(coordinator.attributionView)
+        let button = try #require(coordinator.trackingButton)
         let spacing: CGFloat = 16
 
         coordinator.applySheetTop(on: map)
+        layOut(map)
         #expect(
-            credit.constant < map.bounds.height - spacing,
+            credit.frame.maxY < map.bounds.height - spacing,
             "precondition: portrait keeps room for the sheet it cannot see yet"
         )
 
@@ -152,17 +153,18 @@ extension MapCoordinatorTests {
         // What rotating actually does to the metrics — see `SheetMetrics.withdraw()`.
         sheetMetrics.withdraw()
         coordinator.applySheetTop(on: map)
+        layOut(map)
 
         let bottom = map.bounds.height - map.safeAreaInsets.bottom - spacing
-        #expect(credit.constant == bottom)
-        #expect(tracking.constant == bottom, "the row stays one row")
-        let button = try #require(coordinator.trackingButton)
+        #expect(credit.frame.maxY == bottom)
+        #expect(button.frame.maxY == bottom, "the row stays one row")
         #expect(button.alpha == 1, "there is nothing over them to fade behind")
 
         mapView().update(map, coordinator)
         coordinator.applySheetTop(on: map)
+        layOut(map)
         #expect(
-            credit.constant < bottom,
+            credit.frame.maxY < bottom,
             "and portrait leaves room for the sheet again"
         )
         #endif
@@ -185,7 +187,7 @@ extension MapCoordinatorTests {
         view.update(map, coordinator)
         map.layoutIfNeeded()
         let tracking = try #require(coordinator.trackingBottomConstraint)
-        let credit = try #require(coordinator.attributionBottomConstraint)
+        let credit = try #require(coordinator.attributionView)
         let spacing: CGFloat = 16
         #expect(tracking.constant == upright.height - map.safeAreaInsets.bottom - spacing)
 
@@ -194,7 +196,8 @@ extension MapCoordinatorTests {
         map.layoutIfNeeded()
 
         #expect(tracking.constant == upright.width - map.safeAreaInsets.bottom - spacing)
-        #expect(credit.constant == tracking.constant, "the row stays one row")
+        layOut(map)
+        #expect(credit.frame.maxY == tracking.constant, "the row stays one row")
         #endif
     }
 
@@ -213,7 +216,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         onTiles.update(map, coordinator)
         let tracking = try #require(coordinator.trackingBottomConstraint)
-        let credit = try #require(coordinator.attributionBottomConstraint)
+        let credit = try #require(coordinator.attributionView)
         let spacing: CGFloat = 16
         let onSafeArea = map.bounds.height - map.safeAreaInsets.bottom - spacing
         #expect(tracking.constant == onSafeArea, "precondition: tiles replace the map, and its logo")
@@ -222,7 +225,8 @@ extension MapCoordinatorTests {
         // The logo's height and the gap the pill keeps over a credit line.
         let clearance: CGFloat = 21 + MapView.creditLineSpacing
         #expect(tracking.constant == onSafeArea - clearance)
-        #expect(credit.constant == tracking.constant, "the row stays one row")
+        layOut(map)
+        #expect(credit.frame.maxY == tracking.constant, "the row stays one row")
 
         onTiles.update(map, coordinator)
         #expect(tracking.constant == onSafeArea, "and comes back down with the tiles")

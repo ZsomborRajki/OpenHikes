@@ -199,7 +199,7 @@ extension MapCoordinatorTests {
     /// constant marks the map as needing its constraints updated rather than
     /// as needing layout, and a map with no window has nothing else coming
     /// along to lay it out. The app's own passes are what stand in for this.
-    private func layOut(_ map: MKMapView) {
+    func layOut(_ map: MKMapView) {
         map.setNeedsLayout()
         map.layoutIfNeeded()
     }
