@@ -7,6 +7,7 @@
 //
 //  - `HalfLoop`: half the route, ended by the hiker.
 //  - `FullLoop`: the whole route, finished.
+//  - `NearTheEnd`: still under way, with the rest of the route one fix away.
 //  - `LeftTrail`: still under way, with its hiker off the trail and being
 //    asked about it: see ``OffTrailQuestion``.
 //  - `LeftTrailUnreadable`: the same, with a line no read of it can fetch.
@@ -58,6 +59,10 @@ nonisolated enum SeededWalkFixture {
     private static let leftTrailName = "LeftTrail"
     private static let unreadableLineName = "LeftTrailUnreadable"
     private static let leftTrailFraction = 0.4
+    private static let nearTheEndName = "NearTheEnd"
+    /// Past ``TrailWalkPolicy/reachedEndFraction``, on a route long enough to
+    /// leave more than ``TrailWalkPolicy/reachedEndProximityMeters``.
+    private static let nearTheEndFraction = 0.97
     /// Seconds since it set off, and since it was last on the trail: a walker's
     /// pace, and long enough off the trail to have been asked.
     private static let leftTrailStartedSecondsAgo: TimeInterval = 3300
@@ -69,25 +74,33 @@ nonisolated enum SeededWalkFixture {
     static func attach(named names: String, to hike: Hike, in context: ModelContext, session: TrailWalkSession) {
         for name in names.split(separator: ",") {
             if name == leftTrailName {
-                leaveTrail(along: hike, in: context, session: session)
+                leaveUnderWay(along: hike, covering: leftTrailFraction, in: context, session: session)
+                session.askAboutLeavingTrail()
             } else if name == unreadableLineName {
                 session.lineLooks.fetch = { _, _ in throw CocoaError(.fileReadUnknown) }
-                leaveTrail(along: hike, in: context, session: session)
+                leaveUnderWay(along: hike, covering: leftTrailFraction, in: context, session: session)
+                session.askAboutLeavingTrail()
+            } else if name == nearTheEndName {
+                leaveUnderWay(along: hike, covering: nearTheEndFraction, in: context, session: session)
             } else {
                 attach(one: String(name), to: hike, in: context)
             }
         }
     }
 
-    /// Leaves a walk under way along the first part of `hike`, and has the
-    /// session ask about it. Adopted by the session's own launch restore, which
-    /// a UI-testing launch otherwise skips.
+    /// Leaves a walk under way along the first part of `hike`. Adopted by the
+    /// session's own launch restore, which a UI-testing launch otherwise skips.
     @MainActor
-    private static func leaveTrail(along hike: Hike, in context: ModelContext, session: TrailWalkSession) {
+    private static func leaveUnderWay(
+        along hike: Hike,
+        covering fraction: Double,
+        in context: ModelContext,
+        session: TrailWalkSession
+    ) {
         guard hike.isAttached else { return }
         let route = hike.route
         let routeDistance = RouteProfile(route: route).totalDistanceMeters
-        let covered = routeDistance * leftTrailFraction
+        let covered = routeDistance * fraction
         guard covered > 0 else { return }
         let now = Date.now
         var walk = TrailWalkRecord(
@@ -106,7 +119,6 @@ nonisolated enum SeededWalkFixture {
         hike.walkInProgress = walk
         try? context.save()
         session.restoreAtLaunch(now: now)
-        session.askAboutLeavingTrail()
     }
 
     /// A wall-clock morning `daysAgo` days back, so no launch hour gives a walk

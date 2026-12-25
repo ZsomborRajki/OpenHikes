@@ -247,7 +247,8 @@ extension TrailWalkSessionTests {
             prompts += 1
             return true
         }
-        session.walkWasKept = { review.walkWasKept($0) }
+        let question = OpenHikesModel.makeWalkEnd(walks: session, endings: EventFeed(), review: review)
+        defer { withExtendedLifetime(question) { /* the session holds its listener weakly */ } }
         let walked = hike()
         let profile = RouteProfile(route: walked.route)
         walk(session, hike: walked, profile: profile, from: 0, through: profile.coordinates.count - 2)

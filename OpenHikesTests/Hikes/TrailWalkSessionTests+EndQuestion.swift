@@ -2,13 +2,15 @@
 //  TrailWalkSessionTests+EndQuestion.swift
 //  OpenHikesTests
 //
-//  ``WalkEndQuestion`` read off a real walk, with the Pause and Resume that
-//  share its two places.
+//  ``WalkEndQuestion`` read off a real walk: what an End comes to, what a walk
+//  that finishes its trail by itself does, and the Pause and Resume that share
+//  End's two places.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -66,8 +68,7 @@ extension TrailWalkSessionTests {
             prompts += 1
             return true
         }
-        session.walkWasKept = { review.walkWasKept($0) }
-        let question = WalkEndQuestion(session: session, endings: EventFeed(), review: review)
+        let question = OpenHikesModel.makeWalkEnd(walks: session, endings: EventFeed(), review: review)
         let hike = hike()
         let profile = RouteProfile(route: hike.route)
         let shortOfTheEnd = profile.coordinates.count - 2
@@ -91,6 +92,105 @@ extension TrailWalkSessionTests {
         question.end()
         #expect(try walks(of: hike).count == 3)
         #expect(prompts == 1)
+    }
+
+    /// What ``WalkEndQuestion`` did, wired to a session as ``OpenHikesModel``
+    /// wires it.
+    private final class Told {
+        let question: WalkEndQuestion
+        private let endings = EventFeed<ActivityEnding>()
+        private let sent: FeedReader<ActivityEnding>
+        private let log = Log()
+
+        private final class Log {
+            var felt: [HapticMoment] = []
+            var prompts = 0
+        }
+
+        var felt: [HapticMoment] { log.felt }
+        var prompts: Int { log.prompts }
+
+        init(_ session: TrailWalkSession) {
+            let review = AppReviewPrompt { [log] in
+                log.prompts += 1
+                return true
+            }
+            question = OpenHikesModel.makeWalkEnd(walks: session, endings: endings, review: review) { [log] moment in
+                log.felt.append(moment)
+            }
+            sent = FeedReader(endings.events())
+        }
+
+        /// Everything sent so far, read once a marker sent now has arrived.
+        func endingsSent() async -> [ActivityEnding] {
+            let marker = ActivityEnding.recordingDiscarded(hikeID: UUID())
+            endings.send(marker)
+            await settleDelegateHop(until: "the marker to be read") { [sent] in sent.received.last == marker }
+            return sent.received.filter { if case .recordingDiscarded = $0 { false } else { true } }
+        }
+    }
+
+    @Test("a walk that finishes its trail is felt, sent and asked about once, and an End as before")
+    func finishedTrailIsTold() async throws {
+        let session = session()
+        let told = Told(session)
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+
+        walk(session, hike: hike, profile: profile, from: 0, through: profile.coordinates.count - 1)
+        let finished = try #require(try walks(of: hike).first)
+        #expect(finished.endReason == .reachedEnd, "precondition: nobody tapped End")
+        #expect(await told.endingsSent() == [.trailFinished(hikeID: hike.id, walkID: finished.id)])
+        #expect(told.felt == [.walkSaved])
+        #expect(told.prompts == 1)
+
+        session.recordOffRoute(hikeID: hike.id)
+        walk(session, hike: hike, profile: profile, from: 0, through: 5)
+        told.question.ask()
+        told.question.end()
+        let ended = try #require(try walks(of: hike).first { $0.id != finished.id })
+        #expect(await told.endingsSent().last == .walkKept(hikeID: hike.id, walkID: ended.id))
+        #expect(await told.endingsSent().count == 2)
+        #expect(told.felt == [.walkSaved, .walkSaved])
+    }
+
+    @Test(
+        "a walk that ended any other way by itself is neither felt nor sent",
+        arguments: [TrailWalkEndReason.abandoned, .ended, .recorded, .routeChanged]
+    )
+    func otherEndsAreNotTold(reason: TrailWalkEndReason) async {
+        let told = Told(session())
+
+        told.question.walkWasKept(Fixture.walk(of: hike(), endReason: reason))
+
+        #expect(await told.endingsSent().isEmpty)
+        #expect(told.felt.isEmpty)
+    }
+
+    /// The question stays up, because nothing takes it back, and its End can
+    /// still be tapped.
+    @Test("a walk that finishes under its End question opens its summary from the answer alone")
+    func finishedUnderTheQuestion() async throws {
+        let session = session()
+        let told = Told(session)
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        let last = profile.coordinates.count - 1
+        walk(session, hike: hike, profile: profile, from: 0, through: last - 1)
+        told.question.ask()
+
+        walk(session, hike: hike, profile: profile, from: last, through: last)
+        #expect(session.walkedHikeID == nil, "precondition: the fix ended it")
+        #expect(await told.endingsSent().isEmpty, "the question is still up")
+        #expect(told.felt == [.walkSaved])
+
+        told.question.end()
+        told.question.end()
+
+        let kept = try #require(try walks(of: hike).first)
+        #expect(await told.endingsSent() == [.walkKept(hikeID: hike.id, walkID: kept.id)])
+        #expect(told.felt == [.walkSaved], "felt as it finished, and not again")
+        #expect(told.prompts == 1)
     }
 
     @Test("a walk too short to keep ends without a summary or a refusal")

@@ -398,6 +398,13 @@ private extension OpenHikesView {
                 highlight.move(to: nil)
             }
             sheet.path = path
+        case let .trailFinished(hikeID, walkID):
+            guard sheet.hasRoomForFinishedWalk(
+                along: hikeID,
+                under: mapControls.covers,
+                browsingCommunity: appModel.community.isBrowsing
+            ) else { return }
+            openHike(id: hikeID, showingWalk: walkID)
         case let .walkKept(hikeID, walkID): openHike(id: hikeID, showingWalk: walkID)
         }
     }

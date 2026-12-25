@@ -16,6 +16,7 @@ extension Fixture {
         location: LocationManager? = nil,
         weather: WeatherManager? = nil,
         lines: SelectedLine = SelectedLine(),
+        walk: TrailWalkSession? = nil,
         routingGraph: (any TrailGraphProviding)? = nil,
         defaults: UserDefaults = Scratch.defaults(),
         startupIssue: StorageStartupIssue? = nil
@@ -36,6 +37,7 @@ extension Fixture {
             locationManager: location ?? LocationManager(manager: DormantLocationSource()),
             weatherManager: weather ?? WeatherManager(widgetPublisher: .inert, readings: PromptForecasts()),
             routingGraphProvider: routingGraph,
+            walkSession: walk,
             selectedLine: lines,
             defaults: defaults,
             startupIssue: startupIssue

@@ -11,13 +11,21 @@ import XCTest
 extension XCTestCase {
     /// Accepts whichever "allow" the location prompt offers. The affirmative
     /// choices come before the denial.
+    ///
+    /// `whileUsing` is for a test that leaves the app and comes back: *Allow
+    /// Once* lapses in the background, and the app asks again.
     @MainActor
-    func addLocationPermissionMonitor() {
+    func addLocationPermissionMonitor(whileUsing: Bool = false) {
         addUIInterruptionMonitor(
             withDescription: "Location permission"
         ) { alert in
             guard alert.buttons.count >= 2 else { return false }
-            alert.buttons.element(boundBy: 0).tap()
+            let lasting = alert.buttons["Allow While Using App"]
+            if whileUsing, lasting.exists {
+                lasting.tap()
+            } else {
+                alert.buttons.element(boundBy: 0).tap()
+            }
             return true
         }
     }
@@ -30,11 +38,12 @@ extension XCTestCase {
     @MainActor
     func launchWithLocation(
         at coordinate: CLLocationCoordinate2D = UITestFixture.trailheadCoordinate,
-        arguments: [String] = []
+        arguments: [String] = [],
+        allowedWhileUsing: Bool = false
     ) -> XCUIApplication {
         let app = makeApp(arguments: ["--ui-test-enable-location"] + arguments)
         app.resetAuthorizationStatus(for: .location)
-        addLocationPermissionMonitor()
+        addLocationPermissionMonitor(whileUsing: allowedWhileUsing)
         setSimulatedLocation(coordinate)
         addTeardownBlock { @MainActor in XCUIDevice.shared.location = nil }
         return launch(app)

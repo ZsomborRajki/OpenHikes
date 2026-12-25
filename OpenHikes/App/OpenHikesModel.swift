@@ -68,8 +68,8 @@ final class OpenHikesModel {
     /// starts; a tap on one opens through ``hikeOpenRequests``. See
     /// ``LibraryLines``.
     let libraryLines: LibraryLines
-    /// What a Stop or an End came to, for the view that owns the sheet's
-    /// path — see ``ActivityEnding``.
+    /// What a Stop, an End or a finished trail came to, for the view that owns
+    /// the sheet's path — see ``ActivityEnding``.
     let activityEndings = EventFeed<ActivityEnding>()
     /// The ids of hikes the store was found without while the map or a screen
     /// still held them, for the view that owns both — see
@@ -212,9 +212,9 @@ final class OpenHikesModel {
         session.walkDidStart = { [weak hikeRecorder] in hikeRecorder?.letGoOfUnclaimedWalk() }
         recordingEntry = RecordingEntry(recorder: hikeRecorder, walkSession: session, openRequests: hikeOpenRequests)
         libraryLines = LibraryLines(openRequests: hikeOpenRequests)
-        reviewPrompt = Self.makeReviewPrompt(walks: session)
+        reviewPrompt = AppReviewPrompt.forThisLaunch()
         recordingStop = RecordingStopQuestion(recorder: hikeRecorder, endings: activityEndings, review: reviewPrompt)
-        walkEnd = WalkEndQuestion(session: session, endings: activityEndings, review: reviewPrompt)
+        walkEnd = Self.makeWalkEnd(walks: session, endings: activityEndings, review: reviewPrompt)
         activityCapsule = MapActivityCapsule(
             recorder: hikeRecorder,
             walk: session,

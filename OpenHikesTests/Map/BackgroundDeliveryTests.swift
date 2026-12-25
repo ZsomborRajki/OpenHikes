@@ -305,9 +305,8 @@ final class BackgroundDeliveryTests {
             await deliver(fix(at: profile.coordinates[index], course: 180, speed: 1.2))
         }
 
-        let ended = try #require(session.lastEndedWalk, "coverage stalled at \(session.coveredFraction)")
-        #expect(ended.endReason == .reachedEnd)
-        #expect(session.walkedHikeID == nil)
+        #expect(session.walkedHikeID == nil, "coverage stalled at \(session.coveredFraction)")
+        #expect(try context.fetch(FetchDescriptor<HikeWalk>()).map(\.endReason) == [.reachedEnd])
     }
 
     // MARK: The boundary an End leaves behind
@@ -342,7 +341,7 @@ final class BackgroundDeliveryTests {
         await deliver(fix(at: profile.coordinates[3]))
 
         #expect(session.walkedHikeID == nil)
-        #expect(session.lastEndedWalk?.endReason == .routeChanged)
+        #expect(try context.fetch(FetchDescriptor<HikeWalk>()).map(\.endReason) == [.routeChanged])
     }
 
     /// With the phone locked, only the background feed sees the hiker leave

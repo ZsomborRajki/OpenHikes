@@ -172,8 +172,7 @@ struct TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
         #expect(session.phase == nil)
         #expect(hike.walkInProgress == nil, "the column is cleared in the same save")
-        #expect(try walks(of: hike).count == 1)
-        #expect(session.lastEndedWalk?.id == ended.id)
+        #expect(try walks(of: hike).map(\.id) == [ended.id])
     }
 
     @Test("End on a paused walk keeps the record")
@@ -193,7 +192,7 @@ struct TrailWalkSessionTests {
 
     // MARK: Ends the hiker did not tap
 
-    @Test("reaching the end closes the walk as completed and pushes it")
+    @Test("reaching the end closes the walk as completed")
     func reachedEnd() throws {
         let session = session()
         let hike = hike()
@@ -205,10 +204,11 @@ struct TrailWalkSessionTests {
         walk(session, hike: hike, profile: profile, from: last, through: last)
 
         #expect(session.walkedHikeID == nil)
-        let ended = try #require(session.lastEndedWalk)
+        let rows = try walks(of: hike)
+        let ended = try #require(rows.first)
+        #expect(rows.count == 1)
         #expect(ended.endReason == .reachedEnd)
         #expect(ended.coveredFraction > 0.99)
-        #expect(try walks(of: hike).count == 1)
     }
 
     /// See ``TrailWalkPolicy/abandonAfter``.
@@ -276,7 +276,6 @@ struct TrailWalkSessionTests {
         #expect(kept.endedAt == lastKnown)
         #expect(kept.activeSeconds == walked)
         #expect(kept.activeSeconds < TrailWalkPolicy.abandonAfter, "the bound is not the walk")
-        #expect(session.lastEndedWalk == nil, "nothing to push and nothing to linger")
     }
 
     @Test("a paused walk still being matched is not abandoned")
@@ -312,7 +311,6 @@ struct TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
         #expect(hike.walkInProgress == nil)
         #expect(try walks(of: hike).isEmpty)
-        #expect(session.lastEndedWalk == nil)
     }
 
     // MARK: Persistence cadence
@@ -380,6 +378,5 @@ struct TrailWalkSessionTests {
         #expect(closed.endedAt == lastKnown)
         #expect(closed.activeSeconds == walked)
         #expect(closed.activeSeconds < TrailWalkPolicy.staleAtLaunchAfter, "the sweep is not the walk")
-        #expect(relaunched.lastEndedWalk == nil)
     }
 }

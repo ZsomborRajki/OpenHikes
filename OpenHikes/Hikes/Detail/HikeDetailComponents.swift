@@ -266,9 +266,6 @@ struct HikeElevationChart: View {
 /// while another is, for the line that says which. Not for a trail nobody is
 /// on, whatever *Follow* says, because Follow is on until it is turned off.
 ///
-/// ``WalkControls`` stays in the hierarchy either way: it draws nothing
-/// without a walk, and it opens the summary of one that ended by itself.
-///
 /// What this body reads does not move with a fix: ``TrackerState/isOnTrail``,
 /// and which hike the session is walking.
 struct HikeProgressCard: View {
@@ -279,7 +276,6 @@ struct HikeProgressCard: View {
     /// Clear space over the card while it is up. The screen's stack has none,
     /// so a card that is down leaves no gap.
     var topSpacing: CGFloat = 0
-    let onOpenWalk: (HikeWalk) -> Void
 
     /// What of the card is drawn.
     nonisolated struct Parts: Equatable, Sendable {
@@ -303,7 +299,7 @@ struct HikeProgressCard: View {
                 TrailProgressView(hike: hike, profile: profile, tracker: tracker, session: session)
             }
             // Handed on as a reference.
-            WalkControls(hike: hike, session: session, onOpenWalk: onOpenWalk)
+            WalkControls(hike: hike, session: session)
         }
         .padding(.vertical, isUp ? StatCardMetrics.listPadding : 0)
         .padding(.horizontal, isUp ? StatCardMetrics.listPadding : 0)

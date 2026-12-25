@@ -36,9 +36,6 @@ final class TrailWalkSession {
 
     private(set) var walkedHikeID: UUID?
     private(set) var phase: TrailWalkPhase?
-    /// The walk that just ended with a row to show, for the screen that pushes
-    /// its summary. Cleared by the next start.
-    private(set) var lastEndedWalk: HikeWalk?
     /// A walk a matched fix just started. A walk adopted at launch was already
     /// announced and sets none.
     private(set) var startNotice: TrailWalkStartNotice?
@@ -339,7 +336,6 @@ final class TrailWalkSession {
         endedHikeIDs.remove(hike.id)
         hikeWatch.goneHikeIDs.remove(hike.id)
         pendingStart = nil
-        lastEndedWalk = nil
         walkedHikeID = hike.id
         phase = walk.phase
         coveredFraction = walk.coveredFraction
@@ -458,7 +454,6 @@ final class TrailWalkSession {
         reminders?.walkDidStopFollowing()
         clearState()
         if reason != .abandoned { endedHikeIDs.insert(closing.hikeID) }
-        if lingers { lastEndedWalk = row }
         tracker?.walkDidEnd(final: final)
         if let row { walkWasKept(row) }
         return row.map { .kept($0) } ?? .discarded

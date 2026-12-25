@@ -20,34 +20,20 @@ import SwiftUI
 struct WalkControls: View {
     let hike: Hike
     let session: TrailWalkSession
-    let onOpenWalk: (HikeWalk) -> Void
 
     var body: some View {
-        Group {
-            if session.walkedHikeID == hike.id, let phase = session.phase {
-                WalkPhaseRow(session: session, phase: phase, tint: hike.tintOpaque)
-            } else if session.walkedHikeID != nil {
-                Text("A hike is in progress on \(session.walkedHikeTitle). End it there to hike this trail.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("walk-notice")
-                    // A walk of a hike deleted on another device keeps no
-                    // trail from being walked.
-                    .task { await session.discardWalkIfHikeGone() }
-            }
+        if session.walkedHikeID == hike.id, let phase = session.phase {
+            WalkPhaseRow(session: session, phase: phase, tint: hike.tintOpaque)
+        } else if session.walkedHikeID != nil {
+            Text("A hike is in progress on \(session.walkedHikeTitle). End it there to hike this trail.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("walk-notice")
+                // A walk of a hike deleted on another device keeps no trail
+                // from being walked.
+                .task { await session.discardWalkIfHikeGone() }
         }
-        // A walk that reached the end on its own has no tap to push its summary
-        // from. A tapped End opens its own through ``ActivityEnding``.
-        .onChange(of: session.lastEndedWalk) { _, ended in
-            guard let ended, ended.hikeID == hike.id, ended.endReason == .reachedEnd else { return }
-            // The one ending nobody asked for, felt without taking the phone
-            // out.
-            HapticMoment.walkSaved.play()
-            onOpenWalk(ended)
-        }
-        // The beginning and the middle are felt at the root: see
-        // ``WalkPhaseHaptics``.
     }
 }
 
