@@ -28,7 +28,7 @@ struct CommunityLateReviewAnswerTests {
     private let queue: CommunityReviewQueue
     private let presentation = SheetPresentation()
     private let gallery = PhotoGallery()
-    private let gate = AsyncGate()
+    private let gate = TestGate()
 
     init() {
         queue = CommunityReviewQueue(transport: transport)
@@ -65,11 +65,15 @@ struct CommunityLateReviewAnswerTests {
         .takeDown()
     }
 
+    /// Has the request on its way before the reviewer goes anywhere.
+    private func requestGoesOut() async {
+        await settleDelegateHop(until: "the request to go out") { gate.isHolding }
+    }
+
     /// Lets the answer come. The screen that asked hears it in the same step
     /// of the main actor that lets the submission go.
     private func answer(about submissionID: String) async {
-        await settleDelegateHop(until: "the request to go out") { queue.isDeciding(submissionID) }
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "its answer") { !queue.isDeciding(submissionID) }
     }
 
@@ -87,6 +91,7 @@ struct CommunityLateReviewAnswerTests {
             presentation.path = [.pendingPhotos(photos)]
             fail(presentation.review(of: photos, in: queue))
         }
+        await requestGoesOut()
 
         presentation.path = []
         let submissionID = kind == .route ? hike.submissionID : photos.photoSubmissionID
@@ -109,6 +114,7 @@ struct CommunityLateReviewAnswerTests {
             ifStill: { false },
             { [gate] in
                 await gate.wait()
+                try Task.checkCancellation()
                 throw CommunityFailure.unreachable
             },
             thenForgetting: { /* no row behind this */ }
@@ -122,6 +128,7 @@ struct CommunityLateReviewAnswerTests {
             : .failure(.unreachable)
         let listing = CommunityListing.stub()
         takeDown(listing)
+        await requestGoesOut()
 
         presentation.path = []
         await answer(about: "submission-1")
@@ -143,6 +150,7 @@ struct CommunityLateReviewAnswerTests {
             ? .success(.unlisted(cleanupFailure: .unreachable))
             : .failure(.unreachable)
         takeThePhotographsDown()
+        await requestGoesOut()
 
         gallery.close()
         await answer(about: Self.photographs.photoSubmissionID)
@@ -164,6 +172,7 @@ struct CommunityLateReviewAnswerTests {
     func aHikeTakenDownLeavesItsOwnScreen(afterBack: Bool) async {
         let next = SheetRoute.communityHike(.stub(id: "listing-2", submissionID: "submission-2"))
         takeDown(.stub())
+        await requestGoesOut()
 
         if afterBack { presentation.path = [next] }
         await answer(about: "submission-1")
@@ -175,6 +184,7 @@ struct CommunityLateReviewAnswerTests {
     @Test("photographs taken down close their own gallery, and no other", arguments: [false, true])
     func photographsTakenDownCloseTheirOwnGallery(afterBack: Bool) async {
         takeThePhotographsDown()
+        await requestGoesOut()
 
         if afterBack {
             gallery.close()
