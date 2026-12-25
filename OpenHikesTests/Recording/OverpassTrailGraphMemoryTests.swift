@@ -167,9 +167,7 @@ struct OverpassTrailGraphMemoryTests {
         clock: TestClock = TestClock(),
         _ body: (OverpassTrailGraphProvider, CountingGraphTransport, URL) async throws -> Void
     ) async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-graph-memory-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let transport = CountingGraphTransport()
         let provider = OverpassTrailGraphProvider(
             directory: directory,

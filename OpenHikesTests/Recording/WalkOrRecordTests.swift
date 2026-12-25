@@ -375,8 +375,7 @@ extension WalkOrRecordTests {
     @Test("the app's model has a walk that starts let go of a failed handoff's walk")
     func theModelLetsAFailedHandoffGoWhenAWalkStarts() async throws {
         let hikeRecorder = makeRecorder()
-        let tiles = TileSandbox()
-        let model = Fixture.appModel(in: container, tiles: tiles, recorder: hikeRecorder)
+        let model = Fixture.appModel(in: container, tiles: TileSandbox(), recorder: hikeRecorder)
         let point = RecordingPoint(
             latitude: 47.63,
             longitude: 12.86,
@@ -390,6 +389,5 @@ extension WalkOrRecordTests {
         model.walkSession.walkDidStart()
 
         #expect(hikeRecorder.unclaimedSeed == nil)
-        withExtendedLifetime(tiles) { /* the model's tile store, until here */ }
     }
 }

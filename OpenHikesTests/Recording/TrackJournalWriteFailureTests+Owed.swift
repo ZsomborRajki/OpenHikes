@@ -32,8 +32,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("a pause and a resume whose writes fail are on disk with the next write that lands")
     func pauseAndResumeAreOwed() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
@@ -61,8 +60,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("a backdated pause whose cut fails takes the points back with the next write that lands")
     func backdatedPauseIsOwed() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         try await journal.append(point(4))
@@ -86,8 +84,7 @@ extension TrackJournalWriteFailureTests {
     /// Only the metadata is left to write, and its file takes no write.
     @Test("a pause owed by itself is written with the next flush")
     func pauseAloneIsOwed() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let journal = try await journalOnDisk(in: directory, faults: JournalFaults())
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
 
@@ -104,8 +101,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("the widget's fixes are merged once, however often the merge is made again")
     func widgetFixesAreOwedOnce() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
@@ -126,8 +122,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("a disk that stays full is asked for no more at each fix as the walk grows")
     func retriesStaySmall() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
@@ -147,8 +142,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("a torn record an earlier launch left is cut by a later write, if not by the first")
     func tornTailIsOwed() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let earlier = try await journalOnDisk(in: directory, faults: faults)
         try await earlier.close()
@@ -170,8 +164,7 @@ extension TrackJournalWriteFailureTests {
 
     @Test("a finish that fails loses nothing, and can be made again")
     func finishCanBeMadeAgain() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()

@@ -29,10 +29,6 @@ struct OverpassTrailGraphArrivalTests {
     private static let hut = OverpassTrailGraphDownloadsTests.hut
     private static let name = OverpassTrailGraphDownloadsTests.name
 
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("trail-graph-arrival-\(UUID().uuidString)")
-    }
-
     private static func provider(
         in directory: URL,
         server: any TrailCellFetching,
@@ -56,12 +52,10 @@ struct OverpassTrailGraphArrivalTests {
         .timeLimit(.minutes(1))
     )
     func requestFromBeforeTheAreaKeepsNothing() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         let server = HeldTrailGraphServer(holding: Self.name)
-        let provider = Self.provider(in: directory, server: server, downloads: downloads, clock: clock)
+        let provider = Self.provider(in: Scratch.path(), server: server, downloads: downloads, clock: clock)
         let region = try #require(provider.region(containing: Self.hut))
 
         let earlier = Task { try await provider.prefetch(around: Self.hut) }
@@ -92,8 +86,7 @@ struct OverpassTrailGraphArrivalTests {
     /// download it was read over, as a build before this one wrote it.
     @Test("a file from before downloads were kept with it is read again out of the download once, then kept")
     func earlierFileReadAgainOnce() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         downloads.install(OverpassTrailGraphDownloadsTests.square, as: Self.name, at: clock.now)

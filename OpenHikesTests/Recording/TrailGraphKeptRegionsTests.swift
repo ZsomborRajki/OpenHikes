@@ -76,11 +76,9 @@ struct TrailGraphKeptRegionsTests {
 
     @Test("a line's junctions, forks, surfaces and grades are read again with no signal, asking for nothing")
     func everyReaderAsksForNothing() async throws {
-        let directory = Fixture.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = Self.server()
         let overpass = CountedOverpass()
-        let provider = Self.provider(in: directory, server: server, overpass: overpass)
+        let provider = Self.provider(in: Scratch.path(), server: server, overpass: overpass)
         let profile = Fixture.line
         let junctions = try await TrailJunctionFinder.find(along: profile, from: provider)
         let passes = try await TrailJunctionFinder.passDistances(along: profile, from: provider)
@@ -114,8 +112,7 @@ struct TrailGraphKeptRegionsTests {
     /// there is none to stop.
     @Test("kept regions are assembled whole while Overpass refuses, for a cancelled caller too")
     func keptRegionsAreRefusedByNothing() async throws {
-        let directory = Fixture.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let overpass = CountedOverpass()
         let corridor = Self.route.map(\.clCoordinate)
@@ -157,8 +154,6 @@ struct TrailGraphKeptRegionsTests {
     /// and merged under the earlier build it would lose its edges to it.
     @Test("a kept region past the network's budget is not read over from an earlier build of it")
     func keptRegionPastTheBudgetStands() async throws {
-        let directory = Fixture.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let origin = OverpassTrailGraphDownloadsTests.region
         let regions = (0...OverpassTrailGraphProvider.maximumPrefetchRegions).map { step in
             TrailGraphRegion(zoom: origin.zoom, x: origin.x + step, y: origin.y)
@@ -172,7 +167,7 @@ struct TrailGraphKeptRegionsTests {
         downloads.install(Self.square(around: last, naming: "Newer"), as: lastName, at: clock.now)
         let overpass = CountedOverpass()
         let provider = Self.provider(
-            in: directory, server: server, overpass: overpass, downloads: downloads, clock: clock
+            in: Scratch.path(), server: server, overpass: overpass, downloads: downloads, clock: clock
         )
         for middle in middles { try await provider.prefetch(around: middle) }
         downloads.install(Self.square(around: last, naming: "Earlier"), as: lastName, at: .distantPast)

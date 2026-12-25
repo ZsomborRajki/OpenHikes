@@ -16,10 +16,6 @@ import Testing
 struct OverpassTrailGraphStorageTests {
     private static let coordinate = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
 
-    private static func scratchURL() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("trail-graph-storage-\(UUID().uuidString)")
-    }
-
     private static func provider(in directory: URL, requests: RequestCount) -> OverpassTrailGraphProvider {
         OverpassTrailGraphProvider(
             directory: directory,
@@ -38,9 +34,8 @@ struct OverpassTrailGraphStorageTests {
     /// written there whatever the process may do.
     @Test("a region whose file cannot be written is still the region that was fetched")
     func unwritableDirectoryKeepsTheFetch() async throws {
-        let blocked = Self.scratchURL()
+        let blocked = Scratch.path()
         try Data().write(to: blocked)
-        defer { try? FileManager.default.removeItem(at: blocked) }
         let requests = RequestCount()
         let provider = Self.provider(in: blocked, requests: requests)
 
@@ -57,8 +52,7 @@ struct OverpassTrailGraphStorageTests {
 
     @Test("a region's file that is not JSON is deleted and the region fetched again")
     func undecodableFileIsAMiss() async throws {
-        let directory = Self.scratchURL()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let requests = RequestCount()
         try await Self.provider(in: directory, requests: requests).prefetch(around: Self.coordinate)
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)

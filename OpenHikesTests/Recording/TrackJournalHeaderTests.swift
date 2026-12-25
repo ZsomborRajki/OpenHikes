@@ -20,13 +20,6 @@ struct TrackJournalHeaderTests {
 
     private let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func sandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recording-journal-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return directory
-    }
-
     /// A closed journal holding one point, its header's bytes in `range`
     /// replaced with `bytes`.
     private func journal(
@@ -58,8 +51,7 @@ struct TrackJournalHeaderTests {
 
     @Test("loading refuses a header naming another session")
     func loadingRefusesAnotherSession() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let recovered = try await journal(in: directory, replacing: Self.sessionIDBytes, with: anotherSessionID())
 
         await #expect(throws: TrackJournalError.invalidHeader) {
@@ -69,8 +61,7 @@ struct TrackJournalHeaderTests {
 
     @Test("reopening refuses a header naming another session")
     func reopeningRefusesAnotherSession() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let recovered = try await journal(in: directory, replacing: Self.sessionIDBytes, with: anotherSessionID())
 
         await #expect(throws: TrackJournalError.invalidHeader) {
@@ -80,8 +71,7 @@ struct TrackJournalHeaderTests {
 
     @Test("loading and reopening refuse a header naming another start time")
     func bothRefuseAnotherStartTime() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let recovered = try await journal(in: directory, replacing: Self.startedAtBytes, with: anotherStartTime())
 
         await #expect(throws: TrackJournalError.invalidHeader) {
@@ -94,8 +84,7 @@ struct TrackJournalHeaderTests {
 
     @Test("a matching header still reopens and loads every point")
     func matchingHeaderReopens() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let original = TrackJournal(directory: directory)
         let sessionID = UUID()
         try await original.start(sessionID: sessionID, startedAt: start)

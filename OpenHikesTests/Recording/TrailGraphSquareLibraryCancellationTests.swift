@@ -45,10 +45,6 @@ struct TrailGraphSquareLibraryCancellationTests {
         )
     }
 
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("graph-square-cancel-\(UUID().uuidString)")
-    }
-
     @Test("a region given up on before it asks starts no request", .timeLimit(.minutes(1)))
     func aRegionGivenUpOnAsksNothing() async {
         let server = Self.makeServer()
@@ -89,11 +85,9 @@ struct TrailGraphSquareLibraryCancellationTests {
         .timeLimit(.minutes(1))
     )
     func aStoppedPrefetchEndsTheRequest() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = Self.makeServer()
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             squares: TrailGraphSquareLibrary(server: server),
             transport: { _ in
                 Issue.record("a region given up on asked Overpass")

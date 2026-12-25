@@ -17,19 +17,6 @@ import Testing
 struct TrackJournalWriteFailureTests {
     let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    func sandbox() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent(
-                "recording-journal-\(UUID().uuidString)",
-                isDirectory: true
-            )
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        return directory
-    }
-
     func point(_ index: Int) -> RecordingPoint {
         RecordingPoint(
             latitude: 47.63 + Double(index) * 0.0001,
@@ -78,8 +65,7 @@ struct TrackJournalWriteFailureTests {
 
     @Test("a short write is cut back, so its retry and later fixes read back intact")
     func shortWriteRollsBack() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -108,8 +94,7 @@ struct TrackJournalWriteFailureTests {
 
     @Test("a failed synchronize is cut back, so its retry writes each fix once")
     func failedSynchronizeRollsBack() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)
@@ -137,8 +122,7 @@ struct TrackJournalWriteFailureTests {
 
     @Test("a torn tail that cannot be cut back refuses every write until it can")
     func failedRollbackRefusesWrites() async throws {
-        let directory = try sandbox()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)

@@ -47,10 +47,6 @@ struct OverpassTrailGraphReadTests {
         OverpassHTTPResponse(data: Data(body.utf8), statusCode: statusCode, headers: [:])
     }
 
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("trail-graph-read-\(UUID().uuidString)")
-    }
-
     /// Reads the hut's region while the last of `answers` is on its way, the
     /// ones before it having been fetched and expired. The answer is let go
     /// once the read has joined it.
@@ -62,11 +58,9 @@ struct OverpassTrailGraphReadTests {
         whileFetchingLastOf answers: [OverpassHTTPResponse],
         rewinding: Bool = false
     ) async throws -> TrailGraph? {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let overpass = HeldLastOverpass(answers)
-        let provider = OverpassTrailGraphProvider(directory: directory, clock: clock.read) { _ in
+        let provider = OverpassTrailGraphProvider(directory: Scratch.path(), clock: clock.read) { _ in
             await overpass.respond()
         }
         let region = try #require(provider.region(containing: Self.hut))
@@ -128,8 +122,6 @@ struct OverpassTrailGraphReadTests {
     @Test("a long route's graph is its regions merged one after another")
     func longRouteIsItsRegionsInTurn() async throws {
         typealias Downloads = OverpassTrailGraphDownloadsTests
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let regions = (0..<OverpassTrailGraphProvider.maximumPrefetchRegions * 2).map { step in
             TrailGraphRegion(zoom: 12, x: Downloads.region.x + step, y: Downloads.region.y)
         }
@@ -152,7 +144,7 @@ struct OverpassTrailGraphReadTests {
         let server = StubSquareServer()
         server.fail(with: URLError(.notConnectedToInternet))
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             squares: TrailGraphSquareLibrary(
                 server: server,
                 downloads: StubDownloadedSquares(Dictionary(uniqueKeysWithValues: held))

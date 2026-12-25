@@ -106,8 +106,7 @@ struct OverpassTrailGraphExpiryTests {
     /// that holds the region in memory never takes.
     @Test("a provider that has just launched applies the same boundary to disk")
     func diskPathUsesTheSameBoundary() async throws {
-        let directory = Self.makeDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let transport = ExpiryTransport(payloads: [Self.alpinePayload])
         let warm = OverpassTrailGraphProvider(
@@ -190,8 +189,7 @@ struct OverpassTrailGraphExpiryTests {
 
     @Test("a cold provider whose refetch fails still falls back to disk")
     func coldFailedRefetchFallsBackToDisk() async throws {
-        let directory = Self.makeDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let seeding = ExpiryTransport(payloads: [Self.alpinePayload])
         let first = OverpassTrailGraphProvider(
@@ -237,23 +235,16 @@ struct OverpassTrailGraphExpiryTests {
     private static let alpinePayload = Data(OverpassGraphFixture.alpineRoute.utf8)
     private static let emptyPayload = Data(#"{"elements":[]}"#.utf8)
 
-    private static func makeDirectory() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-graph-expiry-\(UUID().uuidString)", isDirectory: true)
-    }
-
     private func withProvider(
         payloads: [Data] = [],
         _ body: (OverpassTrailGraphProvider, ExpiryTransport, TestClock) async throws -> Void
     ) async throws {
-        let directory = Self.makeDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let transport = ExpiryTransport(
             payloads: payloads.isEmpty ? [Self.alpinePayload] : payloads
         )
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             clock: clock.read
         ) { _ in await transport.respond() }
         try await body(provider, transport, clock)

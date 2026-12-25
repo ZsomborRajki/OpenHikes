@@ -20,8 +20,8 @@ struct OverpassFileStoreFormatTests {
     nonisolated private static let earlierKeys = ["trail", "page", "bytes", "place"]
 
     /// The directory and clock of one case.
-    private final class Scratch {
-        let directory = OverpassFileStoreTests.scratch()
+    private struct Files {
+        let directory: URL
         let clock: TestClock
         var store: OverpassFileStore<String> {
             OverpassFileStoreTests.store(in: directory, clock: clock)
@@ -29,10 +29,8 @@ struct OverpassFileStoreFormatTests {
 
         init(at start: Date = TestClock().now) throws {
             clock = TestClock(start)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            directory = try Scratch.folder()
         }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
 
         func url(_ name: String) -> URL {
             directory.appendingPathComponent("\(name).json")
@@ -59,7 +57,7 @@ struct OverpassFileStoreFormatTests {
     /// would empty every cache on the device.
     @Test("a file in today's form is read")
     func todaysFormIsRead() throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         try scratch.lay("spring", under: "value")
 
         #expect(scratch.store.value(named: "spring") == "Kalte Quelle")
@@ -70,7 +68,7 @@ struct OverpassFileStoreFormatTests {
     /// no read can clear it.
     @Test("a file nothing has used for a lifetime goes at the next save")
     func anUnusedFileIsCleared() throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         try scratch.lay("spring", under: "bytes")
 
         scratch.clock.advance(by: OverpassCache.lifetime - 1)
@@ -87,7 +85,7 @@ struct OverpassFileStoreFormatTests {
     /// open, which says nothing about what it holds.
     @Test("a file that cannot be opened now is a miss, and stays")
     func aRefusedFileStays() throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         scratch.store.save([(name: "spring", value: "Kalte Quelle")])
         let path = scratch.url("spring").path
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
@@ -127,7 +125,7 @@ extension OverpassFileStoreFormatTests {
     /// not make it younger.
     @Test("a file in an earlier form is read as it is, and expires when it would have", arguments: earlierKeys)
     func anEarlierFormIsRead(key: String) throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         let fetchedAt = scratch.clock.now
         try scratch.lay("spring", under: key)
         let written = try Data(contentsOf: scratch.url("spring"))
@@ -148,7 +146,7 @@ extension OverpassFileStoreFormatTests {
 
     @Test("a save writes over a file in an earlier form, in today's", arguments: earlierKeys)
     func anEarlierFormIsWrittenOver(key: String) throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         try scratch.lay("spring", under: key)
 
         scratch.store.save([(name: "spring", value: "Warme Quelle")])
@@ -165,7 +163,7 @@ extension OverpassFileStoreFormatTests {
         arguments: ["other"] + earlierKeys + ["value"]
     )
     func aForeignFileIsDeleted(key: String) throws {
-        let scratch = try Scratch()
+        let scratch = try Files()
         // A word no build used, or one of the store's own over another type.
         let value = key == "other" ? #""Kalte Quelle""# : "[1]"
 
@@ -194,7 +192,7 @@ extension OverpassFileStoreFormatTests {
 
     @Test("a route 1.8.1 kept is read")
     func aKeptRouteIsRead() throws {
-        let scratch = try Scratch(at: Self.fetchedAt)
+        let scratch = try Files(at: Self.fetchedAt)
         try scratch.lay("relation-4811001", """
             {"fetchedAt":817494663.424847,"trail":{"relationID":4811001,\
             "box":{"west":12.988,"north":47.632,"east":12.992,"south":47.628},\
@@ -223,7 +221,7 @@ extension OverpassFileStoreFormatTests {
 
     @Test("a Commons page 1.8.1 kept is read, with its file and without")
     func aKeptPageIsRead() throws {
-        let scratch = try Scratch(at: Self.fetchedAt)
+        let scratch = try Files(at: Self.fetchedAt)
         try scratch.lay("page-1", """
             {"fetchedAt":817494663.424847,"page":{"file":{\
             "thumbnailURL":"https:\\/\\/upload.wikimedia.org\\/thumb\\/1.jpg","credit":{"licence":{\
@@ -254,7 +252,7 @@ extension OverpassFileStoreFormatTests {
     /// keep their squares through this one store.
     @Test("a square 1.8.1 kept is read, with when it was fetched, and an empty one too")
     func aKeptSquareIsRead() throws {
-        let scratch = try Scratch(at: Self.fetchedAt)
+        let scratch = try Files(at: Self.fetchedAt)
         try scratch.lay("routes1_z7_36_46", #"{"bytes":"T0hSUwEABAEAAAA=","fetchedAt":817494663.424847}"#)
         try scratch.lay("elevation1_0_0", #"{"bytes":"","fetchedAt":817494663.424847}"#)
         let store = OverpassFileStore<Data>(directory: scratch.directory, maximumFiles: 10, clock: scratch.clock.read)
@@ -271,7 +269,7 @@ extension OverpassFileStoreFormatTests {
 
     @Test("a place 1.8.1 kept is read")
     func aKeptPlaceIsRead() throws {
-        let scratch = try Scratch(at: Self.fetchedAt)
+        let scratch = try Files(at: Self.fetchedAt)
         try scratch.lay("node-1", """
             {"place":{"longitude":12.99,"id":"7C1D5E0A-3B0F-4B0E-9E52-0C7B1C9D2A11","symbol":"Water",\
             "latitude":47.63,"note":"","name":"Kalte Quelle","osm":{"elementType":"node","elementID":1,\

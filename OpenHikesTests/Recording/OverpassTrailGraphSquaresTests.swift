@@ -51,17 +51,11 @@ struct OverpassTrailGraphSquaresTests {
         )
     }
 
-    static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("graph-squares-provider-\(UUID().uuidString)")
-    }
-
     @Test("a region the squares answer asks Overpass nothing")
     func squaresAnswerWithoutOverpass() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
         let overpass = CountingOverpass()
-        let provider = Self.makeProvider(server, overpass: overpass, directory: directory)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: Scratch.path())
 
         try await provider.prefetch(around: Self.hut)
         let graph = try #require(try await provider.cachedGraph(covering: [Self.hut]))
@@ -73,11 +67,9 @@ struct OverpassTrailGraphSquaresTests {
 
     @Test("a region the squares do not cover is asked of Overpass as it always was")
     func uncoveredAsksOverpass() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let overpass = CountingOverpass()
         let server = StubSquareServer(manifest: .absent)
-        let provider = Self.makeProvider(server, overpass: overpass, directory: directory)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: Scratch.path())
 
         try await provider.prefetch(around: Self.hut)
         let graph = try #require(try await provider.cachedGraph(covering: [Self.hut]))
@@ -92,12 +84,10 @@ struct OverpassTrailGraphSquaresTests {
     /// passed, while Overpass's two minutes have not.
     @Test("Overpass asking to wait stops only the regions that would ask it")
     func aRateLimitStopsOnlyOverpass() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
         let overpass = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
-        let provider = Self.makeProvider(server, overpass: overpass, directory: directory, clock: clock)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: Scratch.path(), clock: clock)
 
         await #expect(throws: TrailGraphProviderError.self) {
             try await provider.prefetch(around: Self.hut)
@@ -120,8 +110,7 @@ struct OverpassTrailGraphSquaresTests {
         arguments: [false, true]
     )
     func aRegionExpiresThirtyDaysAfterItWasRead(downloaded: Bool) async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let name = TrailGraphSquareLibraryTests.squareName
         let bytes = TrailGraphSquareFile(ways: [TrailGraphSquareLibraryTests.localPath]).encoded()
@@ -160,8 +149,7 @@ struct OverpassTrailGraphSquaresTests {
     /// Overpass, so a `429` either earns stops both.
     @Test("Overpass asking one provider to wait stops the other's requests too")
     func theProvidersShareOverpassRefusal() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let deadline = OverpassRetryDeadline()
         let refusing = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
         let answering = CountingOverpass()
@@ -194,14 +182,12 @@ struct OverpassTrailGraphSquaresTests {
     /// for most of a minute.
     @Test("a wait Overpass asks for runs from its answer, not from the request", arguments: [false, true])
     func theWaitRunsFromTheAnswer(withSquares: Bool) async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let deadline = OverpassRetryDeadline()
         let overpass = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
         let failing = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             clock: clock.read,
             squares: withSquares ? TrailGraphSquareLibrary(server: failing, clock: clock.read) : nil,
             retryDeadline: deadline,
@@ -225,15 +211,13 @@ struct OverpassTrailGraphSquaresTests {
     /// nothing more reached Overpass.
     @Test("a refusal before Overpass is asked leaves the shared deadline where it was")
     func localRefusalKeepsTheDeadline() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let refusedAt = clock.now
         let deadline = OverpassRetryDeadline()
         deadline.refuse(for: 30, at: refusedAt)
         let overpass = CountingOverpass()
         let provider = OverpassTrailGraphProvider(
-            directory: directory,
+            directory: Scratch.path(),
             // Every reading a second later than the last, so a refusal
             // recorded again lands later than the one it read.
             clock: {
@@ -257,8 +241,7 @@ struct OverpassTrailGraphSquaresTests {
 
     @Test("the regions' directory is left out of the device's backups")
     func regionsAreNotBackedUp() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
         let provider = Self.makeProvider(server, overpass: CountingOverpass(), directory: directory)
 
