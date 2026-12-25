@@ -68,14 +68,15 @@ final class HikePlaceDraft: Identifiable {
     // ``Hike/editPlace(id:name:symbolID:note:)`` takes it. `nil` for the rest,
     // which another device can have changed meanwhile.
 
-    var changedName: String? { Self.changed(name, from: opened?.name) }
+    var changedName: String? { Self.changed(name, from: opened?.name, to: .title) }
     var changedSymbolID: String? { symbol == opened?.symbol ? nil : symbol?.rawValue ?? "" }
-    var changedNote: String? { Self.changed(note, from: opened?.note) }
+    var changedNote: String? { Self.changed(note, from: opened?.note, to: .notes) }
 
-    /// `nil` too for the space the keyboard leaves after a word it completes.
-    private static func changed(_ text: String, from opened: String?) -> String? {
-        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed == opened?.trimmingCharacters(in: .whitespacesAndNewlines) ? nil : typed
+    /// Asked of the text as it would be stored, as ``HikeTitleEdit`` asks: a
+    /// space at its end, or more text than the bound allows, is no change.
+    private static func changed(_ text: String, from opened: String?, to bound: TextBound) -> String? {
+        let bounded = BoundedText.boundedOrEmpty(text, to: bound)
+        return bounded == opened ? nil : bounded
     }
 
     /// Changes a new place's kind, and the name with it while the name is still

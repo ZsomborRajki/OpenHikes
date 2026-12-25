@@ -33,7 +33,9 @@ final class HikeDetailInteraction {
     /// another device can have renamed since: a field left alone keeps that.
     func finishRenaming(_ hike: Hike) {
         guard let openedTitle else { return }
-        if case .renamed(let name) = HikeTitleEdit.of(titleDraft, against: openedTitle), hike.customName != name {
+        if case .renamed(let name) = HikeTitleEdit.of(titleDraft, against: openedTitle),
+           // Nothing to write, and a write of the same is a sync.
+           hike.customName != name, hike.displayTitle != name {
             hike.customName = name
         }
         self.openedTitle = nil

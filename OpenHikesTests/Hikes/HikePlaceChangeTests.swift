@@ -59,9 +59,12 @@ struct HikePlaceChangeTests {
 
     /// What the store holds after `typing` in *Edit Place*, while another device
     /// changes all three of the place's answers.
-    private func placeChangedElsewhere(typing: (HikePlaceDraft) -> Void) throws -> TrailPlace {
+    private func placeChangedElsewhere(
+        from place: TrailPlace = own(),
+        saver: ScriptedModelContextSaver = ScriptedModelContextSaver(failedSaveNumbers: []),
+        typing: (HikePlaceDraft) -> Void
+    ) throws -> TrailPlace {
         let (hike, context) = try hike()
-        let place = Self.own()
         try HikePlaceChange.add(place, to: hike, in: context)
         let draft = HikePlaceDraft(editing: place)
         typing(draft)
@@ -71,7 +74,7 @@ struct HikePlaceChangeTests {
         row.note = "Noted elsewhere"
         try context.save()
 
-        try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context)
+        try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context, save: saver.save)
 
         return try #require(try stored(in: context).first?.place)
     }
@@ -158,11 +161,13 @@ struct HikePlaceChangeTests {
         #expect(emptied.name.isEmpty && emptied.symbol == nil && emptied.note.isEmpty)
     }
 
-    @Test("answers left alone, put back or with a space at their end are no change")
+    @Test("answers left alone, put back, with a space at their end or typed past their bound are no change")
     func unchangedAnswersAreNotSaved() throws {
-        let own = Self.own()
-        for ending in [nil, "", " "] {
-            let kept = try placeChangedElsewhere { draft in
+        var own = Self.own(name: String(repeating: "a", count: TextBound.title.characters))
+        own.note = String(repeating: "b", count: TextBound.notes.characters)
+        for ending in [nil, "", " ", "c"] {
+            let saver = ScriptedModelContextSaver(failedSaveNumbers: [])
+            let kept = try placeChangedElsewhere(from: own, saver: saver) { draft in
                 guard let ending else { return }
                 draft.name = "Cave"
                 draft.name = own.name + ending
@@ -172,7 +177,26 @@ struct HikePlaceChangeTests {
                 draft.note = own.note + ending
             }
             #expect(kept.name == "Named elsewhere" && kept.symbol == .summit && kept.note == "Noted elsewhere")
+            #expect(saver.saveCount == 0)
         }
+    }
+
+    @Test("a refused edit puts back only what it wrote")
+    func refusedEditLeavesTheRest() throws {
+        let (hike, context) = try hike()
+        let place = Self.own()
+        try HikePlaceChange.add(place, to: hike, in: context)
+        let row = try #require(hike.trailPoints?.first)
+        let draft = HikePlaceDraft(editing: place)
+        draft.name = "Cave"
+
+        #expect(throws: HikePlaceRefusal.notEdited) {
+            try HikePlaceChange.edit(id: place.id, on: hike, to: draft, in: context) { _ in
+                row.note = "Noted elsewhere"
+                throw InjectedPersistenceError()
+            }
+        }
+        #expect(row.name == place.name && row.note == "Noted elsewhere")
     }
 
     /// It reads as no kind here, which is what the form then opens with.

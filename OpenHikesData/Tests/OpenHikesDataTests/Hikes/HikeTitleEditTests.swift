@@ -31,6 +31,14 @@ struct HikeTitleEditTests {
         #expect(HikeTitleEdit.of("  Morning walk  ", against: "Morning walk") == .unchanged)
     }
 
+    @Test("a name past the bound is unchanged until it is typed in, and typing past the bound changes nothing")
+    func theBoundIsNoChange() {
+        let longest = String(repeating: "a", count: HikeTitle.maximumCharacters)
+        #expect(HikeTitleEdit.of(longest + "a", against: longest + "a") == .unchanged)
+        #expect(HikeTitleEdit.of(longest, against: longest + "a") == .renamed(longest))
+        #expect(HikeTitleEdit.of(longest + "a", against: longest) == .unchanged)
+    }
+
     @Test("an emptied field takes the custom name off")
     func emptyFieldClearsTheCustomName() {
         #expect(HikeTitleEdit.of("", against: "Morning walk") == .renamed(nil))
