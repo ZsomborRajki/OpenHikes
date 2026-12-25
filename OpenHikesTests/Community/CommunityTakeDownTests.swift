@@ -71,7 +71,7 @@ struct CommunityTakeDownTests {
 
     /// The failure this is all for: nothing filters a deleted listing, so
     /// without being told, the browser would go on offering a row whose only
-    /// possible outcome is *this hike isn't available any more*. A block is
+    /// possible outcome is ``CommunityFailure/noLongerAvailable``. A block is
     /// not the precedent — `refreshAfterBlock()` would have asked nothing
     /// here, because the list is not empty.
     @Test("nothing else would have taken the row away")

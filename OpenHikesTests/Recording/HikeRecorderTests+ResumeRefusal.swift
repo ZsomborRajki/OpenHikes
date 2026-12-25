@@ -106,8 +106,8 @@ extension HikeRecorderTests {
     }
 
     /// The panel still offers Resume. A second tap is a second ask, never
-    /// "that hike isn't recording any more" over the words that say how to
-    /// put it right.
+    /// ``HikeActivityControlRefusal/notRecording`` over the words that say how
+    /// to put it right.
     @Test("tapped again, the panel's Resume asks again and the panel still says why")
     func refusedResumeTappedAgainAsksAgain() async {
         let harness = refusalHarness()
