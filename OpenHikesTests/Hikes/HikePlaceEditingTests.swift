@@ -178,7 +178,7 @@ struct HikePlaceEditingTests {
         #expect(hutCard.isEditable == false)
         #expect(hutCard.openStreetMapURL?.absoluteString == "https://www.openstreetmap.org/way/42")
         #expect(hutCard.facts.count == 1)
-        #expect(hutCard.distanceAlongRouteMeters != nil)
+        #expect(hutCard.row.anchor != nil)
 
         let ownCard = try #require(HikePlaceCard(hike: hike, placeID: own.id))
         #expect(ownCard.isEditable)
