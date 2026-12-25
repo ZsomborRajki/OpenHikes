@@ -123,7 +123,7 @@ extension MapCoordinatorTests {
 
     /// The system base map draws no line of ours, and the pill must not be
     /// left hanging over the space one would have taken: a hidden view is
-    /// still laid out, so this is the case the second constraint exists for.
+    /// still laid out.
     @Test("with nothing to credit the camera pill takes the line's place")
     func cameraPillClosesTheGapWithoutACreditLine() throws {
         #if os(iOS)

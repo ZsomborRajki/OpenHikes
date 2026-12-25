@@ -61,7 +61,7 @@ struct MapCoordinatorTests {
     }
 
     static let osm = provider(id: "osm_test")
-    private static let other = provider(id: "other_test")
+    static let other = provider(id: "other_test")
 
     /// A tile map no server has tiles of, so that nothing a map under test
     /// loads through the app's own cache leaves the device.

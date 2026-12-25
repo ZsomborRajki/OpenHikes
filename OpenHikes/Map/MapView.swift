@@ -228,7 +228,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // line has to go, and the pill above it has to close the gap.
         #if os(iOS)
         coordinator.attributionView?.update(with: drawnAttribution)
-        coordinator.applyCreditLineClearance()
+        coordinator.applyLeadingColumn()
         #endif
 
         if let existing = coordinator.tileOverlay {
@@ -294,9 +294,6 @@ struct MapView: MapViewRepresentable, Equatable {
         bottom.isActive = true
         addFlattenButton(to: mapView, coordinator, above: glass)
 
-        // The order is the constraints': the pills stand on the credit line and
-        // on the capsule, and the junction button on whichever of the three
-        // after them is up.
         addAttribution(to: mapView, coordinator, alignedTo: guide, beside: glass)
         if let activityCapsule {
             addActivityCapsule(activityCapsule, to: mapView, coordinator, alignedTo: guide, beside: glass)
@@ -308,6 +305,7 @@ struct MapView: MapViewRepresentable, Equatable {
         addPlacesAroundSearchControl(to: mapView, coordinator, alignedTo: guide)
         addTraceButton(to: mapView, coordinator, alignedTo: guide)
         addJunctionButton(to: mapView, coordinator, alignedTo: guide)
+        coordinator.applyLeadingColumn()
         // Replaces the placeholder with a real position as soon as the map has a
         // height, and again whenever that height changes.
         coordinator.applySheetTop(on: mapView)
@@ -322,8 +320,8 @@ struct MapView: MapViewRepresentable, Equatable {
     /// terms require: see ``MapAttributionView``.
     ///
     /// Its bottom is `trackingPill`'s, which the sheet drives, and the rest of the
-    /// column is constrained to it, so a credit that wraps or grows with the text
-    /// size needs no arithmetic.
+    /// column stands on it, so a credit that wraps or grows with the text size
+    /// needs no arithmetic.
     private func addAttribution(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -350,9 +348,6 @@ struct MapView: MapViewRepresentable, Equatable {
     #endif
 
     #if os(iOS)
-    /// The camera pill, directly above the credit line and constrained to it, or
-    /// to where the line's bottom would be when nothing is credited: a hidden
-    /// view still takes part in Auto Layout. See ``CreditLineClearance``.
     private func addPhotoControls(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -363,29 +358,14 @@ struct MapView: MapViewRepresentable, Equatable {
             onLibrary: { [photoCapture] in photoCapture.requestLibrary() },
             onAddPlace: { [photoCapture] in photoCapture.requestPlace() }
         )
-        // Hidden until `observePhotoControls` has said whether there is
-        // anything to photograph.
-        coordinator.photoControlsClearance = placeInCreditLineSlot(
-            controls,
-            on: mapView,
-            coordinator,
-            alignedTo: guide
-        )
+        addToLeadingColumn(controls, on: mapView, alignedTo: guide)
         coordinator.photoControls = controls
-        coordinator.applyCreditLineClearance()
     }
     #endif
 
     /// How far the map's floating controls sit in from its safe area, MapKit's
     /// own compass and scale included.
     static let controlInset: CGFloat = 12
-
-    #if os(iOS)
-    /// The gap between the pill in the leading-edge slot and the credit line
-    /// under it, wide enough that a thumb reaching for the record button does not
-    /// land on a credit.
-    static let creditLineSpacing: CGFloat = 8
-    #endif
 
     /// Draws the current route, if any. No-op while the same line is shown.
     ///
@@ -498,7 +478,7 @@ extension MapView {
         #if os(iOS)
         // Over Apple's map the line comes back for the layer's credits alone.
         coordinator.attributionView?.update(with: drawnAttribution)
-        coordinator.applyCreditLineClearance()
+        coordinator.applyLeadingColumn()
         #endif
     }
 

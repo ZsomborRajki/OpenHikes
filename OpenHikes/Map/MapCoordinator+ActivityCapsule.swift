@@ -18,15 +18,13 @@ import UIKit
 #if os(iOS)
 struct ActivityCapsuleParts {
     weak var host: MapActivityCapsuleControlsView?
-    var clearance: CreditLineClearance?
     var isUp = false
 }
 
 extension MapView {
     private static let activityCapsuleTrailingGap: CGFloat = 8
 
-    /// Puts the capsule at the foot of the leading column, withdrawn until its
-    /// first pass. Built before the pills, whose constraints name it.
+    /// Puts the capsule in the leading column, withdrawn until its first pass.
     func addActivityCapsule(
         _ activityCapsule: MapActivityCapsule,
         to mapView: MKMapView,
@@ -35,20 +33,12 @@ extension MapView {
         beside trackingPill: UIView
     ) {
         let host = MapActivityCapsuleControlsView(capsule: activityCapsule)
-        coordinator.activityCapsule.clearance = placeInCreditLineSlot(
-            host,
-            on: mapView,
-            coordinator,
-            alignedTo: guide
-        )
+        addToLeadingColumn(host, on: mapView, alignedTo: guide)
         coordinator.activityCapsule.host = host
-        NSLayoutConstraint.activate([
-            host.trailingAnchor.constraint(
-                lessThanOrEqualTo: trackingPill.leadingAnchor,
-                constant: -Self.activityCapsuleTrailingGap
-            ),
-        ])
-        coordinator.applyCreditLineClearance()
+        host.trailingAnchor.constraint(
+            lessThanOrEqualTo: trackingPill.leadingAnchor,
+            constant: -Self.activityCapsuleTrailingGap
+        ).isActive = true
     }
 }
 
@@ -74,8 +64,7 @@ extension MapView.Coordinator {
         if visible != activityCapsule.isUp {
             activityCapsule.isUp = visible
             // The pills step up onto it, or back down onto the line.
-            applyCreditLineClearance()
-            applyJunctionButtonPlacement()
+            applyLeadingColumn()
             if animated, let superview = host.superview {
                 UIView.animate(withDuration: UIView.mapControlFadeDuration) {
                     superview.layoutIfNeeded()

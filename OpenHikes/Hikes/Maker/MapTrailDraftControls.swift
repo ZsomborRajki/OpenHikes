@@ -127,10 +127,6 @@ final class MapTrailDraftControlsView: UIView {
 /// Where the pill is put on the map. Here because `MapView.swift` is at its
 /// length limit.
 extension MapView {
-    /// A constraint belongs to one view, so the pill has a pair of its own
-    /// against the anchors the camera pill uses, and
-    /// ``MapView/Coordinator/applyCreditLineClearance()`` activates the one the
-    /// current provider calls for.
     func addTrailDraftControls(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -150,16 +146,8 @@ extension MapView {
             },
             onEndWalkAndRecord: { [recordingEntry] in recordingEntry.endWalkAndRecord() }
         )
-        // Starts out of the way, or it would flash in over a screen that is
-        // already pushed before `observeTrailDraftControls` has answered.
-        coordinator.trailDraftClearance = placeInCreditLineSlot(
-            controls,
-            on: mapView,
-            coordinator,
-            alignedTo: guide
-        )
+        addToLeadingColumn(controls, on: mapView, alignedTo: guide)
         coordinator.trailDraftControls = controls
-        coordinator.applyCreditLineClearance()
     }
 }
 #endif
@@ -190,8 +178,7 @@ extension MapView.Coordinator {
         guard let trailDraftControls else { return }
         let visible = trailDraftController?.isAvailable == true
         trailDraftControls.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
-        // The junction warnings button stands on whichever pill is up.
-        applyJunctionButtonPlacement()
+        applyLeadingColumn()
         // A tip about one of these buttons goes and comes back with them.
         syncMapTips(animated: animated)
         #endif

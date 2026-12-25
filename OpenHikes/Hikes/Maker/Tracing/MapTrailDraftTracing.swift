@@ -39,7 +39,6 @@ struct TrailTraceMapParts {
     weak var glass: UIView?
     weak var button: UIButton?
     weak var canvas: TrailStrokeCanvas?
-    var clearance: CreditLineClearance?
     var drawRecognizer: TrailStrokeRecognizer?
     /// In the map view's points.
     var points: [CGPoint] = []
@@ -221,8 +220,7 @@ extension MapView.Coordinator {
             button.accessibilityTraits = isDrawing ? [.button, .selected] : .button
             glass.fadeMapControl(visible: isOffered, restingAlpha: sheetAlpha, animated: animated)
         }
-        // The junction warnings button stands on this one while it is up.
-        applyJunctionButtonPlacement()
+        applyLeadingColumn()
         setTraceMode(isDrawing)
     }
 
@@ -352,10 +350,8 @@ extension MapView.Coordinator {
 
 extension MapView {
     static let traceButtonSymbol = "hand.draw"
-    private static let traceButtonSpacing: CGFloat = 8
 
-    /// Adds the draw button and the canvas, withdrawn. Before the junction
-    /// warnings button, which stands on it.
+    /// Adds the draw button and the canvas, withdrawn.
     func addTraceButton(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -380,15 +376,7 @@ extension MapView {
         )
         coordinator.traceMap.glass = parts.glass
         coordinator.traceMap.button = parts.button
-        coordinator.traceMap.clearance = placeInCreditLineSlot(parts.glass, on: mapView, coordinator, alignedTo: guide)
-        coordinator.applyCreditLineClearance()
-    }
-
-    /// The junction warnings button's place on the draw button.
-    func junctionButtonConstraint(_ junction: UIView, onTraceButtonOf coordinator: Coordinator) -> NSLayoutConstraint? {
-        coordinator.traceMap.glass.map { glass in
-            junction.bottomAnchor.constraint(equalTo: glass.topAnchor, constant: -Self.traceButtonSpacing)
-        }
+        addToLeadingColumn(parts.glass, on: mapView, alignedTo: guide)
     }
 }
 #endif

@@ -95,8 +95,8 @@ extension MapView.Coordinator {
     /// the sheet is past the middle detent.
     ///
     /// The constant is the pill's bottom in the map's coordinates, and `limit` a
-    /// floor on it. The credit line is constrained to the pill, and the leading
-    /// pills to the credit line.
+    /// floor on it. The credit line and the leading column stand on the pill's
+    /// bottom through constraints of their own.
     func applySheetTop(on mapView: MKMapView) {
         guard mapView.bounds.height > 0 else { return }
         let wanted = sheetTop(in: mapView) - Self.trackingButtonSpacing
@@ -198,14 +198,7 @@ extension MapView.Coordinator {
         // on the way there.
         var controls: [(view: UIView?, isUp: Bool)] = [(trackingButton, true), (attributionView, true)]
         #if os(iOS)
-        controls += [
-            (flattenButton, isFlattenButtonShown),
-            (photoControls, photoCaptureController?.isAvailable == true),
-            (trailDraftControls, trailDraftController?.isAvailable == true),
-            (activityCapsule.host, activityCapsule.isUp),
-            (junctionButton.glass, junctionButton.guide?.isOffered == true),
-            (traceMap.glass, trailDraftController?.isEditing == true),
-        ]
+        controls += [(flattenButton, isFlattenButtonShown)] + leadingColumn.joined()
         #endif
         for control in controls where control.isUp && control.view?.alpha != alpha {
             control.view?.alpha = alpha

@@ -19,7 +19,7 @@ import UIKit
 extension MapCoordinatorTests {
     /// A capsule standing for a walk under way, which offers what a recording
     /// does: a button that ends it, a pause and the status.
-    private struct CapsuleOverAWalk {
+    struct CapsuleOverAWalk {
         let container: ModelContainer
         let walk: TrailWalkSession
         let capsule: MapActivityCapsule
