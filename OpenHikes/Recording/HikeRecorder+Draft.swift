@@ -34,16 +34,21 @@ extension HikeRecorder {
             isRecording: true
         )
         container.mainContext.insert(hike)
-        // A draft deleted on another device leaves its local state here, with
-        // the tiles saved for it. A read that failed says nothing of it.
-        let localState = Result { try hike.resolveLocalState() }
+        // One from before the draft went missing (*Persistence and sync* in
+        // `AGENTS.md`), which a refused save must not take along.
+        let earlierState = hike.localState
+        let wasOwned = earlierState?.ownsRecordingDraft ?? false
         hike.ownsRecordingDraft = true
         do {
             try saveModelContext(container.mainContext)
             currentHike = hike
             return hike
         } catch {
-            if case .success(.none) = localState { hike.deleteLocalState() }
+            if let earlierState {
+                earlierState.ownsRecordingDraft = wasOwned
+            } else {
+                hike.deleteLocalState()
+            }
             container.mainContext.delete(hike)
             throw .save.logging(error)
         }

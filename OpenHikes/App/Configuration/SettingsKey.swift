@@ -44,7 +44,7 @@ nonisolated enum SettingsKey {
     /// to a trail.
     static let communityAuthorName = "community.authorName"
     /// Whether there has been no iCloud account since the last import: see
-    /// ``CloudSyncCoordinator/afterNextImport(_:)``.
+    /// ``CloudSyncCoordinator/afterImports(_:)``.
     static let cloudAccountWasMissing = "cloudSync.accountWasMissing"
     /// The people this device has blocked, JSON-encoded: see
     /// ``CommunityBlockList``. Never synced, by decision: browsing needs no

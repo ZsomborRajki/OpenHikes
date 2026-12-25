@@ -117,17 +117,26 @@ extension OpenHikesModel {
         let states = Result { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) }
         Self.releaseClaimsOnRetiredMaps(fetchingLocalStates: states.get) { try modelContext.save() }
         let hikes = Result { try modelContext.fetch(FetchDescriptor<Hike>()) }
-        // Not on a launch that began with no hike: it can be the first after
-        // signing in again, and nothing says that one import brings them all.
-        if (try? hikes.get())?.isEmpty == false {
-            cloudSync.afterNextImport { Self.reclaimOrphanedLocalStates(in: modelContext) }
-        }
         let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
         Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingLocalStates: states.get)
         if let hikeLinks {
             Task { await hikeLinks.sweep(in: modelContext) }
         }
         return photoSweep
+    }
+
+    /// Has the rows of deleted hikes swept at each import. Not on a launch that
+    /// begins with no hike: it can be the first after signing in again, and
+    /// nothing says that one import brings them all back.
+    ///
+    /// Asked by the launch and not by the map, which can appear long after a
+    /// launch in the background has imported some of them.
+    func sweepLocalStatesAfterImports() {
+        guard storageIsDurable,
+              let count = try? container.mainContext.fetchCount(FetchDescriptor<Hike>()), count > 0 else { return }
+        cloudSync.afterImports { [container] in
+            Self.reclaimOrphanedLocalStates(in: container.mainContext)
+        }
     }
 }
 
@@ -206,7 +215,7 @@ extension OpenHikesModel {
     /// deletion made on this device reaches ``Hike/deleteLocalState()``. A
     /// hike deleted on another device leaves its row here, unreachable, and its
     /// tiles claimed. That deletion comes with an import, so the sweep waits
-    /// for one (``CloudSyncCoordinator/afterNextImport(_:)``).
+    /// for one (``sweepLocalStatesAfterImports()``).
     ///
     /// - Returns: the rows deleted: none for a refused fetch, a library with no
     ///   hike in it, no orphans, or a commit the store would not take.

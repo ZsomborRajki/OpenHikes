@@ -117,6 +117,29 @@ extension HikeRecorderTests {
         }
     }
 
+    /// Signing out of iCloud takes a draft as it takes any hike, and leaves the
+    /// row and the journal. The recovery makes the draft again over the row.
+    @Test("a refused recovery of a draft that went missing keeps the row it left")
+    func refusedRecoveryKeepsTheRowOfAMissingDraft() async throws {
+        let missingID = UUID()
+        let row = HikeLocalState(hikeID: missingID)
+        row.autoSavedTileKeys = ["osm/16/34567/22345"]
+        row.ownsRecordingDraft = true
+        container.mainContext.insert(row)
+        try container.mainContext.save()
+        try await leaveJournal(of: missingID, fixes: [])
+        let hikeRecorder = makeRecorder(saveModelContext: { _ in throw InjectedPersistenceError() })
+
+        await hikeRecorder.recoverOpenSession(automaticallyResume: false)
+        try container.mainContext.save()
+
+        let fresh = ModelContext(container)
+        #expect(try fresh.fetch(FetchDescriptor<Hike>()).isEmpty)
+        let rows = try fresh.fetch(FetchDescriptor<HikeLocalState>())
+        #expect(rows.map(\.autoSavedTileKeys) == [["osm/16/34567/22345"]])
+        #expect(rows.first?.ownsRecordingDraft == true)
+    }
+
     /// The journal was read, and says that the draft is this phone's.
     @Test("discarding a recording whose claim was refused takes its draft")
     func discardTakesADraftWhoseClaimWasRefused() async throws {

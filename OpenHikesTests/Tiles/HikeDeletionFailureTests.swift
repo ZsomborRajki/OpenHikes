@@ -107,6 +107,24 @@ struct HikeDeletionFailureTests {
         }
     }
 
+    /// Its record would stay behind, claiming tiles for a hike that is gone.
+    @Test("a hike whose own record cannot be read is not deleted")
+    func unreadableRecordRefusesTheDeletion() throws {
+        let doomed = try sandboxWithSharedTile().doomed
+        try context.save()
+        doomed.cachedLocalState = nil
+
+        #expect(throws: ClaimReadFailure.self) {
+            try HikeLocalState.$lookupFault.withValue(.init(ClaimReadFailure())) {
+                try HikeDeletion.delete([doomed])
+            }
+        }
+        #expect(try context.fetchCount(FetchDescriptor<Hike>()) == 2)
+
+        try HikeDeletion.delete([doomed])
+        #expect(try context.fetch(FetchDescriptor<HikeLocalState>()).count == 1)
+    }
+
     /// The doomed side of the same guard. Losing this claim is the benign
     /// half — an unreadable manifest deletes nothing rather than too much —
     /// but it is refused rather than read as an empty claim so that the plan

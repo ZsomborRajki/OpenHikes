@@ -95,23 +95,23 @@ struct HikeListOrderTests {
         let hikes = try makeHikes(in: context)
         HikeListOrder.move(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
 
-        HikeListOrder.reset(hikes)
+        HikeListOrder.reset(in: context)
 
         #expect(!HikeListOrder.isCustom(hikes))
         #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
     }
 
+    /// With no hike on the list at all, as while signed out of iCloud, a sort can
+    /// be picked all the same.
     @Test("resetting lets go of a missing hike's position, which would bring the order back with it")
     func resetForgetsAMissingHikesPosition() throws {
         let context = try Fixture.modelContext()
-        let hikes = try makeHikes(in: context)
-        // The hikes that are here were made since, and have no position.
         let missing = HikeLocalState(hikeID: UUID())
         missing.listOrder = 0
         context.insert(missing)
         try context.save()
 
-        HikeListOrder.reset(hikes)
+        HikeListOrder.reset(in: context)
 
         #expect(missing.listOrder == nil)
     }

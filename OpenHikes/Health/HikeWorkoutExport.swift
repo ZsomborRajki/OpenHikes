@@ -47,8 +47,8 @@ enum HikeWorkoutExport {
     /// answering has the write taken back here, because ``HikeDeletion`` can
     /// have asked before its objects existed.
     ///
-    /// - Returns: Refused for a hike that was gone, failed for one that could
-    ///   not be marked.
+    /// - Returns: Failed for a hike that is not there on either side of the
+    ///   write, whatever Health said, and for one that could not be marked.
     @discardableResult static func write(
         _ request: HikeWorkoutRequest,
         with writer: any HikeWorkoutWriting,
@@ -61,7 +61,7 @@ enum HikeWorkoutExport {
             descriptor.fetchLimit = 1
             return try context.fetchCount(descriptor)
         }
-        if hikeIsGone(counting: countHikes) { return .refused }
+        if hikeIsGone(counting: countHikes) { return .failed }
         do {
             try HikeLocalState.forHike(hikeID, in: context).wroteToHealth = true
             try context.save()
@@ -88,6 +88,7 @@ enum HikeWorkoutExport {
         }
         if hikeIsGone(counting: countHikes) {
             await withdraw(hikeID, from: writer)
+            return .failed
         }
         return outcome
     }
@@ -96,10 +97,11 @@ enum HikeWorkoutExport {
     /// workout. Only a failure that can pass leaves it owed.
     enum Outcome: Equatable {
         /// It may yet: the write failed for a reason that can pass, or its
-        /// hike could not be marked first.
+        /// hike could not be marked first, or is missing. A deleted hike took
+        /// what it owed along, and any other can come back.
         case failed
-        /// Nothing will take it: the hike is gone, or the hiker does not let
-        /// this app write workouts.
+        /// Nothing will take it: the hiker does not let this app write
+        /// workouts.
         case refused
         /// Health has it.
         case written

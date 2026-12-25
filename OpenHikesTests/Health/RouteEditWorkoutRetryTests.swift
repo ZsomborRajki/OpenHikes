@@ -250,6 +250,25 @@ struct RouteEditWorkoutRetryTests {
         #expect(harness.writer.written.map(\.route) == [Self.trimmed])
     }
 
+    @Test("a hike that goes missing while Health is writing still owes its line")
+    func aHikeMissingDuringTheWriteStaysOwed() async throws {
+        let harness = try Harness()
+        try await harness.failedTrim()
+        let held = GatedWriter(harness.writer)
+        let context = harness.container.mainContext
+        let hikeID = harness.hike.id
+
+        let retries = RouteEditWorkout.retryOwed(through: harness.health(writing: held))
+        await settleDelegateHop(until: "the write is held") { held.gate.isHolding }
+        context.delete(harness.hike)
+        try context.save()
+        held.gate.open()
+        for task in retries { await task.value }
+
+        #expect(harness.writer.deleted == [hikeID], "taken back out of Health")
+        #expect(HikeLocalState.existing(for: hikeID, in: ModelContext(harness.container))?.owedWorkoutFiling != nil)
+    }
+
     @Test("a line filed while an older one is being written stays owed")
     func aNewerFilingOutlivesAnOlderWrite() async throws {
         let harness = try Harness()

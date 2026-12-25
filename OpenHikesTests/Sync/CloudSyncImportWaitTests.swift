@@ -26,17 +26,18 @@ struct CloudSyncImportWaitTests {
         coordinator.apply(CloudSyncEvent(pass: pass, outcome: outcome))
     }
 
-    @Test("a finished import runs what waits for it, once")
-    func aFinishedImportRunsItOnce() {
+    /// A deletion comes with an import of its own, however long after the first.
+    @Test("every finished import runs what waits for one")
+    func everyFinishedImportRunsIt() {
         let coordinator = launch()
         var runs = 0
-        coordinator.afterNextImport { runs += 1 }
+        coordinator.afterImports { runs += 1 }
         #expect(runs == 0)
 
         post(.imported, to: coordinator)
         post(.imported, to: coordinator)
 
-        #expect(runs == 1)
+        #expect(runs == 2)
     }
 
     /// No network and nobody signed in are both a failure here, and an import
@@ -51,7 +52,7 @@ struct CloudSyncImportWaitTests {
     func nothingElseRunsIt(outcome: CloudSyncOutcome) {
         let coordinator = launch()
         var runs = 0
-        coordinator.afterNextImport { runs += 1 }
+        coordinator.afterImports { runs += 1 }
 
         post(outcome, to: coordinator)
         #expect(runs == 0)
@@ -70,10 +71,10 @@ struct CloudSyncImportWaitTests {
 
         for (runsExpected, launch) in [launch(), launch()].enumerated() {
             var runs = 0
-            launch.afterNextImport { runs += 1 }
+            launch.afterImports { runs += 1 }
             post(.imported, to: launch)
             post(.imported, to: launch)
-            #expect(runs == runsExpected)
+            #expect(runs == runsExpected * 2)
         }
     }
 
@@ -81,7 +82,7 @@ struct CloudSyncImportWaitTests {
     func signingInDuringTheLaunchRunsNothing() async {
         let coordinator = launch(account: .noAccount)
         var runs = 0
-        coordinator.afterNextImport { runs += 1 }
+        coordinator.afterImports { runs += 1 }
         coordinator.start()
         await coordinator.accountCheckLanded()
 

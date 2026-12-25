@@ -170,8 +170,9 @@ struct CloudSyncCoordinatorTests {
         #expect(coordinator.status.lastSyncedAt == nil)
         #expect(coordinator.status.activity == .idle)
 
-        coordinator.applyPass(ending: .succeeded)
+        coordinator.applyPass(ending: .imported)
         #expect(coordinator.status.lastSyncedAt != nil)
+        #expect(coordinator.status.activity == .idle)
     }
 
     @Test("a finished setup followed by a failed import stamps nothing and shows the failure")

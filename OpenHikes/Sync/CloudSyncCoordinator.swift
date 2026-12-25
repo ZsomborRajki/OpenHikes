@@ -78,8 +78,8 @@ final class CloudSyncCoordinator {
     /// Only a usable account syncs, so the row may not end on `.notReady` over
     /// one, however often the read itself fails.
     @ObservationIgnored private var hasSyncedSinceAsking = false
-    /// What ``afterNextImport(_:)`` was handed and has not run.
-    @ObservationIgnored private var importWaiter: (() -> Void)?
+    /// What ``afterImports(_:)`` was handed, while this launch may run it.
+    @ObservationIgnored private var importAction: (() -> Void)?
 
     /// How long to wait before each new question about an `.unknown` account.
     /// After the last, only a foregrounding or an account change asks again.
@@ -208,7 +208,7 @@ final class CloudSyncCoordinator {
                 stopAsking()
                 status.account = .available
             }
-            if event.outcome == .imported { runImportWaiter() }
+            if event.outcome == .imported { importWentThrough() }
         case .transientFailure(let reason):
             Self.logger.error(
                 "Transient iCloud mirroring error: \(reason, privacy: .public)"
@@ -223,25 +223,26 @@ final class CloudSyncCoordinator {
         }
     }
 
-    /// Runs `work` once, when the next import has gone through: only then is a
-    /// hike that is missing one that iCloud does not have either.
+    /// Runs `work` each time an import has gone through: only then is a hike
+    /// that is missing one that iCloud does not have either.
     ///
     /// Never on a launch with no such import, as with sync off, nobody signed
-    /// in or no network. Nor on the launch whose import is the first since
+    /// in or no network. Nor any more on a launch with the first import since
     /// there was no account: that takes the synced hikes off the device, and
     /// nothing says that one import brings them all back.
-    func afterNextImport(_ work: @escaping () -> Void) {
-        importWaiter = work
+    ///
+    /// To be asked as the launch begins: once that first import has been, a
+    /// launch looks like any other.
+    func afterImports(_ work: @escaping () -> Void) {
+        importAction = work
     }
 
-    private func runImportWaiter() {
-        let work = importWaiter
-        importWaiter = nil
+    private func importWentThrough() {
         if defaults.bool(forKey: SettingsKey.cloudAccountWasMissing) {
             defaults.removeObject(forKey: SettingsKey.cloudAccountWasMissing)
-        } else {
-            work?()
+            importAction = nil
         }
+        importAction?()
     }
 
     private func observeAccountChanges() {
