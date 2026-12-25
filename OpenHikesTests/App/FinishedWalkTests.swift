@@ -63,6 +63,20 @@ struct FinishedWalkTests {
         #expect(sent.received == [.trailFinished(hikeID: hike.id, walkID: walk.id)])
     }
 
+    @Test("a finish can only open the saved walk of the named hike")
+    func resolvesTheFinishedWalk() throws {
+        let context = container.mainContext
+        let walk = Fixture.walk(of: hike, endReason: .reachedEnd)
+        let id = walk.id
+        try context.save()
+        #expect(HikeWalk.kept(id: id, along: hike.id, in: context) === walk)
+        #expect(HikeWalk.kept(id: id, along: UUID(), in: context) == nil)
+
+        context.delete(walk)
+        try context.save()
+        #expect(HikeWalk.kept(id: id, along: hike.id, in: context) == nil)
+    }
+
     @Test("its summary may open over the library and over the trail's own screen")
     func opensOverTheLibraryAndItsTrail() {
         #expect(hasRoom)

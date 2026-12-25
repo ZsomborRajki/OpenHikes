@@ -403,9 +403,10 @@ private extension OpenHikesView {
                 along: hikeID,
                 under: mapControls.covers,
                 browsingCommunity: appModel.community.isBrowsing
-            ) else { return }
-            openHike(id: hikeID, showingWalk: walkID)
-        case let .walkKept(hikeID, walkID): openHike(id: hikeID, showingWalk: walkID)
+            ), let walk = HikeWalk.kept(id: walkID, along: hikeID, in: modelContext) else { return }
+            openHike(id: hikeID, showingWalk: walk)
+        case let .walkKept(hikeID, walkID):
+            openHike(id: hikeID, showingWalk: HikeWalk.kept(id: walkID, along: hikeID, in: modelContext))
         }
     }
 
@@ -458,12 +459,8 @@ private extension OpenHikesView {
     }
 
     /// Opens the hike in place of whatever was open, or leaves its screen as it
-    /// is when it is already in front. `walkID` names a walk of it to open over
-    /// that.
-    private func openHike(id: UUID, showingWalk walkID: UUID? = nil) {
-        let walk = walkID.flatMap { walkID in
-            try? modelContext.fetch(FetchDescriptor<HikeWalk>(predicate: #Predicate { $0.id == walkID })).first
-        }
+    /// is when it is already in front, with the walk over it when given.
+    private func openHike(id: UUID, showingWalk walk: HikeWalk? = nil) {
         if case let .hike(current)? = sheet.path.last, current.id == id {
             // A recording that started under this screen has the map's selection.
             if current.isAttached { selectedHike = current }
