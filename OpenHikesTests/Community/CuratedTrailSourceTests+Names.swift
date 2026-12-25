@@ -124,15 +124,18 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 0)
     }
 
-    @Test("with no map to look around, a name finds nothing, and no square is asked for")
-    func noMapNoSquares() async {
+    @Test("with no map to look around, a name finds nothing a search offered, and no square is asked for")
+    func noMapNoSquares() async throws {
         let server = Named.server
         let (source, overpass) = Self.makeNamedSource(server)
+        let offered = try await Self.search(source, area: Named.around(Named.valleyCenter))
+        let asked = server.requests.count
 
         let found = await source.trails(matching: "sisakvirag", near: nil, limit: 5).trails
 
+        #expect(offered.map(\.relationID).contains(Named.sisakvirag.id), "precondition: the search offered the trail")
         #expect(found.isEmpty)
-        #expect(server.requests.isEmpty)
+        #expect(server.requests.count == asked)
         #expect(await overpass.requestCount == 0)
     }
 }

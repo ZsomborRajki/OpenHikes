@@ -85,7 +85,7 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// area, and this is asked at every pause in the typing.
     ///
     /// `area` is ``CommunityQueryPolicy/titleSearchArea(for:)``, or `nil`
-    /// before the map has reported one, which finds nothing.
+    /// before the map has reported one, when there is no square to look in.
     ///
     /// A square that could not be read is said in ``CuratedListing/notice``, so
     /// that the same text can be asked again.
