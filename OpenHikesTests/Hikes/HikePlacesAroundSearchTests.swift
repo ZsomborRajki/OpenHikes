@@ -298,10 +298,18 @@ struct HikePlacesAroundSearchTests {
         let out = search.search(along: Line.route, from: HeldSource(gate: gate), showing: Self.everything)
         await settleDelegateHop(until: "the line to be asked about") { gate.isHolding }
 
-        await search.receiveArea([], along: Line.route).value
+        // Not awaited here: an area that waited for the line's search would hang
+        // the run.
+        var areaHasAnswered = false
+        let area = Task {
+            await search.receiveArea([], along: Line.route).value
+            areaHasAnswered = true
+        }
+        await settleDelegateHop(until: "the area's answer to be in") { areaHasAnswered }
         #expect(search.phase == .searching)
 
         gate.open()
+        await area.value
         await out.value
         #expect(search.phase == .found)
         #expect(search.outage == nil)
