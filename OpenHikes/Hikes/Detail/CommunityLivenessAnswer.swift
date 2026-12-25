@@ -135,9 +135,10 @@ extension CommunityLivenessAnswer {
 extension CommunityLivenessAnswer {
     /// Forgets the upload that is gone.
     ///
-    /// - Returns: `false` when the save was refused. A hike that is gone or has
-    ///   nothing left to forget, as one reset on another device has, is no
-    ///   refusal: *Couldn’t reset* would be untrue of it.
+    /// - Returns: `false` when it could not be done: the save was refused, or
+    ///   this device's own row could not be read. A hike that is gone or has
+    ///   nothing left to forget, as one reset on another device has, is no such
+    ///   case: *Couldn’t reset* would be untrue of it.
     func reset(_ hike: Hike, save: (ModelContext) throws -> Void = Self.save) -> Bool {
         switch self {
         case let .gone(kind, submissionID):

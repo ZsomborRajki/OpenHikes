@@ -21,6 +21,7 @@ final class HikeDetailInteraction {
     let commonsPhotos = HikeCommonsPhotos()
     /// *Share Picture*: the card of the hike's latest walk.
     let walkShare = WalkShareSession()
+    let community = CommunityButtonSession()
 
     /// Opens the field over the hike's name.
     func startRenaming(_ hike: Hike) {
