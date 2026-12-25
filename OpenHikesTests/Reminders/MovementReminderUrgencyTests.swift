@@ -17,7 +17,7 @@ import UserNotifications
 struct MovementReminderUrgencyTests {
     private static let warnings: Set<MovementReminderKind> = [.severeWeather, .leftTheTrail, .afterDark]
 
-    @Test("a warning about the weather or the route breaks through a Focus")
+    @Test("a warning about the weather, the route or the dark breaks through a Focus")
     func warningsAreTimeSensitive() {
         let raised = MovementReminderKind.allCases
             .filter { $0.interruptionLevel == .timeSensitive }
