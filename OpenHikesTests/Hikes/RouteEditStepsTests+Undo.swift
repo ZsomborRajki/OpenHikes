@@ -140,6 +140,36 @@ extension RouteEditStepsTests {
         #expect(!session.hasChanges)
     }
 
+    @Test("Undo waits for a step being worked out and for a save, which writes the cut it was tapped with")
+    func nothingIsTakenBackMeanwhile() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let session = await visit(hike, in: context)
+        await session.reverse()
+        session.move(.end, to: Self.distances[8])
+        let held = HeldRouteTrimWork()
+
+        session.measure = held.measure
+        let doubling = Task { await session.goOutAndBack() }
+        await settleDelegateHop(until: "the step's line is measured") { held.heldCount == 1 }
+        await session.undo()
+        #expect(session.trim == 0...Self.distances[8])
+        held.letOneGo()
+        await doubling.value
+        #expect(session.steps == [.reverse, .trim(0...Self.distances[8], endPauses: []), .outAndBack])
+
+        session.move(.start, to: Self.distances[2])
+        session.edit = held.edit
+        let saving = Task { await session.save(to: destination(for: hike, in: context)) }
+        await settleDelegateHop(until: "the save's line is worked out") { held.heldCount == 1 }
+        await session.undo()
+        #expect(session.startMeters == Self.distances[2])
+        held.letOneGo()
+        #expect(await saving.value)
+        #expect(hike.routeEdit?.routeSteps == session.steps)
+        #expect(hike.routeEdit?.trim == session.trim)
+    }
+
     @Test("a start handle put back is no new start for a loop")
     func aLoopsStartPutBack() async throws {
         let context = try Fixture.modelContext()

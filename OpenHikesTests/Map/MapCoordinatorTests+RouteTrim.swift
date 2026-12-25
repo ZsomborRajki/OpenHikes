@@ -145,6 +145,31 @@ extension MapCoordinatorTests {
         #endif
     }
 
+    @Test("a handle Undo puts back is let go, and the finger still on it cuts nothing more")
+    func undoLetsGoOfAHeldHandle() async throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let (map, session) = await trimming(coordinator)
+        defer { detach(map) }
+        await session.reverse()
+        // The observation is a hop behind.
+        coordinator.applyRouteTrim(session, on: map)
+        let end = try #require(coordinator.routeTrimMap.endHandle)
+        let fourth = try #require(session.line?.route[3]).clCoordinate
+        #expect(coordinator.beginRouteTrimDrag(at: map.convert(end.coordinate, toPointTo: map), in: map))
+        coordinator.moveRouteTrimDrag(to: map.convert(fourth, toPointTo: map), in: map)
+        #expect(session.isTrimmed, "precondition")
+
+        await session.undo()
+        coordinator.moveRouteTrimDrag(to: map.convert(fourth, toPointTo: map), in: map)
+
+        #expect(session.steps == [.reverse])
+        #expect(!session.isTrimmed)
+        #expect(coordinator.routeTrimMap.held == nil)
+        #expect(map.isScrollEnabled)
+        #endif
+    }
+
     @Test("where the handles stand on one spot, a press takes the end")
     func aLoopsHandles() async throws {
         #if os(iOS)
