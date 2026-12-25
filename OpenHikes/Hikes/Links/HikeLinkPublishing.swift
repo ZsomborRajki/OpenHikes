@@ -14,9 +14,8 @@ import Security
 
 /// Off the main actor by contract: every call is a network round trip.
 nonisolated protocol HikeLinkPublishing: Sendable {
-    /// Whether this phone may save a link. Asked before a link is named, so
-    /// that nothing stands between a row being written and its save starting,
-    /// which is what bounds when the save can land.
+    /// Ask before writing the row so the account check takes none of the
+    /// time allowed for the save.
     @concurrent
     func checkAccount() async throws(HikeLinkFailure)
 

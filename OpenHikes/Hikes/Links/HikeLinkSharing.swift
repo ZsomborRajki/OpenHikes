@@ -9,10 +9,9 @@
 //  save's confirmation or for ``settleSeconds`` to pass since creation.
 //
 //  A stop that has to keep a name says so (``HikeLinkFailure/stillSaving``),
-//  and the launch sweep finishes it once its time is up. Any other unconfirmed
-//  link of a hike still here may have been handed out, on this device or
-//  another, with only its confirmation missing, so the sweep never deletes one
-//  whose record is there.
+//  and the launch sweep finishes it once its time is up. Another device may
+//  already have handed out a link whose confirmation is still on its way.
+//  The sweep confirms such a live link unless a stop was requested.
 //
 //  A hike's shares and stops run one after another, wherever they were asked
 //  from. Leaving a hike's screen leaves its save running, and a stop asked for
