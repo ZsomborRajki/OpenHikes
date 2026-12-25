@@ -30,8 +30,7 @@ struct LiveActivityStatusFloorTests {
             attributes: .recording(
                 sessionID: sessionID,
                 title: "Afternoon walk",
-                tintHex: "#34C759",
-                startedAt: LiveActivityHarness.start
+                tintHex: "#34C759"
             ),
             state: .init(
                 distanceMeters: 1000,

@@ -19,9 +19,7 @@ struct TrailPositionAgeTests {
         SharedTrailSnapshot.Walk(
             state: state,
             coveredFraction: 0.4,
-            furthestDistanceMeters: 4000,
             activeSeconds: 3600,
-            startedAt: taken.addingTimeInterval(-3600),
             secondsLeft: 5400,
             metersLeft: 6000,
             ascentLeftMeters: 410,

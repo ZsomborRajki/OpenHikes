@@ -221,8 +221,7 @@ final class TrailFollowActivityTests {
                 attributes: .recording(
                     sessionID: sessionID,
                     title: "Morning walk",
-                    tintHex: Hike.defaultTintHex,
-                    startedAt: .now
+                    tintHex: Hike.defaultTintHex
                 ),
                 state: .init(distanceMeters: 100)
             )

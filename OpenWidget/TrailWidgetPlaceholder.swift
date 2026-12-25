@@ -96,9 +96,7 @@ extension TrailWidgetProvider {
         snapshot.walk = SharedTrailSnapshot.Walk(
             state: .active,
             coveredFraction: Placeholder.walkedFraction,
-            furthestDistanceMeters: Placeholder.totalDistanceMeters * Placeholder.walkedFraction,
             activeSeconds: Placeholder.walkedSeconds,
-            startedAt: snapshot.updatedAt.addingTimeInterval(-Placeholder.walkedSeconds),
             secondsLeft: Placeholder.secondsLeft,
             metersLeft: Placeholder.totalDistanceMeters * left,
             ascentLeftMeters: Placeholder.elevationHighMeters - Placeholder.walkedElevationMeters

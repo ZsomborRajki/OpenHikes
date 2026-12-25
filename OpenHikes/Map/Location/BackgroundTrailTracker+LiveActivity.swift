@@ -31,7 +31,7 @@ extension BackgroundTrailTracker {
         guard isRunning || walkSession?.hasEndedWalk(hikeID: snapshot.hikeID) != true else { return }
         liveActivityController.update(
             HikeActivityRequest(
-                attributes: .following(from: snapshot, startedAt: clock()),
+                attributes: .following(from: snapshot),
                 state: .init(following: snapshot)
             )
         )

@@ -17,6 +17,7 @@ struct HikeActivityPayloadTests {
         distance: Double = 4200,
         points: Int = 812,
         capturing: Bool = true,
+        elapsedSeconds: TimeInterval? = nil,
         startedAt: Date = Date(timeIntervalSince1970: 1_000_000),
         updatedAt: Date = Date(timeIntervalSince1970: 1_003_600)
     ) -> SharedRecordingSnapshot {
@@ -28,6 +29,7 @@ struct HikeActivityPayloadTests {
             polyline: [],
             elevationGainMeters: 320,
             averageSpeedMetersPerSecond: 1.17,
+            elapsedSeconds: elapsedSeconds,
             isCapturingFixes: capturing,
             updatedAt: updatedAt
         )
@@ -56,9 +58,7 @@ struct HikeActivityPayloadTests {
         SharedTrailSnapshot.Walk(
             state: state,
             coveredFraction: covered,
-            furthestDistanceMeters: 6200,
             activeSeconds: activeSeconds,
-            startedAt: Date(timeIntervalSince1970: 1_000_000),
             metersLeft: metersLeft
         )
     }
@@ -87,7 +87,6 @@ struct HikeActivityPayloadTests {
         )
 
         #expect(attributes.subject == .recording(sessionID: snapshot.sessionID))
-        #expect(attributes.startedAt == snapshot.startedAt)
         // A recording has no end to measure against.
         #expect(attributes.routeDistanceMeters == nil)
 
@@ -122,15 +121,15 @@ struct HikeActivityPayloadTests {
 
     /// The recorder's own clock is one a clock correction does not move, so
     /// that the Lock Screen cannot jump.
-    @Test("an explicit elapsed time wins over wall-clock arithmetic")
-    func explicitElapsedWins() {
-        let snapshot = Self.recordingSnapshot()
-        let derived = HikeActivityAttributes.ContentState(recording: snapshot)
+    @Test("the recorder's elapsed time wins over wall-clock arithmetic", arguments: [true, false])
+    func recordersElapsedWins(capturing: Bool) {
+        let derived = HikeActivityAttributes.ContentState(
+            recording: Self.recordingSnapshot(capturing: capturing)
+        )
         #expect(derived.elapsedSeconds == 3600)
 
         let measured = HikeActivityAttributes.ContentState(
-            recording: snapshot,
-            elapsedSeconds: 2950
+            recording: Self.recordingSnapshot(capturing: capturing, elapsedSeconds: 2950)
         )
         #expect(measured.elapsedSeconds == 2950)
     }
@@ -163,16 +162,12 @@ struct HikeActivityPayloadTests {
         #expect(state.elevationGainMeters == 540)
     }
 
-    /// The walk's start replaces the one passed in: the Lock Screen's clock
-    /// counts from it.
     @Test("a walk under way is carried whole into the activity")
     func walkIsCarriedIntoTheActivity() {
         var snapshot = Self.trailSnapshot(liveFix: Self.liveFix())
         snapshot.walk = Self.walk(state: .paused)
-        let attributes = HikeActivityAttributes.following(from: snapshot, startedAt: .now)
         let state = HikeActivityAttributes.ContentState(following: snapshot)
 
-        #expect(attributes.startedAt == Date(timeIntervalSince1970: 1_000_000))
         #expect(state.coveredFractionComplete == 0.5)
         #expect(state.runState == .paused)
         #expect(state.elapsedSeconds == 2700)
@@ -190,6 +185,24 @@ struct HikeActivityPayloadTests {
         #expect(decoded.metersLeft == nil)
         #expect(decoded.runState == .running)
         #expect(decoded.distanceMeters == 6200)
+    }
+
+    /// An update can arrive while a panel is up. The app then finds that panel by
+    /// its subject, and the widget draws the rest.
+    @Test("a panel an installed build put up is still read")
+    func attributesOfAnInstalledBuildDecode() throws {
+        let hikeID = UUID()
+        let data = Data("""
+        {"subject":{"following":{"hikeID":"\(hikeID)"}},"title":"Thumsee Loop",
+        "tintHex":"#FF9500","startedAt":788918400,"routeDistanceMeters":10000}
+        """.utf8)
+        let decoded = try JSONDecoder().decode(HikeActivityAttributes.self, from: data)
+        #expect(decoded == HikeActivityAttributes(
+            subject: .following(hikeID: hikeID),
+            title: "Thumsee Loop",
+            tintHex: "#FF9500",
+            routeDistanceMeters: 10_000
+        ))
     }
 
     @Test("progress agrees with the widget snapshot it was built from")
@@ -246,8 +259,7 @@ struct HikeActivityPayloadTests {
         let following = HikeActivityAttributes(
             subject: .following(hikeID: hikeID),
             title: "Ridge",
-            tintHex: "#000000",
-            startedAt: .now
+            tintHex: "#000000"
         )
         #expect(following.deepLink == TrailWidgetDeepLink.url(hikeID: hikeID))
         #expect(following.subject.hikeID == hikeID)
@@ -256,8 +268,7 @@ struct HikeActivityPayloadTests {
         let recording = HikeActivityAttributes(
             subject: .recording(sessionID: UUID()),
             title: "Recording",
-            tintHex: "#000000",
-            startedAt: .now
+            tintHex: "#000000"
         )
         #expect(recording.deepLink == TrailWidgetDeepLink.recordingURL())
         #expect(recording.subject.hikeID == nil)
@@ -267,11 +278,11 @@ struct HikeActivityPayloadTests {
     /// ActivityKit's budget for the attributes and the content state together.
     private static let activityBudgetBytes = 4096
 
-    /// Nine thirty-seconds of the budget. The limit itself would let a route
+    /// Seventeen sixty-fourths of the budget. The limit itself would let a route
     /// back in: a point encodes to about forty bytes, and the worst case sits
     /// less than forty under this line, so it leaves room for none, and the
     /// next field to arrive has to raise it.
-    private static let worstCaseCeilingBytes = activityBudgetBytes * 9 / 32
+    private static let worstCaseCeilingBytes = activityBudgetBytes * 17 / 64
 
     /// The attributes are sent once and the content state every twenty seconds,
     /// so an update has a bound of its own.
@@ -316,7 +327,6 @@ struct HikeActivityPayloadTests {
             title: worstCaseTitle,
             // The longest form `Color(hex:)` accepts: "#RRGGBBAA".
             tintHex: "#FF9500FF",
-            startedAt: Date(timeIntervalSinceReferenceDate: 781_234_567.8912345),
             routeDistanceMeters: 123_456.78901234567
         )
     }

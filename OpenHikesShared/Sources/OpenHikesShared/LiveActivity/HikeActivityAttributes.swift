@@ -47,8 +47,6 @@ public struct HikeActivityAttributes: Codable, Hashable, Sendable {
     public var title: String
     /// The route's tint, as on the map and in the widget.
     public var tintHex: String
-    /// When the walk started. A plain follow uses it only to order activities.
-    public var startedAt: Date
     /// The followed trail's length. `nil` for a recording, which has no end to
     /// measure against.
     public var routeDistanceMeters: Double?
@@ -57,13 +55,11 @@ public struct HikeActivityAttributes: Codable, Hashable, Sendable {
         subject: Subject,
         title: String,
         tintHex: String,
-        startedAt: Date,
         routeDistanceMeters: Double? = nil
     ) {
         self.subject = subject
         self.title = title
         self.tintHex = tintHex
-        self.startedAt = startedAt
         self.routeDistanceMeters = routeDistanceMeters
     }
 

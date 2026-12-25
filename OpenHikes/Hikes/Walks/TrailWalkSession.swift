@@ -517,9 +517,7 @@ final class TrailWalkSession {
         SharedTrailSnapshot.Walk(
             state: state ?? (record.phase == .paused ? .paused : .active),
             coveredFraction: record.coveredFraction,
-            furthestDistanceMeters: record.coverage.furthestDistanceMeters,
             activeSeconds: record.activeSeconds(at: now),
-            startedAt: record.startedAt,
             secondsLeft: secondsLeft,
             metersLeft: Self.metersLeft(of: record),
             matchedAt: record.lastMatchedAt

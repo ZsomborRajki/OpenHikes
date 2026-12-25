@@ -19,8 +19,7 @@ struct HikeActivityFigureTests {
     private static let recording = HikeActivityAttributes.recording(
         sessionID: UUID(),
         title: "Morning walk",
-        tintHex: "#34C759",
-        startedAt: .distantPast
+        tintHex: "#34C759"
     )
 
     /// What the banner has on the narrowest phone, on an iPhone 18 Pro and on the

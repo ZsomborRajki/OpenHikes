@@ -17,7 +17,6 @@ struct WalkPresentationTests {
         subject: .following(hikeID: UUID()),
         title: "Thumsee Loop",
         tintHex: "#34C759",
-        startedAt: Date(timeIntervalSince1970: 1_000_000),
         routeDistanceMeters: 10_000
     )
 
@@ -127,7 +126,9 @@ struct WalkPresentationTests {
     /// The card an ended walk leaves behind for a few minutes.
     @Test("a finished walk says finished with its final coverage")
     func finishedWalkSaysFinished() {
-        let presentation = Self.presentation(Self.walking.finished())
+        var finished = Self.walking
+        finished.runState = .finished
+        let presentation = Self.presentation(finished)
         #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Finished")
         #expect(presentation.symbolName == "checkmark.circle.fill")

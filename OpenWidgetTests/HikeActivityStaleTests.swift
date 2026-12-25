@@ -26,15 +26,13 @@ struct HikeActivityStaleTests {
     private static let recording = HikeActivityAttributes.recording(
         sessionID: UUID(),
         title: "Morning walk",
-        tintHex: "#34C759",
-        startedAt: updatedAt.addingTimeInterval(-2 * 3600)
+        tintHex: "#34C759"
     )
 
     private static let following = HikeActivityAttributes(
         subject: .following(hikeID: UUID()),
         title: "Thumsee Loop",
         tintHex: "#FF9500",
-        startedAt: updatedAt.addingTimeInterval(-2 * 3600),
         routeDistanceMeters: 10_000
     )
 
