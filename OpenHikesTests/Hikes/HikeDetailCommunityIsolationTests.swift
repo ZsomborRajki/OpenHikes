@@ -3,9 +3,8 @@
 //  OpenHikesTests
 //
 //  The community button on a hike's screen offers *Ask for Photo Removal* by
-//  what the photographs say, and the screen itself reads none of them. While
-//  the hike's line is not read, the button holds back nothing but the form
-//  that sends it.
+//  what the photographs say, and the screen itself reads none of them. With no
+//  line to show, the button holds back nothing but the form that sends it.
 //
 
 import Foundation
@@ -67,19 +66,35 @@ struct HikeDetailCommunityIsolationTests {
         await settleDelegateHop(until: "the screen has heard of the last set") { screen.count > 0 }
     }
 
-    @Test("a hike whose line is not read yet keeps its menu", arguments: Stage.allCases)
-    func aMenuNeedsNoLine(stage: Stage) throws {
+    /// - Parameter isRead: Whether the line was read and has no points, as one
+    ///   whose read failed does, or is not read yet.
+    @Test("a hike with no line to show keeps its menu", arguments: Stage.allCases, [false, true])
+    func aMenuNeedsNoLine(stage: Stage, isRead: Bool) throws {
         let dependencies = try HikeDetailViewEqualityTests.Dependencies()
         let hike = Fixture.hike(in: dependencies.container.mainContext, configure: stage.configure)
         var detail = dependencies.screen(of: hike, interaction: HikeDetailInteraction())
         detail.communityTransport = StubCommunityTransport()
-        try #require(detail.line.current == nil)
+        if isRead {
+            let read = detail.line.show(
+                hike,
+                selection: dependencies.selectedLine,
+                followedBy: dependencies.lineStoreWatch
+            )
+            detail.line.land(.nothing, from: read)
+        }
+        try #require(detail.line.current?.route.count == (isRead ? 0 : nil))
 
-        let button = detail.communityShareButton
-        #expect(isEnabled(button))
-        #expect(!isEnabled(button.disabled(true)), "or the line above holds nothing")
-        let isFormDisabled = formControl(in: button)?.isFormDisabled ?? false
-        #expect(isFormDisabled == (stage == .neverSent))
+        // No photographs sent, a set that waits for review, and one that is live.
+        let sets: [(submission: String?, contribution: String?)] = [(nil, nil), ("set-1", nil), ("set-1", "photos-1")]
+        for set in sets {
+            hike.communityPhotoSubmissionID = set.submission
+            hike.communityPhotoContributionID = set.contribution
+            let button = detail.communityShareButton
+            #expect(isEnabled(button), "\(set)")
+            #expect(!isEnabled(button.disabled(true)), "or the check above holds nothing")
+            let isFormDisabled = formControl(in: button)?.isFormDisabled ?? false
+            #expect(isFormDisabled == (stage == .neverSent), "\(set)")
+        }
     }
 
     /// The control the screen itself draws, and not one made here, so that a
@@ -88,7 +103,7 @@ struct HikeDetailCommunityIsolationTests {
         parts(CommunityFormControl.self, of: view).first
     }
 
-    /// What every `disabled(_:)` on `view`, and inside it, comes to.
+    /// What every `disabled(_:)` on `view`, and on a menu's items, comes to.
     private func isEnabled(_ view: some View) -> Bool {
         var isEnabled = true
         for modifier in parts(_EnvironmentKeyTransformModifier<Bool>.self, of: view)
