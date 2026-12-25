@@ -37,21 +37,8 @@ nonisolated extension CloudKitCommunityTransport {
             withIntermediateDirectories: true
         )
 
-        let assets = record[CommunitySchema.PhotoSubmission.photos] as? [CKAsset] ?? []
-        let decoded = Self.decodePins(
-            in: record,
-            field: CommunitySchema.PhotoSubmission.photoPins
-        )
         try Task.checkCancellation()
-        let downloaded = Self.copyPhotos(assets, into: directory)
-        if downloaded.count != assets.count {
-            Self.logger.error(
-                """
-                Contributed photos \(pending.id, privacy: .public) kept \
-                \(downloaded.count) of \(assets.count).
-                """
-            )
-        }
+        let photos = Self.downloadedPhotos(of: .photos, in: record, takenOn: pending.takenOn, into: directory)
 
         return CommunityPhotoContribution(
             // The *notice*'s name while this is still pending
@@ -61,16 +48,9 @@ nonisolated extension CloudKitCommunityTransport {
             authorName: pending.authorName,
             authorID: pending.authorID,
             publishedAt: pending.noticedAt,
-            photoPins: Self.pins(
-                decoded,
-                for: downloaded,
-                of: assets.count,
-                takenOn: pending.takenOn
-            ),
-            photoFileURLs: downloaded.map(\.url),
-            // What the rewrite is judged against
-            // (``CommunityReviewSubject/hasEveryPhoto``).
-            photosOnRecord: assets.count
+            photoPins: photos.pins,
+            photoFileURLs: photos.fileURLs,
+            photosOnRecord: photos.onRecord
         )
     }
 
