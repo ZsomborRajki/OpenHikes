@@ -684,8 +684,7 @@ is promoted, and stamps the version at build time: the tags, not
     configuration. They hold everything about *this* device: tile claims, the
     walk in progress, recording ownership, a drawing in progress, what is still
     owed to Health or to the review queue, which photographs each community
-    upload holds, what deleted hikes leave behind, and when each link was first
-    seen here.
+    upload holds, and what deleted hikes leave behind.
   - The split matters. The tile sweep deletes what no hike claims, so mirrored
     claims would strip another device of its tiles.
 - **Build containers only through `ModelContainer.openHikes(…)`.**
