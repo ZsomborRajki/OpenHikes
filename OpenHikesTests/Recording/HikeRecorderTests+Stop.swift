@@ -271,6 +271,24 @@ extension HikeRecorderTests {
         #expect(prepared.route == [point(0), point(20), point(40)].map(\.routeCoordinate))
     }
 
+    /// A Resume that Stop overtook can take the end back before Stop reads the
+    /// journal. Saved so, the hike would have no walk, and its journal be gone.
+    @Test("a session with no end is not saved")
+    func aSessionWithNoEndIsRefused() async {
+        let session = TrackJournalSession(
+            metadata: TrackJournalMetadata(
+                sessionID: UUID(),
+                startedAt: clock.now,
+                endedAt: nil,
+                lastUpdatedAt: clock.now,
+                pausedIntervals: []
+            ),
+            points: []
+        )
+
+        await #expect(throws: RecordingFailure.save) { _ = try await makeRecorder().prepareForSave(session) }
+    }
+
     @Test("a second tap on Stop while the first is counting is not a second stop")
     func stopIgnoresATapWhileCounting() async {
         let recorder = makeRecorder()

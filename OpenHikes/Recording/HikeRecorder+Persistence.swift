@@ -26,6 +26,13 @@ extension HikeRecorder {
     func prepareForSave(
         _ session: TrackJournalSession
     ) async throws(RecordingFailure) -> PreparedRecording {
+        // Not Stop's word alone: a Resume it overtook can write last, and take
+        // the end back before the journal is read.
+        guard session.metadata.endedAt != nil else {
+            Self.logger.error("A recording was to be saved before its journal was finished")
+            throw .save
+        }
+
         let normalized = await RecordingPreparation.normalizedPointsOffMain(session.points)
         let graph = await trailGraph(covering: normalized)
         let prepared = try await RecordingPreparation.forSave(
@@ -368,12 +375,13 @@ extension HikeRecorder {
             predicate: #Predicate { $0.id == sessionID }
         )
         do {
-            guard let hike = try container.mainContext.fetch(descriptor).first else { return nil }
             // A draft with unsaved changes, as a refused save leaves it, is
             // found even once another device has deleted it, and a save to it
-            // then succeeds and keeps nothing.
-            if hike.hasChanges, StoredHikeRow.look(for: hike.persistentModelID, in: container) == .gone { return nil }
-            return hike
+            // then succeeds and keeps nothing. So the store is asked, and one
+            // that cannot be read is a failure, never a yes.
+            return try container.mainContext.fetch(descriptor).first { hike in
+                try !hike.hasChanges || SelectedLine.fetchHike(ModelContext(container), hike.persistentModelID) != nil
+            }
         } catch {
             throw .save.logging(error)
         }
