@@ -14,11 +14,13 @@ import SwiftData
 import Testing
 
 extension TemporaryStorageRecordingTests {
+    private typealias Press = @MainActor (RecordingStopQuestion) async -> Void
+
     @Test("Retry Save while the recording is being discarded saves nothing", arguments: Launch.allCases)
     func retrySaveDuringDiscardSavesNothing(_ launch: Launch) async throws {
         let (there, id) = try await refusedWalk(on: launch)
 
-        let endings = await retrySaveDuringDiscard(there)
+        let endings = await endingsSent(pressingDuringDiscardOf: there) { await $0.retrySave() }
 
         #expect(endings == [.recordingDiscarded(hikeID: id)])
         #expect(there.phase == .idle)
@@ -27,12 +29,22 @@ extension TemporaryStorageRecordingTests {
         #expect(!journalIsThere)
     }
 
+    @Test("a second discard while the recording is being discarded is refused", arguments: Launch.allCases)
+    func secondDiscardIsRefused(_ launch: Launch) async throws {
+        let (there, id) = try await refusedWalk(on: launch)
+
+        let endings = await endingsSent(pressingDuringDiscardOf: there) { await $0.discard() }
+
+        #expect(endings == [.recordingDiscarded(hikeID: id)])
+        #expect(!journalIsThere)
+    }
+
     @Test("a discard the disk refuses leaves the walk for Retry Save", arguments: Launch.allCases)
     func refusedDiscardLeavesRetrySave(_ launch: Launch) async throws {
         let (there, id) = try await refusedWalk(on: launch)
 
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
-        let endings = await retrySaveDuringDiscard(there)
+        let endings = await endingsSent(pressingDuringDiscardOf: there) { await $0.retrySave() }
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
 
         #expect(endings.isEmpty)
@@ -45,18 +57,14 @@ extension TemporaryStorageRecordingTests {
     @Test("a discard while Retry Save is saving takes nothing", arguments: Launch.allCases)
     func discardDuringRetrySaveTakesNothing(_ launch: Launch) async throws {
         let (there, id) = try await refusedWalk(on: launch)
-        let gate = TestGate()
-        there.sharedStateQueue.enqueue { await gate.wait() }
 
-        let endings = await endingsSent(from: there) { question in
-            let retry = Task { await question.retrySave() }
-            await settleDelegateHop(until: "Retry Save to begin") { there.phase == .saving }
-            let discard = Task { await question.discard() }
-            await settleDelegateHop()
-            gate.open()
-            await retry.value
-            await discard.value
-        }
+        let endings = await endingsSent(
+            from: there,
+            pressing: { await $0.retrySave() },
+            heldIn: there.sharedStateQueue,
+            once: { there.phase == .saving },
+            then: { await $0.discard() }
+        )
 
         #expect(endings == [.recordingSaved(hikeID: id)])
         try await expectSavedForGood(by: launch)
@@ -83,37 +91,51 @@ extension TemporaryStorageRecordingTests {
         return (recorder, id)
     }
 
-    /// Presses *Retry Save* while a confirmed *Discard* is held before the
-    /// journal's removal, and answers with what the sheet was told.
-    private func retrySaveDuringDiscard(_ recorder: HikeRecorder) async -> [ActivityEnding] {
-        let gate = TestGate()
-        recorder.journalQueue.enqueue { await gate.wait() }
-        return await endingsSent(from: recorder) { question in
-            let discard = Task { await question.discard() }
-            await settleDelegateHop(until: "the discard to begin") { recorder.isDiscarding }
-            var isAnswered = false
-            let retry = Task {
-                await question.retrySave()
-                isAnswered = true
-            }
-            await settleDelegateHop(until: "Retry Save to be answered") { isAnswered }
-            gate.open()
-            await retry.value
-            await discard.value
-        }
+    /// The discard is held before the journal's removal.
+    private func endingsSent(
+        pressingDuringDiscardOf recorder: HikeRecorder,
+        _ second: @escaping Press
+    ) async -> [ActivityEnding] {
+        await endingsSent(
+            from: recorder,
+            pressing: { await $0.discard() },
+            heldIn: recorder.journalQueue,
+            once: { recorder.isDiscarding },
+            then: second
+        )
     }
 
-    /// What the card's question tells the sheet during `presses`, read up to an
-    /// ending sent after them.
+    /// What the sheet is told when `second` is pressed with `first` under way
+    /// and held in `queue`, and `first` is then let go.
+    ///
+    /// `second` has to be answered while `first` is held, which a press that is
+    /// refused is. The endings are read up to one sent after both.
     private func endingsSent(
         from recorder: HikeRecorder,
-        during presses: (RecordingStopQuestion) async -> Void
+        pressing first: @escaping Press,
+        heldIn queue: SerialAsyncQueue,
+        once isUnderWay: @escaping @MainActor () -> Bool,
+        then second: @escaping Press
     ) async -> [ActivityEnding] {
         let feed = EventFeed<ActivityEnding>()
         let sent = FeedReader(feed.events())
         let question = RecordingStopQuestion(recorder: recorder, endings: feed)
         question.confirmDiscard()
-        await presses(question)
+        let gate = TestGate()
+        queue.enqueue { await gate.wait() }
+
+        let held = Task { await first(question) }
+        await settleDelegateHop(until: "the first press to be under way") { isUnderWay() }
+        var isAnswered = false
+        let refused = Task {
+            await second(question)
+            isAnswered = true
+        }
+        await settleDelegateHop(until: "the second press to be answered") { isAnswered }
+        gate.open()
+        await held.value
+        await refused.value
+
         let last = ActivityEnding.recordingDiscarded(hikeID: nil)
         feed.send(last)
         await settleDelegateHop(until: "every ending to be read") { sent.received.last == last }
