@@ -188,7 +188,7 @@ struct TileDurableCoverageTests {
         #expect(stub.cache.retryDeadline(forKey: key) != nil, "precondition: the server named a deadline")
 
         // As on a redraw past the recheck window, when the memory entry is gone.
-        stub.cache.memory.removeAllObjects()
+        stub.cache.removeAllFromMemory()
         let image = await stub.cache.loadTile(forKey: key)
 
         #expect(StubTileProtocol.requestCount == 1, "the server said fifteen minutes and meant it")

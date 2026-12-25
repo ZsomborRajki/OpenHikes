@@ -9,6 +9,7 @@
 //
 
 import Foundation
+import MapKit
 import os
 import Synchronization
 
@@ -43,7 +44,8 @@ nonisolated extension TileCache {
         _ image: TileImage,
         storedAt: Date,
         forKey key: String,
-        servedStaleAt: Date? = nil
+        servedStaleAt: Date? = nil,
+        isForMap: Bool = false
     ) {
         let tile = MemoryTile(image: image, storedAt: storedAt, servedStaleAt: servedStaleAt)
         // Priced first, so a larger tile raises the ceiling before the insert
@@ -53,6 +55,23 @@ nonisolated extension TileCache {
         }
         // swiftlint:disable:next legacy_objc_type
         memory.setObject(tile, forKey: key as NSString, cost: tile.byteCost)
+        _ = drawnTiles.withLock { hold in
+            // A newer copy also replaces the one the map is drawing, whoever
+            // asked for it.
+            isForMap || hold[key] != nil ? hold.noteLoaded(tile, forKey: key, at: .now) : []
+        }
+    }
+
+    /// Takes a tile out of the memory tier, from wherever it is held.
+    func removeFromMemory(_ key: String) {
+        // swiftlint:disable:next legacy_objc_type
+        memory.removeObject(forKey: key as NSString)
+        drawnTiles.withLock { $0.release(key) }
+    }
+
+    func removeAllFromMemory() {
+        memory.removeAllObjects()
+        drawnTiles.withLock { $0.releaseAll() }
     }
 
     /// The most the memory tier may hold however much the map draws: an eighth
@@ -72,13 +91,44 @@ nonisolated extension TileCache {
         memoryBudget.withLock { budget in
             if let limit = budget.noteDrawn(keys, at: now) { memory.totalCostLimit = limit }
         }
+        _ = drawnTiles.withLock { hold in
+            let tiles = keys.compactMap { key in
+                // swiftlint:disable:next legacy_objc_type
+                (memory.object(forKey: key as NSString) ?? hold[key]).map { (key: key, tile: $0) }
+            }
+            return hold.noteDrawn(tiles, at: now)
+        }
     }
 
-    /// Lets the memory tier down to ``memoryByteLimit`` when the map takes its
-    /// tile overlay off. Apple's map draws no tiles, so nothing else would.
+    /// Lets the memory tier down to ``memoryByteLimit``, and go of the tiles it
+    /// holds for the map, when the map takes its tile overlay off. Apple's map
+    /// draws no tiles, so nothing else would.
     func forgetDrawnTiles() {
         memoryBudget.withLock { budget in
             memory.totalCostLimit = budget.forgetDrawnTiles()
+        }
+        releaseDrawnTiles()
+    }
+
+    /// Lets go of the map's tiles, for an app that leaves the front. One that
+    /// MapKit draws there all the same is held again, or it would be loaded
+    /// for as long as a recording keeps the app running.
+    func releaseDrawnTiles() {
+        drawnTiles.withLock { $0.releaseAll() }
+    }
+
+    /// Lets go of the map's tiles that are off the screen, for a memory
+    /// warning. Those on it would only be loaded again.
+    func releaseDrawnTiles(outside screen: MKMapRect) {
+        // Past the 180th meridian the screen reaches beyond the world's edge,
+        // and its tiles are named on the other side.
+        let shown = [screen, screen.remainder]
+        drawnTiles.withLock { hold in
+            hold.release { key in
+                guard let tile = TileCacheKey.named(key) else { return true }
+                let ground = SlippyTileMath.mapRect(z: tile.z, x: tile.x, y: tile.y)
+                return !shown.contains { $0.intersects(ground) }
+            }
         }
     }
 
@@ -97,8 +147,7 @@ nonisolated extension TileCache {
     /// ``isRedrawn(_:storedAt:)`` turns away is evicted as an expired one is.
     func memoryImage(forKey key: String, referenceDate: Date = Date()) -> TileImage? {
         // swiftlint:disable:next legacy_objc_type
-        let cacheKey = key as NSString
-        guard let tile = memory.object(forKey: cacheKey) else { return nil }
+        guard let tile = memory.object(forKey: key as NSString) ?? drawnTiles.withLock({ $0[key] }) else { return nil }
         let isUsable = if let servedStaleAt = tile.servedStaleAt {
             servedStaleAt > staleCoverageInvalidatedAt.withLock({ $0 })
                 && referenceDate.timeIntervalSince(servedStaleAt) < Self.staleCoverageRecheckInterval
@@ -107,7 +156,7 @@ nonisolated extension TileCache {
                 && !isRedrawn(key, storedAt: tile.storedAt)
         }
         guard isUsable else {
-            memory.removeObject(forKey: cacheKey)
+            removeFromMemory(key)
             return nil
         }
         return tile.image
@@ -127,7 +176,7 @@ nonisolated extension TileCache {
     ) -> Bool {
         mutationTokens.withLock { tokens in
             guard tokens.contains(token) else { return false }
-            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt)
+            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt, isForMap: token.isForMap)
             return true
         }
     }
@@ -142,7 +191,8 @@ nonisolated extension TileCache {
             cacheInMemory(
                 tile.image,
                 storedAt: tile.storedAt,
-                forKey: key
+                forKey: key,
+                isForMap: token.isForMap
             )
             return true
         }

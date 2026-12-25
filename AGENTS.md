@@ -951,6 +951,11 @@ is promoted, and stamps the version at build time: the tags, not
   or a tilted map in a big window reloads without end. So a draw pass reports
   each tile it paints (`TileOverlay.noteDrawn(_:)`), and taking the tile
   overlay off forgets them (`TileCache.forgetDrawnTiles()`).
+- **An `NSCache` keeps nothing while the device is short of memory**, so
+  `DrawnTileHold` has the tiles the map is drawing as well, or each is loaded
+  again by its own redraw. A load for the map says that it is one (`isForMap`),
+  and a tile leaves the memory tier through
+  `TileCache.removeFromMemory(_:)`, never through the `NSCache` alone.
 - **OpenStreetMap is drawn from our own vector tiles, with the OSMF's raster
   tiles behind them** (`VectorTileClient`, `VectorTileRasterizer`). The picture
   is filed under the raster style's id and keys, so saved coverage keeps

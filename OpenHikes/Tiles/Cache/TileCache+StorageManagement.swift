@@ -73,7 +73,7 @@ nonisolated extension TileCache {
         )
         mutationTokens.withLock { tokens in
             tokens.removeAll()
-            memory.removeAllObjects()
+            removeAllFromMemory()
             for file in allTileFiles(in: directory) + allTileFiles(in: durableDirectory) {
                 _ = removeItemIgnoringNotFound(
                     at: file,
@@ -92,7 +92,7 @@ nonisolated extension TileCache {
         let claimedNames = Set(keys.map(diskName(for:)))
         mutationTokens.withLock { tokens in
             tokens = tokens.filter { claimedNames.contains(diskName(for: $0.key)) }
-            memory.removeAllObjects()
+            removeAllFromMemory()
             for file in allTileFiles(in: directory)
                 + allTileFiles(in: durableDirectory)
             where !claimedNames.contains(file.lastPathComponent) {
@@ -187,8 +187,7 @@ nonisolated extension TileCache {
             let paths = filePaths(forKey: key)
             mutationTokens.withLock { tokens in
                 tokens = tokens.filter { $0.key != key }
-                // swiftlint:disable:next legacy_objc_type
-                memory.removeObject(forKey: key as NSString)
+                removeFromMemory(key)
                 _ = removeItemIgnoringNotFound(
                     at: paths.cached,
                     operation: "remove cached tile"

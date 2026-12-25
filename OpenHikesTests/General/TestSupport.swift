@@ -296,6 +296,8 @@ nonisolated struct TileSandbox: Sendable {
     ///   - countryArchives: the downloaded countries, asked before any server.
     ///   - relief: where the heights are read for the providers that shade
     ///     their relief. Without it they are drawn with none.
+    ///   - memory: what the cache keeps its tiles in, never a real `NSCache`:
+    ///     see ``StubTileMemory``.
     init(
         reachable: Bool = true,
         scripted: Bool = false,
@@ -303,7 +305,8 @@ nonisolated struct TileSandbox: Sendable {
         vectorArchives: VectorTileArchives? = nil,
         power: @autoclosure @escaping @Sendable () -> PowerState = PowerState(),
         countryArchives: OfflineCountryArchives? = nil,
-        relief: ReliefSquares? = nil
+        relief: ReliefSquares? = nil,
+        memory: StubTileMemory = StubTileMemory()
     ) {
         if scripted { StubTileProtocol.reset() }
         cache = TileCache(
@@ -315,6 +318,7 @@ nonisolated struct TileSandbox: Sendable {
             },
             countryArchives: countryArchives,
             relief: relief,
+            memory: memory,
             readPower: power
         )
         store = AutoSaveTileStore(tileCache: cache)

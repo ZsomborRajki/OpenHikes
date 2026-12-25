@@ -25,6 +25,7 @@ final class LifecycleObservation {
         case didBecomeActive
         case didEnterBackground
         case willEnterForeground
+        case didReceiveMemoryWarning
     }
 
     // periphery:ignore - held and never read: releasing it is what ends the
@@ -76,6 +77,8 @@ final class LifecycleObservation {
             center.addObserver(for: UIApplication.DidEnterBackgroundMessage.self) { _ in perform() }
         case .willEnterForeground:
             center.addObserver(for: UIApplication.WillEnterForegroundMessage.self) { _ in perform() }
+        case .didReceiveMemoryWarning:
+            center.addObserver(for: UIApplication.DidReceiveMemoryWarningMessage.self) { _ in perform() }
         }
     }
 }
@@ -88,6 +91,7 @@ extension LifecycleObservation.Moment {
         case .didBecomeActive: UIApplication.didBecomeActiveNotification
         case .didEnterBackground: UIApplication.didEnterBackgroundNotification
         case .willEnterForeground: UIApplication.willEnterForegroundNotification
+        case .didReceiveMemoryWarning: UIApplication.didReceiveMemoryWarningNotification
         }
     }
 
