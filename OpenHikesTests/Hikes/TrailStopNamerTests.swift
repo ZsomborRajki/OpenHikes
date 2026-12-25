@@ -264,7 +264,7 @@ struct TrailStopNamerTests {
         let maker = TrailDraftController(naming: stub)
         maker.setEditing(true)
 
-        maker.appendWaypoint(at: Self.coordinate(Ridge.south))
+        maker.addStop(at: Self.coordinate(Ridge.south))
         await settleAsked(stub, 1)
         #expect(stub.asked.count == 1)
 

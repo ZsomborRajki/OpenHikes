@@ -197,8 +197,8 @@ struct TrailDraftControllerTraceTests {
         let tracer = StubTrailStrokeTracer(holding: true)
         let router = StubTrailLegRouter(answering: .snapped)
         let maker = Self.maker(tracer: tracer, router: router)
-        maker.appendWaypoint(at: Self.south)
-        maker.appendWaypoint(at: Self.middle)
+        maker.addStop(at: Self.south)
+        maker.addStop(at: Self.middle)
 
         maker.trace(Self.stroke([Self.middle, Self.north]))
         await settleDelegateHop(until: "the reader to be done") { maker.routingReader == nil }
@@ -216,8 +216,8 @@ struct TrailDraftControllerTraceTests {
         defer { tracer.release() }
         let context = try Fixture.modelContext()
         let maker = Self.maker(tracer: tracer)
-        maker.appendWaypoint(at: Self.south, named: "Start")
-        maker.appendWaypoint(at: Self.middle, named: "Saddle")
+        maker.addStop(at: Self.south, named: "Start")
+        maker.addStop(at: Self.middle, named: "Saddle")
         let stroke = Self.stroke([Self.middle, Ground.onRidge(47.7075, eastMeters: 80), Self.north])
         maker.trace(stroke)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
@@ -267,9 +267,9 @@ struct TrailDraftControllerTraceTests {
         let tracer = StubTrailStrokeTracer(holding: true)
         defer { tracer.release() }
         let maker = Self.maker(tracer: tracer)
-        maker.appendWaypoint(at: Self.south, named: "Start")
-        maker.appendWaypoint(at: Self.middle, named: "Saddle")
-        maker.appendWaypoint(at: Self.north, named: "Summit")
+        maker.addStop(at: Self.south, named: "Start")
+        maker.addStop(at: Self.middle, named: "Saddle")
+        maker.addStop(at: Self.north, named: "Summit")
         // Drawn from the summit round to the start, which closes the loop.
         let round = Self.stroke([Self.north, Ground.onRidge(47.7050, eastMeters: 150), Self.south])
         maker.trace(round)
@@ -290,7 +290,7 @@ struct TrailDraftControllerTraceTests {
     func settlesAfterADrag() async {
         let tracer = StubTrailStrokeTracer(holding: true)
         let maker = Self.maker(tracer: tracer)
-        maker.appendWaypoint(at: Ground.onRidge(47.6900), named: "Start")
+        maker.addStop(at: Ground.onRidge(47.6900), named: "Start")
         let stroke = Self.stroke([Self.south, Self.north])
         maker.trace(stroke)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
@@ -342,7 +342,7 @@ struct TrailDraftControllerTraceTests {
         let pathStart = try #require(Ground.ridgeLatitudes.first)
         let pathEnd = try #require(Ground.ridgeLatitudes.last)
         let pin = Ground.onRidge(pathStart, eastMeters: 260)
-        maker.appendWaypoint(at: pin, named: "Car Park")
+        maker.addStop(at: pin, named: "Car Park")
         // Drawn zoomed far out, where a finger reaches the pin from the path.
         let stroke = Ground.stroke(through: [Ground.onRidge(pathStart), Ground.onRidge(pathEnd)], reach: 300)
 

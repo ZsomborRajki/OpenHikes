@@ -94,8 +94,8 @@ struct TrailDraftChosenWayTests {
     private static func drawnEast(store: TrailDraftStore? = nil) async throws -> TrailDraftController {
         let maker = TrailDraftController(store: store, router: TwoWayRouter())
         maker.setEditing(true)
-        maker.appendWaypoint(at: coordinate(Line.south))
-        maker.appendWaypoint(at: coordinate(Line.north))
+        maker.addStop(at: coordinate(Line.south))
+        maker.addStop(at: coordinate(Line.north))
         await settleDelegateHop(until: "the leg to be answered") { settled(maker) }
         try #require(maker.draft.legs.first?.coordinates == west.coordinates, "the router's own way first")
 

@@ -56,7 +56,7 @@ extension TrailDraftRoutingTests {
     ) async -> TrailDraftController {
         let maker = TrailDraftController(router: router)
         maker.setEditing(true)
-        for latitude in latitudes { maker.appendWaypoint(at: place(latitude)) }
+        for latitude in latitudes { maker.addStop(at: place(latitude)) }
         await settleDelegateHop(until: "the drawn line to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
@@ -165,7 +165,7 @@ extension TrailDraftRoutingTests {
         let maker = TrailDraftController(router: router)
         maker.setEditing(true)
         for latitude in [Trail.first, Trail.second, Trail.third] {
-            maker.appendWaypoint(at: Self.place(latitude))
+            maker.addStop(at: Self.place(latitude))
         }
         // A→B is being asked about and B→C waits for its turn.
         await router.waitUntilAsked()
@@ -287,7 +287,7 @@ extension TrailDraftRoutingTests {
     func closedMakersHoldNothing() {
         let maker = TrailDraftController(router: StubTrailLegRouter(answering: .snapped))
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.place(Trail.first))
+        maker.addStop(at: Self.place(Trail.first))
         maker.setEditing(false)
 
         #expect(!maker.beginDrag(ofWaypointAt: 0))
@@ -306,7 +306,7 @@ extension TrailDraftRoutingTests {
             router: StubTrailLegRouter(answering: .snapped)
         )
         maker.setEditing(true)
-        for latitude in Trail.all { maker.appendWaypoint(at: Self.place(latitude)) }
+        for latitude in Trail.all { maker.addStop(at: Self.place(latitude)) }
 
         maker.removeStop(id: maker.draft.waypoints[0].id)
 
@@ -321,8 +321,8 @@ extension TrailDraftRoutingTests {
         let store = TrailDraftStore(context: try Fixture.modelContext())
         let maker = TrailDraftController(store: store, router: nil)
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.place(Trail.first))
-        maker.appendWaypoint(at: Self.place(Trail.second))
+        maker.addStop(at: Self.place(Trail.first))
+        maker.addStop(at: Self.place(Trail.second))
 
         #expect(maker.beginDrag(ofWaypointAt: 1))
         maker.dragWaypoint(to: Self.place(Trail.elsewhere))

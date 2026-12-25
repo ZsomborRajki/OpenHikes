@@ -42,7 +42,7 @@ struct TrailDraftStopDescriptionTests {
         ground.setHeight(Lake.chapelHeight, atLatitude: Lake.chapel)
         let maker = TrailDraftController(ground: ground)
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Lake.hut), named: "Kührointhütte")
+        maker.addStop(at: Self.coordinate(Lake.hut), named: "Kührointhütte")
         await settleDelegateHop(until: "the hut's height") {
             maker.draft.waypoints.first?.heightMeters == Lake.hutHeight
         }
@@ -68,8 +68,8 @@ struct TrailDraftStopDescriptionTests {
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
         let maker = TrailDraftController(router: router, ground: ground)
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Lake.hut))
-        maker.appendWaypoint(at: Self.coordinate(Lake.chapel))
+        maker.addStop(at: Self.coordinate(Lake.hut))
+        maker.addStop(at: Self.coordinate(Lake.chapel))
         await settleDelegateHop(until: "both stops to have found no graph") { ground.trailAsks == 2 }
         // Outside the macro, which cannot take a key path here.
         let nothingIsNamedYet = maker.draft.waypoints.allSatisfy(\.name.isEmpty)
@@ -90,8 +90,8 @@ struct TrailDraftStopDescriptionTests {
         ground.holdTrail(at: gate)
         let maker = TrailDraftController(ground: ground)
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Lake.hut))
-        maker.appendWaypoint(at: Self.coordinate(Lake.chapel))
+        maker.addStop(at: Self.coordinate(Lake.hut))
+        maker.addStop(at: Self.coordinate(Lake.chapel))
         await settleDelegateHop(until: "the first stop's question to be out") { gate.isHolding }
 
         ground.setTrail(.named("Königsweg"))

@@ -66,8 +66,8 @@ struct TrailDraftDownloadTests {
 
     /// Draws the leg between the ends of the area's path.
     static func draw(on maker: TrailDraftController) {
-        maker.appendWaypoint(at: Ground.start)
-        maker.appendWaypoint(at: Ground.end)
+        maker.addStop(at: Ground.start)
+        maker.addStop(at: Ground.end)
     }
 
     private static func settle(_ maker: TrailDraftController, on snap: TrailLegSnap) async {
@@ -103,7 +103,7 @@ struct TrailDraftDownloadTests {
         over router: StubTrailLegRouter
     ) async {
         await router.answer(with: .snapped)
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.632, longitude: 12.86))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.632, longitude: 12.86))
         await settleDelegateHop(until: "the following leg to be answered") { maker.draft.legs.last?.snap == .snapped }
     }
 
@@ -168,7 +168,7 @@ struct TrailDraftDownloadTests {
 
         ground.install()
         maker.downloadsDidChange()
-        maker.appendWaypoint(at: Ground.end)
+        maker.addStop(at: Ground.end)
 
         await Self.settle(maker, on: .snapped)
     }

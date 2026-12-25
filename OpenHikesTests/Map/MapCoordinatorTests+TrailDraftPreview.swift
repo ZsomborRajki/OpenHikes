@@ -42,12 +42,12 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        for latitude in [Loop.first, Loop.second, Loop.third] { maker.appendWaypoint(at: Loop.at(latitude)) }
+        for latitude in [Loop.first, Loop.second, Loop.third] { maker.addStop(at: Loop.at(latitude)) }
         await settle(until: "three pins to be drawn") { coordinator.trailDraftAnnotations.count == 3 }
         let pins = coordinator.trailDraftAnnotations
         #expect(pins.map(\.number) == [1, 2, 3])
 
-        maker.appendWaypoint(at: Loop.at(Loop.fourth))
+        maker.addStop(at: Loop.at(Loop.fourth))
 
         await settle(until: "the fourth pin to be drawn") { coordinator.trailDraftAnnotations.count == 4 }
         #expect(coordinator.trailDraftAnnotations.map(\.number) == [1, 2, 3, 4])
@@ -62,7 +62,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        for latitude in [Loop.first, Loop.third] { maker.appendWaypoint(at: Loop.at(latitude)) }
+        for latitude in [Loop.first, Loop.third] { maker.addStop(at: Loop.at(latitude)) }
         await settle(until: "two pins to be drawn") { coordinator.trailDraftAnnotations.count == 2 }
         let last = try #require(coordinator.trailDraftAnnotations.last)
         let leg = try #require(maker.draft.legs.first?.ends)
@@ -84,9 +84,9 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        maker.appendWaypoint(at: Loop.at(Loop.first))
-        maker.appendWaypoint(at: Loop.at(Loop.second, Loop.aside))
-        maker.appendWaypoint(at: Loop.at(Loop.third))
+        maker.addStop(at: Loop.at(Loop.first))
+        maker.addStop(at: Loop.at(Loop.second, Loop.aside))
+        maker.addStop(at: Loop.at(Loop.third))
         await settle(until: "the open route to be drawn") { coordinator.trailDraftLegs.count == 2 }
         #expect(coordinator.trailDraftAnnotations.allSatisfy { !$0.returnsHere })
 
@@ -110,7 +110,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        for latitude in [Loop.first, Loop.second, Loop.third] { maker.appendWaypoint(at: Loop.at(latitude)) }
+        for latitude in [Loop.first, Loop.second, Loop.third] { maker.addStop(at: Loop.at(latitude)) }
         await settle(until: "the route to be drawn") { coordinator.trailDraftLegs.count == 2 }
         #expect(coordinator.trailDraftPreview.line == nil)
 
@@ -139,7 +139,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        for latitude in [Loop.first, Loop.second, Loop.third] { maker.appendWaypoint(at: Loop.at(latitude)) }
+        for latitude in [Loop.first, Loop.second, Loop.third] { maker.addStop(at: Loop.at(latitude)) }
         await settle(until: "three pins to be drawn") { coordinator.trailDraftAnnotations.count == 3 }
         let pins = coordinator.trailDraftAnnotations
         let chosen = try #require(pins.dropFirst().first)

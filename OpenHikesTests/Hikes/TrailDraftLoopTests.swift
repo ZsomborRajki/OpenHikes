@@ -190,9 +190,9 @@ struct TrailDraftLoopTests {
         let router = StubTrailLegRouter(answering: .snapped)
         let maker = TrailDraftController(router: router)
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
-        maker.appendWaypoint(at: Self.coordinate(Line.middle, Line.aside))
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.middle, Line.aside))
+        maker.addStop(at: Self.coordinate(Line.north))
         await settleDelegateHop(until: "the two legs to settle") {
             maker.draft.legs.count == 2 && maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
@@ -212,7 +212,7 @@ struct TrailDraftLoopTests {
     func theLoopNeedsTheMaker() {
         let maker = TrailDraftController()
         maker.setEditing(true)
-        for latitude in [Line.south, Line.middle, Line.north] { maker.appendWaypoint(at: Self.coordinate(latitude)) }
+        for latitude in [Line.south, Line.middle, Line.north] { maker.addStop(at: Self.coordinate(latitude)) }
         maker.setEditing(false)
 
         maker.setReturnsToStart(true)

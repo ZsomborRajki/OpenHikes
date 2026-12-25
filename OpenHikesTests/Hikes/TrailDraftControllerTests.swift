@@ -141,7 +141,7 @@ struct TrailDraftControllerTests {
     func tapsAreIgnoredWhenNotEditing() {
         let maker = TrailDraftController()
 
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
 
         #expect(maker.draft.isEmpty)
     }
@@ -151,8 +151,8 @@ struct TrailDraftControllerTests {
         let maker = TrailDraftController()
         maker.setEditing(true)
 
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.north))
 
         #expect(maker.draft.waypoints.count == 2)
         #expect(maker.draft.canBeSaved)
@@ -165,10 +165,10 @@ struct TrailDraftControllerTests {
     func tapsAfterClosingAreIgnored() {
         let maker = TrailDraftController()
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
 
         maker.setEditing(false)
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.north))
 
         #expect(maker.draft.waypoints.count == 1)
     }
@@ -183,7 +183,7 @@ struct TrailDraftControllerTests {
         let (maker, store) = try makerWithStore()
         maker.setEditing(true)
 
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
 
         #expect(store.load()?.waypoints.count == 1)
     }
@@ -215,8 +215,8 @@ struct TrailDraftControllerTests {
     func restoreOnlyFillsAnEmptyDraft() throws {
         let (maker, _) = try makerWithStore()
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.north))
         maker.setEditing(false)
 
         maker.setEditing(true)
@@ -228,7 +228,7 @@ struct TrailDraftControllerTests {
     func discardingClearsBoth() throws {
         let (maker, store) = try makerWithStore()
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
 
         maker.discard()
 
@@ -242,7 +242,7 @@ struct TrailDraftControllerTests {
     func discardedDraftStaysGone() throws {
         let (maker, _) = try makerWithStore()
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
         maker.discard()
 
         maker.setEditing(false)
@@ -265,8 +265,8 @@ struct TrailDraftControllerTests {
             placeSource: HeldPlaceSource(place: spring, gate: gate)
         )
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.north))
         maker.finder.regionDidSettle(
             MKCoordinateRegion(
                 center: Self.coordinate(Line.south),
@@ -366,7 +366,7 @@ struct TrailDraftControllerTests {
         let maker = TrailDraftController()
         maker.setEditing(true)
         let latitudes = [47.6280, 47.6300, 47.6320, 47.6340]
-        for latitude in latitudes { maker.appendWaypoint(at: Self.coordinate(latitude)) }
+        for latitude in latitudes { maker.addStop(at: Self.coordinate(latitude)) }
         // The pin went down on the second leg, B to C.
         let leg = try #require(maker.draft.legs.dropFirst().first?.ends)
         // The first stop goes, so B to C is the first leg now, and what was

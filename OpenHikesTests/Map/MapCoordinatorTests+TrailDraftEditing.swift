@@ -53,8 +53,8 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(), coordinator)
         map.setRegion(Self.drawnRegion(), animated: false)
         trailMaker.setEditing(true)
-        trailMaker.appendWaypoint(at: Self.drawnCoordinate(Drawn.south))
-        trailMaker.appendWaypoint(at: Self.drawnCoordinate(Drawn.north))
+        trailMaker.addStop(at: Self.drawnCoordinate(Drawn.south))
+        trailMaker.addStop(at: Self.drawnCoordinate(Drawn.north))
         await settle(until: "the drawn line to reach the map") {
             coordinator.trailDraftOverlays.count == 1
                 && coordinator.trailDraftAnnotations.count == 2

@@ -137,7 +137,7 @@ struct TrailDraftTracingTests {
         let maker = Self.maker(tracer: tracer)
         let start = Ground.onRidge(47.6900)
         let moved = Ground.onRidge(47.6910)
-        maker.appendWaypoint(at: start, named: "Start")
+        maker.addStop(at: start, named: "Start")
         maker.trace(Self.first)
         maker.trace(Self.second)
         #expect(maker.beginDrag(ofWaypointAt: 0))

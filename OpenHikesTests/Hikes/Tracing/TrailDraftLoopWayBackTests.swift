@@ -287,7 +287,7 @@ struct TrailDraftLoopWayBackTests {
 
     /// South, middle, north and back to the south, by *Back to Start*.
     private static func closeALoop(on maker: TrailDraftController) {
-        for spot in [south, middle, north] { maker.appendWaypoint(at: spot, named: "Stop") }
+        for spot in [south, middle, north] { maker.addStop(at: spot, named: "Stop") }
         maker.setReturnsToStart(true)
     }
 

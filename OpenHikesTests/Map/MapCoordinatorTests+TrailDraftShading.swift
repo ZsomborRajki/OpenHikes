@@ -31,8 +31,8 @@ extension MapCoordinatorTests {
         let drawing = trailMaker
         let map = makeMap(mapView(trailMaker: drawing, routeShading: shading), coordinator)
         drawing.setEditing(true)
-        drawing.appendWaypoint(at: CLLocationCoordinate2D(latitude: Slope.south, longitude: Slope.longitude))
-        drawing.appendWaypoint(at: CLLocationCoordinate2D(latitude: Slope.north, longitude: Slope.longitude))
+        drawing.addStop(at: CLLocationCoordinate2D(latitude: Slope.south, longitude: Slope.longitude))
+        drawing.addStop(at: CLLocationCoordinate2D(latitude: Slope.north, longitude: Slope.longitude))
         let route = drawing.draft.routeCoordinates
         drawing.shading.heightsDidLand(
             RouteHeightSamples(
@@ -102,7 +102,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         await settle(until: "the colours to reach the map") { coordinator.trailDraftShades.line != nil }
 
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Slope.north + 0.01, longitude: Slope.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: Slope.north + 0.01, longitude: Slope.longitude))
 
         await settle(until: "the edit to take them off") { coordinator.trailDraftShades.line == nil }
         #endif

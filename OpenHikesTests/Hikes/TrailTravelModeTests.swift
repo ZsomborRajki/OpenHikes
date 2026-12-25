@@ -8,8 +8,8 @@ import Testing
 @Suite("Trail maker travel modes")
 struct TrailTravelModeTests {
     private static func draw(on maker: TrailDraftController) {
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.50, longitude: 19.04))
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.51, longitude: 19.05))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.50, longitude: 19.04))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.51, longitude: 19.05))
     }
 
     @Test("Hiking is the first travel mode")
@@ -61,7 +61,7 @@ struct TrailTravelModeTests {
         Self.draw(on: maker)
         let reader = try #require(maker.routingReader)
         await router.waitUntilAsked()
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.52, longitude: 19.06))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.52, longitude: 19.06))
         #expect(maker.routingReader == reader, "the same reader, not a second beside it")
         #expect(await router.askedCount() == 1)
         await router.release()

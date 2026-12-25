@@ -164,7 +164,7 @@ struct TrailDraftElevationTests {
     func heightsReachTheShading() async {
         let source = StubHeightSource(heights: Heights.all)
         let maker = editingMaker(asking: source)
-        for latitude in Line.all { maker.appendWaypoint(at: Line.at(latitude)) }
+        for latitude in Line.all { maker.addStop(at: Line.at(latitude)) }
 
         await settleTrailDraft(on: clock, until: "the heights to colour the line") {
             !maker.shading.stretches(for: .elevation).isEmpty
@@ -329,8 +329,8 @@ struct TrailDraftElevationTests {
         let source = StubHeightSource(heights: Heights.all)
         let maker = editingMaker(asking: source)
 
-        maker.appendWaypoint(at: Line.at(Line.first))
-        maker.appendWaypoint(at: Line.at(Line.third))
+        maker.addStop(at: Line.at(Line.first))
+        maker.addStop(at: Line.at(Line.third))
         await measured(maker.elevation, by: source)
 
         #expect(source.askedCounts == [2])
@@ -342,8 +342,8 @@ struct TrailDraftElevationTests {
     func anEditThatChangesNothingAsksNothing() async throws {
         let source = StubHeightSource(heights: Heights.all)
         let maker = editingMaker(asking: source)
-        maker.appendWaypoint(at: Line.at(Line.first), named: "Trailhead")
-        maker.appendWaypoint(at: Line.at(Line.third))
+        maker.addStop(at: Line.at(Line.first), named: "Trailhead")
+        maker.addStop(at: Line.at(Line.third))
         await measured(maker.elevation, by: source)
         let start = try #require(maker.draft.waypoints.first)
         let measuredRevision = maker.elevation.revision
@@ -365,8 +365,8 @@ struct TrailDraftElevationTests {
         let maker = TrailDraftController(router: router, elevationSource: source, elevationClock: clock)
         maker.setEditing(true)
 
-        maker.appendWaypoint(at: Line.at(Line.first))
-        maker.appendWaypoint(at: Line.at(Line.third))
+        maker.addStop(at: Line.at(Line.first))
+        maker.addStop(at: Line.at(Line.third))
         await router.waitUntilAsked()
         await settled(maker.elevation)
         #expect(maker.elevation.measurement == nil, "nothing is asked while the leg is out")
@@ -389,8 +389,8 @@ struct TrailDraftElevationTests {
             elevationClock: clock
         )
         maker.setEditing(true)
-        maker.appendWaypoint(at: Line.at(Line.first))
-        maker.appendWaypoint(at: Line.at(Line.third))
+        maker.addStop(at: Line.at(Line.first))
+        maker.addStop(at: Line.at(Line.third))
         await measured(maker.elevation, by: source)
         let measuredRevision = maker.elevation.revision
 
