@@ -71,9 +71,10 @@ public extension HikeActivityAttributes {
 public extension HikeActivityAttributes.ContentState {
     /// A recording's live figures.
     ///
-    /// - Parameter elapsedSeconds: the recorder's own elapsed time, measured from
-    ///   system uptime, so that a clock corrected mid-hike cannot make the Lock
-    ///   Screen's timer jump. The snapshot's two dates are the fallback.
+    /// - Parameter elapsedSeconds: the recorder's own elapsed time, which a
+    ///   change of the date does not move, so that a clock corrected mid-hike
+    ///   cannot make the Lock Screen's timer jump. The snapshot's two dates are
+    ///   the fallback.
     init(
         recording snapshot: SharedRecordingSnapshot,
         elapsedSeconds: TimeInterval? = nil

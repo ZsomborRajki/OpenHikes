@@ -120,8 +120,8 @@ struct HikeActivityPayloadTests {
         #expect(updatedAt.timeIntervalSince(state.timerStart) == 3600)
     }
 
-    /// The recorder measures from system uptime, so that a clock correction
-    /// cannot make the Lock Screen jump.
+    /// The recorder's own clock is one a clock correction does not move, so
+    /// that the Lock Screen cannot jump.
     @Test("an explicit elapsed time wins over wall-clock arithmetic")
     func explicitElapsedWins() {
         let snapshot = Self.recordingSnapshot()
