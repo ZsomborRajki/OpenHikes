@@ -102,6 +102,44 @@ struct CloudKitTakedownTests {
         #expect(database.deletions == ["contribution-1", "photo-submission-1"])
     }
 
+    /// Whoever sends a hike names its review notice, and the preview behind the
+    /// review screen goes by that name beside a real submission.
+    @Test("a pending hike whose notice is named as a curated route is not taken down")
+    @MainActor
+    func aNoticeNamedAsACuratedRouteIsRefused() async {
+        let name = CommunityIdentity.curated(relationID: 1)
+        let database = ScriptedCommunityDatabase(records: [
+            Self.record(CommunitySchema.noticeType, name),
+            Self.record(CommunitySchema.submissionType, "submission-1"),
+        ])
+        let queue = CommunityReviewQueue(transport: database.transport)
+        var pending = CommunityPendingSubmission.stub()
+        pending.id = name
+
+        #expect(await queue.takeDown(pending.prospectiveListing) == nil)
+
+        #expect(database.deletions.isEmpty)
+        #expect(queue.outcomes.map(\.failure) == [.notPermitted], "and the reviewer is told")
+    }
+
+    /// Only a hike can be a curated route, however a record typed by hand is
+    /// named.
+    @Test("photographs published under such a name are still taken down")
+    func photographsNamedAsACuratedRouteAreTakenDown() async throws {
+        let name = CommunityIdentity.curated(relationID: 1)
+        let database = ScriptedCommunityDatabase(records: [
+            Self.record(CommunitySchema.contributionType, name),
+            Self.record(CommunitySchema.photoSubmissionType, "photo-submission-1"),
+        ])
+
+        let outcome = try await database.transport.takeDown(
+            .photos, published: name, submissionID: "photo-submission-1"
+        )
+
+        #expect(outcome == .complete)
+        #expect(database.deletions == [name, "photo-submission-1"])
+    }
+
     /// Nothing has been removed, so the whole takedown fails, and what is
     /// behind something still published is left alone.
     @Test("a failure before the first delete fails the whole takedown", arguments: failures)

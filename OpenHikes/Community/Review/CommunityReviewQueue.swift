@@ -243,8 +243,7 @@ final class CommunityReviewQueue {
     /// failed, which ``outcomes`` says, or a decision about its submission is
     /// on its way and nothing was sent.
     func takeDown(_ listing: CommunityListing) async -> CommunityTakedownOutcome? {
-        // A curated route has none, and nothing past here refuses its id as the
-        // name of a record to delete.
+        // A curated route has none, so it has nothing to delete.
         guard let submissionID = listing.submissionID else { return nil }
         return await takeDown(.route, published: listing.id, submissionID: submissionID, named: listing.title)
     }
