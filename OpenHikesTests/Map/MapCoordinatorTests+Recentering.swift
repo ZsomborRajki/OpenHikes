@@ -78,6 +78,31 @@ extension MapCoordinatorTests {
         #expect(map.userTrackingMode == .follow)
     }
 
+    /// *Places Nearby*, opened before the phone has a fix, frames the map for
+    /// the walk's own and leaves it where the hiker has moved it.
+    @Test("the first fix leaves the map to a places screen")
+    func firstFixLeavesTheMapToAPlacesScreen() async {
+        let coordinator = MapView.Coordinator()
+        let view = mapView(base: .system(.standard))
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+        placePins.around.attach(TrailPlacesAround.Handlers(
+            select: { _ in /* not asked */ },
+            searchArea: { /* not asked */ },
+            dropPin: { _ in /* not asked */ }
+        ))
+        let before = map.region.center.latitude
+        #expect(map.userTrackingMode == .none, "precondition: the map is not following")
+
+        publishFix(latitude: 47.6300)
+        await settleDelegateHop(until: "the first fix to reach the coordinator") {
+            coordinator.hasHandledFirstFix
+        }
+
+        #expect(map.region.center.latitude == before)
+    }
+
     /// Every later fix would wake the coordinator to do nothing, for the rest
     /// of the launch. Seen by handing the chance back: a coordinator still
     /// watching would spend it on the next fix.

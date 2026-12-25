@@ -86,7 +86,7 @@ struct HikePlacesNearbyView: View {
         )
         .navigationTitle(Text("Places Nearby"))
         .onChange(of: filter.hidden) { askAgainIfOwed() }
-        .task(id: session.movesBeforeFix != nil) { await askAtFirstFix() }
+        .modifier(FirstFixWait(isWaiting: session.movesBeforeFix != nil, hasFix: hasFix, ask: askFirst))
         .accessibilityIdentifier("places-nearby-screen")
     }
 
@@ -134,16 +134,6 @@ struct HikePlacesNearbyView: View {
         ask(PlacesNearbyFrame.area(of: region))
     }
 
-    /// Asks at the walk's first fix, where the screen opened before it and
-    /// nothing has been asked about since.
-    private func askAtFirstFix() async {
-        guard session.movesBeforeFix != nil else { return }
-        for await isLocated in observedValues({ hasFix() }) where isLocated && !Task.isCancelled {
-            askFirst()
-            return
-        }
-    }
-
     private func receive(_ answer: TrailPointAnswer) {
         session.search.receive(answer)
         session.asked.answer(keeping: filter.shown, isCut: answer.isCut)
@@ -172,6 +162,30 @@ struct HikePlacesNearbyView: View {
                 && session.search.candidates(showing: filter.shown, held: []).isEmpty
         )
         if let area { ask(area) }
+    }
+}
+
+/// Asks at the walk's first fix, once, where the screen opened before it.
+///
+/// A `ViewModifier`, because `scenePhase` invalidates the view that declares
+/// it. A recording takes its fixes behind the lock screen too, where nothing is
+/// to be searched or drawn, so a fix that comes there waits for the app.
+private struct FirstFixWait: ViewModifier {
+    let isWaiting: Bool
+    let hasFix: () -> Bool
+    let ask: () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        let isWatching = isWaiting && scenePhase == .active
+        return content.task(id: isWatching) {
+            guard isWatching else { return }
+            for await isLocated in observedValues({ hasFix() }) where isLocated && !Task.isCancelled {
+                ask()
+                return
+            }
+        }
     }
 }
 

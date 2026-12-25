@@ -41,6 +41,21 @@ final class PlacesNearbyFirstFixTests {
         }
     }
 
+    @Observable
+    final class Phone {
+        var phase: ScenePhase = .active
+    }
+
+    /// The screen under a phase the suite sets, in place of the window's.
+    private struct OnPhone<Content: View>: View {
+        let phone: Phone
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            content.environment(\.scenePhase, phone.phase)
+        }
+    }
+
     /// Remembers every area it is asked about, and has a spring in each.
     private final class Server: TrailPointSourcing, Sendable {
         private let asked = Mutex<[CommunitySearchArea]>([])
@@ -64,6 +79,7 @@ final class PlacesNearbyFirstFixTests {
     private let container: ModelContainer
     private let hike: Hike
     private let walk = Walk()
+    private let phone = Phone()
     private let server = Server()
     private let session = HikePlacesNearbySession()
     private let around: TrailPlacesAround
@@ -92,15 +108,17 @@ final class PlacesNearbyFirstFixTests {
     /// The screen as the sheet or the side panel builds it, on the one session
     /// both are handed, once it holds the map.
     private func open() async throws -> HostedWindow {
-        let window = try HostedWindow(NavigationStack {
-            HikePlacesNearbyView(
-                hike: self.hike,
-                around: self.around,
-                mapController: self.mapController,
-                session: self.session,
-                position: { self.walk.here },
-                hasFix: { self.walk.hasFix() }
-            )
+        let window = try HostedWindow(OnPhone(phone: phone) {
+            NavigationStack {
+                HikePlacesNearbyView(
+                    hike: self.hike,
+                    around: self.around,
+                    mapController: self.mapController,
+                    session: self.session,
+                    position: { self.walk.here },
+                    hasFix: { self.walk.hasFix() }
+                )
+            }
         }
         .modelContainer(container))
         await window.settle(until: "the screen has the map") { self.around.isActive }
@@ -145,6 +163,24 @@ final class PlacesNearbyFirstFixTests {
         #expect(walk.reads == reads, "neither a body nor the wait reads a later fix")
     }
 
+    @Test("a fix that comes behind the lock screen is looked around once the app is back")
+    func aFixInTheBackgroundWaits() async throws {
+        let window = try await open()
+        defer { window.dismiss() }
+        phone.phase = .background
+        window.render()
+
+        walk.move(to: Self.here)
+        await settleDelegateHop()
+        #expect(server.areas.isEmpty)
+        #expect(isMapCentered(on: Self.elsewhere.center))
+
+        phone.phase = .active
+        await window.settle(until: "the spring is offered") { !self.around.candidates.isEmpty }
+        #expect(server.areas == [try Self.surroundings(of: Self.here)])
+        await window.settle(until: "the map is on the hiker") { self.isMapCentered(on: Self.here) }
+    }
+
     @Test("a map the hiker has moved since the screen opened stays there, and the list still fills", arguments: [
         false, true,
     ])
@@ -185,6 +221,8 @@ final class PlacesNearbyFirstFixTests {
     func aFixWhileAwayIsLookedAroundOnReturn() async throws {
         await close(try await open())
         walk.move(to: Self.here)
+        await settleDelegateHop()
+        #expect(server.areas.isEmpty, "a screen that is away asks nothing")
 
         let back = try await open()
         await back.settle(until: "the spring is offered") { !self.around.candidates.isEmpty }
