@@ -249,6 +249,66 @@ struct WatchRecordingJournalWriterTests {
         }
     }
 
+    @Test(
+        "A recording carried on is on disk under its new session, running, paused or auto-paused",
+        arguments: [(false, false), (true, false), (true, true)]
+    )
+    func carriedOnRecordingTakesItsSession(paused: Bool, autoPaused: Bool) throws {
+        try withWriter { writer in
+            let stopped = try beginAndLose(&writer)
+            let sessionID = UUID()
+            var relaunched = WatchRecordingJournalWriter(file: writer.file)
+            try relaunched.carryOn(
+                stopped,
+                as: sessionID,
+                paused: paused,
+                autoPaused: autoPaused,
+                at: Fixture.time(step: 90)
+            )
+
+            let recovered = try #require(try writer.file.recover())
+            #expect(recovered.sessionID == sessionID)
+            #expect(recovered.accumulator.fixes == stopped.accumulator.fixes)
+            #expect((recovered.wasPaused, recovered.wasAutoPaused) == (paused, autoPaused))
+            #expect(recovered.lastRecordedAt == stopped.lastRecordedAt)
+        }
+    }
+
+    /// The phone may have the old session's walk, so a fix under it is one the
+    /// phone would never keep.
+    @Test("While the disk refuses the line that carries a recording on, no later fix lands under the old session")
+    func refusedCarryOnHoldsLaterFixesBack() throws {
+        try withWriter { writer in
+            let stopped = try beginAndLose(&writer)
+            let sessionID = UUID()
+            let now = Fixture.time(step: 90)
+            try withJournalReadOnly(writer.file) {
+                #expect(throws: (any Error).self) {
+                    try writer.carryOn(stopped, as: sessionID, paused: false, autoPaused: false, at: now)
+                }
+                #expect(throws: (any Error).self) {
+                    try writer.record(.fix(Fixture.fix(step: 91)), at: Fixture.time(step: 91))
+                }
+            }
+            // Killed now, the next launch offers what the panel offered.
+            #expect(try writer.file.recover() == stopped)
+
+            try writer.record(.fix(Fixture.fix(step: 92)), at: Fixture.time(step: 92))
+            let recovered = try #require(try writer.file.recover())
+            #expect(recovered.sessionID == sessionID)
+            #expect(recovered.accumulator.fixes.count == stopped.accumulator.fixes.count + 2)
+        }
+    }
+
+    /// Leaves a journal of three fixes behind, and answers what a relaunch
+    /// recovers from it.
+    private func beginAndLose(_ writer: inout WatchRecordingJournalWriter) throws -> WatchRecoveredRecording {
+        try writer.begin(Fixture.header)
+        for step in 0...2 { try writer.record(.fix(Fixture.fix(step: step)), at: Fixture.time(step: step)) }
+        try writer.flush()
+        return try #require(try writer.file.recover())
+    }
+
     /// Makes `directory` read-only for `body` and gives it back: a file
     /// already in it can still be written, and nothing new can be made there.
     private func withNothingNewIn(_ directory: URL, _ body: () throws -> Void) throws {

@@ -61,42 +61,6 @@ struct WatchWalkQueueTests {
         }
     }
 
-    @Test("A walk is taken while it reads back, and after its receipt, for this process only")
-    func takenOutlivesTheReceipt() async throws {
-        try await withQueue { queue in
-            let walk = Fixture.walk(endingAfter: 100)
-            let recording = Fixture.recording(of: walk, fixes: 2)
-            let neverQueued = Fixture.recording(of: Fixture.walk(endingAfter: 200), fixes: 2)
-            #expect(await !queue.hasTaken(recording))
-
-            _ = await queue.enqueue(walk)
-            #expect(await queue.hasTaken(recording))
-            _ = await queue.remove(walk.sessionID)
-            #expect(await queue.hasTaken(recording))
-            // A receipt says the phone has the walk whether or not this
-            // queue still held it.
-            _ = await queue.remove(neverQueued.sessionID)
-            #expect(await queue.hasTaken(neverQueued))
-
-            #expect(await !WatchWalkQueue(directory: queue.directory).hasTaken(recording))
-        }
-    }
-
-    @Test("A queued walk is taken only when it holds every fix the journal does")
-    func takenOnlyWhenItCoversTheJournal() async throws {
-        try await withQueue { queue in
-            var walk = Fixture.walk(endingAfter: 100)
-            _ = await queue.enqueue(walk)
-            #expect(await queue.hasTaken(Fixture.recording(of: walk, fixes: 1)))
-
-            // A journal carried on past the copy, as Continue leaves one.
-            walk.fixes.append(WatchFixFixture.walkingNorth(step: 3, at: walk.endedAt.addingTimeInterval(60)))
-            let carriedOn = Fixture.recording(of: walk, fixes: 3)
-            #expect(carriedOn.accumulator.fixes.count == 3)
-            #expect(await !queue.hasTaken(carriedOn))
-        }
-    }
-
     @Test("Every change moves the revision on, and a read does not")
     func revisionOrdersAnswers() async throws {
         try await withQueue { queue in
@@ -132,9 +96,8 @@ struct WatchWalkQueueTests {
     }
 
     /// Written beside its old file and the old one removed after, a process
-    /// killed between the two left both, and the next launch's index kept
-    /// whichever it listed first: a continued walk could lose to the copy it
-    /// carried on from (#1572).
+    /// killed between the two would leave both, and the next launch's index
+    /// would keep whichever it listed first.
     @Test("The same session written again goes over its own file, and keeps its place")
     func rewriteGoesOverItsOwnFile() async throws {
         try await withQueue { queue in
@@ -350,19 +313,6 @@ struct WatchWalkQueueTests {
                 activeSeconds: seconds,
                 fixes: fixes
             )
-        }
-
-        /// The journal of `walk` as its first `count` fixes, or of a walk
-        /// carried further when `count` is more than it holds.
-        static func recording(of walk: WatchRecordedWalk, fixes count: Int) -> WatchRecoveredRecording {
-            var recording = WatchRecoveredRecording(
-                header: WatchRecordingJournalHeader(sessionID: walk.sessionID, startedAt: walk.startedAt),
-                accumulator: WatchWalkAccumulator(),
-                wasPaused: false,
-                lastRecordedAt: walk.startedAt
-            )
-            recording.carryOn(through: walk.fixes.prefix(count))
-            return recording
         }
     }
 }

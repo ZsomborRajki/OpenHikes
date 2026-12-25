@@ -51,9 +51,6 @@ public actor WatchWalkQueue {
     private var entries: [UUID: Entry] = [:]
     private var isIndexed = false
     private var revision = 0
-    /// Every session a receipt has taken off the queue since this process
-    /// began: see ``hasTaken(_:)``.
-    private var confirmed: Set<UUID> = []
 
     public init(directory: URL) {
         self.directory = directory
@@ -91,19 +88,6 @@ public actor WatchWalkQueue {
         return walk
     }
 
-    /// Whether the walk `recording` was recorded into needs nothing more from
-    /// its journal: it is on the queue and holds every fix the journal does, or
-    /// the phone has confirmed it since this process began.
-    ///
-    /// The second half is for a transfer an earlier process queued, whose
-    /// receipt can take the walk off before anything asks. One question on the
-    /// actor, so a receipt cannot land between the two halves.
-    public func hasTaken(_ recording: WatchRecoveredRecording) -> Bool {
-        if confirmed.contains(recording.sessionID) { return true }
-        guard let queued = walk(recording.sessionID) else { return false }
-        return recording.tail(in: queued) != nil
-    }
-
     // MARK: Changing
 
     /// Puts a walk on the queue, and answers once it is on disk, or `nil` when
@@ -138,10 +122,7 @@ public actor WatchWalkQueue {
     }
 
     /// Takes a walk off the queue, which only a receipt from the phone does.
-    /// Remembered even when the walk was not here, because the phone has it
-    /// either way.
     public func remove(_ sessionID: UUID) -> WatchQueuedWalks {
-        confirmed.insert(sessionID)
         var updated = index()
         if let entry = updated.removeValue(forKey: sessionID) {
             try? FileManager.default.removeItem(at: url(of: entry.fileName))

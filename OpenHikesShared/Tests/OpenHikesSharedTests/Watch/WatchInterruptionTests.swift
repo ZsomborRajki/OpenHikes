@@ -115,7 +115,10 @@ struct WatchInterruptionTests {
             var relaunched = try Recorder(continuing: stopped, in: recorder.journal.file, at: Fixture.time(step: 900))
             let again = try relaunched.handOverMatchingTheJournal()
             #expect(again.lastRecordedAt == Fixture.time(step: 4))
-            #expect(again.finishedWalk() == stopped.finishedWalk())
+            #expect(again.sessionID != stopped.sessionID)
+            var walk = try #require(again.finishedWalk())
+            walk.sessionID = stopped.sessionID
+            #expect(walk == stopped.finishedWalk())
         }
     }
 
@@ -137,6 +140,7 @@ struct WatchInterruptionTests {
 
     /// What `WatchRecorder` does to its accumulator and its journal.
     private struct Recorder {
+        var header = Fixture.header
         var accumulator = WatchWalkAccumulator()
         var journal: WatchRecordingJournalWriter
         private var isPaused = false
@@ -144,18 +148,19 @@ struct WatchInterruptionTests {
 
         init(file: WatchRecordingJournalFile) throws {
             journal = WatchRecordingJournalWriter(file: file)
-            try journal.begin(Fixture.header)
+            try journal.begin(header)
         }
 
         init(continuing recovered: WatchRecoveredRecording, in file: WatchRecordingJournalFile, at date: Date) throws {
             journal = WatchRecordingJournalWriter(file: file)
             accumulator = recovered.accumulator
             accumulator.pause()
-            try journal.carryOn(recovered, paused: false, autoPaused: false, at: date)
+            header.sessionID = UUID()
+            try journal.carryOn(recovered, as: header.sessionID, paused: false, autoPaused: false, at: date)
         }
 
         mutating func handOver() -> WatchRecoveredRecording {
-            journal.handOver(accumulator, under: Fixture.header, wasPaused: isPaused, wasAutoPaused: isAutoPaused)
+            journal.handOver(accumulator, under: header, wasPaused: isPaused, wasAutoPaused: isAutoPaused)
         }
 
         mutating func handOverMatchingTheJournal(

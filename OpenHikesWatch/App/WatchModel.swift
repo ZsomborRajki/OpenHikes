@@ -11,10 +11,9 @@
 //  read, so a GPS fix does not re-run the hierarchy.
 //
 //  The queue of finished walks is drained from here, whatever is on screen:
-//  when the session activates, when the phone comes back into range, when the
-//  app comes to the front, which covers a phone that refused a walk and then
-//  stayed in range, and when the recorder lets go of a walk it held back
-//  (``WatchQueueHold``). The run at launch is only for the count, because
+//  when the session activates, when the phone comes back into range, and when
+//  the app comes to the front, which covers a phone that refused a walk and
+//  then stayed in range. The run at launch is only for the count, because
 //  nothing can go before activation.
 //
 
@@ -82,7 +81,6 @@ final class WatchModel {
         recorder.onAutoResume = { [weak self] in
             self?.forgetPosition()
         }
-        recorder.onQueueReleased = { [weak self] in self?.queueReleased() }
         recorder.setAutoPauseEnabled(library.isAutoPauseOn)
     }
 
@@ -321,15 +319,6 @@ final class WatchModel {
         if let file = queued.written { link.send(walk.sessionID, file: file) }
     }
 
-    /// The recorder let go of a walk the drain left unsent. Drained now,
-    /// because a phone that stayed in range sends no reachability change. Not
-    /// before ``start()``, or a seeded launch's count would be recounted from
-    /// disk.
-    private func queueReleased() {
-        guard isStarted else { return }
-        drainQueue()
-    }
-
     // MARK: The link
 
     private func apply(_ delivery: PhoneDelivery) {
@@ -404,9 +393,8 @@ final class WatchModel {
     }
 
     /// Offers every queued walk again, bar the ones ``PhoneLink`` holds back as
-    /// still crossing or not yet due a retry, and the ones the recorder holds
-    /// back as its own. Sending a walk the phone already has is safe, because
-    /// its import is keyed on `sessionID`.
+    /// still crossing or not yet due a retry. Sending a walk the phone already
+    /// has is safe, because its import is keyed on `sessionID`.
     private func drainQueue() {
         Task { [weak self] in await self?.drain() }
     }
@@ -417,16 +405,13 @@ final class WatchModel {
         guard !queued.isEmpty else { return }
         var isAnyUnread = false
         var offered = 0
-        for sessionID in queued.sessionIDs where !recorder.queueHold.holds(sessionID) && link.isDue(sessionID) {
+        for sessionID in queued.sessionIDs where link.isDue(sessionID) {
             // Asked for only when the link will take it: the queue reads the
             // whole recording first.
             guard let file = await store.walks.file(of: sessionID) else {
                 isAnyUnread = true
                 continue
             }
-            // Asked again once the walk is read, because Continue can take its
-            // session while the read is under way.
-            guard !recorder.queueHold.holds(sessionID) else { continue }
             if link.send(sessionID, file: file) { offered += 1 }
         }
         if offered > 0 {

@@ -79,6 +79,62 @@ struct WatchRecordingJournalTests {
         #expect(validByteCount == (try Fixture.data(entries)).count)
     }
 
+    @Test("A journal carried on, once or twice, is one walk under the last session it was given", arguments: 1...2)
+    func carriedOnJournalIsOneWalk(times: Int) throws {
+        var (live, entries) = Fixture.recording(steps: 3)
+        var sessionID = Fixture.header.sessionID
+        for time in 1...times {
+            sessionID = UUID()
+            let stopped = Fixture.time(step: time * 10 - 7)
+            entries += [.continued(as: sessionID), .paused(stopped), .resumed(Fixture.time(step: time * 10 - 1))]
+            live.pause()
+            for step in time * 10...time * 10 + 3 { entries.append(.fix(try #require(Fixture.keep(step, in: &live)))) }
+        }
+
+        let data = try Fixture.data(entries)
+        let (recovered, validByteCount) = try #require(WatchRecoveredRecording.replaying(data))
+        #expect(validByteCount == data.count)
+        var header = Fixture.header
+        header.sessionID = sessionID
+        #expect(recovered.header == header)
+        #expect(recovered.accumulator == live)
+        let walk = try #require(recovered.finishedWalk())
+        #expect(walk.sessionID == sessionID)
+        #expect(walk.fixes.count == 4 + times * 4)
+        #expect(walk.fixes.filter(\.resumesAfterPause).count == times)
+    }
+
+    /// The bytes on a watch that updates in the middle of a recording. All but
+    /// the `continued` line are as 1.8.1 writes them.
+    @Test("Every kind of line an installed build has written still reads")
+    func linesOnDiskStillRead() throws {
+        let journal = """
+        {"began":{"_0":{"sessionID":"44444444-4444-4444-4444-444444444444","startedAt":721692795,\
+        "title":"Thumsee Loop","trailHikeID":"55555555-5555-5555-5555-555555555555"}}}
+        {"fix":{"_0":{"elevationMeters":600,"horizontalAccuracy":5,"latitude":47.55,"longitude":12.9,\
+        "resumesAfterPause":false,"timestamp":721692800}}}
+        {"fix":{"_0":{"horizontalAccuracy":5,"latitude":47.5501,"longitude":12.9,\
+        "resumesAfterPause":false,"timestamp":721692808}}}
+        {"autoPaused":{"_0":721692808}}
+        {"resumed":{"_0":721692900}}
+        {"fix":{"_0":{"horizontalAccuracy":5,"latitude":47.5502,"longitude":12.9,\
+        "resumesAfterPause":true,"timestamp":721692908}}}
+        {"continued":{"as":"66666666-6666-6666-6666-666666666666"}}
+        {"paused":{"_0":721692999}}
+
+        """
+        let data = Data(journal.utf8)
+        let (recovered, validByteCount) = try #require(WatchRecoveredRecording.replaying(data))
+        #expect(validByteCount == data.count)
+        #expect(recovered.sessionID == UUID(uuidString: "66666666-6666-6666-6666-666666666666"))
+        #expect(recovered.header.startedAt == Date(timeIntervalSinceReferenceDate: 721_692_795))
+        #expect(recovered.header.title == "Thumsee Loop")
+        #expect(recovered.header.trailHikeID == Fixture.header.trailHikeID)
+        #expect(recovered.accumulator.fixes.map(\.resumesAfterPause) == [false, false, true])
+        #expect(recovered.wasPaused && !recovered.wasAutoPaused)
+        #expect(recovered.lastRecordedAt == Date(timeIntervalSinceReferenceDate: 721_692_999))
+    }
+
     @Test("A recovered walk ends at its last durable line, not at the relaunch")
     func finishedWalkEndsWhereTheJournalDoes() throws {
         let (live, entries) = Fixture.recording(steps: 5)
@@ -125,22 +181,27 @@ struct WatchRecordingJournalTests {
             var live = WatchWalkAccumulator()
             var entries: [WatchRecordingJournalEntry] = [.began(header)]
             for step in 0...steps {
-                let fix = fix(step: step)
-                live.accept(
-                    latitude: fix.latitude,
-                    longitude: fix.longitude,
-                    timestamp: fix.timestamp,
-                    horizontalAccuracy: fix.horizontalAccuracy,
-                    elevationMeters: fix.elevationMeters
-                )
-                if let kept = live.lastFix { entries.append(.fix(kept)) }
+                if let kept = keep(step, in: &live) { entries.append(.fix(kept)) }
                 if step == pauseAfter {
                     live.pause()
-                    entries.append(.paused(fix.timestamp.addingTimeInterval(1)))
-                    entries.append(.resumed(fix.timestamp.addingTimeInterval(2)))
+                    entries.append(.paused(time(step: step).addingTimeInterval(1)))
+                    entries.append(.resumed(time(step: step).addingTimeInterval(2)))
                 }
             }
             return (live, entries)
+        }
+
+        /// Offers a step's fix to `live`, and answers it as it was kept.
+        static func keep(_ step: Int, in live: inout WatchWalkAccumulator) -> WatchRecordedFix? {
+            let fix = fix(step: step)
+            live.accept(
+                latitude: fix.latitude,
+                longitude: fix.longitude,
+                timestamp: fix.timestamp,
+                horizontalAccuracy: fix.horizontalAccuracy,
+                elevationMeters: fix.elevationMeters
+            )
+            return live.lastFix
         }
 
         static func data(_ entries: [WatchRecordingJournalEntry]) throws -> Data {

@@ -101,42 +101,64 @@ struct WatchRecordingRecoveryTests {
         }
     }
 
-    /// The launch drain can send the queued walk while the journal is still
-    /// replaying, and the phone's receipt can take it off the queue before
-    /// the check asks. Offered then, Continue would carry on a walk the phone
-    /// already has under the same session, and the phone would drop what
-    /// came after as a second arrival.
-    @Test("A walk the phone confirmed before the check asked is not offered again")
-    func walkConfirmedDuringTheCheckIsNotOffered() async throws {
+    /// A disk that refused to delete the journal leaves it behind a walk the
+    /// phone already has, and so does a receipt that lands before the check
+    /// asks. The phone keeps a session's first arrival, so Save Hike has to
+    /// send the session it knows, and Continue one it does not.
+    @Test("A walk the phone has confirmed is offered: saved it is a repeat, and carried on it is not")
+    func confirmedWalkIsSavedAsARepeatAndCarriedOnAsAnother() async throws {
         try await withStore { journal, queue in
             try Fixture.write(steps: 3, to: journal)
-            let recovered = try #require(try journal.recover())
-            let walk = try #require(recovered.finishedWalk())
-            #expect(await queue.enqueue(walk) != nil)
+            let confirmed = try #require(Fixture.walk(steps: 3))
+            #expect(await queue.enqueue(confirmed) != nil)
+            #expect(await queue.remove(confirmed.sessionID).isEmpty)
 
-            let relaunched = WatchWalkQueue(directory: queue.directory)
-            #expect(await relaunched.remove(walk.sessionID).isEmpty)
-            #expect(await WatchRecordingRecovery.checking(journal, against: relaunched) == .alreadyQueued)
+            let recovered = try #require(offered(await WatchRecordingRecovery.checking(journal, against: queue)))
+            #expect(recovered.finishedWalk()?.sessionID == confirmed.sessionID)
+
+            try Fixture.carryOn(recovered, through: 9...12, in: journal)
+            let carriedOn = try #require(try journal.recover()?.finishedWalk())
+            #expect(carriedOn.sessionID != confirmed.sessionID)
+            #expect(carriedOn.fixes.count == 8)
         }
     }
 
-    /// Continue carries a walk on in its journal, under the session whose
-    /// shorter copy the last Stop queued. Killed before the next Stop, the
-    /// launch after finds the copy readable: let go of beside it, the journal
-    /// took everything after Continue with it (#1572).
-    @Test("A journal carried on past its queued walk is offered, not let go")
-    func journalAheadOfItsQueuedWalkIsOffered() async throws {
+    /// The copy could not be read at launch, and can be once the hiker has
+    /// answered. It goes across when it likes, before Stop or after.
+    @Test("A walk carried on goes on the queue beside the copy the last Stop queued, and both are whole")
+    func continuedWalkGoesBesideTheCopy() async throws {
+        try await withStore { journal, queue in
+            try Fixture.write(steps: 3, to: journal)
+            let copy = try #require(Fixture.walk(steps: 4))
+            let file = try #require(await queue.enqueue(copy)?.written)
+            let manager = FileManager.default
+            try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+            let recovered = try #require(offered(await WatchRecordingRecovery.checking(journal, against: queue)))
+            try manager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+
+            try Fixture.carryOn(recovered, through: 9...12, in: journal)
+            let stopped = try #require(try journal.recover()?.finishedWalk())
+            #expect(await queue.enqueue(stopped)?.sessionIDs == [copy.sessionID, stopped.sessionID])
+            #expect(await queue.walk(copy.sessionID) == copy)
+            #expect(await queue.walk(stopped.sessionID)?.fixes.count == 8)
+        }
+    }
+
+    /// 1.8.1 and earlier carried a recording on under the same session. The
+    /// queue sends the shorter copy whatever the hiker is being asked, and
+    /// saved under its session the whole walk would be dropped as a repeat.
+    @Test("A journal ahead of its queued walk is offered whole, as a session the phone cannot have")
+    func journalAheadOfItsQueuedWalkIsOfferedAsAnother() async throws {
         try await withStore { journal, queue in
             try Fixture.write(steps: 6, to: journal)
-            #expect(await queue.enqueue(try #require(Fixture.walk(steps: 3))) != nil)
+            let copy = try #require(Fixture.walk(steps: 3))
+            #expect(await queue.enqueue(copy) != nil)
 
             let relaunched = WatchWalkQueue(directory: queue.directory)
-            let recovery = await WatchRecordingRecovery.checking(journal, against: relaunched)
-            guard case .offer(let recovered) = recovery else {
-                Issue.record("Expected an offer, got \(recovery)")
-                return
-            }
-            #expect(recovered.accumulator.fixes.count == 7)
+            let recovered = try #require(offered(await WatchRecordingRecovery.checking(journal, against: relaunched)))
+            let saved = try #require(recovered.finishedWalk())
+            #expect(saved.fixes.count == 7)
+            #expect(saved.sessionID != copy.sessionID)
         }
     }
 
@@ -154,38 +176,25 @@ struct WatchRecordingRecoveryTests {
         }
     }
 
-    /// What Save keeps and Continue carries on from, when the last Stop's
-    /// copy reads at the hiker's answer (#1572).
-    @Test("A queued walk ahead of its journal hands back the fixes between, and carrying on through them is the walk")
-    func queuedWalkAheadHandsBackItsTail() async throws {
-        try await withStore { journal, _ in
-            try Fixture.write(steps: 3, to: journal)
-            var recovered = try #require(try journal.recover())
-            let queued = try #require(Fixture.walk(steps: 6, pausingBefore: 5))
-
-            let tail = try #require(recovered.tail(in: queued))
-            #expect(tail.map(\.timestamp) == (4...6).map { Fixture.fix(step: $0).timestamp })
-            recovered.carryOn(through: tail)
-            #expect(recovered.accumulator.fixes == queued.fixes)
-            #expect(recovered.accumulator.fixes[5].resumesAfterPause)
-            #expect(recovered.lastRecordedAt == Fixture.fix(step: 6).timestamp)
-            #expect(recovered.finishedWalk()?.distanceMeters == queued.distanceMeters)
-            #expect(recovered.tail(in: queued)?.isEmpty == true)
-        }
-    }
-
-    @Test("A walk of another session, or one its journal has run past, hands back no tail")
-    func walkBehindItsJournalHandsBackNothing() async throws {
+    /// What Save Hike asks before it keeps the queue's copy in place of the
+    /// journal's walk.
+    @Test("A queued walk holds its journal only when it is the same recording, carried at least as far")
+    func walkHoldsItsJournal() async throws {
         try await withStore { journal, _ in
             try Fixture.write(steps: 6, to: journal)
             let recovered = try #require(try journal.recover())
+            let same = try #require(Fixture.walk(steps: 6))
+            #expect(recovered.isHeld(by: same))
+            #expect(recovered.isHeld(by: try #require(Fixture.walk(steps: 9))))
 
-            #expect(recovered.tail(in: try #require(Fixture.walk(steps: 3))) == nil)
-            #expect(recovered.tail(in: Fixture.otherWalk) == nil)
+            #expect(!recovered.isHeld(by: try #require(Fixture.walk(steps: 3))))
+            var other = same
+            other.sessionID = UUID()
+            #expect(!recovered.isHeld(by: other))
             // As many fixes, and the last not the journal's.
-            var other = try #require(Fixture.walk(steps: 6))
+            other = same
             other.fixes[6].timestamp.addTimeInterval(1)
-            #expect(recovered.tail(in: other) == nil)
+            #expect(!recovered.isHeld(by: other))
         }
     }
 
@@ -236,6 +245,15 @@ struct WatchRecordingRecoveryTests {
         }
     }
 
+    private func offered(
+        _ recovery: WatchRecordingRecovery,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) -> WatchRecoveredRecording? {
+        if case .offer(let recovered) = recovery { return recovered }
+        Issue.record("Expected an offer, got \(recovery)", sourceLocation: sourceLocation)
+        return nil
+    }
+
     private func withStore(
         _ body: (WatchRecordingJournalFile, WatchWalkQueue) async throws -> Void
     ) async throws {
@@ -276,12 +294,23 @@ struct WatchRecordingRecoveryTests {
             try journal.append((0...steps).map { .fix(fix(step: $0)) })
         }
 
-        /// The walk Stop would have queued for a recording of `0...steps`,
-        /// paused before `pausedStep` when there is one.
-        static func walk(steps: Int, pausingBefore pausedStep: Int? = nil) -> WatchRecordedWalk? {
+        /// What Continue and the fixes after it write, by a relaunch.
+        static func carryOn(
+            _ recovered: WatchRecoveredRecording,
+            through steps: ClosedRange<Int>,
+            in journal: WatchRecordingJournalFile
+        ) throws {
+            var writer = WatchRecordingJournalWriter(file: journal)
+            let now = fix(step: steps.lowerBound).timestamp.addingTimeInterval(-1)
+            try writer.carryOn(recovered, as: UUID(), paused: false, autoPaused: false, at: now)
+            for step in steps { try writer.record(.fix(fix(step: step)), at: fix(step: step).timestamp) }
+            try writer.flush()
+        }
+
+        /// The walk Stop would have queued for a recording of `0...steps`.
+        static func walk(steps: Int) -> WatchRecordedWalk? {
             var accumulator = WatchWalkAccumulator()
-            for (step, fix) in (0...steps).map({ ($0, fix(step: $0)) }) {
-                if step == pausedStep { accumulator.pause() }
+            for fix in (0...steps).map(fix(step:)) {
                 accumulator.accept(
                     latitude: fix.latitude,
                     longitude: fix.longitude,

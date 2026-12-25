@@ -42,19 +42,24 @@ public enum WatchRecordingJournalEntry: Codable, Sendable, Equatable {
     case autoPaused(Date)
     /// Always the first line, and only ever the first.
     case began(WatchRecordingJournalHeader)
+    /// The recording goes on under another session, and so does all of it
+    /// before this line: see
+    /// ``WatchRecordingJournalWriter/carryOn(_:as:paused:autoPaused:at:)``.
+    /// 1.8.1 and earlier read a journal only as far as this.
+    case continued(as: UUID)
     /// A fix the accumulator kept.
     case fix(WatchRecordedFix)
     case paused(Date)
     case resumed(Date)
 
-    /// The moment this line shows the recording to have reached, or `nil` for a
-    /// resume, after which nothing is recorded until the next fix.
+    /// The moment this line shows the recording to have reached, or `nil` for
+    /// one after which nothing is recorded until the next fix.
     var reachedAt: Date? {
         switch self {
         case .began(let header): header.startedAt
         case .fix(let fix): fix.timestamp
         case .autoPaused(let date), .paused(let date): date
-        case .resumed: nil
+        case .continued, .resumed: nil
         }
     }
 
@@ -119,6 +124,8 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
         switch entry {
         case .began:
             return false
+        case .continued(let sessionID):
+            header.sessionID = sessionID
         case .fix(let fix):
             if fix.resumesAfterPause { accumulator.pause() }
             accumulator.accept(
@@ -144,28 +151,17 @@ public struct WatchRecoveredRecording: Sendable, Equatable {
         return true
     }
 
-    /// The fixes `walk`, the queue's copy of this session, holds past this
-    /// recording's, or `nil` when it is not this recording carried at least as
-    /// far.
-    ///
-    /// Stop writes the copy from the accumulator and lets the journal go with
-    /// lines still waiting, so the copy can be a batch of fixes ahead. A
-    /// journal carried on after Continue is ahead of the copy instead.
+    /// Whether `walk`, the queue's copy of this session, holds every fix of
+    /// this recording. It can hold more: Stop writes it from the accumulator,
+    /// and lets the journal go with lines still waiting.
     ///
     /// A session's fixes are in time order, so comparing the one in the place
     /// of this recording's last is enough.
-    public func tail(in walk: WatchRecordedWalk) -> ArraySlice<WatchRecordedFix>? {
+    public func isHeld(by walk: WatchRecordedWalk) -> Bool {
         let held = accumulator.fixes
-        guard walk.sessionID == sessionID, walk.fixes.count >= held.count else { return nil }
-        if let last = held.last, walk.fixes[held.count - 1].timestamp != last.timestamp { return nil }
-        return walk.fixes[held.count...]
-    }
-
-    /// Applies fixes the journal never wrote down: see ``tail(in:)``.
-    public mutating func carryOn(through fixes: some Sequence<WatchRecordedFix>) {
-        for fix in fixes {
-            _ = apply(.fix(fix))
-        }
+        guard walk.sessionID == sessionID, walk.fixes.count >= held.count else { return false }
+        guard let last = held.last else { return true }
+        return walk.fixes[held.count - 1].timestamp == last.timestamp
     }
 
     /// The walk this recording had become when it was interrupted, or `nil` if
@@ -207,7 +203,7 @@ private struct JournalLines: IteratorProtocol {
 /// What to do with a journal found at launch.
 public enum WatchRecordingRecovery: Sendable, Equatable {
     /// The walk reached the outbound queue and only the journal's removal was
-    /// lost, whether it is still there or the phone has confirmed it since.
+    /// lost.
     case alreadyQueued
     /// No journal, or one with no recording in it.
     case nothing
@@ -229,13 +225,12 @@ public enum WatchRecordingRecovery: Sendable, Equatable {
     /// if it reads back and holds every fix the journal does: offering a walk
     /// twice costs the hiker a question, and the other mistake costs the walk.
     ///
-    /// A walk the phone has confirmed is not offered either, though its copy is
-    /// gone: a transfer an earlier process made goes on crossing, and a
-    /// Continue would record under a session the phone already holds. See
-    /// ``WatchWalkQueue/hasTaken(_:)``.
+    /// A walk the phone has confirmed by then is offered too. Nothing is lost
+    /// by it: Save Hike sends the same session, which the phone knows, and
+    /// Continue records under another.
     @concurrent
     public static func checking(_ journal: WatchRecordingJournalFile, against queue: WatchWalkQueue) async -> Self {
-        let recording: WatchRecoveredRecording
+        var recording: WatchRecoveredRecording
         do {
             guard let recovered = try journal.recover() else { return .nothing }
             recording = recovered
@@ -243,7 +238,13 @@ public enum WatchRecordingRecovery: Sendable, Equatable {
             logger.error("The recording journal could not be read: \(error.localizedDescription, privacy: .public)")
             return .unreadable
         }
-        return await queue.hasTaken(recording) ? .alreadyQueued : .offer(recording)
+        guard let queued = await queue.walk(recording.sessionID) else { return .offer(recording) }
+        if recording.isHeld(by: queued) { return .alreadyQueued }
+        // 1.8.1 and earlier carried a recording on under the session whose copy
+        // was queued. That copy can reach the phone before the hiker answers,
+        // and the phone would drop the whole walk as a repeat of it.
+        recording.header.sessionID = UUID()
+        return .offer(recording)
     }
 }
 
