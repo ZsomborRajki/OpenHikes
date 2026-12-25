@@ -35,7 +35,6 @@ final class RecordingEntry {
     private let endWalk: @MainActor () -> Bool
     private let takeOverWalk: @MainActor () async -> WalkHandOff
     private let unclaimedSeed: @MainActor () -> RecordingSeed?
-    private let letGoOfUnclaimedWalk: @MainActor () -> Void
     private let settleRecovery: @MainActor () async -> Void
     private let hasFailureToShow: @MainActor () -> Bool
     private let refusesStart: @MainActor () -> Bool
@@ -75,8 +74,6 @@ final class RecordingEntry {
     ///   - unclaimedSeed: what a handoff whose start failed carried, for the
     ///     recording screen's Start to try it again — see
     ///     ``HikeRecorder/unclaimedSeed``.
-    ///   - letGoOfUnclaimedWalk: lets go of that, for a recording screen that
-    ///     is up for something else.
     ///   - settleRecovery: waits until `isLive` answers about the hiker's
     ///     recording rather than about the launch — see
     ///     ``HikeRecorder/settleAutomaticRecovery()``.
@@ -98,7 +95,6 @@ final class RecordingEntry {
         endWalk: @escaping @MainActor () -> Bool = { true },
         takeOverWalk: @escaping @MainActor () async -> WalkHandOff = { .noWalk },
         unclaimedSeed: @escaping @MainActor () -> RecordingSeed? = { nil },
-        letGoOfUnclaimedWalk: @escaping @MainActor () -> Void = { /* nothing kept */ },
         settleRecovery: @escaping @MainActor () async -> Void = { /* nothing to recover */ },
         hasFailureToShow: @escaping @MainActor () -> Bool = { false },
         refusesStart: @escaping @MainActor () -> Bool = { false },
@@ -112,7 +108,6 @@ final class RecordingEntry {
         self.endWalk = endWalk
         self.takeOverWalk = takeOverWalk
         self.unclaimedSeed = unclaimedSeed
-        self.letGoOfUnclaimedWalk = letGoOfUnclaimedWalk
         self.settleRecovery = settleRecovery
         self.hasFailureToShow = hasFailureToShow
         self.refusesStart = refusesStart
@@ -141,7 +136,6 @@ final class RecordingEntry {
                 return handOff
             },
             unclaimedSeed: { [weak recorder] in recorder?.unclaimedSeed },
-            letGoOfUnclaimedWalk: { [weak recorder] in recorder?.letGoOfUnclaimedWalk() },
             settleRecovery: { [weak recorder] in await recorder?.settleAutomaticRecovery() },
             hasFailureToShow: { [weak recorder] in recorder?.hasStorageFailureToShow == true },
             refusesStart: { [weak recorder] in recorder?.refusesStartOverKeptWalk() == true },
@@ -160,21 +154,28 @@ final class RecordingEntry {
     /// which a tap only reopens. What has the button ask first.
     var walkToEnd: String? { isLive() ? nil : walkUnderWay() }
 
-    /// Starts a recording when none is under way, then asks for its screen —
-    /// the two steps the sheet's button took before it moved to the map.
+    /// Opens the recording under way, or starts one that begins with nothing.
+    ///
+    /// - Parameter fromRecordingScreen: whether this is the recording screen's
+    ///   own Start. The screen is where a handoff whose start failed is
+    ///   explained, so its Start tries that again, with what the walk covered:
+    ///   see ``HikeRecorder/unclaimedSeed``.
+    func requestRecording(fromRecordingScreen: Bool = false) {
+        // The button asks before this can be reached mid-walk; a recording
+        // started beside a walk anyway would be the overlap this refuses.
+        guard walkToEnd == nil else { return }
+        Task { await record(carrying: fromRecordingScreen ? unclaimedSeed() : nil) }
+    }
+
+    /// Starts a recording when none is under way, then asks for its screen.
     ///
     /// A start refused for want of location leaves **no** session and the
     /// recorder inactive, but the screen is where that refusal is explained
     /// and Settings offered — so the request goes out regardless, and the
     /// link's handler admits it through ``HikeRecorder/hasScreenToShow``.
-    func requestRecording() {
-        // The button asks before this can be reached mid-walk; a recording
-        // started beside a walk anyway would be the overlap this refuses.
-        guard walkToEnd == nil else { return }
-        Task {
-            if !isLive() { await start(nil) }
-            openRequests.openRecording()
-        }
+    private func record(carrying seed: RecordingSeed?) async {
+        if !isLive() { await start(seed) }
+        openRequests.openRecording()
     }
 
     /// The Home Screen's *Record a Hike*: the map's record button, pressed
@@ -212,28 +213,6 @@ final class RecordingEntry {
     func endAskedWalkAndRecord(_ asked: AskedWalk) {
         guard walkToEnd == nil || walkIdentity() == asked.walk else { return }
         endWalkAndRecord()
-    }
-
-    /// The recording screen's Start: ``requestRecording()``, except that a
-    /// handoff from a walk whose start failed there is tried again with what
-    /// the walk covered — see ``HikeRecorder/unclaimedSeed``. The screen is
-    /// where that failure was explained, so its Start is the retry; the
-    /// map's button starts a recording of its own.
-    func startOnRecordingScreen() {
-        guard walkToEnd == nil else { return }
-        Task {
-            if !isLive() { await start(unclaimedSeed()) }
-            openRequests.openRecording()
-        }
-    }
-
-    /// A library row that is a recording's draft opens the recording screen
-    /// too, on this phone's idle recorder — `MapSheet` says so here as it
-    /// pushes it. The screen is then up for that row, not for a handoff
-    /// whose start failed, so its Start is a recording of its own: the walk
-    /// kept for that retry is let go of, as any other start lets it go.
-    func recordingScreenOpenedForRow() {
-        letGoOfUnclaimedWalk()
     }
 
     /// The hiker said yes to ending their walk to record: ends it as End
@@ -276,8 +255,7 @@ final class RecordingEntry {
             case .noWalk: seed = nil
             case .refused, .overtaken: return
             }
-            if !isLive() { await start(seed) }
-            openRequests.openRecording()
+            await record(carrying: seed)
         }
     }
 }
