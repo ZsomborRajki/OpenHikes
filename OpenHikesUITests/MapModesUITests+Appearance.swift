@@ -14,8 +14,7 @@ extension MapModesUITests {
     /// after that.
     @MainActor
     func testTheMapTurnsDarkWithThePhoneTheNextTimeTheAppIsOpened() {
-        keepAppearance()
-        XCUIDevice.shared.appearance = .light
+        startPhone(in: .light)
         let app = launchApp()
         openMapModes(in: app)
         element("provider-row-osm_terrain", in: app).tap()
@@ -40,8 +39,7 @@ extension MapModesUITests {
     /// back.
     @MainActor
     func testADarkPhoneStartsOnTheDarkMapAndKeepsALightOneChosenThere() {
-        keepAppearance()
-        XCUIDevice.shared.appearance = .dark
+        startPhone(in: .dark)
         let app = launchApp()
         openMapModes(in: app)
         XCTAssertTrue(
@@ -58,14 +56,30 @@ extension MapModesUITests {
         XCTAssertTrue(waitUntilSelected(element("provider-row-osm", in: app)))
     }
 
-    /// Puts the phone's appearance back as it is now, or the next test would
-    /// start on another map.
     @MainActor
-    private func keepAppearance() {
-        let appearance = XCUIDevice.shared.appearance
-        addTeardownBlock {
-            await MainActor.run { XCUIDevice.shared.appearance = appearance }
+    private func startPhone(in appearance: XCUIDevice.Appearance) {
+        let original = XCUIDevice.shared.appearance
+        addTeardownBlock { @MainActor in self.setAppearance(original) }
+        setAppearance(appearance)
+    }
+
+    /// On a fresh iOS 27.3 simulator XCTest can report setting Dark while the
+    /// phone stays light. In that case make the change in Settings itself.
+    @MainActor
+    private func setAppearance(_ appearance: XCUIDevice.Appearance) {
+        let device = XCUIDevice.shared
+        guard device.appearance != appearance else { return }
+        device.appearance = appearance
+        guard device.appearance != appearance else { return }
+
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        settings.activate()
+        let card = settings.images[appearance == .dark ? "AppearanceDark" : "AppearanceLight"]
+        if !card.exists {
+            tapWhenReady(settings.buttons["com.apple.settings.appearance"])
         }
+        tapWhenReady(card)
+        XCTAssertTrue(waitUntil { device.appearance == appearance }, "the phone should change appearance")
     }
 
     @MainActor
@@ -78,7 +92,7 @@ extension MapModesUITests {
                 || app.wait(for: .runningBackgroundSuspended, timeout: UITestTimeout.navigation),
             "the Home button should take the app off the screen"
         )
-        XCUIDevice.shared.appearance = appearance
+        setAppearance(appearance)
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: UITestTimeout.launch))
     }
