@@ -42,6 +42,7 @@ extension BackgroundTrailTracker {
     /// figures and how long they stay. An unowned panel always goes at once.
     func endFollowActivity(
         hikeID: UUID?,
+        onlyThisHike: Bool = false,
         finalState: HikeActivityAttributes.ContentState? = nil,
         dismissAfter: TimeInterval? = nil
     ) {
@@ -49,7 +50,11 @@ extension BackgroundTrailTracker {
         // Before the guard below: a refused follow has no active subject.
         liveActivityController.forgetRefusedFollow(hikeID: hikeID)
         guard let active = liveActivityController.activeSubject, !active.isRecording else {
-            endEarlierFollowActivity()
+            if onlyThisHike, let hikeID {
+                liveActivityController.endUnowned(.followingHike(hikeID))
+            } else {
+                endEarlierFollowActivity()
+            }
             return
         }
         guard hikeID == nil || active.hikeID == hikeID else { return }

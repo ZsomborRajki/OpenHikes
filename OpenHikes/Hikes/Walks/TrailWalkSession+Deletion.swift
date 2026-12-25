@@ -37,9 +37,10 @@ extension TrailWalkSession {
 
     /// Ends the walk under way if the store no longer holds its hike.
     func discardWalkIfHikeGone() async {
-        guard let walk = walkIdentity, let row = walkedRow,
+        let current = adoption
+        guard let row = walkedRow,
               await StoredHikeRow.lookOffMain(for: row, in: context.container, fetching: hikeWatch.fetch) == .gone,
-              walkIdentity == walk
+              current == adoption
         else { return }
         discardWalkOfGoneHike()
     }
@@ -63,6 +64,49 @@ extension TrailWalkSession {
         discardWalk(forDeletedHike: hikeID)
         // The app itself looks for the selected hike alone, which can be another.
         tracker?.letGo(ofDeletedHike: hikeID)
+    }
+
+    /// Keep using the row the walk came from even if another local row has
+    /// the same hike ID.
+    var storedWalk: TrailWalkRecord? {
+        get {
+            if let adoptedState { return adoptedState.walkInProgress }
+            return walkedHike?.walkInProgress
+        }
+        set {
+            if let adoptedState { adoptedState.walkInProgress = newValue } else {
+                walkedHike?.walkInProgress = newValue
+            }
+        }
+    }
+
+    func keepLatestProgress(of walk: TrailWalkRecord) -> Bool {
+        do {
+            // A local deletion takes the sidecar with it. Never recreate it.
+            guard let state = try adoptedState ?? HikeLocalState.fetchExisting(for: walk.hikeID, in: context),
+                  state.modelContext != nil, !state.isDeleted else { return true }
+            return setAside(walk, in: state)
+        } catch {
+            return false
+        }
+    }
+
+    /// A missing hike can be passed over for another walk. Stop the clock at
+    /// the last match so that the two walks never count the same time.
+    func setAside(_ walk: TrailWalkRecord, in state: HikeLocalState) -> Bool {
+        var kept = walk
+        if kept.phase == .following, !kept.isStale(at: clock()) {
+            kept.pause(at: kept.lastActivityAt)
+            kept.setAsideAt = kept.lastActivityAt
+        }
+        let previous = state.walkInProgress
+        guard previous != kept else { return true }
+        state.walkInProgress = kept
+        guard save(reason: "keeping a missing hike’s walk") else {
+            state.walkInProgress = previous
+            return false
+        }
+        return true
     }
 
     /// `nil` for a hike never saved, which has no row to miss.

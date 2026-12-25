@@ -350,6 +350,9 @@ nonisolated public struct TrailWalkRecord: Codable, Equatable, Sendable {
     /// When the hiker was warned that this walk ends after dark, which they are
     /// once a walk. `nil` too on a record written before this was kept.
     public var warnedOfDarkAt: Date?
+    /// A pause made because the hike went missing ends on adoption. A pause
+    /// made by the hiker waits for Resume.
+    public var setAsideAt: Date?
 
     public init(hikeID: UUID, routeDistanceMeters: Double, startedAt: Date, routeRevision: String? = nil) {
         self.hikeID = hikeID

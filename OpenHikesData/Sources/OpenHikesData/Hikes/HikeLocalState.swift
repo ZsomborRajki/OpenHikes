@@ -149,6 +149,16 @@ public extension HikeLocalState {
         return try context.fetch(descriptor).first
     }
 
+    /// Earlier builds could create another row after a failed lookup. The
+    /// newest open walk can be on either row.
+    static func openWalkState(for hikeID: UUID, in context: ModelContext) throws -> HikeLocalState? {
+        if let lookupFault { throw lookupFault.error }
+        let rows = try context.fetch(FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.hikeID == hikeID }))
+        return rows.filter { $0.walkInProgress != nil }.max { lhs, rhs in
+            (lhs.walkInProgress?.startedAt ?? .distantPast) < (rhs.walkInProgress?.startedAt ?? .distantPast)
+        }
+    }
+
     /// The rows of `hikeIDs`, by hike, in one fetch. A hike left out has none.
     static func fetchExisting(
         among hikeIDs: Set<UUID>,

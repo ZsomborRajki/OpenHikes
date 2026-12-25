@@ -61,6 +61,8 @@ final class TrailWalkSession {
     /// follow loop hands one in.
     @ObservationIgnored private(set) var walkedProfile: RouteProfile?
     @ObservationIgnored var lineLooks = WalkedLineLooks()
+    @ObservationIgnored var adoptedState: HikeLocalState?
+    @ObservationIgnored var adoption = UUID()
     @ObservationIgnored var hikeWatch = WalkedHikeWatch()
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored let tracker: BackgroundTrailTracker?
@@ -330,6 +332,9 @@ final class TrailWalkSession {
         // A record from before revisions were kept is taken to be along the
         // line it finds. One that names its line reads nothing of the hike's.
         record = walk.routeRevision == nil ? walk.stamped(along: hike.route) : walk
+        adoption = UUID()
+        lineLooks.last = nil
+        lineLooks.inFlight = nil
         walkedHike = hike
         endedHikeIDs.remove(hike.id)
         hikeWatch.goneHikeIDs.remove(hike.id)
@@ -401,6 +406,7 @@ final class TrailWalkSession {
     /// ``restoreAtLaunch(now:passingOver:)``.
     func discardWalk(forDeletedHike hikeID: UUID) {
         guard let record, record.hikeID == hikeID else { return }
+        guard keepLatestProgress(of: record) else { return }
         // The once-per-walk warnings must re-arm for the next walk.
         reminders?.walkDidStopFollowing()
         clearState()
@@ -414,7 +420,8 @@ final class TrailWalkSession {
     /// accepted the row and the cleared column together. A refusal puts both
     /// edits back and leaves the walk under way, its warnings still standing.
     @discardableResult func finish(reason: TrailWalkEndReason, at now: Date) -> TrailWalkEnd {
-        guard let closing = record, !discardEndingWalkIfHikeGone() else { return .discarded }
+        guard let closing = record else { return .discarded }
+        if discardEndingWalkIfHikeGone() { return record == nil ? .discarded : .refused }
         // An abandonment is noticed hours after it happened, so it ends when
         // the walk was last on the route, or the idle hours are banked as
         // active time.
@@ -427,7 +434,7 @@ final class TrailWalkSession {
             walk.hike = hike
             row = walk
         }
-        walkedHike?.walkInProgress = nil
+        storedWalk = nil
         guard save(reason: "ending a walk") else {
             // By hand rather than through `ModelContext.rollback()`, which
             // would discard every other pending edit in this shared context,
@@ -437,7 +444,7 @@ final class TrailWalkSession {
                 row.hike = nil
                 context.delete(row)
             }
-            walkedHike?.walkInProgress = closing
+            storedWalk = closing
             // So that the next milestone writes again rather than wait out the
             // cadence.
             lastPersistedAt = nil
@@ -461,6 +468,7 @@ final class TrailWalkSession {
         reminders?.walkDidResumeOrEnd()
         record = nil
         walkedHike = nil
+        adoptedState = nil
         hikeWatch.saves = nil
         walkedProfile = nil
         lastPersistedAt = nil
@@ -503,10 +511,14 @@ final class TrailWalkSession {
             return
         case .unreadable:
             owesLaunchRestore = true
-        case .abandon(_, let open), .resume(_, let open):
+        case let .abandon(state, open), let .resume(state, open):
             if let hike = walkedHikeAtLaunch(open.hikeID) {
-                takeUp(open, along: hike, at: now)
+                takeUp(open, from: state, along: hike, at: now)
             } else if !owesLaunchRestore {
+                guard setAside(open, in: state) else {
+                    owesLaunchRestore = true
+                    return
+                }
                 restoreAtLaunch(now: now, passingOver: missing + [open.hikeID])
                 takeDownWalk(ofMissingHike: open.hikeID)
             }
@@ -723,11 +735,11 @@ private extension TrailWalkSession {
             // ``discardWalkIfHikeGone()``. Not a refusal.
             return true
         }
-        let previous = walkedHike.walkInProgress
-        walkedHike.walkInProgress = walk
+        let previous = storedWalk
+        storedWalk = walk
         lastPersistenceAttemptAt = now
         guard save(reason: "writing the walk in progress") else {
-            walkedHike.walkInProgress = previous
+            storedWalk = previous
             persistenceFailures = min(persistenceFailures + 1, 2)
             return false
         }
@@ -780,7 +792,7 @@ private extension TrailWalkSession {
         }
         // The hiker can be off the route for hours, and an unchanged rewrite
         // every cadence is a save and a `@Query` tick for nothing.
-        guard walkedHike?.walkInProgress != current else { return }
+        guard storedWalk != current else { return }
         persistIfDue(at: clock())
     }
 }

@@ -55,6 +55,23 @@ final class TrailFollowActivityTests {
         Fixture.hike(in: context)
     }
 
+    @Test("passing over a missing walk leaves a different trail’s panel alone")
+    func missingHikeKeepsOtherPanel() async throws {
+        let missing = hike()
+        try context.save()
+        tracker.hikeSelectionChanged(to: missing)
+        await tracker.waitForSelectionPublish()
+        try #require(SharedStore.load()?.hikeID == missing.id)
+        let other = HikeActivityAttributes.Subject.following(hikeID: UUID())
+        presenter.simulatePreviousLaunch(other)
+        let session = TrailWalkSession(context: context, tracker: tracker)
+        session.takeDownWalk(ofMissingHike: missing.id)
+        await tracker.waitForLiveFixPublish()
+        await tracker.waitForSelectionPublish()
+        await controller.settle()
+        #expect(presenter.shownSubjects == [other])
+    }
+
     @Test("selecting a trail alone starts no activity")
     func selectionAloneStartsNothing() async {
         tracker.hikeSelectionChanged(to: hike())

@@ -18,6 +18,7 @@ import OpenHikesShared
 /// the Lock Screen.
 enum HikeActivityKind: Equatable {
     case following
+    case followingHike(UUID)
     /// Every followed trail but one, whose panel belongs to a walk that goes on.
     case followingOther(than: UUID)
     case recording
@@ -26,6 +27,7 @@ enum HikeActivityKind: Equatable {
         guard let subject else { return false }
         switch self {
         case .following: return !subject.isRecording
+        case .followingHike(let id): return subject == .following(hikeID: id)
         case .followingOther(let hikeID): return !subject.isRecording && subject.hikeID != hikeID
         case .recording: return subject.isRecording
         }
