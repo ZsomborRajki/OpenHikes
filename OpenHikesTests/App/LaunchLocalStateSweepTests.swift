@@ -35,6 +35,8 @@ struct LaunchLocalStateSweepTests {
         let context: ModelContext
         let live: Hike
         let orphanedHikeID: UUID
+        /// The orphan's, over at the next sweep.
+        let wait: UnclaimedWait
     }
 
     private func fixtures() throws -> Fixtures {
@@ -52,7 +54,9 @@ struct LaunchLocalStateSweepTests {
             sidecars(in: context).count == 2,
             "the deleted hike's sidecar is what this suite is about"
         )
-        return Fixtures(context: context, live: live, orphanedHikeID: doomedID)
+        let wait = try UnclaimedWait.scratch()
+        wait.passAlmost(for: doomedID)
+        return Fixtures(context: context, live: live, orphanedHikeID: doomedID, wait: wait)
     }
 
     private func sidecars(in context: ModelContext) -> [HikeLocalState] {
@@ -63,7 +67,7 @@ struct LaunchLocalStateSweepTests {
     func sweepsTheOrphanOnly() throws {
         let fixtures = try fixtures()
 
-        let swept = OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context)
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context, waiting: fixtures.wait)
 
         #expect(swept.count == 1)
         #expect(swept.first?.hikeID == fixtures.orphanedHikeID)
@@ -82,6 +86,7 @@ struct LaunchLocalStateSweepTests {
 
         let swept = OpenHikesModel.reclaimOrphanedLocalStates(
             in: fixtures.context,
+            waiting: fixtures.wait,
             fetchingHikes: { _ in throw StoreFetchFailure() }
         )
 
@@ -90,7 +95,7 @@ struct LaunchLocalStateSweepTests {
 
         // The control, in the same test: read healthily, the orphan was
         // sweepable all along.
-        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context).count == 1)
+        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context, waiting: fixtures.wait).count == 1)
         #expect(sidecars(in: fixtures.context).count == 1)
     }
 
@@ -100,6 +105,7 @@ struct LaunchLocalStateSweepTests {
 
         let swept = OpenHikesModel.reclaimOrphanedLocalStates(
             in: fixtures.context,
+            waiting: fixtures.wait,
             fetchingLocalStates: { _ in throw StoreFetchFailure() },
             save: { _ in Issue.record("a sidecar fetch that failed must not reach a deletion") }
         )
@@ -117,11 +123,15 @@ struct LaunchLocalStateSweepTests {
         fixtures.live.customName = "Renamed"
         var saves = 0
 
-        let swept = OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context, save: { context in
-            saves += 1
-            guard saves == 1 else { throw StoreFetchFailure() }
-            try context.save()
-        })
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(
+            in: fixtures.context,
+            waiting: fixtures.wait,
+            save: { context in
+                saves += 1
+                guard saves == 1 else { throw StoreFetchFailure() }
+                try context.save()
+            }
+        )
         try #require(saves == 2, "the hiker's edit, then the deletion")
         try fixtures.context.save()
 
@@ -138,7 +148,7 @@ struct LaunchLocalStateSweepTests {
         fixtures.context.delete(fixtures.live)
         try fixtures.context.save()
 
-        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context).isEmpty)
+        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context, waiting: fixtures.wait).isEmpty)
         #expect(sidecars(in: fixtures.context).count == 2)
     }
 }

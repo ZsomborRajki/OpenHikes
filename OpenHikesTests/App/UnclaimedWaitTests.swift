@@ -16,6 +16,13 @@ nonisolated extension UnclaimedWait {
         }
     }
 
+    /// Puts all of `id`'s wait behind it but the last step.
+    func passAlmost(for id: UUID) {
+        for launch in Self.launchesUntilOver(from: .now - 2 * Self.beforeDeleting).dropLast() {
+            _ = over(for: [id.uuidString], at: launch)
+        }
+    }
+
     /// A wait of a test's own, which has seen nothing yet.
     static func scratch() throws -> Self {
         Self(file: try Scratch.folder().appending(path: "Unclaimed.json"))
