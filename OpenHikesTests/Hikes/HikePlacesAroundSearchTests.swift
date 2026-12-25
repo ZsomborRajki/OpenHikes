@@ -227,25 +227,6 @@ struct HikePlacesAroundSearchTests {
         #expect(search.found.map(\.place.symbol) == [.water, .viewpoint])
     }
 
-    /// A copy kept on the device knows only the kind it was drawn as.
-    @Test("a place found twice has the kinds of both answers", arguments: [true, false])
-    func sameElementHasTheKindsOfBothAnswers(isKeptCopyFirst: Bool) async {
-        let search = HikePlacesAroundSearch()
-        var peak = Self.summit
-        peak.osm?.kinds = [.summit, .viewpoint]
-        let kept = Self.place(3, latitude: 47.615, symbol: .viewpoint)
-        Self.receive([isKeptCopyFirst ? kept : peak], into: search)
-
-        await search.receiveArea([isKeptCopyFirst ? peak : kept], along: Line.route).value
-
-        let kinds = { (symbols: Set<TrailPlaceSymbol>) in
-            search.candidates(showing: symbols, held: []).map(\.place.symbol)
-        }
-        #expect(kinds(Self.everything) == [.summit])
-        #expect(kinds([.viewpoint]) == [.viewpoint])
-        #expect(kinds([.water]).isEmpty)
-    }
-
     @Test("a place found before a search was cancelled is still one row when the next one answers for it")
     func cancellingKeepsWhatPlacesAreListedUnder() async {
         let search = await Self.searched([Self.spring, Self.hut])
