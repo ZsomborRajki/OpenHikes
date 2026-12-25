@@ -268,6 +268,15 @@ final class SheetPresentation {
         path.contains(.communityHike(listing))
     }
 
+    /// Goes back to the list from `route`, whose screen is done with, where it
+    /// is the one on top. One opened over it stays, and only `route` goes from
+    /// under it.
+    func leave(_ route: SheetRoute) {
+        // Not where it has gone already: an equal path still updates the stack.
+        guard path.contains(route) else { return }
+        path = path.last == route ? [] : path.filter { $0 != route }
+    }
+
     /// The object `route`'s screen keeps, made the first time it is asked for
     /// and ended when the route leaves the path. Kept by route and type, so one
     /// screen can keep two kinds of object.

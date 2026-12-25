@@ -45,7 +45,7 @@ struct CommunityLateReviewAnswerTests {
             browser: CommunityBrowser(transport: nil, blockList: .scratch()),
             review: queue,
             onImport: { _ in /* nothing is added here */ },
-            onBlock: { [presentation] in presentation.path.removeAll() },
+            onBlock: { [presentation] in presentation.leave(.communityHike(listing)) },
             remainsPushed: { [presentation] in presentation.isPresentingCommunityHike(listing) }
         )
         .takeDown()
@@ -168,16 +168,30 @@ struct CommunityLateReviewAnswerTests {
 
     // MARK: - A success
 
-    @Test("a hike taken down leaves its own screen, and no other", arguments: [false, true])
-    func aHikeTakenDownLeavesItsOwnScreen(afterBack: Bool) async {
+    /// Where a reviewer has gone while a takedown is out.
+    nonisolated enum Whereabouts: CaseIterable {
+        case stillThere, underAnotherScreen, elsewhere
+    }
+
+    @Test("a hike taken down leaves its own screen, and no other", arguments: Whereabouts.allCases)
+    func aHikeTakenDownLeavesItsOwnScreen(from whereabouts: Whereabouts) async {
         let next = SheetRoute.communityHike(.stub(id: "listing-2", submissionID: "submission-2"))
         takeDown(.stub())
         await requestGoesOut()
 
-        if afterBack { presentation.path = [next] }
+        switch whereabouts {
+        case .stillThere: break
+        case .underAnotherScreen: presentation.path.append(.totals)
+        case .elsewhere: presentation.path = [next]
+        }
         await answer(about: "submission-1")
 
-        #expect(presentation.path == (afterBack ? [next] : []))
+        let expected: [SheetRoute] = switch whereabouts {
+        case .stillThere: []
+        case .underAnotherScreen: [.totals]
+        case .elsewhere: [next]
+        }
+        #expect(presentation.path == expected)
         #expect(queue.outcomes.isEmpty)
     }
 
