@@ -19,6 +19,22 @@ import Testing
 // swiftlint:disable no_magic_numbers
 
 extension JunctionGuideTests {
+    static let southRegion = TrailGraphRegion(zoom: 12, x: 1, y: 1)
+    static let northRegion = TrailGraphRegion(zoom: 12, x: 1, y: 0)
+
+    /// Two regions meeting along a line of latitude, a point on it in the
+    /// northern one, which is out of signal until the suite has it come back.
+    static func graph(
+        south: TrailGraph,
+        north: TrailGraph,
+        boundaryLatitude: Double
+    ) -> ScriptedTrailGraph {
+        let (below, above) = (southRegion, northRegion)
+        return ScriptedTrailGraph(graphs: [below: south, above: north], refused: [above]) { coordinate in
+            coordinate.latitude < boundaryLatitude ? below : above
+        }
+    }
+
     /// ``JunctionFixture/fork`` with its stem in the southern region and both
     /// arms, the fork's node with them, in the northern: read alone, the
     /// stem is one trail, with no junction on it, and so are the arms.
@@ -26,9 +42,9 @@ extension JunctionGuideTests {
     /// - Parameter boundaryNorth: how far north of the fork, in metres, the
     ///   regions meet; south of it, the fork is a few steps into the
     ///   northern region and its stem crosses into the southern.
-    static func forkWithItsArmsMissing(boundaryNorth: Double = 0) -> RegionJunctionGraph {
+    static func forkWithItsArmsMissing(boundaryNorth: Double = 0) -> ScriptedTrailGraph {
         let fork = JunctionFixture.fork
-        return RegionJunctionGraph(
+        return graph(
             south: TrailGraph(
                 nodes: fork.nodes.filter { $0.id <= 1 },
                 edges: fork.edges.filter { $0.toNodeID == 1 }
@@ -57,7 +73,7 @@ extension JunctionGuideTests {
         #expect(guide.junctions.isEmpty, "precondition: the stem alone has no junction")
         #expect(!feed.isRunning)
 
-        await graph.arrive()
+        graph.comeBack()
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the fork's region is read") { !guide.junctions.isEmpty }
 
@@ -77,7 +93,7 @@ extension JunctionGuideTests {
             nodes: JunctionFixture.fork.nodes.filter { $0.id != 3 },
             edges: JunctionFixture.fork.edges.filter { $0.toNodeID != 3 }
         )
-        let guide = guide(for: session, graph: StubTrailGraphProvider(graph: oneTrail))
+        let guide = guide(for: session, graph: ScriptedTrailGraph(oneTrail))
         startWalkingTheFork(session)
         guide.toggle()
         await settleDelegateHop(until: "the walk's line is read") { guide.isGuiding }
@@ -99,7 +115,7 @@ extension JunctionGuideTests {
         guide.toggle()
         await settleDelegateHop(until: "the part of the graph there is has been read") { guide.isGuiding }
 
-        await graph.arrive()
+        graph.comeBack()
         guide.sceneDidBecomeActive()
         await settleDelegateHop(until: "the fork's region is read") { !guide.junctions.isEmpty }
 
@@ -110,8 +126,8 @@ extension JunctionGuideTests {
     /// Two forks 800 m apart along one line: up a stem to a fork that keeps
     /// left of a way bearing off north-north-east, in the southern region, on
     /// to a second fork in the northern, and left again there.
-    static func twoForks() -> RegionJunctionGraph {
-        RegionJunctionGraph(
+    static func twoForks() -> ScriptedTrailGraph {
+        graph(
             south: twoForksSouth(),
             north: twoForksNorth(),
             boundaryLatitude: JunctionFixture.at(0, 0).latitude
@@ -187,7 +203,7 @@ extension JunctionGuideTests {
             feed.send(JunctionFixture.at(0, north))
         }
         #expect(voice.sentences.dropFirst().count == 1)
-        await graph.arrive()
+        graph.comeBack()
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the second fork is found") { guide.junctions.count == 2 }
         for north in stride(from: -535.0, through: 380, by: 5) {
@@ -215,8 +231,8 @@ extension JunctionGuideTests {
         }
         #expect(voice.sentences.dropFirst().count == 1, "precondition: the first fork's distance is said")
 
-        await graph.changeSouth(to: nil)
-        await graph.arrive()
+        graph.comeBack()
+        graph.lose(Self.southRegion)
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the line is read again") { !guide.isReading }
         #expect(guide.junctions.count == 2, "the first fork stands beside the second")
@@ -242,7 +258,7 @@ extension JunctionGuideTests {
         await settleDelegateHop(until: "the first fork is found") { guide.isGuiding }
         #expect(guide.junctions.count == 1, "precondition: only the first fork's region was read")
 
-        await graph.changeSouth(to: Self.twoForksSouth(withTheWayOff: false))
+        graph.hold(Self.twoForksSouth(withTheWayOff: false), in: Self.southRegion)
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the line is read again") { !guide.isReading }
 
@@ -257,8 +273,8 @@ extension JunctionGuideTests {
     @Test("a fork near the edge of a region the read lacks is kept, though the line there is in one it read")
     func forkBesideAMissingRegionIsKept() async throws {
         let graph = Self.forkWithItsArmsMissing(boundaryNorth: -10)
-        await graph.arrive()
-        await graph.changeSouth(to: nil)
+        graph.comeBack()
+        graph.lose(Self.southRegion)
         let line = RouteProfile(route: JunctionFixture.route)
         let earlier = TrailJunctionFinder.junctions(along: line, in: JunctionFixture.fork)
         #expect(earlier.count == 1, "precondition: the whole fork is a junction")

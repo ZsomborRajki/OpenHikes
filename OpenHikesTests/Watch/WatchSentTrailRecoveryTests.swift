@@ -53,7 +53,7 @@ struct WatchSentTrailRecoveryTests {
         let hike = try takenLongAgo()
         // With the junction warnings on, reading a trail asks its graph.
         defaults.set(true, forKey: SettingsSwitch.junctionWarnings.key)
-        let graph = CountingTrailGraphProvider(graph: JunctionFixture.fork)
+        let graph = ScriptedTrailGraph(JunctionFixture.fork)
         let coordinator = WatchSessionCoordinator(container: container, defaults: defaults, trailGraph: graph)
 
         coordinator.answer(WatchSentTrailRequest(hikeIDs: [hike.id, UUID()], librarySentAt: .now))
@@ -61,7 +61,7 @@ struct WatchSentTrailRecoveryTests {
         // No session here takes it, so it stays owed: a launch that ends
         // before one does leaves it to the next.
         #expect(owed == [hike.id])
-        await settleDelegateHop(until: "the trail is read again") { await graph.fetchCount() > 0 }
+        await settleDelegateHop(until: "the trail is read again") { graph.reads > 0 }
     }
 
     @Test("a request made under a library older than the copy taken is left to that copy")

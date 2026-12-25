@@ -37,73 +37,6 @@ final class HeldJunctionFeed: JunctionLocationFeeding {
     }
 }
 
-/// A graph out of reach until the suite says it is back: a trailhead with
-/// no signal and nothing kept.
-private actor ReturningJunctionGraph: TrailGraphProviding {
-    private let graph: TrailGraph
-    private var isReachable = false
-
-    init(graph: TrailGraph) {
-        self.graph = graph
-    }
-
-    func comeBack() { isReachable = true }
-
-    nonisolated func region(containing _: CLLocationCoordinate2D) -> TrailGraphRegion? {
-        TrailGraphRegion(zoom: 12, x: 1, y: 1)
-    }
-
-    func prefetch(around _: CLLocationCoordinate2D) throws {
-        guard isReachable else { throw URLError(.notConnectedToInternet) }
-    }
-
-    func cachedGraph(covering _: [CLLocationCoordinate2D]) -> TrailGraph? {
-        isReachable ? graph : nil
-    }
-
-    func isKept(around _: CLLocationCoordinate2D) -> Bool { isReachable }
-}
-
-/// A graph a downloaded area holds, which the launch has not opened yet:
-/// the read the walk sets off before the downloads open waits on the
-/// network, and fails once they have, keeping nothing; a read after they
-/// have keeps the graph, as a provider keeps a region it read.
-private actor OpeningJunctionGraph: TrailGraphProviding {
-    private let graph: TrailGraph
-    private var isOpen = false
-    private var isKept = false
-    let gate = TestGate()
-
-    init(graph: TrailGraph) {
-        self.graph = graph
-    }
-
-    /// The downloads open: the read waiting on the network fails.
-    func open() {
-        isOpen = true
-        gate.open()
-    }
-
-    nonisolated func region(containing _: CLLocationCoordinate2D) -> TrailGraphRegion? {
-        TrailGraphRegion(zoom: 12, x: 1, y: 1)
-    }
-
-    func prefetch(around _: CLLocationCoordinate2D) async throws {
-        guard !isOpen else {
-            isKept = true
-            return
-        }
-        await gate.wait()
-        throw URLError(.notConnectedToInternet)
-    }
-
-    func cachedGraph(covering _: [CLLocationCoordinate2D]) -> TrailGraph? {
-        isKept ? graph : nil
-    }
-
-    func isKept(around _: CLLocationCoordinate2D) -> Bool { isKept }
-}
-
 /// What the guide said.
 @MainActor
 final class HeardJunctionVoice: JunctionSpeaking {
@@ -133,9 +66,17 @@ struct JunctionGuideTests {
         TrailWalkSession(context: context, clock: clock.read)
     }
 
+    /// ``JunctionFixture/fork`` at a trailhead with no signal, nothing kept.
+    private static func unreachableFork() -> ScriptedTrailGraph {
+        ScriptedTrailGraph(
+            graphs: [JunctionFixture.region(0): JunctionFixture.fork],
+            refusing: URLError(.notConnectedToInternet)
+        )
+    }
+
     func guide(
         for walk: TrailWalkSession,
-        graph: any TrailGraphProviding = StubTrailGraphProvider(graph: JunctionFixture.fork)
+        graph: any TrailGraphProviding = ScriptedTrailGraph(JunctionFixture.fork)
     ) -> JunctionGuide {
         JunctionGuide(
             walk: walk,
@@ -271,7 +212,7 @@ struct JunctionGuideTests {
             nodes: JunctionFixture.fork.nodes.filter { $0.id != 3 },
             edges: JunctionFixture.fork.edges.filter { $0.toNodeID != 3 }
         )
-        let guide = guide(for: session, graph: StubTrailGraphProvider(graph: oneTrail))
+        let guide = guide(for: session, graph: ScriptedTrailGraph(oneTrail))
         _ = startWalking(session)
 
         guide.toggle()
@@ -284,7 +225,7 @@ struct JunctionGuideTests {
     @Test("a graph out of reach takes no fixes, and is asked for again when the app comes back")
     func unreachableGraphIsOwed() async {
         let session = walk()
-        let graph = ReturningJunctionGraph(graph: JunctionFixture.fork)
+        let graph = Self.unreachableFork()
         let guide = guide(for: session, graph: graph)
         _ = startWalking(session)
 
@@ -292,7 +233,7 @@ struct JunctionGuideTests {
         await settleDelegateHop(until: "the junctions are owed") { guide.isOwed }
         #expect(!feed.isRunning)
 
-        await graph.comeBack()
+        graph.comeBack()
         guide.sceneDidBecomeActive()
         await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
 
@@ -303,13 +244,13 @@ struct JunctionGuideTests {
     @Test("junctions owed for want of a graph are read again when the downloads open")
     func owedJunctionsReadWhenTheDownloadsOpen() async {
         let session = walk()
-        let graph = ReturningJunctionGraph(graph: JunctionFixture.fork)
+        let graph = Self.unreachableFork()
         let guide = guide(for: session, graph: graph)
         _ = startWalking(session)
         guide.toggle()
         await settleDelegateHop(until: "the junctions are owed") { guide.isOwed }
 
-        await graph.comeBack()
+        graph.comeBack()
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
 
@@ -322,13 +263,15 @@ struct JunctionGuideTests {
     @Test("a read under way when the downloads open is read again, and the walk is guided")
     func readUnderWayWhenTheDownloadsOpen() async {
         let session = walk()
-        let graph = OpeningJunctionGraph(graph: JunctionFixture.fork)
+        let graph = Self.unreachableFork()
+        graph.fetchGate.close()
         let guide = guide(for: session, graph: graph)
         _ = startWalking(session)
         guide.toggle()
-        await settleDelegateHop(until: "the walk's read waits on the network") { graph.gate.isHolding }
+        await settleDelegateHop(until: "the walk's read waits on the network") { graph.fetchGate.isHolding }
 
-        await graph.open()
+        graph.comeBack()
+        graph.fetchGate.open()
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
 

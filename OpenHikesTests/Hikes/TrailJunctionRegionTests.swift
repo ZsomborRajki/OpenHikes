@@ -25,8 +25,8 @@ struct TrailJunctionRegionTests {
 
     /// Five regions in a row: a fork in the second and the fourth, and the
     /// trail with no junction on it in the others.
-    static func provider() -> GridTrailGraphProvider {
-        GridTrailGraphProvider(graphs: [
+    static func provider() -> ScriptedTrailGraph {
+        ScriptedTrailGraph(graphs: [
             JunctionFixture.region(-1): JunctionFixture.trail(inRegion: -1),
             JunctionFixture.region(0): JunctionFixture.fork(inRegion: 0),
             JunctionFixture.region(1): JunctionFixture.trail(inRegion: 1),
@@ -62,22 +62,20 @@ struct TrailJunctionRegionTests {
         #expect(junction.distanceMeters.isApproximatelyEqual(to: Self.line.distances[1] / 2, absoluteTolerance: 1))
         // In the order the line reaches them, and the paused leg's region
         // not at all.
-        let fetched = await provider.fetchedRegions()
-        #expect(fetched == [-1, 0, 1, 3].map(JunctionFixture.region))
+        #expect(provider.fetched == [-1, 0, 1, 3].map(JunctionFixture.region))
     }
 
     @Test("a line whose points' regions are all kept still reads the region a leg crosses between them")
     func keptPointsRegions() async throws {
         let provider = Self.provider()
         for point in Self.line.coordinates {
-            await provider.prefetch(around: point)
+            try await provider.prefetch(around: point)
         }
 
         let junctions = try await TrailJunctionFinder.find(along: Self.line, from: provider).junctions
 
         #expect(junctions.count == 1)
-        let fetched = await provider.fetchedRegions()
-        #expect(fetched == [-1, 1, 3, 0].map(JunctionFixture.region))
+        #expect(provider.fetched == [-1, 1, 3, 0].map(JunctionFixture.region))
     }
 
     /// What Edit Route bounds a pull on the map by: every junction the line
@@ -105,8 +103,7 @@ struct TrailJunctionRegionTests {
         ).junctions
 
         #expect(junctions.isEmpty)
-        let fetched = await provider.fetchedRegions()
-        #expect(fetched == [Self.region(containing: start), Self.region(containing: end)])
+        #expect(provider.fetched == [Self.region(containing: start), Self.region(containing: end)])
     }
 
     /// A provider places no point that is not a number, so a leg from or to

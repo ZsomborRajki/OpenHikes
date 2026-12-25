@@ -70,7 +70,7 @@ extension HikeRecorderTests {
     @Test("a confident graph match becomes canonical and preserves the GPS trace")
     func savesMatchedAndRawRoutes() async throws {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(graph: matchedPathGraph())
+            trailGraphProvider: ScriptedTrailGraph(matchedPathGraph())
         )
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
@@ -102,9 +102,7 @@ extension HikeRecorderTests {
     @Test("live trail name clears when the current leg cannot be matched")
     func liveTrailNameClearsForAnUnmatchedTail() async {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: liveMatchingGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(liveMatchingGraph())
         )
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
@@ -132,9 +130,7 @@ extension HikeRecorderTests {
     @Test("live matching catches up when a fix arrives during graph loading")
     func slowLiveMatchDoesNotStarve() async {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: liveMatchingGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(liveMatchingGraph())
         )
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
@@ -160,9 +156,7 @@ extension HikeRecorderTests {
     @Test("an ambiguous gap is saved as it was recorded, with its other routes kept to choose from")
     func anAmbiguousGapIsSavedWithItsRoutes() async throws {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: ambiguityGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(ambiguityGraph())
         )
         await recorder.start()
         let draft = try #require(recorder.currentHike)
@@ -197,18 +191,18 @@ extension HikeRecorderTests {
 
     @Test("trail graph prefetch follows the recording into new regions")
     func trailGraphPrefetchExtendsWithTheRecording() async {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph(.empty)
         let recorder = makeRecorder(trailGraphProvider: provider)
         await recorder.start()
 
         let first = fix(latitude: 47.63, longitude: 12.86)
         source.deliver(first)
-        // Far enough to be a different region, slow enough that
-        // ``RecordingFixPolicy`` accepts it. The clock has to move before the
-        // fix is built: ``fix(latitude:longitude:accuracy:speed:)`` stamps it
-        // with ``TestClock/now``, and a displacement in no time is rejected.
-        clock.advance(by: 4000)
-        let second = fix(latitude: 47.63, longitude: 12.96)
+        // Two regions on, past the first one's neighbours, and slow enough
+        // that ``RecordingFixPolicy`` accepts it. The clock has to move before
+        // the fix is built: ``fix(latitude:longitude:accuracy:speed:)`` stamps
+        // it with ``TestClock/now``, and a displacement in no time is rejected.
+        clock.advance(by: 8000)
+        let second = fix(latitude: 47.63, longitude: 13.06)
         source.deliver(second)
 
         // Each fix also seeds its eight neighbours (see
@@ -220,14 +214,13 @@ extension HikeRecorderTests {
         }
         #expect(walked.count == 2)
         await settleDelegateHop(until: "both regions walked through to be fetched") {
-            let fetched = await provider.prefetches()
-            return walked.allSatisfy(fetched.contains)
+            walked.allSatisfy(provider.asked.contains)
         }
     }
 
     @Test("speculative neighbour prefetch is skipped when the policy denies it")
     func neighborPrefetchRespectsNetworkPolicy() async throws {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph(.empty)
         // Bound to a constant rather than written inline: `makeRecorder`
         // takes further closures after this one, so a trailing closure
         // would land on the wrong parameter.
@@ -258,30 +251,33 @@ extension HikeRecorderTests {
         // through here rather than raced against.
         await recorder.neighborPrefetchTask?.value
 
-        #expect(Set(await provider.prefetches()) == [region])
+        #expect(Set(provider.asked) == [region])
     }
 
     @Test("trail graph prefetch is cancelled when the recording is discarded")
-    func trailGraphPrefetchStopsWithRecording() async {
-        let provider = BlockingTrailGraphProvider()
+    func trailGraphPrefetchStopsWithRecording() async throws {
+        let provider = ScriptedTrailGraph()
+        provider.fetchGate.close()
+        defer { provider.fetchGate.open() }
         let recorder = makeRecorder(trailGraphProvider: provider)
         await recorder.start()
 
         source.deliver(fix(latitude: 47.63, longitude: 12.86))
-        await settleDelegateHop(until: "the prefetch to start") { await provider.didStart() }
-        #expect(await provider.didStart())
+        await settleDelegateHop(until: "the prefetch to start") { provider.fetchGate.isHolding }
+        let prefetch = try #require(recorder.trailGraphPrefetchTasks.values.first).task
 
         await recorder.discard()
-        await settleDelegateHop(until: "the prefetch to be cancelled") { await provider.wasCancelled() }
+        provider.fetchGate.open()
+        await prefetch.value
 
-        #expect(await provider.wasCancelled())
+        #expect(provider.fetched.isEmpty, "the prefetch was cancelled while it was out")
         #expect(recorder.trailGraphPrefetchTasks.isEmpty)
         #expect(recorder.trailGraphPrefetchStates.isEmpty)
     }
 
     @Test("a provider reporting cancellation does not strand its region")
     func selfCancellingPrefetchDoesNotStrandRegion() async throws {
-        let provider = CancellingTrailGraphProvider()
+        let provider = ScriptedTrailGraph(refusing: CancellationError())
         let recorder = makeRecorder(trailGraphProvider: provider)
         let coordinate = CLLocationCoordinate2D(
             latitude: 47.63,
@@ -291,7 +287,7 @@ extension HikeRecorderTests {
         await recorder.start()
 
         deliverTrailGraphFix(at: coordinate)
-        await settleDelegateHop(until: "the first prefetch") { await provider.attemptCount() == 1 }
+        await settleDelegateHop(until: "the first prefetch") { provider.asked.count == 1 }
         await settleDelegateHop(
             until: "the cancelled prefetch to release its region"
         ) {
@@ -303,8 +299,8 @@ extension HikeRecorderTests {
         #expect(recorder.trailGraphPrefetchStates[region] == nil)
 
         deliverTrailGraphFix(at: coordinate, after: 10)
-        await settleDelegateHop(until: "the retried prefetch") { await provider.attemptCount() == 2 }
-        #expect(await provider.attemptCount() == 2)
+        await settleDelegateHop(until: "the retried prefetch") { provider.asked.count == 2 }
+        #expect(provider.asked.count == 2)
     }
 
     @Test("trail graph retry delay exponentiates with jitter and a ceiling")
@@ -323,9 +319,7 @@ extension HikeRecorderTests {
 
     @Test("ordinary trail graph failures wait for per-region backoff")
     func trailGraphFailuresBackOff() async throws {
-        let provider = ScriptedTrailGraphProvider(
-            failuresBeforeSuccess: 2
-        )
+        let provider = ScriptedTrailGraph(refusing: URLError(.notConnectedToInternet))
         let policy = TrailGraphPrefetchRetryPolicy(
             initialDelay: 30,
             maximumDelay: 120,
@@ -340,6 +334,8 @@ extension HikeRecorderTests {
             longitude: 12.86
         )
         let region = try #require(provider.region(containing: coordinate))
+        // Its own alone: once it is loaded, the regions around it are asked for.
+        let attempts = { provider.asked.count { $0 == region } }
         await recorder.start()
 
         let firstRetryAt = clock.now.addingTimeInterval(30)
@@ -349,14 +345,14 @@ extension HikeRecorderTests {
             region: region,
             recorder: recorder
         )
-        #expect(await provider.attemptCount() == 1)
+        #expect(attempts() == 1)
         #expect(
             recorder.trailGraphPrefetchStates[region]
                 == .waiting(failures: 1, retryAt: firstRetryAt)
         )
 
         deliverTrailGraphFix(at: coordinate, after: 20)
-        #expect(await provider.attemptCount() == 1)
+        #expect(attempts() == 1)
 
         let secondRetryAt = firstRetryAt.addingTimeInterval(60)
         deliverTrailGraphFix(at: coordinate, after: 10)
@@ -365,22 +361,23 @@ extension HikeRecorderTests {
             region: region,
             recorder: recorder
         )
-        #expect(await provider.attemptCount() == 2)
+        #expect(attempts() == 2)
         #expect(
             recorder.trailGraphPrefetchStates[region]
                 == .waiting(failures: 2, retryAt: secondRetryAt)
         )
 
         deliverTrailGraphFix(at: coordinate, after: 50)
-        #expect(await provider.attemptCount() == 2)
+        #expect(attempts() == 2)
 
+        provider.comeBack()
         deliverTrailGraphFix(at: coordinate, after: 10)
         await waitForTrailGraphPrefetchState(
             .loaded,
             region: region,
             recorder: recorder
         )
-        #expect(await provider.attemptCount() == 3)
+        #expect(attempts() == 3)
         #expect(recorder.trailGraphPrefetchStates[region] == .loaded)
 
         clock.advance(by: 1000)
@@ -389,7 +386,7 @@ extension HikeRecorderTests {
         )
         // Nothing to wait for: a region that is already `.loaded` is refused
         // by `prefetchTrailGraphIfNeeded` while the fix is still on the stack.
-        #expect(await provider.attemptCount() == 3)
+        #expect(attempts() == 3)
     }
 
     private func deliverTrailGraphFix(
@@ -415,45 +412,6 @@ extension HikeRecorderTests {
             sourceLocation: sourceLocation
         ) {
             recorder.trailGraphPrefetchStates[region] == expected
-        }
-    }
-
-    private actor BlockingTrailGraphProvider: TrailGraphProviding {
-        private var started = false
-        private var cancelled = false
-
-        nonisolated func region(
-            containing coordinate: CLLocationCoordinate2D
-        ) -> TrailGraphRegion? {
-            TrailGraphRegion(zoom: 12, x: 1, y: 1)
-        }
-
-        func prefetch(
-            around coordinate: CLLocationCoordinate2D
-        ) async throws {
-            started = true
-            do {
-                try await Task.sleep(for: .seconds(60))
-            } catch is CancellationError {
-                cancelled = true
-                throw CancellationError()
-            }
-        }
-
-        func cachedGraph(
-            covering coordinates: [CLLocationCoordinate2D]
-        ) -> TrailGraph? {
-            .empty
-        }
-
-        func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
-
-        func didStart() -> Bool {
-            started
-        }
-
-        func wasCancelled() -> Bool {
-            cancelled
         }
     }
 

@@ -34,7 +34,7 @@ struct WatchTrailPackagingJunctionTests {
 
         let package = try #require(await WatchTrailPackaging.package(
             from: HikeRouteInput(hike: hike),
-            graph: StubTrailGraphProvider(graph: JunctionFixture.fork)
+            graph: ScriptedTrailGraph(JunctionFixture.fork)
         ))
 
         let junction = try #require(package.junctions.first)
@@ -69,7 +69,7 @@ struct WatchTrailPackagingJunctionTests {
 
         let package = try #require(await WatchTrailPackaging.package(
             from: HikeRouteInput(hike: hike),
-            graph: StubTrailGraphProvider(graph: graph)
+            graph: ScriptedTrailGraph(graph)
         ))
         let junction = try #require(package.junctions.first)
         var tracker = WatchRouteTracker(package)
@@ -99,7 +99,7 @@ struct WatchTrailPackagingJunctionTests {
 
         let package = try #require(await WatchTrailPackaging.package(
             from: HikeRouteInput(hike: hike),
-            graph: GridTrailGraphProvider(graphs: [JunctionFixture.region(0): JunctionFixture.fork(inRegion: 0)])
+            graph: ScriptedTrailGraph(graphs: [JunctionFixture.region(0): JunctionFixture.fork(inRegion: 0)])
         ))
 
         #expect(package.junctions.count == 1)

@@ -40,7 +40,7 @@ struct TrailLegRouterRegionCapTests {
     private struct Leg {
         let ends: TrailLegEnds
         let lastColumn: Int
-        let provider: GridTrailGraphProvider
+        let provider: ScriptedTrailGraph
 
         init(endingAt endLongitude: Double) {
             let zoom = TrailGraphSquareGrid.regionZoom
@@ -60,7 +60,7 @@ struct TrailLegRouterRegionCapTests {
             }
             graphs[TrailGraphRegion(zoom: zoom, x: lastColumn, y: row)] = toBend.merging(toEnd)
             ends = TrailLegEnds(from: TrailWaypoint(coordinate: start), to: TrailWaypoint(coordinate: end))
-            provider = GridTrailGraphProvider(graphs: graphs)
+            provider = ScriptedTrailGraph(graphs: graphs)
         }
 
         /// Every region along the row from the start's to the end's.
@@ -86,9 +86,8 @@ struct TrailLegRouterRegionCapTests {
         let router = OverpassTrailLegRouter(provider: leg.provider)
 
         let route = try #require(await router.route(leg.ends))
-        let fetched = await leg.provider.fetchedRegions()
 
-        #expect(fetched == leg.regions)
+        #expect(leg.provider.fetched == leg.regions)
         #expect(route.snap == .snapped, "the end's region holds the way to the end")
     }
 
@@ -105,9 +104,8 @@ struct TrailLegRouterRegionCapTests {
         let router = OverpassTrailLegRouter(provider: leg.provider)
 
         let route = try #require(await router.route(leg.ends))
-        let fetched = await leg.provider.fetchedRegions()
 
         #expect(route.snap == .unmapped(.tooFarApart))
-        #expect(fetched.isEmpty, "nothing should be downloaded for a leg that is refused on sight")
+        #expect(leg.provider.asked.isEmpty, "nothing should be downloaded for a leg that is refused on sight")
     }
 }

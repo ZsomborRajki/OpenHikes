@@ -39,6 +39,12 @@ nonisolated extension TrailGraphNode {
 }
 
 nonisolated extension TrailGraph {
+    /// Both graphs, each node and edge once: where the two hold the same id,
+    /// `other`'s copy.
+    func merging(_ other: Self) -> Self {
+        Self(merging: [self, other])
+    }
+
     /// Two ways of much the same length round a loop, "North Fork" and "South
     /// Fork", with "Fork Trail" leading to it and on from it.
     static let fork = Self(

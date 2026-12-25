@@ -52,7 +52,7 @@ struct TrailLegRouterAlternativeTests {
     )
 
     private static func route(over graph: TrailGraph) async throws -> TrailLegRoute {
-        let router = OverpassTrailLegRouter(provider: StubTrailGraphProvider(graph: graph))
+        let router = OverpassTrailLegRouter(provider: ScriptedTrailGraph(graph))
         return try #require(await router.route(ends))
     }
 

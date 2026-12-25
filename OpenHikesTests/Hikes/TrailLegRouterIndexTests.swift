@@ -33,8 +33,8 @@ struct TrailLegRouterIndexTests {
     /// Two paths running due north in the western region, about 750 m apart,
     /// so a point on one never snaps to the other.
     private enum Paths {
-        static let firstLongitude = 12.70
-        static let secondLongitude = 12.71
+        static let firstLongitude = 12.80
+        static let secondLongitude = 12.81
         static let latitudes = [47.700, 47.701, 47.702, 47.703, 47.704]
     }
 
@@ -55,6 +55,10 @@ struct TrailLegRouterIndexTests {
     private static func northward(along longitude: Double) -> [CLLocationCoordinate2D] {
         Paths.latitudes.map { CLLocationCoordinate2D(latitude: $0, longitude: longitude) }
     }
+
+    /// The two regions meet at 12.8320° E.
+    private static let west = TrailGraphRegion(zoom: 12, x: 2193, y: 1428)
+    private static let east = TrailGraphRegion(zoom: 12, x: 2194, y: 1428)
 
     private static let first = way(10, through: northward(along: Paths.firstLongitude), firstNode: 1)
     private static let second = way(20, through: northward(along: Paths.secondLongitude), firstNode: 11)
@@ -83,11 +87,11 @@ struct TrailLegRouterIndexTests {
     /// fetched again, or one that was missing and has arrived.
     @Test("a path the same regions have gained since the last leg is routed over")
     func gainedPathIsRouted() async throws {
-        let provider = RegionalTrailGraphProvider(graphs: [RegionalTrailGraphProvider.west: Self.first])
+        let provider = ScriptedTrailGraph(graphs: [Self.west: Self.first])
         let router = OverpassTrailLegRouter(provider: provider)
 
         let before = try #require(await router.route(Self.ends(along: Paths.firstLongitude, from: 0, to: 3)))
-        await provider.replace(Self.first.merging(Self.second), in: RegionalTrailGraphProvider.west)
+        provider.hold(Self.first.merging(Self.second), in: Self.west)
         let after = try #require(await router.route(Self.ends(along: Paths.secondLongitude, from: 0, to: 3)))
 
         #expect(before.snap == .snapped)
@@ -99,13 +103,11 @@ struct TrailLegRouterIndexTests {
     /// leg can be drawn along.
     @Test("a path the same regions have lost since the last leg is not routed over")
     func lostPathIsNotRouted() async throws {
-        let provider = RegionalTrailGraphProvider(
-            graphs: [RegionalTrailGraphProvider.west: Self.first.merging(Self.second)]
-        )
+        let provider = ScriptedTrailGraph(graphs: [Self.west: Self.first.merging(Self.second)])
         let router = OverpassTrailLegRouter(provider: provider)
 
         let before = try #require(await router.route(Self.ends(along: Paths.secondLongitude, from: 0, to: 3)))
-        await provider.replace(Self.first, in: RegionalTrailGraphProvider.west)
+        provider.hold(Self.first, in: Self.west)
         let after = try #require(await router.route(Self.ends(along: Paths.secondLongitude, from: 1, to: 4)))
 
         #expect(before.snap == .snapped)
@@ -118,12 +120,12 @@ struct TrailLegRouterIndexTests {
     /// afresh from the same two halves: equal, though not the same storage.
     @Test("an unchanged graph is indexed once, even assembled afresh for each leg")
     func unchangedGraphIsIndexedOnce() async throws {
-        let across = [12.790, 12.796, 12.802, 12.808, 12.814].map { longitude in
+        let across = [12.822, 12.828, 12.834, 12.840, 12.846].map { longitude in
             CLLocationCoordinate2D(latitude: 47.75, longitude: longitude)
         }
-        let provider = RegionalTrailGraphProvider(graphs: [
-            RegionalTrailGraphProvider.west: Self.way(30, through: Array(across[...2]), firstNode: 21),
-            RegionalTrailGraphProvider.east: Self.way(30, through: Array(across[2...]), firstNode: 23, firstSegment: 2),
+        let provider = ScriptedTrailGraph(graphs: [
+            Self.west: Self.way(30, through: Array(across[...2]), firstNode: 21),
+            Self.east: Self.way(30, through: Array(across[2...]), firstNode: 23, firstSegment: 2),
         ])
         let router = OverpassTrailLegRouter(provider: provider)
 

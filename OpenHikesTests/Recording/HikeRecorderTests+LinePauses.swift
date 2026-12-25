@@ -118,7 +118,7 @@ extension HikeRecorderTests {
         try await journal.close()
 
         let recorder = makeRecorder(
-            trailGraphProvider: matching ? StubTrailGraphProvider(graph: matchedPathGraph()) : nil
+            trailGraphProvider: matching ? ScriptedTrailGraph(matchedPathGraph()) : nil
         )
         await recorder.recoverOpenSession()
 
@@ -177,7 +177,7 @@ extension HikeRecorderTests {
     /// matched and a matcher asked across the pause would have had a way.
     @Test("live matching either side of a pause leaves it broken, in the window and past it")
     func liveMatchingKeepsTheBreak() async {
-        let recorder = makeRecorder(trailGraphProvider: StubTrailGraphProvider(graph: longPathGraph()))
+        let recorder = makeRecorder(trailGraphProvider: ScriptedTrailGraph(longPathGraph()))
         await recorder.start()
         walkNorth(from: Self.start, fixes: 4)
         recorder.pause()

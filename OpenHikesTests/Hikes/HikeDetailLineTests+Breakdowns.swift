@@ -18,7 +18,6 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
-import Synchronization
 import Testing
 
 extension HikeDetailLineTests {
@@ -40,13 +39,14 @@ extension HikeDetailLineTests {
 
     /// What the screen measures of `route` along ``ridgePath``.
     private static func measured(_ route: [RouteCoordinate]) async -> HikeTrailBreakdowns {
-        await HikeTrailAnalysis.breakdowns(route: route, provider: StubTrailGraphProvider(graph: ridgePath))
+        await HikeTrailAnalysis.breakdowns(route: route, provider: ScriptedTrailGraph(ridgePath))
     }
 
     @Test("a measurement of a line replaced while it was out is not stored for the new line")
     func aReplacedLinesMeasurementIsNotStored() async throws {
-        let graph = HeldTrailGraph(Self.ridgePath)
-        defer { graph.gate.open() }
+        let graph = ScriptedTrailGraph(Self.ridgePath)
+        graph.readGate.close()
+        defer { graph.readGate.open() }
         defer { lineFetches.open() }
         // The premise: the ridge is surveyed, and the moved line is not.
         let ridge = await Self.measured(Fixture.ridgeRoute)
@@ -61,7 +61,7 @@ extension HikeDetailLineTests {
         await select(hike)
         let window = try host(hike, withHikesList: true, trailGraphProvider: graph)
         defer { window.dismiss() }
-        await window.settle(until: "the ridge is being measured") { graph.asked == 1 }
+        await window.settle(until: "the ridge is being measured") { graph.readGate.isHolding }
 
         // What *Edit Route* writes: a new line under the same id, its
         // breakdowns cleared, saved at once. Its read is held.
@@ -78,8 +78,8 @@ extension HikeDetailLineTests {
         // to the main actor, which the round trips after it let run: dropped,
         // as it should be, it leaves nothing to wait for by name. Kept, it
         // is stored before the new line lands, and the wait below runs out.
-        graph.gate.open()
-        await window.settle(until: "the ridge's graph has been handed back") { graph.answered == 1 }
+        graph.readGate.open()
+        await window.settle(until: "the ridge's graph has been handed back") { graph.reads == 1 }
         await settleDelegateHop()
         lineFetches.open()
 
@@ -90,39 +90,6 @@ extension HikeDetailLineTests {
             (hike.surfaceBreakdown?.surveyedFraction ?? 1) < 0.5
                 && (hike.difficultyBreakdown?.surveyedFraction ?? 1) < 0.5
         }
-        #expect(graph.asked == 2, "the new line was measured for itself")
-    }
-}
-
-/// The trail graph a hike's screen measures from, with its first lookup held
-/// until the test opens it, so the line it measures can be replaced while the
-/// answer is out.
-nonisolated private final class HeldTrailGraph: TrailGraphProviding {
-    let gate = TestGate()
-    private let graph: TrailGraph
-    private let counts = Mutex((asked: 0, answered: 0))
-
-    init(_ graph: TrailGraph) {
-        self.graph = graph
-    }
-
-    /// How many lookups have been made, and how many handed the graph back.
-    var asked: Int { counts.withLock { $0.asked } }
-    var answered: Int { counts.withLock { $0.answered } }
-
-    func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? { nil }
-
-    func prefetch(around coordinate: CLLocationCoordinate2D) { /* everything is cached */ }
-
-    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
-
-    func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) async -> TrailGraph? {
-        let isFirst = counts.withLock { counts in
-            counts.asked += 1
-            return counts.asked == 1
-        }
-        if isFirst { await gate.wait() }
-        counts.withLock { $0.answered += 1 }
-        return graph
+        #expect(graph.reads == 2, "the new line was measured for itself")
     }
 }

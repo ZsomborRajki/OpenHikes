@@ -93,7 +93,7 @@ extension HikeRecorderTests {
             points: points
         )
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(graph: .fork),
+            trailGraphProvider: ScriptedTrailGraph(.fork),
             distanceEvidenceSource: hasPedometer ? ScriptedPedometer([0: north]) : nil
         )
 

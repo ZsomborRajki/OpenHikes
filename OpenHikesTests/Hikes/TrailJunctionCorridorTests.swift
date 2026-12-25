@@ -54,14 +54,14 @@ struct TrailJunctionCorridorTests {
             ]
         )
         let line = RouteProfile(route: JunctionFixture.line([start, end]))
-        let provider = GridTrailGraphProvider(graphs: [TrailGraphRegion(zoom: Self.zoom, x: 0, y: row): fork])
+        let provider = ScriptedTrailGraph(graphs: [TrailGraphRegion(zoom: Self.zoom, x: 0, y: row): fork])
 
         let junctions = try await TrailJunctionFinder.find(along: line, from: provider).junctions
 
         #expect(junctions.map(\.towardsEnd) == [.keepRight])
         let expected = RouteGeometry.distanceMeters(from: start, to: middle)
         #expect(try #require(junctions.first).distanceMeters.isApproximatelyEqual(to: expected, absoluteTolerance: 5))
-        #expect(await provider.fetchedRegions().map(\.x) == [4095, 0, 1])
+        #expect(provider.fetched.map(\.x) == [4095, 0, 1])
     }
 
     /// Points either side of the projection's edge, and a leg across the
@@ -79,7 +79,7 @@ struct TrailJunctionCorridorTests {
         ]
         let line = RouteProfile(route: JunctionFixture.line(points))
 
-        let corridor = TrailJunctionFinder.corridor(along: line, for: GridTrailGraphProvider(graphs: [:]))
+        let corridor = TrailJunctionFinder.corridor(along: line, for: ScriptedTrailGraph())
 
         #expect(!corridor.isEmpty)
         #expect(corridor.allSatisfy { Mercator.isRepresentable(latitude: $0.latitude, longitude: $0.longitude) })
@@ -95,7 +95,7 @@ struct TrailJunctionCorridorTests {
         let north = CLLocationCoordinate2D(latitude: 80.4, longitude: 15.00024)
         let line = RouteProfile(route: JunctionFixture.line((0..<2000).map { $0.isMultiple(of: 2) ? south : north }))
 
-        let corridor = TrailJunctionFinder.corridor(along: line, for: GridTrailGraphProvider(graphs: [:]))
+        let corridor = TrailJunctionFinder.corridor(along: line, for: ScriptedTrailGraph())
 
         #expect(corridor.map(Self.region) == TrailGraphCorridor.regions(from: south, to: north, limit: 100))
     }

@@ -24,7 +24,7 @@ extension HikeRecorderTests {
     /// 1429, so the straight line between runs through no third region.
     @Test("Stop downloads the regions a lost stretch's fixes are in when they arrived with no signal")
     func stopDownloadsTheRegionsAGapsFixesAreIn() async throws {
-        let provider = ReconnectingTrailGraphProvider()
+        let provider = ScriptedTrailGraph(refusing: URLError(.notConnectedToInternet))
         let recorder = makeRecorder(trailGraphProvider: provider)
         await recorder.start()
         let latitudes = [47.63, 47.666]
@@ -41,10 +41,9 @@ extension HikeRecorderTests {
                 if case .waiting? = recorder.trailGraphPrefetchStates[region] { true } else { false }
             }
         }
-        await provider.reconnect()
+        provider.comeBack()
         try await recorder.stop()
-        let fetched = await provider.fetchedRegions()
 
-        #expect(fetched == regions)
+        #expect(provider.fetched == regions)
     }
 }

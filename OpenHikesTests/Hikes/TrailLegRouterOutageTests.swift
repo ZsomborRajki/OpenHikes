@@ -27,18 +27,18 @@ import Testing
 
 @Suite("Trail leg router with a region missing")
 struct TrailLegRouterOutageTests {
-    /// A path running east across ``RegionalTrailGraphProvider/boundaryLongitude``,
-    /// bowed north in the eastern region so a leg along it cannot be mistaken
-    /// for the straight line.
+    /// A path running east across the edge between two regions, 12.8320° E,
+    /// bowed north in the eastern one so a leg along it cannot be mistaken for
+    /// the straight line.
     private enum Path {
-        static let start = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.7900)
-        static let bend = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.7960)
+        static let start = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8220)
+        static let bend = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8280)
         /// Just east of the boundary: a way crossing it is in both regions'
         /// answers, as Overpass gives every way that crosses a region.
-        static let crossing = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8020)
+        static let crossing = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8340)
         /// About 220 m north of the straight line between the leg's ends.
-        static let summit = CLLocationCoordinate2D(latitude: 47.7020, longitude: 12.8080)
-        static let end = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8140)
+        static let summit = CLLocationCoordinate2D(latitude: 47.7020, longitude: 12.8400)
+        static let end = CLLocationCoordinate2D(latitude: 47.7000, longitude: 12.8460)
     }
 
     /// One way's segments between consecutive `points`, numbered from
@@ -58,12 +58,12 @@ struct TrailLegRouterOutageTests {
     private static let westHalf = way([Path.start, Path.bend, Path.crossing], firstNode: 1, firstSegment: 0)
     private static let eastHalf = way([Path.crossing, Path.summit, Path.end], firstNode: 3, firstSegment: 2)
 
-    /// The western region on disk and the eastern one refused.
-    private static func provider() -> RegionalTrailGraphProvider {
-        RegionalTrailGraphProvider(
-            graphs: [RegionalTrailGraphProvider.west: westHalf, RegionalTrailGraphProvider.east: eastHalf],
-            withholding: [RegionalTrailGraphProvider.east]
-        )
+    /// The western region answering and the eastern one refused.
+    private static func provider() -> ScriptedTrailGraph {
+        let zoom = TrailGraphSquareGrid.regionZoom
+        let west = TrailGraphRegion(containing: Path.start, zoom: zoom)
+        let east = TrailGraphRegion(containing: Path.end, zoom: zoom)
+        return ScriptedTrailGraph(graphs: [west: westHalf, east: eastHalf], refused: [east])
     }
 
     private static func ends(
@@ -116,7 +116,7 @@ struct TrailLegRouterOutageTests {
         #expect(refused.snap.isRetryable, "Retry has something to ask")
         #expect(refused.coordinates == ends.straightCoordinates)
 
-        await provider.restore(RegionalTrailGraphProvider.east)
+        provider.comeBack()
         let recovered = try #require(await router.route(ends))
 
         #expect(recovered.snap == .snapped)

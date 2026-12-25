@@ -89,9 +89,7 @@ extension HikeRecorderTests {
     func aFailedSaveCanRetry() async throws {
         let saver = ScriptedModelContextSaver(failedSaveNumbers: [2])
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: matchedPathGraph()
-            ),
+            trailGraphProvider: ScriptedTrailGraph(matchedPathGraph()),
             saveModelContext: saver.save
         )
         await recorder.start()
@@ -139,7 +137,7 @@ extension HikeRecorderTests {
     @Test("an unmatched recording keeps nothing to check")
     func anUnmatchedRecordingKeepsNothing() async throws {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(graph: .empty)
+            trailGraphProvider: ScriptedTrailGraph(.empty)
         )
         await recorder.start()
         source.deliver(fix(latitude: SnappedTrace.startLatitude))
@@ -157,9 +155,7 @@ extension HikeRecorderTests {
     /// matcher snaps onto it.
     private func recordSnappedTrace() async -> HikeRecorder {
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: matchedPathGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(matchedPathGraph())
         )
         await recorder.start()
         source.deliver(fix(latitude: SnappedTrace.startLatitude))

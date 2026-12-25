@@ -8,7 +8,7 @@
 //  are back in it. A recorder that took `.loaded` as permanent would never ask
 //  for it again, and would match the walk home against nothing.
 //
-//  The stub keeps every region, so what these pin is the asking: arriving in a
+//  The graph here is kept whole, so what these pin is the asking: arriving in a
 //  loaded region asks again, and walking on inside one does not.
 //
 
@@ -21,7 +21,7 @@ extension HikeRecorderTests {
 
     @Test("coming back to a loaded region asks for it again, and walking on in it does not")
     func returningToALoadedRegionAsksAgain() async throws {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph(.empty)
         let recorder = makeRecorder(
             trailGraphProvider: provider,
             trailGraphNetworkDecision: Self.denyingSpeculativeFetches
@@ -43,7 +43,7 @@ extension HikeRecorderTests {
         deliverFix(at: home)
         await waitUntilLoaded(homeRegion, recorder: recorder)
 
-        #expect(await provider.prefetches() == [homeRegion, awayRegion, homeRegion])
+        #expect(provider.asked == [homeRegion, awayRegion, homeRegion])
 
         clock.advance(by: 60)
         deliverFix(at: CLLocationCoordinate2D(latitude: 47.6305, longitude: 12.86))
@@ -57,7 +57,7 @@ extension HikeRecorderTests {
     /// reads regions of its own, so the one they stopped in is not safe either.
     @Test("the first fix after a resume asks again for the region it lands in")
     func resumingAsksAgainForTheRegion() async throws {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph(.empty)
         let recorder = makeRecorder(
             trailGraphProvider: provider,
             trailGraphNetworkDecision: Self.denyingSpeculativeFetches
@@ -74,7 +74,7 @@ extension HikeRecorderTests {
         deliverFix(at: spot)
         await waitUntilLoaded(region, recorder: recorder)
 
-        #expect(await provider.prefetches() == [region, region])
+        #expect(provider.asked == [region, region])
     }
 
     // MARK: Harness

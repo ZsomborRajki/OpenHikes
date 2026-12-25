@@ -30,7 +30,7 @@ extension JunctionGuideTests {
         feed.send(JunctionFixture.at(5000, 0))
         #expect(!feed.isRunning, "precondition: parked far from the line")
 
-        await graph.arrive()
+        graph.comeBack()
         guide.downloadsDidChange()
         #expect(guide.isReading, "precondition: the line is being read again")
         guide.sceneDidBecomeActive()
@@ -46,18 +46,12 @@ extension JunctionGuideTests {
     @Test("a line missing only regions past the budget is read again when the downloads open, not on coming back")
     func pastTheBudgetWaitsForADownload() async {
         let origin = JunctionFixture.at(0, 0).latitude
-        let rule: @Sendable (CLLocationCoordinate2D) -> TrailGraphRegion? = { coordinate in
-            let north = (coordinate.latitude - origin) * RouteGeometry.metersPerDegreeLatitude
-            return TrailGraphRegion(zoom: 12, x: 0, y: Int((north / 1000).rounded(.down)))
-        }
         let route = JunctionFixture.route
             + (1...30).map { RouteCoordinate(JunctionFixture.at(-140, 400 + Double($0) * 1000)) }
-        let graph = RegionJunctionGraph(
-            rule: rule,
-            graphs: Dictionary(uniqueKeysWithValues: (-1...22).map { row in
-                (TrailGraphRegion(zoom: 12, x: 0, y: row), JunctionFixture.fork)
-            })
-        )
+        let row: @Sendable (Int) -> TrailGraphRegion = { TrailGraphRegion(zoom: 12, x: 0, y: $0) }
+        let graph = ScriptedTrailGraph(graphs: [row(-1): JunctionFixture.fork, row(0): JunctionFixture.fork]) { place in
+            row(Int(((place.latitude - origin) * RouteGeometry.metersPerDegreeLatitude / 1000).rounded(.down)))
+        }
         let session = walk()
         let guide = guide(for: session, graph: graph)
         let hike = Fixture.hike(in: context, title: "Long Trail", route: route)
@@ -78,7 +72,7 @@ extension JunctionGuideTests {
     @Test("a fork read again a few centimetres off is the same fork, and what was said of it is not said again")
     func forkReadAgainALittleOffIsNotSaidTwice() async {
         let session = walk()
-        let graph = RegionJunctionGraph(
+        let graph = Self.graph(
             south: Self.twoForksSouth(),
             north: Self.twoForksNorth(firstForkShift: 0.02),
             boundaryLatitude: JunctionFixture.at(0, 0).latitude
@@ -92,8 +86,8 @@ extension JunctionGuideTests {
         }
         #expect(voice.sentences.dropFirst().count == 1, "precondition: the first fork's distance is said")
 
-        await graph.changeSouth(to: Self.twoForksSouth(firstForkShift: 0.02))
-        await graph.arrive()
+        graph.hold(Self.twoForksSouth(firstForkShift: 0.02), in: Self.southRegion)
+        graph.comeBack()
         guide.downloadsDidChange()
         await settleDelegateHop(until: "the line is read again") { !guide.isReading }
         #expect(guide.junctions.count == 2, "precondition: both forks")
@@ -111,7 +105,7 @@ extension JunctionGuideTests {
     /// southern is read again two centimetres off.
     @Test("a fork read again a few centimetres off beside a missing region is kept once, not twice")
     func forkReadAgainALittleOffIsKeptOnce() async throws {
-        let graph = RegionJunctionGraph(
+        let graph = Self.graph(
             south: Self.twoForksSouth(firstForkShift: 0.02),
             north: Self.twoForksNorth(),
             boundaryLatitude: JunctionFixture.at(0, -380).latitude
@@ -166,11 +160,7 @@ extension JunctionGuideTests {
         let east = try #require(provider.region(containing: at(400, 0)))
         let west = try #require(provider.region(containing: at(0, 0)))
         #expect(east != west, "precondition: the stem comes from across the antimeridian")
-        let graph = RegionJunctionGraph(
-            rule: { provider.region(containing: $0) },
-            graphs: [east: stem, west: arms],
-            refused: [east]
-        )
+        let graph = ScriptedTrailGraph(graphs: [east: stem, west: arms], refused: [east])
         let line = RouteProfile(route: [at(400, 0), at(0, 0), at(-400, 140)].map(RouteCoordinate.init))
         let earlier = TrailJunctionFinder.junctions(along: line, in: stem.merging(arms))
         #expect(earlier.count == 1, "precondition: the whole fork is a junction")
