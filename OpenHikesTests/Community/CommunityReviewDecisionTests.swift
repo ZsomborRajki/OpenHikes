@@ -22,11 +22,12 @@ struct CommunityReviewDecisionTests {
 
     /// How a decision can end.
     enum Ending: CaseIterable {
-        case cancelled, landed, notAReviewer, signedOut, unreachable
+        case cancelled, gone, landed, notAReviewer, signedOut, unreachable
 
         var failure: (any Error)? {
             switch self {
             case .cancelled: CancellationError()
+            case .gone: CommunityFailure.noLongerAvailable
             case .landed: nil
             case .notAReviewer: CommunityFailure.notPermitted
             case .signedOut: CommunityFailure.notSignedIn
@@ -101,13 +102,10 @@ struct CommunityReviewDecisionTests {
         await gate.open()
         await settleDelegateHop(until: "the decision to end") { !desk.isDeciding(.hike) }
 
-        #expect(desk.queue.waiting.hikes.isEmpty == (ending == .landed))
-        #expect(desk.presentation.path.isEmpty == (afterBack || ending == .landed))
-        #expect(desk.transport.recording.queueRequests == 1, "none of these is a word about the queue")
+        #expect(desk.queue.waiting.hikes.isEmpty == (ending == .landed || ending == .gone))
+        #expect(desk.presentation.path.isEmpty == (afterBack || ending == .landed), "a failure is said on the screen")
     }
 
-    /// Another reviewer has decided it. Nothing but the queue's own answer
-    /// takes its row away, and the reviewer has gone on to the other one.
     @Test("a submission that is gone leaves the queue, and the review opened since as it is", arguments: Kind.allCases)
     func aGoneSubmissionLeavesTheQueue(kind: Kind) async throws {
         let desk = try await Desk()
@@ -117,33 +115,15 @@ struct CommunityReviewDecisionTests {
         await desk.openReview(of: kind).publish()
         await settleDelegateHop(until: "the publish to go out") { desk.published(kind) == 1 }
 
-        let other: Kind = kind == .hike ? .photographs : .hike
-        let next = await desk.openReview(of: other)
+        let next = await desk.openReview(of: kind == .hike ? .photographs : .hike)
         let path = desk.presentation.path
-        desk.decidedElsewhere(kind)
         await gate.open()
-        await settleDelegateHop(until: "the queue to be read again") { desk.queue.waiting.count == 1 }
+        await settleDelegateHop(until: "the publish to fail") { !desk.isDeciding(kind) }
 
-        #expect(desk.queue.waiting == desk.batch(without: kind))
+        #expect(desk.queue.waiting.hikes.isEmpty == (kind == .hike))
+        #expect(desk.queue.waiting.photographs.isEmpty == (kind == .photographs))
         #expect(desk.presentation.path == path)
         #expect(next.canDecide())
-        #expect(desk.transport.recording.queueRequests == 2)
-    }
-
-    /// A submission that is there and has no route worth drawing fails with
-    /// the same words, and its row has to stay for a decline.
-    @Test("a review that cannot be opened loses its row only if the queue has none", arguments: [false, true])
-    func anUnopenableSubmission(isGone: Bool) async throws {
-        let desk = try await Desk()
-        if isGone { desk.decidedElsewhere(.hike) }
-
-        let decisions = desk.openHikeThatIsNotThere()
-        await settleDelegateHop(until: "the queue to be read again") {
-            desk.transport.recording.queueRequests == 2 && !desk.queue.isLoading
-        }
-
-        #expect(desk.queue.waiting.hikes.isEmpty == isGone)
-        #expect(!decisions.hasLoaded && !decisions.hasEnded, "the screen that says so stays")
     }
 
     @Test("a reload of the queue neither ends a decision nor keeps it", arguments: Reload.allCases)
@@ -200,20 +180,6 @@ private final class Desk {
         queue.isDeciding(kind == .hike ? hike.submissionID : photographs.photoSubmissionID)
     }
 
-    /// Both rows but the one of `kind`.
-    func batch(without kind: CommunityReviewDecisionTests.Kind) -> CommunityReviewBatch {
-        CommunityReviewBatch(
-            hikes: kind == .hike ? [] : [hike],
-            photographs: kind == .hike ? [photographs] : []
-        )
-    }
-
-    /// Another reviewer decides the submission of `kind`, so the queue's next
-    /// answer is without it.
-    func decidedElsewhere(_ kind: CommunityReviewDecisionTests.Kind) {
-        transport.pendingResult = .success(batch(without: kind))
-    }
-
     func published(_ kind: CommunityReviewDecisionTests.Kind) -> Int {
         kind == .hike ? transport.recording.published.count : transport.recording.publishedPhotos.count
     }
@@ -233,17 +199,6 @@ private final class Desk {
             work,
             thenForgetting: { [queue, hike] in queue.forget(hike) }
         )
-    }
-
-    /// Pushes the hike's review, and has its download say that it is not there.
-    func openHikeThatIsNotThere() -> CommunityReviewDecisions<CommunityHikeDetail> {
-        presentation.path = [.pendingSubmission(hike)]
-        let decisions = presentation.review(of: hike, in: queue).decisions
-        decisions.begin(
-            loading: { _ in throw CommunityFailure.noLongerAvailable },
-            thenShowing: { _ in /* nothing arrives */ }
-        )
-        return decisions
     }
 
     private func openHike() async -> Screen {

@@ -205,17 +205,8 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
             // The review has ended, so there is nobody to tell.
             return
         } catch {
-            phase = .failed(failure(from: error))
+            phase = .failed(CommunityFailure(error))
         }
-    }
-
-    /// `error` for the screen. For a submission that is not there, the queue is
-    /// read again, or its row would stay. The row is not dropped here, because
-    /// a submission that is there and has no readable route fails alike.
-    private func failure(from error: any Error) -> CommunityFailure {
-        let failure = CommunityFailure(error)
-        if failure == .noLongerAvailable { queue.refresh() }
-        return failure
     }
 
     /// Back to `.loading`, for a *Try Again* on a failed load.
@@ -278,7 +269,11 @@ final class CommunityReviewDecisions<Subject: CommunityReviewSubject>: SheetSess
             do {
                 try await work()
             } catch {
-                decisionFailure = failure(from: error)
+                decisionFailure = CommunityFailure(error)
+                // Another reviewer has decided it, so the row goes, and the
+                // screen stays to say so. Were it still there, the queue's next
+                // read would bring the row back.
+                if decisionFailure == .noLongerAvailable { forget() }
                 // Here, where both decisions pass, because the haptic is for
                 // the answer and not for the tap.
                 HapticMoment.outcomeFailed.play()

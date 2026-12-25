@@ -12,8 +12,7 @@
 //    because almost every launch is a hiker with no queue. An answer is rows,
 //    the refusal, or a device with no account. Any other failure answered
 //    nothing, and a later selection asks again, no sooner than ``retryDelay``
-//    after it. A decision spends the answer (``forget(_:)``), and a submission
-//    that turns out to be gone has the queue read again at once.
+//    after it. A decision spends the answer (``forget(_:)``).
 //  - **A failed read draws nothing** and goes to the log: every hiker's app
 //    asks this, and most have no idea what a review queue is. A failed action
 //    is reported on the screen that asked.
@@ -181,9 +180,9 @@ final class CommunityReviewQueue {
         deciding.remove(submissionID)
     }
 
-    /// Takes one entry out, because it has been published or declined. At once
-    /// and not by asking again, or a reviewer would see a hike they have just
-    /// dealt with.
+    /// Takes one entry out, because it has been published or declined, here or
+    /// by another reviewer. At once and not by asking again, or a reviewer
+    /// would see a hike they have just dealt with.
     func forget(_ submission: CommunityPendingSubmission) {
         drop(submission.submissionID)
         spendTheLaunchsQuestion()
