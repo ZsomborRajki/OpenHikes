@@ -8,8 +8,7 @@
 //
 //  It runs over everything the box held against a snapped line of thousands of
 //  points. That is over a million projections, so
-//  ``TrailPointRanking/offered(from:along:in:excluding:limit:)`` is
-//  `@concurrent`.
+//  ``TrailPointRanking/offered(from:along:in:excluding:)`` is `@concurrent`.
 //
 
 import Algorithms
@@ -34,9 +33,9 @@ nonisolated struct TrailPointAnswer: Equatable, Sendable {
 
 nonisolated enum TrailPointRanking {
     /// The whole choosing step: the places already marked taken out
-    /// (``TrailPlaceHolding``), and then the nearest `limit` of what is left.
-    /// In that order, or the hiker's own hut would take one of the places on
-    /// offer and then be removed.
+    /// (``TrailPlaceHolding``), and then the nearest of what is left. In that
+    /// order, or the hiker's own hut would take one of the places on offer and
+    /// then be removed.
     ///
     /// - Parameter area: Where the map is looking, for a drawing with no line
     ///   yet. Not its center, because a `CLLocationCoordinate2D` is not
@@ -45,13 +44,12 @@ nonisolated enum TrailPointRanking {
     static func offered(
         from found: [TrailPlace],
         along route: [RouteCoordinate],
-        in area: CommunitySearchArea?,
-        excluding placed: [TrailPlace],
-        limit: Int = TrailPointQuery.maximumResults
+        in area: CommunitySearchArea,
+        excluding placed: [TrailPlace]
     ) async -> TrailPointAnswer {
         let unheld = TrailPlaceHolding.unheld(found, by: placed)
         let free = Set(unheld.map(\.id))
-        let places = chosen(from: unheld, along: route, around: area?.coordinate, limit: limit)
+        let places = chosen(from: unheld, along: route, around: area.coordinate)
         return TrailPointAnswer(
             places: places,
             held: found.filter { !free.contains($0.id) },
@@ -76,21 +74,17 @@ nonisolated enum TrailPointRanking {
         }
     }
 
-    /// The `limit` places of `found` nearest the line, or nearest `center`
-    /// where there is no line. With neither, which nothing in the app is, the
-    /// first `limit`.
+    /// The ``TrailPointQuery/maximumResults`` places of `found` nearest the
+    /// line, or nearest `center` where there is no line.
     static func chosen(
         from found: [TrailPlace],
         along route: [RouteCoordinate],
-        around center: CLLocationCoordinate2D?,
-        limit: Int = TrailPointQuery.maximumResults
+        around center: CLLocationCoordinate2D
     ) -> [TrailPlace] {
+        let limit = TrailPointQuery.maximumResults
         guard found.count > limit else { return found }
         let anchors = TrailPlaceOrder.anchors(of: found, along: route)
-        if anchors.isEmpty {
-            guard let center else { return Array(found.prefix(limit)) }
-            return nearest(found, to: center, limit: limit)
-        }
+        guard !anchors.isEmpty else { return nearest(found, to: center, limit: limit) }
         return found
             .map { place in
                 // Not reached while `anchors` holds every place: spelled out
