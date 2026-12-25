@@ -61,7 +61,7 @@ final class CommunityReviewQueue {
     /// and a published hike's takedown has no queue row to go by.
     private(set) var isReviewer = false
 
-    @ObservationIgnored private let transport: (any CommunityTransporting)?
+    @ObservationIgnored private let transport: (any CommunityPublishing)?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     /// Which request the state belongs to. A cancelled `Task` still runs to its
     /// end, and without this one that ``stopBrowsing()`` abandoned would clear
@@ -86,7 +86,7 @@ final class CommunityReviewQueue {
     /// does not ask on every tap.
     static let retryDelay: TimeInterval = 30
 
-    init(transport: (any CommunityTransporting)?, now: @escaping () -> Date = { .now }) {
+    init(transport: (any CommunityPublishing)?, now: @escaping () -> Date = { .now }) {
         self.transport = transport
         self.now = now
     }
@@ -243,7 +243,8 @@ final class CommunityReviewQueue {
     /// failed, which ``outcomes`` says, or a decision about its submission is
     /// on its way and nothing was sent.
     func takeDown(_ listing: CommunityListing) async -> CommunityTakedownOutcome? {
-        // A curated route has none, and no record to delete.
+        // A curated route has none, and nothing past here refuses its id as the
+        // name of a record to delete.
         guard let submissionID = listing.submissionID else { return nil }
         return await takeDown(.route, published: listing.id, submissionID: submissionID, named: listing.title)
     }

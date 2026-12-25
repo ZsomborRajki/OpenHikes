@@ -243,7 +243,7 @@ enum CommunityUploadQueueing {
     ///    never answered may have landed, and a second one would put a
     ///    published submission back in front of a reviewer.
     /// 4. **Save the notice**, which may be repeated
-    ///    (``CommunityTransporting/queueForReview(_:submissionID:)``).
+    ///    (``CommunityPublishing/queueForReview(_:submissionID:)``).
     ///
     /// - Returns: ``CommunitySendOutcome/submitted`` when there is nothing left
     ///   to do, ``CommunitySendOutcome/unfinished(_:)`` when there still is, and
@@ -252,7 +252,7 @@ enum CommunityUploadQueueing {
     static func finish(
         _ kind: CommunityUploadKind,
         hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         now: Date = .now,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async -> CommunitySendOutcome {
@@ -293,7 +293,7 @@ enum CommunityUploadQueueing {
         _ kind: CommunityUploadKind,
         submissionID: String,
         hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         now: Date,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome? {
@@ -333,7 +333,7 @@ enum CommunityUploadQueueing {
         _ kind: CommunityUploadKind,
         _ upload: UnansweredCommunityUpload,
         hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
         CommunityPublisher.markSent(
@@ -360,7 +360,7 @@ enum CommunityUploadQueueing {
         _ kind: CommunityUploadKind,
         submissionID: String,
         hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
         do {

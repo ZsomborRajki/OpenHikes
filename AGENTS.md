@@ -1433,8 +1433,10 @@ stands between, and nothing lists links: the id is the gate.
     place.
   - A curated failure comes back as a `CuratedTrailOutage` beside the rows,
     rather than failing the whole answer.
-  - Calls route on `CommunityIdentity`, and `CommunityOrigin` is a sum type, so
-    a curated ID never reaches CloudKit.
+  - `MergedCommunityTransport` only reads (`CommunityReading`). Sending and
+    reviewing (`CommunityPublishing`) go straight to CloudKit, by the name of a
+    submission. `CommunityOrigin` gives a curated route none, so its ID never
+    names a CloudKit record.
   - A curated route has no Report, Block or Take Down. It links to
     openstreetmap.org instead, which is also its ODbL attribution.
 - **Only a hiker's own request asks Overpass**, which allows a few request

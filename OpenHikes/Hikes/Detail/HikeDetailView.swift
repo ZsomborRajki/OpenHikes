@@ -46,7 +46,7 @@ struct HikeDetailView: View {
     var placePins: TrailPlacePinController?
     /// `nil` for a launch that must not reach CloudKit: see
     /// ``OpenHikesModel/makeCommunityTransport(retryDeadline:)``.
-    var communityTransport: (any CommunityTransporting)?
+    var communityTransport: (any CommunityPublishing)?
     /// `nil` for a launch that must not reach the public database: see
     /// ``OpenHikesModel/makeHikeLinkPublisher()``.
     var hikeLinks: HikeLinkSharing?

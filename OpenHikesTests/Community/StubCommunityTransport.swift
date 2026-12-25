@@ -19,7 +19,7 @@ import Synchronization
 /// A transport that answers from a script and remembers what it was asked.
 /// Behind a `Mutex` and not an actor, because an actor would make every read
 /// of ``recording`` in a test a point where the next request can overtake it.
-final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
+final class StubCommunityTransport: CommunityReading, CommunityPublishing, @unchecked Sendable {
     struct Recording: Sendable {
         var submissions: [CommunitySubmissionDraft] = []
         /// The areas nearby searches asked about, in order.
@@ -538,7 +538,7 @@ extension StubCommunityTransport {
 
 /// The community's questions for a suite that wants the whole answer and
 /// nothing before it.
-nonisolated extension CommunityTransporting {
+nonisolated extension CommunityReading {
     @concurrent
     func listings(
         near area: CommunitySearchArea,

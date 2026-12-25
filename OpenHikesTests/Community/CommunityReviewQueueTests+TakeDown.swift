@@ -50,6 +50,21 @@ extension CommunityReviewQueueTests {
         #expect(queue.takenDownContributions == ["contribution-1"], "and it outlives the tab")
     }
 
+    /// It has no record, and its identity is no record's name, so neither
+    /// delete may go out with it.
+    @Test("a curated route is not taken down, and no delete is attempted")
+    func aCuratedRouteIsNotTakenDown() async {
+        let transport = StubCommunityTransport()
+        let queue = CommunityReviewQueue(transport: transport)
+        let route = CommunityListing.curatedStub(id: CommunityIdentity.curated(relationID: 1))
+
+        #expect(await queue.takeDown(route) == nil)
+
+        #expect(transport.recording.takenDown.isEmpty)
+        #expect(transport.recording.declined.isEmpty)
+        #expect(queue.outcomes.isEmpty, "there is nothing for the reviewer to finish")
+    }
+
     /// The published record is gone, so the photographs are off the hike for
     /// everybody, although the cleanup behind them was refused.
     @Test("an unlisting whose cleanup failed hides the photographs and reports the failure")

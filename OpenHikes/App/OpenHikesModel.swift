@@ -134,7 +134,7 @@ final class OpenHikesModel {
     /// How a hike is shared and how a shared one is opened, or `nil` for a
     /// launch that must not reach CloudKit. See
     /// ``makeCommunityTransport(retryDeadline:)``.
-    let communityTransport: (any CommunityTransporting)?
+    let communityTransport: CommunityTransport?
     /// Where *Share Link* makes and stops a hike's links, one queue for every
     /// screen, or `nil` for a launch that must not reach the public database
     /// — see ``makeHikeLinkPublisher()``.
@@ -185,7 +185,7 @@ final class OpenHikesModel {
         overpassDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
         movementReminders: MovementReminderController? = nil,
         walkSession: TrailWalkSession? = nil,
-        communityTransport: (any CommunityTransporting)? = nil,
+        communityTransport: CommunityTransport? = nil,
         hikingRouteSquares: HikingRouteSquares? = nil,
         selectedLine: SelectedLine = SelectedLine(),
         defaults: UserDefaults = .standard,
@@ -236,7 +236,7 @@ final class OpenHikesModel {
         )
         communityBlocks = CommunityBlockList(defaults: defaults)
         community = Self.makeCommunityBrowser(transport: communityTransport, blocks: communityBlocks, maker: trailMaker)
-        communityReview = CommunityReviewQueue(transport: communityTransport)
+        communityReview = CommunityReviewQueue(transport: communityTransport?.publishing)
         self.locationManager = locationManager
         // With the walked hike's screen closed and Background Trail Tracking
         // off, this is all that moves a walk on.

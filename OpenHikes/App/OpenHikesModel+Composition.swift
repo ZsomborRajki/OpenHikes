@@ -111,13 +111,13 @@ extension OpenHikesModel {
     /// and answer to the maker's *Photos* chip, so one switch and one gate on
     /// Wikimedia cover both. See ``CommunityCommonsPhotos``.
     static func makeCommunityBrowser(
-        transport: (any CommunityTransporting)?,
+        transport: CommunityTransport?,
         blocks: CommunityBlockList,
         maker: TrailDraftController
     ) -> CommunityBrowser {
         let namesAreas = transport != nil && !AppLaunchEnvironment.isUITesting
         return CommunityBrowser(
-            transport: transport,
+            transport: transport?.reading,
             blockList: blocks,
             areaNames: namesAreas ? GeocodedAreaNames() : nil,
             areaPhotos: CommunityCommonsPhotos(

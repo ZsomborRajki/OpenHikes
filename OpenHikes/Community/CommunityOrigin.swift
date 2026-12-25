@@ -99,8 +99,6 @@ nonisolated enum CommunityIdentity {
     }
 
     /// The OSM relation `id` names, or `nil` when it names something else.
-    /// ``MergedCommunityTransport`` routes by it, so that a curated id never
-    /// reaches CloudKit and a record name never reaches Overpass.
     static func relationID(of id: String) -> Int64? {
         guard id.hasPrefix(curatedPrefix) else { return nil }
         return Int64(id.dropFirst(curatedPrefix.count))

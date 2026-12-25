@@ -174,7 +174,7 @@ nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     /// The curated rows' lines by listing, thinned by
     /// ``CommunityRouteOutline``. A route whose line was refused has none. Nor
     /// has a published hike, whose line is on another record and takes a
-    /// request of its own (``CommunityTransporting/outlines(for:)``).
+    /// request of its own (``CommunityReading/outlines(for:)``).
     var outlines: [String: [RouteCoordinate]]
     /// `nil` when the trails arrived, and also when the question did not ask for
     /// them. So a reader with a caption up looks at its

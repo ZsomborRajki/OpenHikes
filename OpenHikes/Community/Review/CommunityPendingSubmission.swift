@@ -7,7 +7,7 @@
 //
 //  **What the reviewer looked at is what gets published.** This holds every
 //  value the listing will have, read when the queue was built, and
-//  ``CommunityTransporting/publish(_:)`` writes them without going back to the
+//  ``CommunityPublishing/publish(_:)`` writes them without going back to the
 //  server, so nothing can change in between.
 //
 //  **``CommunityPendingSubmission/authorID`` is the submission's
@@ -24,11 +24,11 @@ import CoreLocation
 import Foundation
 
 /// A submission waiting for a person to look at it, built by
-/// ``CommunityTransporting/reviewQueue()`` from a notice and the submission it
+/// ``CommunityPublishing/reviewQueue()`` from a notice and the submission it
 /// points at. The text is bounded on the way in, because a stranger wrote it.
 nonisolated struct CommunityPendingSubmission: Identifiable, Hashable, Sendable {
     /// The *notice* record's name, which is this queue entry's identity and
-    /// what ``CommunityTransporting/publish(_:)`` deletes when it is done.
+    /// what ``CommunityPublishing/publish(_:)`` deletes when it is done.
     var id: String
     /// The submission this is about.
     var submissionID: String

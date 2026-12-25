@@ -12,7 +12,7 @@ import Foundation
 import OpenHikesData
 import os
 
-nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
+nonisolated struct CloudKitCommunityTransport: CommunityReading, CommunityPublishing {
     static let logger = Logger(subsystem: "OpenHikes", category: "Community")
 
     /// What every request goes through: the public database, or a suite's

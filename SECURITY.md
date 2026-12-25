@@ -45,7 +45,7 @@ These are the findings that matter most:
 - **A publication by anybody but the reviewer:** a `CommunityHike` or a
   `CommunityPhotoContribution` created or written by an account outside the
   role. That the app has a method for it
-  (`CommunityTransporting.publish(_:)`) is not a finding, because the grant is
+  (`CommunityPublishing.publish(_:)`) is not a finding, because the grant is
   the control. That such a call **succeeded** is.
 - **A read of the reviewer's queue.** `CommunitySubmissionNotice` is indexed
   on purpose, and only the role may read or write one. Any read by another

@@ -31,7 +31,7 @@ enum CommunityWaitingCheck {
     static func standing(
         of kind: CommunityUploadKind,
         hike: Hike,
-        transport: any CommunityTransporting,
+        transport: any CommunityPublishing,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async throws -> Standing {
         guard let submissionID = hike[keyPath: kind.submission],

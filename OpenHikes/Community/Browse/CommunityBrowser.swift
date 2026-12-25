@@ -131,7 +131,7 @@ final class CommunityBrowser {
     /// Whether opening the tab is still waiting for a region to ask about: the
     /// map had reported none, or one above the ceiling.
     @ObservationIgnored private var wantsFirstRegion = false
-    @ObservationIgnored private let transport: (any CommunityTransporting)?
+    @ObservationIgnored private let transport: (any CommunityReading)?
     /// `nil` for a launch that must not reach the network. See
     /// ``CommunityAreaNaming``.
     @ObservationIgnored private let areaNames: (any CommunityAreaNaming)?
@@ -172,7 +172,7 @@ final class CommunityBrowser {
     ///   that does not care what the area is called.
     /// - Parameter areaPhotos: `nil` for one that never asks.
     init(
-        transport: (any CommunityTransporting)?,
+        transport: (any CommunityReading)?,
         blockList: CommunityBlockList,
         areaNames: (any CommunityAreaNaming)? = nil,
         areaPhotos: CommunityCommonsPhotos? = nil
