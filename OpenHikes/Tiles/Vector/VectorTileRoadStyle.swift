@@ -11,26 +11,19 @@
 import CoreGraphics
 
 nonisolated extension VectorTileStyle {
-    /// Each side of a road's casing. None below zoom 12, where a road is
-    /// narrower than its casing would be.
-    static let casingWidth = ZoomCurve([(12, 0.5), (14, 0.75), (16, 1), (20, 2)])
-
     /// A road's look, and its place among the roads of its level: a higher
     /// ``order`` is drawn over a lower.
     struct Road: Sendable {
         let line: Line
         let order: Int
-        /// The look before ``surfacedRoadZ``, for the classes Carto draws in
-        /// the gray of an unimportant road until then.
+        /// The look before the first zoom ``line`` is drawn at, for the classes
+        /// Carto draws in the gray of an unimportant road until then.
         var far: Line?
 
         func line(at z: Int) -> Line {
-            z < VectorTileStyle.surfacedRoadZ ? far ?? line : line
+            line.width.value(at: z) > 0 ? line : far ?? line
         }
     }
-
-    /// Carto draws a road as a surface between casings from this zoom.
-    static let surfacedRoadZ = 12
 
     /// The style of a feature in the `roads` layer, or `nil` for one not drawn
     /// as a road: a pier (``isPier(kind:detail:)``), and every path but a
@@ -110,13 +103,14 @@ nonisolated extension VectorTileStyle {
         uniqueKeysWithValues: [
             ("ferry/*", ferry),
             ("minor_road/service", service),
-            ("major_road/tertiary_link", tertiary),
-            ("major_road/secondary_link", secondary),
-            ("major_road/primary_link", primary),
-            ("major_road/trunk_link", trunk),
-            ("highway/motorway_link", motorway),
+            ("major_road/tertiary_link", tertiaryLink),
+            ("major_road/secondary_link", secondaryLink),
+            ("major_road/primary_link", primaryLink),
+            ("major_road/trunk_link", trunkLink),
+            ("highway/motorway_link", motorwayLink),
             ("path/pedestrian", pedestrian),
             ("other/living_street", livingStreet),
+            ("minor_road/unclassified", minorRoad),
             ("minor_road/*", minorRoad),
             ("major_road/*", tertiary),
             ("major_road/secondary", secondary),
@@ -146,14 +140,15 @@ nonisolated extension VectorTileStyle {
     )
 
     // swiftlint:disable no_magic_numbers
-    /// Carto's look for a secondary and a tertiary road before zoom 12, where
-    /// their own pale yellow and white would be lost on the ground.
+    /// Carto's look for a road before it is wide enough for a casing, where its
+    /// own pale yellow or white would be lost on the ground.
     private static let farRoads: [String: Line] = [
-        "major_road/secondary": Line(
-            color: unimportantRoad,
-            width: ZoomCurve([(9, 1), (10, 1.1), (11, 1.1)])
-        ),
-        "major_road/*": Line(color: unimportantRoad, width: ZoomCurve([(10, 0.7), (11, 0.7)])),
+        "major_road/secondary": Line(color: unimportantRoad, width: ZoomCurve([(9, 1), (10, 1.1)])),
+        "major_road/secondary_link": Line(color: unimportantRoad, width: ZoomCurve([(10, 1.1)])),
+        "major_road/*": Line(color: unimportantRoad, width: ZoomCurve([(10, 0.7)])),
+        "major_road/tertiary_link": Line(color: unimportantRoad, width: ZoomCurve([(10, 0.7)])),
+        "minor_road/*": Line(color: unimportantRoad, width: ZoomCurve([(12, 0.5)])),
+        "minor_road/unclassified": Line(color: unimportantRoad, width: ZoomCurve([(12, 0.8)])),
     ]
     // swiftlint:enable no_magic_numbers
     private static let unimportantRoad = color("#BBBBBB")
@@ -300,52 +295,124 @@ nonisolated extension VectorTileStyle {
 
 // swiftlint:disable no_magic_numbers
 nonisolated private extension VectorTileStyle {
+    // Carto holds a width until the next zoom it names one at, so a width it
+    // holds is given at both ends: a ``ZoomCurve`` widens between two stops.
+
     static let motorway = Line(
         color: color("#E892A2"),
-        width: ZoomCurve([(5, 0.5), (8, 1), (10, 2), (12, 3), (14, 6), (16, 12), (20, 48)]),
-        casing: color("#DC2A67")
+        width: ZoomCurve([
+            (6, 0.4), (7, 0.8), (8, 1), (9, 1.4), (10, 1.9), (11, 2),
+            (12, 3.5), (13, 6), (14, 6), (15, 10), (16, 10), (17, 18), (18, 21), (19, 27),
+        ]),
+        casing: Casing(color: color("#DC2A67"), side: majorCasing)
     )
     static let trunk = Line(
         color: color("#F9B29C"),
-        width: ZoomCurve([(6, 0.5), (9, 1), (11, 2), (12, 3), (14, 5), (16, 10), (20, 40)]),
-        casing: color("#C84E2F")
+        width: ZoomCurve([
+            (6, 0.4), (7, 0.6), (8, 1), (9, 1.4), (10, 1.9), (11, 1.9),
+            (12, 3.5), (13, 6), (14, 6), (15, 10), (16, 10), (17, 18), (18, 21), (19, 27),
+        ]),
+        casing: Casing(color: color("#C84E2F"), side: majorCasing)
     )
     static let primary = Line(
         color: color("#FCD6A4"),
-        width: ZoomCurve([(8, 0.5), (10, 1), (12, 2), (14, 5), (16, 9), (20, 36)]),
-        casing: color("#A06B00")
+        width: ZoomCurve([
+            (8, 1), (9, 1.4), (10, 1.8), (11, 1.8),
+            (12, 3.5), (13, 5), (14, 5), (15, 10), (16, 10), (17, 18), (18, 21), (19, 27),
+        ]),
+        casing: Casing(color: color("#A06B00"), side: majorCasing)
     )
     static let secondary = Line(
         color: color("#F7FABF"),
-        width: ZoomCurve([(9, 0.5), (11, 1), (12, 2), (14, 4), (16, 8), (20, 32)]),
-        casing: color("#707D05")
+        width: ZoomCurve([(12, 3.5), (13, 5), (14, 5), (15, 9), (16, 10), (17, 18), (18, 21), (19, 27)]),
+        casing: Casing(color: color("#707D05"), side: secondaryCasing)
     )
     /// Tertiary and every other major road.
     static let tertiary = Line(
         color: color("#FFFFFF"),
-        width: ZoomCurve([(10, 0.5), (12, 1), (14, 4), (16, 7), (20, 25)]),
-        casing: color("#8F8F8F")
+        width: ZoomCurve([(12, 2.5), (13, 4), (14, 5), (15, 9), (16, 10), (17, 18), (18, 21), (19, 27)]),
+        casing: Casing(color: color("#8F8F8F"), side: minorCasing)
     )
+
+    // A link is as wide as its road before zoom 12, and narrower from there.
+    static let motorwayLink = link(of: motorway, widths: [(10, 1.9), (11, 2)] + majorLinkWidths)
+    static let trunkLink = link(of: trunk, widths: [(10, 1.9), (11, 1.9)] + majorLinkWidths)
+    static let primaryLink = link(of: primary, widths: [(10, 1.8), (11, 1.8)] + majorLinkWidths)
+    static let secondaryLink = link(
+        of: secondary,
+        widths: [(12, 1.5), (13, 4), (14, 4), (15, 7), (16, 7), (17, 12), (18, 13), (19, 16)]
+    )
+    static let tertiaryLink = link(
+        of: tertiary,
+        widths: [(12, 1.5), (13, 3), (14, 3), (15, 7), (16, 7), (17, 12), (18, 13), (19, 16)]
+    )
+    static let majorLinkWidths: [(z: Int, value: CGFloat)] = [
+        (12, 1.5), (13, 4), (14, 4), (15, 7.8), (16, 7.8), (17, 12), (18, 13), (19, 16),
+    ]
+
+    static func link(of road: Line, widths: [(z: Int, value: CGFloat)]) -> Line {
+        Line(
+            color: road.color,
+            width: ZoomCurve(widths),
+            casing: road.casing.map { Casing(color: $0.color, side: linkCasing) }
+        )
+    }
+
     static let service = Line(
         color: color("#FFFFFF"),
-        width: ZoomCurve([(14, 1), (16, 3), (20, 12)]),
-        casing: color("#BBBBBB")
+        width: ZoomCurve([(14, 2), (15, 2), (16, 3.5), (17, 7), (18, 8.5), (19, 11)]),
+        casing: Casing(color: color("#BBBBBB"), side: serviceCasing)
+    )
+    /// A driveway's, a parking aisle's and a drive-through's.
+    static let minorService = Line(
+        color: color("#FFFFFF"),
+        width: ZoomCurve([(16, 2), (17, 3.5), (18, 4.75), (19, 5.5)]),
+        casing: Casing(color: color("#BBBBBB"), side: serviceCasing)
     )
     static let minorRoad = Line(
         color: color("#FFFFFF"),
-        width: ZoomCurve([(12, 0.5), (13, 1), (14, 2), (16, 6), (20, 24)]),
-        casing: color("#BBBBBB")
+        width: ZoomCurve([(13, 2.5), (14, 3), (15, 5), (16, 6), (17, 12), (18, 13), (19, 17)]),
+        casing: Casing(color: color("#BBBBBB"), side: minorCasing)
     )
     static let livingStreet = Line(
         color: color("#EDEDED"),
-        width: ZoomCurve([(12, 0.5), (13, 1), (14, 2), (16, 6), (20, 24)]),
-        casing: color("#BBBBBB")
+        width: ZoomCurve([(13, 2), (14, 3), (15, 5), (16, 6), (17, 12), (18, 13), (19, 17)]),
+        casing: Casing(color: color("#BBBBBB"), side: minorCasing)
     )
     static let pedestrian = Line(
         color: color("#DDDDE8"),
-        width: ZoomCurve([(13, 1), (14, 2), (16, 6), (20, 24)]),
-        casing: color("#999999")
+        width: ZoomCurve([(14, 3), (15, 5), (16, 6), (17, 12), (18, 13), (19, 17)]),
+        casing: Casing(color: color("#999999"), side: minorCasing)
     )
+
+    /// Carto's `@major-casing-width` and `@major-bridge-casing-width`.
+    static let majorCasing = CasingSide(
+        ground: ZoomCurve([(12, 0.5), (14, 0.5), (15, 0.7), (16, 0.7), (17, 1)]),
+        bridge: ZoomCurve([(12, 0.5), (14, 0.5), (15, 0.75), (16, 0.75), (17, 1)])
+    )
+    static let secondaryCasing = CasingSide(
+        ground: ZoomCurve([(12, 0.3), (13, 0.35), (14, 0.35), (15, 0.7), (16, 0.7), (17, 1)]),
+        bridge: ZoomCurve([(12, 0.1), (13, 0.5), (14, 0.6), (15, 0.75), (16, 0.75), (17, 1)])
+    )
+    /// Carto's `@casing-width` and `@bridge-casing-width`.
+    static let minorCasing = CasingSide(
+        ground: ZoomCurve([(12, 0.3), (13, 0.5), (14, 0.55), (15, 0.6), (16, 0.6), (17, 0.8)]),
+        bridge: minorBridgeCasing
+    )
+    /// The same, held from zoom 13 to 14 for a link and from 14 to 15 for a
+    /// service road, which Carto gives no width of their own at the second.
+    static let linkCasing = CasingSide(
+        ground: ZoomCurve([(12, 0.3), (13, 0.5), (14, 0.5), (15, 0.6), (16, 0.6), (17, 0.8)]),
+        bridge: minorBridgeCasing
+    )
+    static let serviceCasing = CasingSide(
+        ground: ZoomCurve([(14, 0.55), (15, 0.55), (16, 0.6), (17, 0.8)]),
+        bridge: ZoomCurve([(14, 0.5), (15, 0.5), (16, 0.75), (17, 0.8)])
+    )
+    static let minorBridgeCasing = ZoomCurve([
+        (12, 0.1), (13, 0.5), (14, 0.5), (15, 0.75), (16, 0.75), (17, 0.8),
+    ])
+
     static let subway = Line(color: color("#999999"), width: ZoomCurve([(12, 0.5), (16, 1)]), alpha: 0.5)
     /// A gray line with white dashes down it from zoom 12, a thin gray one
     /// before.
@@ -380,13 +447,6 @@ nonisolated private extension VectorTileStyle {
     )
     static let disusedRailway = Line(color: color("#AAAAAA"), width: ZoomCurve([(15, 2)]), dash: [1, 2])
     static let ferry = Line(color: color("#6666FF"), width: ZoomCurve([(8, 0.5), (12, 1), (16, 2)]), dash: [6, 4])
-
-    /// Carto's `@minor-service-width`.
-    static let minorService = Line(
-        color: color("#FFFFFF"),
-        width: ZoomCurve([(16, 2), (17, 3.5), (18, 4.75), (19, 5.5)]),
-        casing: color("#BBBBBB")
-    )
 
     /// Carto's `#aeroways`.
     static let aerowayFill = color("#BBBBCC")

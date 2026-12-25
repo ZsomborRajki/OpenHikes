@@ -238,16 +238,27 @@ nonisolated enum VectorTileStyle {
 
     struct Line: Sendable {
         let color: CGColor
+        /// The whole width: ``casing`` lies inside it.
         let width: ZoomCurve
-        /// Drawn under ``color``, wider by ``VectorTileStyle/casingWidth`` on
-        /// each side.
-        var casing: CGColor?
+        var casing: Casing?
         /// Dash and gap lengths as multiples of the line's width, so a dash
         /// keeps its shape as the line widens. Empty for solid.
         var dash: [CGFloat] = []
         var alpha: CGFloat = 1
         /// Drawn down the middle of the line, straight after it.
         var center: Center?
+    }
+
+    /// The edge along each side of a road.
+    struct Casing: Sendable {
+        let color: CGColor
+        let side: CasingSide
+    }
+
+    /// How wide one side of a casing is: Carto's differs a little on a bridge.
+    struct CasingSide: Sendable {
+        let ground: ZoomCurve
+        let bridge: ZoomCurve
     }
 
     struct Center: Sendable {

@@ -31,7 +31,13 @@ nonisolated extension VectorTilePainter {
 
     private struct StyledRoad {
         let outline: CGPath
-        let road: VectorTileStyle.Road
+        let line: VectorTileStyle.Line
+        /// How wide it is drawn at the tile's zoom, and how much of that is
+        /// casing on each side: 0 for a way with none, and for a road from too
+        /// far off to have one.
+        let width: CGFloat
+        let casingSide: CGFloat
+        let order: Int
         let level: Level
     }
 
@@ -42,25 +48,14 @@ nonisolated extension VectorTilePainter {
     }
 
     func paintRoads() {
-        let roads = styledRoads().sorted { $0.road.order < $1.road.order }
+        let roads = styledRoads().sorted { $0.order < $1.order }
         let paths = styledPaths()
         for level in Level.allCases {
             let surfaces = roads.filter { $0.level == level }
-            // A bridge's casing ends square where the bridge does, rather than
-            // ringing a short bridge with a round cap.
-            let casingCap: CGLineCap = level == .bridge ? .butt : .round
-            for road in surfaces where level != .tunnel {
-                strokeCasing(road.outline, road.road.line(at: z), cap: casingCap)
-            }
+            for road in surfaces where level != .tunnel { strokeCasing(road) }
             paint(paths.filter { $0.level == level }, on: level)
             if level == .ground { paintConstruction() }
-            for road in surfaces {
-                var line = road.road.line(at: z)
-                if level == .tunnel { line.alpha *= VectorTileRasterizer.tunnelAlpha }
-                // A way with a casing is a street, and its color a surface; a
-                // railway, a lift or a ferry is a line.
-                strokeWithCenter(road.outline, line, as: line.casing == nil ? .line : .surface)
-            }
+            for road in surfaces { strokeInside(road) }
         }
     }
 
@@ -71,11 +66,7 @@ nonisolated extension VectorTilePainter {
     /// a tunnel, which covers nothing.
     func paintWayCover() {
         for road in styledRoads() where road.level != .tunnel {
-            let line = road.road.line(at: z)
-            let width = line.width.value(at: z)
-            guard width > 0 else { continue }
-            let casing = line.casing == nil ? 0 : max(VectorTileStyle.casingWidth.value(at: z), 0)
-            strokeCover(road.outline, width: width + 2 * casing)
+            strokeCover(road.outline, width: road.width)
         }
         for path in styledPaths() where path.level != .tunnel {
             let isCased = path.level == .bridge && z >= VectorTileStyle.pathBridgeZ
@@ -109,27 +100,57 @@ nonisolated extension VectorTilePainter {
             guard let kind = feature.string("kind") else { return nil }
             let detail = feature.string("kind_detail")
             if !service.isEmpty, VectorTileStyle.isServiceRoad(kind: kind, detail: detail) { return nil }
-            guard let road = VectorTileStyle.road(kind: kind, detail: detail, service: feature.string("service"))
-            else { return nil }
-            return StyledRoad(outline: geometry.path(of: feature), road: road, level: Level(feature))
+            return VectorTileStyle.road(kind: kind, detail: detail, service: feature.string("service"))
+                .map { styled($0, feature, geometry) }
         }
         let own = service.compactMap { feature, geometry in
-            VectorTileStyle.serviceRoad(service: feature.string("service")).map { road in
-                StyledRoad(outline: geometry.path(of: feature), road: road, level: Level(feature))
-            }
+            VectorTileStyle.serviceRoad(service: feature.string("service")).map { styled($0, feature, geometry) }
         }
         return basemap + own
     }
 
-    /// No casing for a road not drawn at this zoom: a service road starts at
-    /// zoom 14 and the casing at 12, and with no road inside it would draw as a
-    /// gray line of its own.
-    private func strokeCasing(_ path: CGPath, _ line: VectorTileStyle.Line, cap: CGLineCap) {
-        let edge = VectorTileStyle.casingWidth.value(at: z)
-        let fill = line.width.value(at: z)
-        guard let casing = line.casing, edge > 0, fill > 0 else { return }
-        let width = ZoomCurve([(z, fill + 2 * edge)])
-        stroke(path, VectorTileStyle.Line(color: casing, width: width), cap: cap, as: .casing)
+    private func styled(
+        _ road: VectorTileStyle.Road,
+        _ feature: MapboxVectorTile.Feature,
+        _ geometry: VectorTileGeometry
+    ) -> StyledRoad {
+        let line = road.line(at: z)
+        let level = Level(feature)
+        let side = line.casing.map { level == .bridge ? $0.side.bridge : $0.side.ground }
+        return StyledRoad(
+            outline: geometry.path(of: feature),
+            line: line,
+            width: line.width.value(at: z),
+            casingSide: side?.value(at: z) ?? 0,
+            order: road.order,
+            level: level
+        )
+    }
+
+    private func strokeCasing(_ road: StyledRoad) {
+        guard let casing = road.line.casing, road.casingSide > 0 else { return }
+        strokePixels(
+            road.outline,
+            casing.color,
+            width: road.width,
+            // A bridge's ends square where the bridge does, rather than ringing
+            // a short bridge with a round cap.
+            cap: road.level == .bridge ? .butt : .round,
+            as: .casing
+        )
+    }
+
+    /// The road inside its casing. A way with a casing is a street, and its
+    /// color a surface; a railway, a lift or a ferry is a line.
+    private func strokeInside(_ road: StyledRoad) {
+        var line = road.line
+        if road.level == .tunnel { line.alpha *= VectorTileRasterizer.tunnelAlpha }
+        if line.casing == nil {
+            strokeWithCenter(road.outline, line)
+        } else {
+            let width = road.width - 2 * road.casingSide
+            strokePixels(road.outline, line.color, width: width, cap: .round, alpha: line.alpha, as: .surface)
+        }
     }
 
     private func paintConstruction() {

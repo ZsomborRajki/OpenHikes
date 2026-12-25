@@ -197,13 +197,11 @@ struct VectorTileRasterizerTests {
         #expect(try pixel(image, x: middle, y: middle, is: "#FCD6A4"))
     }
 
-    /// The casing is drawn from zoom 12, a pedestrian street from 13 and a
-    /// service road from 14. A casing with no road inside it would be a
-    /// gray line of its own, two pixels wide, where the road is not drawn
-    /// at all.
+    /// A road has a casing from zoom 12, a pedestrian street and a service road
+    /// from 14. A casing drawn before its road would be a gray line of its own.
     @Test(
         "a road not yet drawn at its zoom has no casing either",
-        arguments: [("minor_road", "service", "#BBBBBB", 14), ("path", "pedestrian", "#999999", 13)]
+        arguments: [("minor_road", "service", "#BBBBBB", 14), ("path", "pedestrian", "#999999", 14)]
     )
     func noCasingBeforeTheRoad(kind: String, detail: String, casing: String, firstZ: Int) throws {
         let layers = [land, roads([street(kind: kind, detail: detail, across: true)])]
