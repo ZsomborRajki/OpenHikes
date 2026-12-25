@@ -21,9 +21,9 @@ struct TileLoadGateTests {
     let gate = TileLoadGate()
 
     /// Takes every slot, for ``drainTheGate()`` to hand back.
-    func fillTheGate() async throws -> Int {
+    func fillTheGate() async -> Int {
         let budget = await gate.budget
-        for _ in 0..<budget { try await gate.acquire() }
+        for _ in 0..<budget { await gate.acquire() }
         return budget
     }
 
@@ -46,18 +46,18 @@ struct TileLoadGateTests {
     }
 
     @Test("the total in flight never exceeds the budget")
-    func totalIsBounded() async throws {
-        let budget = try await fillTheGate()
+    func totalIsBounded() async {
+        let budget = await fillTheGate()
 
         // Nothing more may enter until something leaves.
-        let blocked = Task { try await gate.acquire() }
+        let blocked = Task { await gate.acquire() }
         let blockedState = await waitForAcquireAttempts(budget + 1)
         #expect(blockedState.active == budget, "an extra request waits rather than squeezing in")
         #expect(blockedState.waiting == 1)
 
-        await gate.release()
-        try await blocked.value
-        #expect(await gate.testState == (budget, 0), "and takes the freed slot, not a new one")
+        #expect(await gate.stateAfterRelease() == (budget, 0), "and is handed the freed slot itself")
+        await blocked.value
+        #expect(await gate.testState == (budget, 0), "and takes no other")
 
         await drainTheGate()
         #expect(await gate.testState == (0, 0))
@@ -67,13 +67,45 @@ struct TileLoadGateTests {
     /// release hands its slot to the next waiter rather than counting itself
     /// out, so the two only balance if that bookkeeping is right.
     @Test("a screenful of waiters all get in, and leave the gate empty")
-    func accountingIsBalanced() async throws {
+    func accountingIsBalanced() async {
         let wanted = await gate.budget * 3
-        let waiting = (0..<wanted).map { _ in Task<Void, any Error> { try await gate.acquire() } }
+        let waiting = (0..<wanted).map { _ in Task { await gate.acquire() } }
         await waitForAcquireAttempts(wanted)
 
         for _ in 0..<wanted { await gate.release() }
-        for task in waiting { try await task.value }
+        for task in waiting { await task.value }
         #expect(await gate.testState == (0, 0))
+    }
+
+    @Test("waiters are let in in the order they came", .timeLimit(.minutes(1)))
+    func waitersKeepTheirOrder() async {
+        let budget = await fillTheGate()
+        let (stream, admissions) = AsyncStream<Int>.makeStream()
+        for place in 1...3 {
+            Task {
+                await gate.acquire()
+                admissions.yield(place)
+            }
+            await waitForAcquireAttempts(budget + place)
+        }
+
+        var admitted = stream.makeAsyncIterator()
+        for place in 1...3 {
+            await gate.release()
+            let next = await admitted.next()
+            #expect(next == place)
+        }
+
+        await drainTheGate()
+        #expect(await gate.testState == (0, 0))
+    }
+}
+
+private extension TileLoadGate {
+    /// What a release leaves, read before the waiter can wake. Afterwards a
+    /// slot that went back to the pool first would count the same.
+    func stateAfterRelease() -> (active: Int, waiting: Int) {
+        release()
+        return testState
     }
 }
