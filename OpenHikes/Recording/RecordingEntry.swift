@@ -4,28 +4,21 @@
 //
 //  The record button on the map: whether a recording is live, and what a tap
 //  on it does. The recording screen's own Start (``RecordingStartButton``) and
-//  the Home Screen's *Record a Hike* go through here as well.
+//  the Home Screen's *Record a Hike* go through here too.
 //
-//  The button is UIKit on a map that never re-renders
-//  (``MapTrailDraftControlsView``), and cannot reach the sheet's navigation
-//  stack. So a tap starts the recorder here, and asks for the screen through
-//  ``HikeOpenRequests``. Start asks too, though its screen is up: that selects
-//  the recording it began.
+//  A tap starts the recorder, and asks for the screen as a widget's link does
+//  (``HikeOpenRequests``), because the map cannot reach the sheet's navigation
+//  stack. Start asks too, though its screen is up: that selects the recording
+//  it began.
 //
-//  A hiker walks a trail or records one, never both. So nothing starts while a
-//  walk is under way, and the hiker is asked first (``walkToEnd``). One who
-//  left the trail and chose to record instead has already answered
-//  (``recordInsteadOfWalk()``).
-//
-//  The live state and the start are closures, so that the map's suite can
-//  offer a button without a recorder, a store and a journal. Observation
-//  tracking follows a read through a closure as it does a direct one.
+//  A hiker walks a trail or records one, never both, so a walk under way is
+//  asked about first (``walkToEnd``). One who left the trail and chose *Record
+//  Instead* has already answered (``recordInsteadOfWalk()``).
 //
 
 import Foundation
 import OpenHikesShared
 
-/// Whether a recording is live, and the request to start or reopen one.
 @MainActor
 @Observable
 final class RecordingEntry {
@@ -43,56 +36,31 @@ final class RecordingEntry {
     private let isOffTrailAsked: @MainActor () -> Bool
     private let openRequests: HikeOpenRequests
 
-    /// Whether the store refused the End that ``endWalkAndRecord()`` asked
-    /// for. The map's alert reads and clears it — see ``MapScreenAlerts``.
-    /// ``recordInsteadOfWalk()`` has its question asked again instead.
+    /// Whether the store refused the End ``endWalkAndRecord()`` asked for,
+    /// which ``MapScreenAlerts`` says. ``recordInsteadOfWalk()`` has its
+    /// question asked again instead.
     var walkEndRefused = false
 
-    /// The walk a request no button has asked about would have to end before
-    /// recording, while the hiker is asked — see
+    /// The walk the hiker is being asked about, where no button had asked: see
     /// ``SwiftUICore/View/quickActionWalkAlert(_:from:model:)``.
     var walkAskedAbout: AskedWalk?
 
-    /// A walk as the question about it names it, and which one it was.
     struct AskedWalk: Equatable {
         let trail: String
         let walk: WalkIdentity?
     }
 
+    /// Closures, so that the map's suites need no recorder, store or journal.
+    ///
     /// - Parameters:
-    ///   - isLive: whether a recording is under way. Read inside the map's
-    ///     observation, so it has to read observable state.
-    ///   - start: starts one, beginning with what it is handed — see
-    ///     ``RecordingSeed`` — or with nothing. Only called while `isLive`
-    ///     says there is none, and `walkUnderWay` that nothing is being
-    ///     walked.
-    ///   - walkUnderWay: the title of the trail being walked, or `nil`. Read
-    ///     inside the map's observation, like `isLive`.
-    ///   - takeUpOwedWalk: has a walk this launch could not read read again, so
-    ///     that `walkUnderWay` can name it — see
-    ///     ``TrailWalkSession/settleOwedLaunchRestore()``. Apart from
-    ///     `walkUnderWay`, which bodies read.
-    ///   - endWalk: ends that walk, and says whether it did — a commit the
-    ///     store refused leaves it under way.
-    ///   - takeOverWalk: ends that walk for a recording that begins with what
-    ///     it covered, and hands that over.
-    ///   - unclaimedSeed: what a handoff whose start failed carried, for the
-    ///     recording screen's Start to try it again — see
-    ///     ``HikeRecorder/unclaimedSeed``.
-    ///   - settleRecovery: waits until `isLive` answers about the hiker's
-    ///     recording rather than about the launch — see
-    ///     ``HikeRecorder/settleAutomaticRecovery()``.
-    ///   - hasFailureToShow: whether a start failed on what is stored and
-    ///     nobody has been told — see
-    ///     ``HikeRecorder/hasStorageFailureToShow``.
-    ///   - refusesStart: whether the recorder refuses a start whatever the
-    ///     hiker answers, with its screen saying why — see
-    ///     ``HikeRecorder/refusesStartOverKeptWalk()``. Asked before a walk is
-    ///     ended for one.
-    ///   - walkIdentity: which walk `walkUnderWay` names.
-    ///   - isOffTrailAsked: whether that walk is asking its own question —
-    ///     see ``OffTrailQuestion``.
-    ///   - openRequests: where the request for the screen is sent.
+    ///   - isLive: read inside the map's observation, as `walkUnderWay` is, so
+    ///     both have to read observable state.
+    ///   - walkUnderWay: the title of the trail being walked.
+    ///   - takeUpOwedWalk: has a walk this launch could not read read again.
+    ///     Apart from `walkUnderWay`, which bodies read, because it can take a
+    ///     walk up.
+    ///   - endWalk: answers `false` when the store refused, which leaves the
+    ///     walk under way.
     init(
         isLive: @escaping @MainActor () -> Bool,
         start: @escaping @MainActor (RecordingSeed?) async -> Void,
@@ -153,24 +121,19 @@ final class RecordingEntry {
         )
     }
 
-    /// Whether the button opens a recording already under way rather than
-    /// starting one — which is what turns it red.
     var isRecording: Bool { isLive() }
 
-    /// The trail whose walk a tap would have to end before recording, or
-    /// `nil` when it would not — nothing walked, or a recording already live,
-    /// which a tap only reopens. What has the button ask first.
+    /// The trail whose walk has to end before a recording starts, which the
+    /// buttons ask about. `nil` beside a live recording, which is only opened.
     var walkToEnd: String? { isLive() ? nil : walkUnderWay() }
 
-    /// Opens the recording under way, or starts one when there is none. A walk
-    /// in its way is asked about: the buttons ask before this is reached, but
-    /// only about a walk that was read.
+    /// Opens the recording under way, or starts one. The buttons ask about a
+    /// walk before this is reached, but only about one that was read, so it is
+    /// asked about here too.
     ///
     /// - Parameter fromRecordingScreen: whether this is the recording screen's
-    ///   own Start. The screen is where a handoff whose start failed is
-    ///   explained, so its Start tries that again, with what the walk covered:
-    ///   see ``HikeRecorder/unclaimedSeed``. Every other request begins with
-    ///   nothing.
+    ///   own Start, which tries a failed handoff again, because that screen
+    ///   explained the failure: see ``HikeRecorder/unclaimedSeed``.
     func requestRecording(fromRecordingScreen: Bool = false) {
         Task {
             takeUpOwedWalk()
@@ -188,32 +151,20 @@ final class RecordingEntry {
         await record(carrying: fromRecordingScreen ? unclaimedSeed() : nil)
     }
 
-    /// Starts a recording when none is under way, then asks for its screen.
-    ///
-    /// A start refused for want of location leaves **no** session and the
-    /// recorder inactive, but the screen is where that refusal is explained
-    /// and Settings offered — so the request goes out regardless, and the
-    /// link's handler admits it through ``HikeRecorder/hasScreenToShow``.
+    /// Asks for the screen after a refused start too, because the refusal is
+    /// explained there: see ``HikeRecorder/hasScreenToShow``.
     private func record(carrying seed: RecordingSeed?) async {
         if !isLive() { await start(seed) }
         openRequests.openRecording()
     }
 
-    /// The Home Screen's *Record a Hike*: the map's record button, pressed
-    /// from outside the app.
+    /// The Home Screen's *Record a Hike*. It can be what launched the app, so
+    /// the launch's recovery is waited for: until it ends it reads as a live
+    /// recording, and a hiker with none would be shown one that never began.
     ///
-    /// It can be what launched the app, so a recording the launch is
-    /// recovering is waited for: until then it reads as live, and a hiker
-    /// with nothing to recover would be shown a recording that never began.
-    /// A start that failed on what is stored is explained on the recording's
-    /// screen, whose own Start is its retry.
-    ///
-    /// A walk is asked about only where no other question waits for an
-    /// answer: SwiftUI holds a second alert back until the first is answered.
-    /// The one likeliest to wait is the walk's own, whose *Record Instead*
-    /// offers the same and carries over what the walk covered.
-    ///
-    /// - Parameter isAlertUp: whether an alert is already in front.
+    /// A walk is not asked about while another question waits, because SwiftUI
+    /// holds a second alert back until the first is answered. The walk's own
+    /// question offers the same, and carries over what the walk covered.
     func requestFromHomeScreen(underAlert isAlertUp: Bool = false) {
         Task {
             await settleRecovery()
@@ -227,18 +178,15 @@ final class RecordingEntry {
         }
     }
 
-    /// The hiker said yes to ending `asked`: ``endWalkAndRecord()``, unless
-    /// another walk has replaced that one since, which nobody was asked
-    /// about — see ``WalkEndQuestion``.
+    /// The hiker said yes to ending `asked`. Another walk can have replaced it
+    /// while the alert was up, and nobody was asked about that one.
     func endAskedWalkAndRecord(_ asked: AskedWalk) {
         guard walkToEnd == nil || walkIdentity() == asked.walk else { return }
         endWalkAndRecord()
     }
 
-    /// The hiker said yes to ending their walk to record: ends it as End
-    /// does — kept in the trail's History when it covered enough — and then
-    /// records. A walk the store would not let go of stays under way, and
-    /// nothing starts beside it.
+    /// The hiker said yes to ending their walk to record. One the store would
+    /// not end stays under way, and nothing starts beside it.
     func endWalkAndRecord() {
         if walkToEnd != nil {
             guard !refusesStart() else {
@@ -253,15 +201,13 @@ final class RecordingEntry {
         requestRecording()
     }
 
-    /// The hiker left the trail they were walking and said to record instead:
-    /// ends the walk as End does, where it was last on its trail, and then
-    /// records, beginning with what the walk covered — so the hike so far is
-    /// in the recording. ``WalkHandOff`` has what else can come of it.
+    /// *Record Instead*, off the trail: ends the walk where it was last on its
+    /// trail, and records on from what it covered. ``WalkHandOff`` has what
+    /// else can come of it.
     ///
-    /// With a recording in the way of a new one, such as an interrupted one
-    /// that cannot be read or a finished one still to be saved, the walk goes
-    /// on and that recording's screen is opened: ended first, the walk would
-    /// have no recording to go into.
+    /// With a recording in the way, such as an interrupted one that cannot be
+    /// read or a finished one still to be saved, that one's screen is opened
+    /// and the walk goes on: ended first, it would have none to go into.
     func recordInsteadOfWalk() {
         Task {
             await settleRecovery()
@@ -282,25 +228,18 @@ final class RecordingEntry {
 
 extension HikeRecorder {
     /// Whether the recording screen has something to show: a recording under
-    /// way, or a start refused before any session existed.
-    ///
-    /// Wider than ``isActive`` by exactly that refusal. A start that fails on
-    /// `.locationDenied` clears `startRequested` with no session behind it, so
-    /// the recorder is not active — yet the recording screen is the one place
-    /// that failure is explained and its Settings button offered. The map's
-    /// record button reaches that screen through the widget's link, and a link
-    /// gated on `isActive` alone turned the tap into nothing at all. A widget
-    /// never offers the link without a live snapshot, so it gains nothing here.
+    /// way, or a failure. A start that was refused leaves no session, so a link
+    /// that went by ``isActive`` alone would open nothing, and this screen is
+    /// the one place that says why.
     var hasScreenToShow: Bool {
         if case .failed = phase { return true }
         return isActive
     }
 
     /// Whether a start failed on what is stored, and nobody has dismissed the
-    /// failure. A start made without saying so would let go of the walk a
-    /// handoff left for the retry (``unclaimedSeed``). A refusal of location is
-    /// not one: the hiker may have lifted it in Settings, and a start asks
-    /// again.
+    /// failure. Another start would let go of the walk a handoff left for the
+    /// retry (``unclaimedSeed``). A refusal of location does not count: the
+    /// hiker may have lifted it in Settings, and a start asks again.
     var hasStorageFailureToShow: Bool {
         guard !isActive, case let .failed(failure) = phase else { return false }
         return switch failure {
