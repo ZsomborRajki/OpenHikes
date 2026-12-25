@@ -223,24 +223,6 @@ nonisolated final class AccessibilityLabelUITests: XCTestCase {
         )
     }
 
-    /// Which provider is in use is drawn as a checkmark, which is hidden from
-    /// VoiceOver as decoration, so the row carries the trait.
-    @MainActor
-    func testTileProviderSelectionIsExposed() {
-        let app = launchApp()
-        openMapModes(in: app)
-
-        let openStreetMap = element("provider-row-osm", in: app)
-        XCTAssertTrue(
-            openStreetMap.waitForExistence(timeout: UITestTimeout.existence),
-            "OpenStreetMap is the keyless default and is always listed"
-        )
-        XCTAssertTrue(
-            openStreetMap.isSelected,
-            "the provider the map is drawing with should report as selected"
-        )
-    }
-
     @MainActor
     func testStorageRowsReadAsLabelAndValue() {
         let app = launchApp()

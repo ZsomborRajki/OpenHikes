@@ -8,7 +8,7 @@
 //  Clipped text, contrast and Dynamic Type are left out; the argument for each
 //  exclusion is in `AccessibilityAuditSupport.swift`. What an audit cannot
 //  know, such as which row is the selected one, is
-//  ``AccessibilityLabelUITests``'.
+//  ``AccessibilityLabelUITests``', unless a test here has the screen up anyway.
 //
 
 import XCTest
@@ -51,19 +51,12 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         try audit(app)
     }
 
+    /// Settings' menu and the pages behind it, one audit each.
     @MainActor
     func testSettingsPassesAccessibilityAudit() throws {
         let app = launchApp()
         openSettings(in: app)
-
         try audit(app)
-    }
-
-    /// The pages behind Settings' menu, one audit each.
-    @MainActor
-    func testSettingsPagesPassAccessibilityAudit() throws {
-        let app = launchApp()
-        openSettings(in: app)
 
         for page in SettingsPage.alwaysListed {
             pushSettingsPage(page, in: app)
@@ -77,7 +70,8 @@ nonisolated final class AccessibilityUITests: XCTestCase {
     }
 
     /// *Map Modes*: the cards, the selected map's summary and the credits along
-    /// its foot.
+    /// its foot. The selected card is marked by a ring, which VoiceOver cannot
+    /// see, so its trait is asserted as well.
     @MainActor
     func testMapModesPassesAccessibilityAudit() throws {
         let app = launchApp()
@@ -85,6 +79,10 @@ nonisolated final class AccessibilityUITests: XCTestCase {
         XCTAssertTrue(
             element("tile-attribution", in: app).waitForExistence(timeout: UITestTimeout.existence),
             "the audit is worth nothing against a sheet that has not drawn its credits yet"
+        )
+        XCTAssertTrue(
+            element("provider-row-osm", in: app).isSelected,
+            "the map being drawn, the default one, should report as selected"
         )
 
         try audit(app)

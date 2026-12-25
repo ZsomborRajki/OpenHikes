@@ -38,6 +38,10 @@ nonisolated final class TrailMakerUITests: XCTestCase {
             element("trail-draft-empty", in: app).exists,
             "an empty maker should say how to start"
         )
+        XCTAssertFalse(
+            element("trail-draft-snap", in: app).exists,
+            "a launch that cannot ask OpenStreetMap should not offer to follow paths"
+        )
         let save = element("trail-draft-save", in: app)
         XCTAssertFalse(
             save.isEnabled,
@@ -46,10 +50,13 @@ nonisolated final class TrailMakerUITests: XCTestCase {
 
         drawTrailPoints(Self.trailSpots, on: map, in: app)
 
-        XCTAssertTrue(
-            element("trail-draft-point-3", in: app).exists,
-            "the third point should be listed"
-        )
+        // Under automation nothing reverse-geocodes, so these are the names a
+        // stop has without a place's: `makeTrailStopNaming()` is `nil` when
+        // tests are running.
+        for (index, role) in ["Start", "Stop 2", "Destination"].enumerated() {
+            let row = element("trail-draft-point-\(index + 1)", in: app)
+            expectLabel(row, contains: role, "each row should say what it is to the route")
+        }
         XCTAssertTrue(
             element("trail-draft-length", in: app).exists,
             "the maker should show how long the line is so far"
@@ -150,43 +157,24 @@ nonisolated final class TrailMakerUITests: XCTestCase {
         )
     }
 
-    /// The switch that makes legs follow mapped paths is offered only when
-    /// there is a graph to ask.
+    /// Turning *Follow Paths* off keeps the points.
     ///
-    /// So its presence shows that the trail graph reached the maker at all
+    /// The switch is offered only when there is a graph to ask, so finding it
+    /// also shows that the trail graph reached the maker at all
     /// (`OpenHikesModel+Composition.swift`): the maker builds and draws
     /// perfectly well without one, and no unit test sees the difference.
-    @MainActor
-    func testTheSwitchIsOfferedOnlyWhenThereIsAGraphToAsk() {
-        let withoutGraph = launchApp()
-        openTrailMaker(in: withoutGraph)
-        XCTAssertFalse(
-            element("trail-draft-snap", in: withoutGraph).exists,
-            "a launch that cannot ask OpenStreetMap should not offer to"
-        )
-        withoutGraph.terminate()
-
-        let app = launchApp(
-            arguments: ["--ui-test-trail-graph=\(UITestFixture.trailGraphName)"]
-        )
-        openTrailMaker(in: app)
-        XCTAssertTrue(
-            element("trail-draft-snap", in: app).waitForExistence(
-                timeout: UITestTimeout.navigation
-            ),
-            "a launch with a trail graph should offer to follow paths"
-        )
-    }
-
-    /// Turning it off keeps the points.
     @MainActor
     func testTurningPathFollowingOffKeepsTheDrawing() {
         let (app, map) = launchTrailMaker(
             arguments: ["--ui-test-trail-graph=\(UITestFixture.trailGraphName)"]
         )
+        let snap = element("trail-draft-snap", in: app)
+        XCTAssertTrue(
+            snap.waitForExistence(timeout: UITestTimeout.navigation),
+            "a launch with a trail graph should offer to follow paths"
+        )
         drawTrailPoints(Self.trailSpots, on: map, in: app)
 
-        let snap = element("trail-draft-snap", in: app)
         XCTAssertTrue(
             scrollIntoView(snap, in: app),
             "the Follow Paths switch should remain reachable below the stops"
@@ -417,28 +405,6 @@ extension TrailMakerUITests {
         XCTAssertTrue(
             waitUntil { element("trail-draft-point-3", in: app).exists },
             "cancelling the search should leave the route as it was"
-        )
-    }
-
-    /// Every row says what it is to the route. Under automation nothing
-    /// reverse-geocodes, so these are the names a stop has without a place's:
-    /// `makeTrailStopNaming()` is `nil` when tests are running.
-    @MainActor
-    func testTheRouteReadsAsStartStopsAndDestination() {
-        let (app, map) = launchTrailMaker()
-        drawTrailPoints(Self.trailSpots, on: map, in: app)
-
-        XCTAssertTrue(
-            element("trail-draft-point-1", in: app).label.contains("Start"),
-            "the first row is where the route starts"
-        )
-        XCTAssertTrue(
-            element("trail-draft-point-2", in: app).label.contains("Stop 2"),
-            "the middle row is a stop, called by its pin's number"
-        )
-        XCTAssertTrue(
-            element("trail-draft-point-3", in: app).label.contains("Destination"),
-            "the last row is where the route ends"
         )
     }
 }

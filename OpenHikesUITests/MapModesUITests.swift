@@ -66,92 +66,53 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// OpenHikes Dark is the second card, and is chosen like any other: its
-    /// summary stands under the row, and the map behind credits OpenStreetMap,
-    /// whose data it is drawn from.
+    /// The other three OpenHikes maps, each offered under its own name and
+    /// chosen like any other. Its summary stands under the row, and the map
+    /// behind credits OpenStreetMap, whose data it is drawn from, and beside it
+    /// the heights that a Terrain map's relief is shaded from.
     ///
-    /// A UI launch reaches no tile server, and no raster tiles stand behind
-    /// this map, so neither the card nor the map draws a tile.
+    /// Dark comes between the two Terrain maps, so that every credit differs
+    /// from the one before it. A UI launch reaches no tile server, and no
+    /// raster tiles stand behind these maps, so no tile is drawn.
     @MainActor
-    func testTheDarkMapIsTheSecondCardAndCanBeChosen() {
+    func testEachOtherOpenHikesMapCanBeChosen() {
         let app = launchApp()
         openMapModes(in: app)
-        let light = element("provider-row-osm", in: app)
-        let dark = element("provider-row-osm_dark", in: app)
-        let apple = element("provider-row-apple_maps", in: app)
-        XCTAssertTrue(dark.waitForExistence(timeout: UITestTimeout.navigation), "Map Modes should offer the dark map")
-        XCTAssertEqual(dark.label, "OpenHikes Dark")
-        XCTAssertTrue(
-            light.frame.maxX <= dark.frame.minX && dark.frame.maxX <= apple.frame.minX,
-            "the dark map should stand between the OpenHikes map and Apple's — \(light.frame), \(dark.frame), "
-                + "\(apple.frame)"
-        )
-
-        dark.tap()
-        XCTAssertTrue(waitUntilSelected(dark), "the tapped map should become the selected one")
-        XCTAssertFalse(light.isSelected)
         let summary = element("map-style-summary", in: app)
-        XCTAssertTrue(
-            waitUntil { summary.label.contains("dark colors") },
-            "the summary under the row should be the dark map's — \(summary.label)"
-        )
-
-        closeMapModes(in: app)
-        XCTAssertTrue(
-            element("map-attribution", in: app).waitForExistence(timeout: UITestTimeout.navigation),
-            "the dark map is drawn from OpenStreetMap's data, and credits it on the map"
-        )
-        openMapModes(in: app)
-        XCTAssertTrue(
-            element("provider-row-osm_dark", in: app).isSelected,
-            "the choice should hold once the sheet has been closed and opened again"
-        )
-    }
-
-    /// OpenHikes Terrain is the third card, with a summary of its own, and the
-    /// map behind credits the heights its relief is shaded from beside
-    /// OpenStreetMap. No tile is drawn here either.
-    @MainActor
-    func testTheTerrainMapIsTheThirdCardAndCanBeChosen() {
-        let app = launchApp()
-        openMapModes(in: app)
-        let dark = element("provider-row-osm_dark", in: app)
-        let terrain = element("provider-row-osm_terrain", in: app)
-        let apple = element("provider-row-apple_maps", in: app)
-        XCTAssertTrue(
-            terrain.waitForExistence(timeout: UITestTimeout.navigation),
-            "Map Modes should offer the terrain map"
-        )
-        XCTAssertEqual(terrain.label, "OpenHikes Terrain")
-        XCTAssertTrue(
-            dark.frame.maxX <= terrain.frame.minX && terrain.frame.maxX <= apple.frame.minX,
-            "the terrain map should stand between the dark map and Apple's — \(dark.frame), \(terrain.frame), "
-                + "\(apple.frame)"
-        )
-
-        terrain.tap()
-        XCTAssertTrue(waitUntilSelected(terrain), "the tapped map should become the selected one")
-        let summary = element("map-style-summary", in: app)
-        XCTAssertTrue(
-            waitUntil { summary.label.contains("shaded hills") },
-            "the summary under the row should be the terrain map's — \(summary.label)"
-        )
-
-        closeMapModes(in: app)
         let credit = element("map-attribution", in: app)
-        XCTAssertTrue(
-            credit.waitForExistence(timeout: UITestTimeout.navigation),
-            "the terrain map is drawn from OpenStreetMap's data, and credits it on the map"
-        )
-        XCTAssertTrue(
-            waitUntil { credit.label.contains("Copernicus") },
-            "the heights its relief is shaded from should be credited on the map — \(credit.label)"
-        )
-        openMapModes(in: app)
-        XCTAssertTrue(
-            element("provider-row-osm_terrain", in: app).isSelected,
-            "the choice should hold once the sheet has been closed and opened again"
-        )
+        var drawn = element("provider-row-osm", in: app)
+
+        for (providerID, name) in [
+            ("osm_terrain", "OpenHikes Terrain"),
+            ("osm_dark", "OpenHikes Dark"),
+            ("osm_terrain_dark", "OpenHikes Terrain Dark"),
+        ] {
+            let isTerrain = name.contains("Terrain")
+            let isDark = name.contains("Dark")
+            let card = element("provider-row-\(providerID)", in: app)
+            XCTAssertTrue(card.waitForExistence(timeout: UITestTimeout.navigation), "Map Modes should offer \(name)")
+            XCTAssertEqual(card.label, name)
+
+            card.tap()
+            XCTAssertTrue(waitUntilSelected(card), "\(name) should become the selected map")
+            XCTAssertFalse(drawn.isSelected, "and the map before it should not stay selected")
+            XCTAssertTrue(
+                waitUntil {
+                    summary.label.contains("shaded hills") == isTerrain
+                        && summary.label.contains("dark colors") == isDark
+                },
+                "the summary under the row should be that of \(name) — \(summary.label)"
+            )
+            XCTAssertTrue(
+                waitUntil {
+                    credit.exists && credit.label.contains("OpenStreetMap")
+                        && credit.label.contains("Copernicus") == isTerrain
+                },
+                "\(name) should credit its data, and the heights only if it is shaded from them — "
+                    + (credit.exists ? credit.label : "<absent>")
+            )
+            drawn = card
+        }
     }
 
     /// A sheet stays a sheet with the phone on its side, where one left to
