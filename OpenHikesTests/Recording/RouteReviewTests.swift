@@ -16,8 +16,8 @@ struct RouteReviewTests {
 
     private let point = FixtureFix(elevation: 600, climbs: true)
 
-    /// A straight named trail with fixes recorded ~7.5 m to its east, so every
-    /// leg is confidently snapped and therefore reviewable.
+    /// Fixes about 7.5 m east of a straight trail: near enough to be snapped to
+    /// it, and far enough off to count as moved.
     private func snappedFixture() -> (
         result: TrailMatchResult,
         points: [RecordingPoint]
@@ -40,8 +40,7 @@ struct RouteReviewTests {
         )
     }
 
-    /// Two plausible ways through one sparse gap, which is what the matcher
-    /// refuses to decide on its own.
+    /// Two plausible ways through one sparse gap.
     private func ambiguousFixture() -> (
         result: TrailMatchResult,
         points: [RecordingPoint]
@@ -117,8 +116,7 @@ extension RouteReviewTests {
 
         #expect(matched > 0)
         #expect(recorded > 0)
-        // The recorded line is east of the trail but runs parallel to it, so
-        // both options cover the same ground to within a metre.
+        // The recorded line runs parallel to the trail.
         #expect(matched.isApproximatelyEqual(to: recorded, absoluteTolerance: 1))
     }
 
@@ -133,8 +131,8 @@ extension RouteReviewTests {
 
 // MARK: - Kept with the hike
 
-/// What Stop keeps of these sections on the saved hike — see
-/// ``RouteAssembly`` — held to the matcher's own answer for each choice.
+/// What Stop keeps of these sections with the hike (``RouteAssembly``), held to
+/// the matcher's own answer for each choice.
 extension RouteReviewTests {
     private struct Kept {
         var assembly: RouteAssembly
@@ -241,8 +239,8 @@ extension RouteReviewTests {
         #expect(RouteAssembly.saved(from: fixture.result, sections: []) == nil)
     }
 
-    /// The routes offered across ambiguous stretches share one budget, so a
-    /// long recording's later stretches can be left with none of theirs.
+    /// Ambiguous stretches share one budget for the routes they offer, so a long
+    /// recording's later ones can be left with none.
     @Test("an ambiguous stretch whose routes did not fit is kept as it was recorded, and not asked about")
     func anAmbiguousStretchWithNoRoutesIsNoQuestion() {
         let fixture = ambiguousFixture()
@@ -251,8 +249,8 @@ extension RouteReviewTests {
 
         #expect(RouteAssembly.saved(from: fixture.result, sections: sections, alternativeBudget: 0) == nil)
 
-        // Made kept ground, it is the same points, joined to the ground
-        // either side whether it shared their points or not.
+        // Made kept ground, it is joined to the ground either side, whether it
+        // shares a point with it or begins at the next.
         let shared: [RouteAssembly.Piece] = [.kept(0...3), .check(7), .kept(6...10)]
         #expect(RouteAssembly.keeping(3...6, inPlaceOf: 7, in: shared) == [.kept(0...10)])
         let apart: [RouteAssembly.Piece] = [.kept(0...3), .check(7), .kept(7...10), .check(8)]
@@ -263,10 +261,8 @@ extension RouteReviewTests {
 // MARK: - UI automation fixture
 
 extension RouteReviewTests {
-    /// The UI test walks a simulated route beside a bundled trail and expects
-    /// a section to review. That expectation is arithmetic on the matcher, so
-    /// it is checked here — a fixture that stops snapping fails in seconds
-    /// instead of as a puzzling simulator failure.
+    /// The UI tests expect a section from this walk. Asserted here too, where a
+    /// fixture that stops snapping is named as the cause.
     @Test("the bundled UI-test graph produces a section to review")
     func bundledGraphFixtureIsReviewable() throws {
         let provider = try #require(
@@ -295,11 +291,6 @@ extension RouteReviewTests {
         #expect(sections.first?.trailName == "Thumsee Ridge Path")
     }
 
-    /// The UI test that answers for two sections at once needs a walk that
-    /// produces two. Which walk that is, is arithmetic on the matcher and the
-    /// run-flushing rule — so it is settled here, in seconds, rather than by
-    /// watching a simulator walk for a minute and guessing at why there was
-    /// only one.
     @Test("the twin-path fixture produces two sections to review")
     func twinPathFixtureProducesTwoSections() throws {
         let provider = try #require(
@@ -325,16 +316,13 @@ extension RouteReviewTests {
         #expect(RouteReviewSection.pointsMoved(result.points, from: points))
         #expect(sections.count == 2)
         #expect(sections.allSatisfy { section in section.kind == .snapped })
-        // One section per trail, in the order they were walked.
         #expect(sections.first?.trailName == "Thumsee Ridge Path")
         #expect(sections.last?.trailName == "Seehaus Link")
     }
 }
 
-/// The route the UI test walks, kept beside the assertion that it still
-/// produces a reviewable section. `OpenHikesUITests` holds the same numbers;
-/// they are duplicated rather than shared because the UI bundle runs
-/// out-of-process and cannot import the app.
+/// The route the UI tests walk. `OpenHikesUITests/UITestSupport.swift` has the
+/// same numbers, because the UI bundle cannot import the app: change both.
 enum UITestRecordingFixture {
     static let trailGraphName = "ThumseeRidgePath"
     /// East of the bundled trail, which runs due north along one longitude.
@@ -349,25 +337,19 @@ enum UITestRecordingFixture {
     }
 }
 
-/// The longer walk, saved with two sections to check.
+/// The longer walk, saved with two sections to check, and written twice as the
+/// one above is.
 ///
-/// One section is all the fixture above can ever produce. Two need a walk that
-/// is snapped, then left alone for long enough to close the run
-/// (``RouteReviewSection/absorbedUnmovedDistanceMeters``), then snapped again
-/// — which is why this is a second graph with two disconnected trails rather
-/// than a longer trace over the first.
-///
-/// The gap is walked, not skipped: the fixes across it are further than the
-/// matcher's 50 m candidate radius from either trail, so it has nothing to
-/// snap them to and leaves them on the recorded line. That is exactly the
-/// "matching agreed with me here" stretch that separates one decision from
-/// the next.
+/// Its two trails are 255 m apart. The seven fixes in the middle are past the
+/// matcher's 50 m search radius from both, so the matcher leaves the 133 m
+/// between them alone, which is enough to end the first section
+/// (``RouteReviewSection/absorbedUnmovedDistanceMeters``).
 enum UITestMultiSectionFixture {
     static let trailGraphName = "ThumseeTwinPaths"
     static let longitude = 12.83180
     static let startLatitude = 47.71840
-    /// 22 m at the four-second pace UI automation walks — a believable stride
-    /// rather than one ``RecordingFixPolicy`` turns down for implied speed.
+    /// 22 m, which at UI automation's four seconds a fix is still a pace
+    /// ``RecordingFixPolicy`` accepts.
     static let latitudeStep = 0.0002
     static let fixCount = 17
 
@@ -384,9 +366,7 @@ enum UITestMultiSectionFixture {
 // MARK: - Unobserved stretches
 
 extension RouteReviewTests {
-    /// A named trail that does connect the two fixes, walked with a
-    /// quarter-hour of silence in the middle — the shape of a phone that went
-    /// into a pack.
+    /// A trail that connects two fixes a quarter of an hour apart.
     private func gapFixture() -> (
         result: TrailMatchResult,
         points: [RecordingPoint]
@@ -394,7 +374,6 @@ extension RouteReviewTests {
         let start = 47.6300
         let end = 47.6320
         let trail = 12.8600
-        // The fixes sit a few metres east of the trail, as real ones do.
         let walked = 12.86010
         let graph = TrailGraph(
             points: [1: (start, trail), 2: (end, trail)],
@@ -418,8 +397,6 @@ extension RouteReviewTests {
         #expect(section.kind == .gap)
         #expect(section.unobservedDuration == 900)
         #expect(section.isBridged)
-        // A trail was found, so following it beats a straight line — but the
-        // hiker can still say otherwise.
         #expect(section.defaultChoice == .matched)
         #expect(try kept(fixture).assembly.checks.map(\.availableChoices) == [[.matched, .gps]])
     }
@@ -432,8 +409,7 @@ extension RouteReviewTests {
         ]
 
         let result = TrailMatcher.match(points: points, graph: .empty)
-        // Nothing to match against, so the matcher reports the leg without
-        // producing one — there is no section to review.
+        // With no graph the matcher hands the fixes back and builds no leg.
         #expect(result.legs.isEmpty)
         #expect(RouteReviewSection.sections(in: result).isEmpty)
     }
@@ -452,7 +428,7 @@ extension RouteReviewTests {
         let points = [
             point(47.6300, 12.86010, at: 0, accuracy: 5),
             point(47.6302, 12.86010, at: 10, accuracy: 5),
-            // A quarter hour of nothing, then the walk resumes further up.
+            // A quarter of an hour of nothing, and then further up the trail.
             point(47.6330, 12.86010, at: 910, accuracy: 5),
             point(47.6332, 12.86010, at: 920, accuracy: 5),
         ]
@@ -463,8 +439,6 @@ extension RouteReviewTests {
         let unobserved = sections.filter { $0.legIndices.contains(1) }
         #expect(unobserved.count == 1)
         let section = try #require(unobserved.first)
-        // Its own section, holding nothing but the unrecorded leg, and saying
-        // how long the recording was silent — whichever kind it ends up being.
         #expect(section.legIndices == [1])
         #expect(section.unobservedDuration == 900)
         #expect(section.kind != .snapped)
@@ -478,9 +452,8 @@ extension RouteReviewTests {
             RouteReviewSection.sections(in: fixture.result).first
         )
 
-        // Alternatives win the classification: offering the hiker two mapped
-        // routes is strictly more useful than telling them a gap exists, and
-        // the silence is reported alongside either way.
+        // Two mapped routes to choose from are more use than word of a gap,
+        // and the silence is reported beside them.
         #expect(section.kind == .ambiguous)
         #expect(section.unobservedDuration == 720)
         #expect(section.alternatives.count >= 2)

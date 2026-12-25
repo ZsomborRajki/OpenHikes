@@ -2,13 +2,9 @@
 //  HikeRecorderTests+WidgetMerge.swift
 //  OpenHikesTests
 //
-//  What happens after fixes captured by the widget are folded back into a
-//  running recording: the live stats and trace have to be rebuilt from the
-//  journal that now holds both sources, and that rebuild has to end.
-//
-//  It is the one path in the recorder whose cost is O(points) *and* that
-//  restarts when a fix lands while it is running, so it is the one place where
-//  a longer hike makes a retry both more expensive and more likely.
+//  The refresh of the live stats and trace after the widget's fixes are merged
+//  into the journal. What it leaves behind when it gives up is
+//  `HikeRecorderTests+MergeRetry.swift`'s.
 //
 
 import CoreLocation
@@ -19,21 +15,9 @@ import Testing
 
 extension HikeRecorderTests {
 
-    /// The refresh that follows a widget merge re-reads the whole session from
-    /// disk and re-normalizes every point, and starts over when a fix is
-    /// accepted while it is doing so. That is O(points) of work per attempt, so
-    /// the window it occupies widens as the hike gets longer — which makes
-    /// another fix landing inside it *more* likely the longer the recording
-    /// runs. Uncapped, that is a retry whose cost and failure probability both
-    /// climb together.
-    ///
-    /// This drives the pathological case directly: fixes keep arriving for as
-    /// long as the refresh is running. What is asserted is that it comes back
-    /// at all, and that the recording is still healthy when it does — the loop
-    /// this replaced had no exit other than the session ending.
-    ///
-    /// The `.timeLimit` is the real assertion. A regression here does not fail
-    /// an expectation; it never returns.
+    /// Fixes keep arriving for as long as the refresh runs. The time limit is
+    /// the assertion: a refresh that lost its cap
+    /// (``HikeRecorder/journalMergeRefreshAttemptLimit``) never returns.
     @Test(
         "a merge refresh stops retrying rather than chasing a moving revision",
         .timeLimit(.minutes(1))
@@ -64,10 +48,6 @@ extension HikeRecorderTests {
         #expect(recorder.stats.pointCount >= 1)
     }
 
-    /// Giving up has to leave the recording untouched rather than half-rebuilt:
-    /// the merged points are already durable in the journal, where the next
-    /// merge or Stop reads them, so the fallback is simply the live state that
-    /// was there before.
     @Test("a merge refresh with no contention rebuilds from the journal")
     func journalMergeRefreshRebuildsLiveState() async throws {
         let recorder = makeRecorder()

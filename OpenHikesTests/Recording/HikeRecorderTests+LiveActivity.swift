@@ -2,16 +2,9 @@
 //  HikeRecorderTests+LiveActivity.swift
 //  OpenHikesTests
 //
-//  That a recording reaches the Lock Screen, and leaves it.
-//
-//  The policy itself — precedence, throttling, what an update is worth — is
-//  `HikeLiveActivityControllerTests`. What is asserted here is the wiring: that
-//  the recorder publishes at all, that it publishes the same figures the
-//  widget gets, and that every way a session can end takes the activity with
-//  it — including the ways that end badly. The last one is the whole risk of
-//  the feature: an activity that outlives its recording sits on the Lock
-//  Screen reporting a walk that is over, and nothing in the app would ever
-//  take it down.
+//  That a recording reaches the Lock Screen, with the figures the widget gets,
+//  and that every way it can end takes it off again: a panel left up reports a
+//  walk that is over. The policy is `HikeLiveActivityControllerTests`'.
 //
 
 import CoreLocation
@@ -23,9 +16,6 @@ import Testing
 import UIKit
 
 extension HikeRecorderTests {
-    /// The two fixes the failure fixture below walks between. Named rather
-    /// than inline because `no_magic_numbers` skips a `@Test` body and this is
-    /// a helper.
     private static let firstFixLatitude = 47.63
     private static let secondFixLatitude = 47.6302
 
@@ -61,14 +51,8 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The point of routing both surfaces through ``SharedRecordingSnapshot``:
-    /// the number on the Lock Screen is the recorder's own, not a second
-    /// derivation of it.
-    ///
-    /// Read off an *update* rather than the start, because the activity
-    /// deliberately appears the moment recording begins — before there is a
-    /// fix to report — so the hiker sees it come up when they press Start
-    /// rather than whenever GPS first agrees.
+    /// Read off an update, because the activity starts with the recording,
+    /// before there is a fix to report.
     @Test("the activity carries the recorder's own figures")
     func activityCarriesRecorderFigures() async throws {
         let harness = liveActivityHarness()
@@ -89,8 +73,6 @@ extension HikeRecorderTests {
         #expect(recorder.stats.pointCount == 2)
     }
 
-    /// A paused recording is still a recording — the activity stays, and says
-    /// so. Ending it would lose the hiker the thing they came back to.
     @Test("pausing updates the activity rather than ending it")
     func pausingKeepsTheActivity() async {
         let harness = liveActivityHarness()
@@ -105,8 +87,6 @@ extension HikeRecorderTests {
         #expect(harness.presenter.updatedStates.last?.runState == .paused)
     }
 
-    /// The discard path. No final panel and no lingering: there is no hike to
-    /// show, and one left on screen would say a walk was saved that wasn't.
     @Test("discarding a recording removes the activity at once")
     func discardingRemovesTheActivity() async {
         let harness = liveActivityHarness()
@@ -123,9 +103,8 @@ extension HikeRecorderTests {
         )
     }
 
-    /// A recording started and stopped on a locked phone: the system refuses
-    /// the panel, so there is none to end, and coming to the front must not
-    /// put one up for a walk that is over.
+    /// A recording started and stopped on a locked phone, where the system
+    /// refuses the panel, so there is none to end.
     @Test("a refused recording that has ended is not offered again", arguments: [true, false])
     func endedRefusedRecordingIsNotOffered(saving: Bool) async throws {
         let center = NotificationCenter()
@@ -155,11 +134,9 @@ extension HikeRecorderTests {
         #expect(harness.controller.activeSubject == nil)
     }
 
-    /// A recorder with its activity on screen, stopped straight into a
-    /// storage failure — the hiker's "tap Stop, hit an error" path.
-    ///
-    /// `failedSaveNumbers: [2]` because the first save is the draft
-    /// `ensureRecordingHike` writes at activation and the second is `persist`.
+    /// A recorder with its activity on screen, whose Stop could not save. The
+    /// second save fails, because the first is the draft's
+    /// (`ensureRecordingHike`).
     private func recorderAfterAFailedStop(
         controller: HikeLiveActivityController
     ) async throws -> HikeRecorder {
@@ -196,16 +173,8 @@ extension HikeRecorderTests {
         return recorder
     }
 
-    /// The failure path, which nothing used to take down. Stopping a
-    /// recording turns the sensors off and the recorder publishes nothing
-    /// further, so the last state the panel holds says
-    /// `isCapturingFixes: false` — which it draws as *Paused*. Left there it
-    /// goes on telling a hiker whose hike is over that it is waiting for them:
-    /// a paused panel says the same once it is stale.
-    ///
-    /// Removed outright rather than finished off with the walk's totals: no
-    /// `Hike` was written, and a lingering final panel claims one that was.
-    /// The hiker who retries the save is looking at the app.
+    /// Removed at once, and not left with the walk's totals: see
+    /// ``HikeRecorder/fail(_:endLocationUpdates:endsActivity:)``.
     @Test("a failed save takes the recording off the Lock Screen")
     func failedSaveEndsTheActivity() async throws {
         let harness = liveActivityHarness()
@@ -220,12 +189,9 @@ extension HikeRecorderTests {
         #expect(recorder.canRetrySave, "the save is still retryable; the panel was never the retry")
     }
 
-    /// And it stays off. A failed recorder is still `isActive` — that is how
-    /// the hiker gets back to it — so pocketing the phone publishes one more
-    /// snapshot, which the widget genuinely wants. Letting that reach the
-    /// controller would find nothing running and *start* a second activity for
-    /// the recording that just failed: the same "Paused" claim, arriving by a
-    /// slightly longer route.
+    /// A failed recorder is still `isActive`, so a scene change publishes one
+    /// more snapshot, for the widget. Handed to the controller too, it would
+    /// start a second activity.
     @Test("a scene change after a failed save starts no replacement activity")
     func sceneChangeAfterAFailedSaveStartsNoSecondActivity() async throws {
         let harness = liveActivityHarness()
@@ -245,9 +211,6 @@ extension HikeRecorderTests {
         )
     }
 
-    /// A recorder built without a controller has to behave exactly as it did
-    /// before the feature existed — which is what makes the dependency
-    /// genuinely optional rather than merely nullable.
     @Test("a recorder with no controller records normally")
     func recordingWithoutAControllerIsUnaffected() async {
         let recorder = makeRecorder()

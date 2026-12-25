@@ -2,15 +2,8 @@
 //  HikeRecorderTests+PlaceName.swift
 //  OpenHikesTests
 //
-//  The town a recording's name begins with: the one it started in, asked
-//  about once, at the walk's first fix — see `HikeRecorder+PlaceName.swift`.
-//  A stop alert left as it opened still saves the name it showed, however
-//  late the town answers.
-//
-//  The geocoder is a stub that answers with the town it is given and writes
-//  down every coordinate it was asked about, for the reason every transport
-//  here is a seam (*Deliberate test seams*). Its answer arrives through a task,
-//  as MapKit's does, so a test that needs the answer waits for it to land.
+//  The town a recording's name begins with: the one it started in, asked about
+//  once, at the walk's first fix. See `HikeRecorder+PlaceName.swift`.
 //
 
 import CoreLocation
@@ -20,20 +13,16 @@ import OpenHikesData
 import RealModule
 import Testing
 
-/// What the recorder asks the name of the town a walk started in, instead of
-/// MapKit.
 final class StubRecordingPlaceNaming: RecordingPlaceNaming {
-    /// What every question is answered with. `nil` is a lookup that failed or
-    /// found nothing — the recorder is told the same either way.
+    /// What every question is answered with: `nil` for a lookup that failed or
+    /// found nothing.
     var city: String?
-    /// Closed, every answer waits: a geocoder still thinking when the walk
-    /// ends.
+    /// Closed, every answer waits.
     let gate = TestGate(isOpen: true)
-    /// Every coordinate asked about, in order.
     private(set) var askedCoordinates: [CLLocationCoordinate2D] = []
-    /// How many answers have been handed back. The recorder takes an answer in
-    /// the same turn it arrives in, so once this moves the answer has been
-    /// kept or dropped — which is what lets a test prove it was dropped.
+    /// How many answers have been handed back. The recorder keeps or drops an
+    /// answer in the turn it arrives in, so once this moves a test can say that
+    /// one was dropped.
     private(set) var answerCount = 0
 
     init(city: String?) {
@@ -49,21 +38,16 @@ final class StubRecordingPlaceNaming: RecordingPlaceNaming {
 }
 
 extension HikeRecorderTests {
-    /// Waits for the town's answer to become the name the walk is offered.
     private func settleStartPlace(of recorder: HikeRecorder) async {
         await settleDelegateHop(until: "the town the walk started in to answer") {
             recorder.startPlaceName != nil
         }
     }
 
-    /// What a name begins with, and the day it ends with: a town and the day
-    /// is the name of a walk no trail named.
     private func name(_ beginning: String, on date: Date) -> String {
         beginning + RecordingTitle.separator + RecordingTitle.day(date)
     }
 
-    /// The name the stop alert opens with, and the promise it makes: a hiker
-    /// who types nothing gets the town's name, in `title`.
     @Test("a walk no trail named is named for the town it started in")
     func aWalkIsNamedForTheTownItStartedIn() async throws {
         let recorder = makeRecorder(placeNames: StubRecordingPlaceNaming(city: "Budapest"))
@@ -86,8 +70,6 @@ extension HikeRecorderTests {
         #expect(hike.customName == nil, "nobody typed this name")
     }
 
-    /// Every walk from the town's station starts in the town, and this one
-    /// went along the ridge: the name says both, the town first.
     @Test("the trail a walk followed stands after the town it started in")
     func theTrailStandsAfterTheTown() async throws {
         let recorder = makeRecorder(placeNames: StubRecordingPlaceNaming(city: "Budapest"))
@@ -121,8 +103,6 @@ extension HikeRecorderTests {
         #expect(hike.title == name("Budapest", on: hike.date))
     }
 
-    /// A trailhead with no signal, or somewhere MapKit has no name for: the
-    /// walk is named as every recording was before the town was asked.
     @Test("a start with no town to name it keeps the time of day")
     func aStartWithNoTownKeepsTheTimeOfDay() async throws {
         let places = StubRecordingPlaceNaming(city: nil)
@@ -131,8 +111,6 @@ extension HikeRecorderTests {
         source.deliver(fix(latitude: 47.63))
         clock.advance(by: 60)
         source.deliver(fix(latitude: 47.631))
-        // To prove no name landed, wait for the answer that would have
-        // brought one.
         await settleDelegateHop(until: "the geocoder to answer") {
             places.answerCount > 0
         }
@@ -142,8 +120,6 @@ extension HikeRecorderTests {
         #expect(hike.title == HikeRecorder.defaultTitle(for: hike.date))
     }
 
-    /// One question per walk, about where it started: not one per fix, and
-    /// not another when a pause ends, which starts a leg but not a walk.
     @Test("the town is asked about once, for the walk's first fix")
     func theTownIsAskedAboutOnce() async throws {
         let places = StubRecordingPlaceNaming(city: "Budapest")
@@ -156,8 +132,7 @@ extension HikeRecorderTests {
         clock.advance(by: 300)
         await recorder.resume()
         source.deliver(fix(latitude: 47.6312, longitude: 19.05))
-        // A question a later fix asked would have been answered by the time
-        // the save that follows it is.
+        // A question a later fix asked would be in by the end of the save.
         _ = try await recorder.stop()
 
         let asked = try #require(places.askedCoordinates.first)
@@ -166,9 +141,7 @@ extension HikeRecorderTests {
         #expect(asked.longitude.isApproximatelyEqual(to: 19.05, absoluteTolerance: 1e-7))
     }
 
-    /// The answer belongs to the walk that asked. One still on its way when
-    /// that walk is discarded names nothing — in particular not the next walk,
-    /// which started somewhere else and asks for itself.
+    /// It does not name the next walk either, which asks for itself.
     @Test("an answer that lands after its walk was discarded names nothing")
     func aLateAnswerNamesNothing() async throws {
         let places = StubRecordingPlaceNaming(city: "Budapest")
@@ -197,9 +170,6 @@ extension HikeRecorderTests {
         #expect(places.askedCoordinates.count == 2)
     }
 
-    /// A relaunch loses the answer the last launch was holding, so a walk it
-    /// recovers asks again — about the point the walk started at, not about
-    /// wherever the phone happens to be when it wakes.
     @Test("a recovered walk asks again about the point it started at")
     func aRecoveredWalkAsksAboutItsStart() async throws {
         try await leaveJournal(fixes: [(47.5, 19.05), (47.501, 19.05)], every: 60)
@@ -221,10 +191,6 @@ extension HikeRecorderTests {
         #expect(hike.title == name("Budapest", on: hike.date))
     }
 
-    /// The name the stop alert opens with is a promise about what a field
-    /// left alone saves. A hiker shown the time of day gets the time of day,
-    /// even when the town answers while the alert is up, as it can at a
-    /// trailhead with poor signal.
     @Test("a stop alert left as it opened saves the name it showed, though the town answers while it is up")
     func anUntouchedStopAlertSavesTheNameItShowed() async throws {
         let places = StubRecordingPlaceNaming(city: "Budapest")
@@ -237,15 +203,13 @@ extension HikeRecorderTests {
         await settleDelegateHop(until: "the town to be asked about") {
             places.askedCoordinates.count == 1
         }
-        // What the alert shows when Stop is tapped now: with no trail and no
-        // town yet, the draft's own name.
+        // With no trail and no town yet, the alert shows the draft's own name.
         #expect(await recorder.suggestedTitle() == nil)
         let shown = try #require(recorder.currentHike?.title)
 
         places.gate.open()
         await settleStartPlace(of: recorder)
-        // The field still says what it opened with, which is how the alert
-        // hands it over — see ``RecordingStopName``.
+        // The field as the alert hands it over: see ``RecordingStopName``.
         let hike = try await recorder.stop(
             customName: RecordingStopName.typed(shown, over: shown),
             offeredTitle: shown
