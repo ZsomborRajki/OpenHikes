@@ -35,7 +35,6 @@ jobs=(
     debug-build
     unit-tests
     accessibility-ui-tests
-    release-build
     archive
     thread-sanitizer
 )
@@ -80,9 +79,9 @@ starts() {
         OpenHikesShared/Tests/*|OpenHikesData/Tests/*)
             echo "quality" ;;
 
-        # A hosted bundle. The Release build and the archive build no test
-        # target, and the accessibility tests drive the app from a bundle of
-        # their own. The thread sanitizer compiles OpenHikesTests alone.
+        # A hosted bundle. The archive builds no test target, and the
+        # accessibility tests drive the app from a bundle of their own. The
+        # thread sanitizer compiles OpenHikesTests alone.
         OpenHikesTests/*)
             echo "quality unit-tests thread-sanitizer" ;;
         OpenWidgetTests/*)
@@ -97,7 +96,7 @@ starts() {
         # screens can tell. The unit tests stay: they read the watch's string
         # catalogs and Info.plist from the checkout.
         OpenHikesWatch/*|OpenHikesWatchWidgets/*)
-            echo "quality debug-build unit-tests release-build archive" ;;
+            echo "quality debug-build unit-tests archive" ;;
 
         # What one job runs, itself or through another script. `quality` tests
         # every one of them.

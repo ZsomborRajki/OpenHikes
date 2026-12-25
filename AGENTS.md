@@ -103,12 +103,12 @@ Scripts/sim-pool.sh release
 
 ### CI
 
-`.github/workflows/ci.yml` has seven jobs that can fail a run: `Lint and
+`.github/workflows/ci.yml` has six jobs that can fail a run: `Lint and
 shared package` (with the script tests, and both packages in Debug and
 Release), `iOS Debug build` (with the string-catalog check), `App and widget
 tests` (with strict suite preconditions and the coverage floor),
-`Accessibility UI tests`, `iOS Release build`, `Unsigned iOS archive` and
-`Thread sanitizer`.
+`Accessibility UI tests`, `Unsigned iOS archive` (the app's only Release
+build) and `Thread sanitizer`.
 
 - **None of them is a required check.** `main`'s branch protection has no
   `required_status_checks`, so a red run reports a problem but blocks nothing.

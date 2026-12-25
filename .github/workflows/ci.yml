@@ -52,7 +52,6 @@ jobs:
       debug-build: ${{ steps.filter.outputs.debug-build }}
       unit-tests: ${{ steps.filter.outputs.unit-tests }}
       accessibility-ui-tests: ${{ steps.filter.outputs.accessibility-ui-tests }}
-      release-build: ${{ steps.filter.outputs.release-build }}
       archive: ${{ steps.filter.outputs.archive }}
       thread-sanitizer: ${{ steps.filter.outputs.thread-sanitizer }}
     steps:
@@ -343,35 +342,14 @@ jobs:
             > TestResults/coverage.json
           Scripts/check-coverage-floor.sh TestResults/coverage.json
 
-  # The simulator at `-O` with whole-module optimization, which is where a
-  # Release-only compile error shows up. It proves nothing about behavior: only
-  # the packages' suites in `quality` run optimized.
-  release-build:
-    name: iOS Release build
-    needs: changes
-    if: needs.changes.outputs.release-build == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: ./.github/actions/verify-xcode
-
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build \
-            -project OpenHikes.xcodeproj \
-            -scheme OpenHikes \
-            -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -skipPackagePluginValidation \
-            | xcbeautify --renderer github-actions --disable-logging
-
-  # The only job that builds against the device SDK, and the only one that runs
-  # the install and packaging half of a build. What it alone proves:
+  # The only job that builds the app in Release or against the device SDK, and
+  # the only one that runs the install and packaging half of a build. What it
+  # alone proves:
   #
   #   - The app compiles for a device's arm64, not a simulator's.
+  #   - It compiles at `-O` with whole-module optimization, which is where a
+  #     Release-only compile error shows up. That says nothing about behavior:
+  #     only the packages' suites in `quality` run optimized.
   #   - `ValidateEmbeddedBinary`: the widget's device family is a subset of the
   #     app's. `InfoPlistContractTests` holds the two equal.
   #   - The install steps: strip, owner, mode and bundle validation.
