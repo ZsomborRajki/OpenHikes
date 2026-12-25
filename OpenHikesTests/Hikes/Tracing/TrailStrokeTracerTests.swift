@@ -41,21 +41,6 @@ struct TrailStrokeTracerTests {
         var askedLines: [[RouteCoordinate]] { lines.withLock(\.self) }
     }
 
-    /// A provider whose graph cannot be had.
-    private actor OfflineProvider: TrailGraphProviding {
-        nonisolated func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
-            TrailGraphRegion(zoom: 12, x: 1, y: 1)
-        }
-
-        func prefetch(around coordinate: CLLocationCoordinate2D) throws {
-            throw URLError(.notConnectedToInternet)
-        }
-
-        func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? { nil }
-
-        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
-    }
-
     private static let south = Ground.ridgeLatitudes[0]
     private static let north = Ground.ridgeLatitudes[Ground.ridgeLatitudes.count - 1]
 
@@ -68,7 +53,7 @@ struct TrailStrokeTracerTests {
     }
 
     private static func tracer(
-        _ provider: (any TrailGraphProviding)? = StubTrailGraphProvider(graph: Ground.graph()),
+        _ provider: (any TrailGraphProviding)? = ScriptedTrailGraph(Ground.graph()),
         places: StubPlaces? = nil
     ) -> TrailStrokeTracer {
         TrailStrokeTracer(graph: provider, places: places)
@@ -157,7 +142,9 @@ struct TrailStrokeTracerTests {
 
     @Test("a line with no graph to read is kept as drawn", arguments: [true, false])
     func keptWithNoGraph(hasProvider: Bool) async {
-        let provider: (any TrailGraphProviding)? = hasProvider ? OfflineProvider() : nil
+        let provider: (any TrailGraphProviding)? = hasProvider
+            ? ScriptedTrailGraph(refusing: URLError(.notConnectedToInternet))
+            : nil
 
         let route = await Self.tracer(provider)
             .trace(Self.ridgeStroke(), followingPaths: true)
@@ -186,10 +173,10 @@ struct TrailStrokeTracerTests {
 
     @Test("the graph is asked for under the line and within its reach either side")
     func corridorCoversTheReach() {
-        let provider = StubTrailGraphProvider(graph: .empty)
-        // The stub's regions are a tenth of a degree: this line runs 30 m
-        // west of an edge between two, and reaches 100 m.
-        let edge = 12.9
+        let provider = ScriptedTrailGraph()
+        // The line runs 30 m west of the edge between two regions, and
+        // reaches 100 m.
+        let edge = SlippyTileMath.lon(x: 2195, z: TrailGraphSquareGrid.regionZoom)
         let west = edge - 30 / Ground.metersPerDegreeLongitude
         let stroke = TrailStroke(
             [

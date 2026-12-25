@@ -49,9 +49,7 @@ extension HikeRecorderTests {
         try await journal.finish(at: clock.now)
 
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: ambiguityGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(ambiguityGraph())
         )
         await recorder.recoverOpenSession()
 
@@ -259,7 +257,7 @@ extension HikeRecorderTests {
 
     @Test("a second Stop cannot start another persistence operation")
     func stopIsNotReentrant() async throws {
-        let recorder = makeRecorder(trailGraphProvider: StubTrailGraphProvider(graph: .empty))
+        let recorder = makeRecorder(trailGraphProvider: ScriptedTrailGraph(.empty))
         await recorder.start()
         source.deliver(fix(latitude: 47.63))
         clock.advance(by: 10)
@@ -408,9 +406,7 @@ extension HikeRecorderTests {
         try await journal.finish(at: clock.now)
 
         let recorder = makeRecorder(
-            trailGraphProvider: StubTrailGraphProvider(
-                graph: ambiguityGraph()
-            )
+            trailGraphProvider: ScriptedTrailGraph(ambiguityGraph())
         )
         await recorder.recoverOpenSession()
 

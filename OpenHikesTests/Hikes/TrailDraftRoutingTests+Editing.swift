@@ -132,8 +132,8 @@ extension TrailDraftRoutingTests {
     @Test("putting a deleted stop back where it was reads no graph again")
     func puttingAStopBackReadsNothing() async {
         let nodes = TrailGraphNode.numbered(Trail.all.map(Self.place))
-        let provider = CountingTrailGraphProvider(
-            graph: TrailGraph(nodes: nodes, ways: [FixtureWay(id: 1, through: nodes.map(\.id))])
+        let provider = ScriptedTrailGraph(
+            TrailGraph(nodes: nodes, ways: [FixtureWay(id: 1, through: nodes.map(\.id))])
         )
         let maker = await Self.drawn(
             [Trail.first, Trail.second, Trail.third],
@@ -144,13 +144,13 @@ extension TrailDraftRoutingTests {
         await settleDelegateHop(until: "the rejoined leg to settle") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
-        let beforeRestoring = await provider.fetchCount()
+        let beforeRestoring = provider.reads
 
         maker.addStop(at: Self.place(Trail.second), preferringLeg: Self.ends(Trail.first, Trail.third))
 
         await Self.routeAFollowingLeg(to: Self.place(Trail.fourth), on: maker)
         #expect(maker.draft.legs.prefix(2).map(\.coordinates) == drawn)
-        #expect(await provider.fetchCount() == beforeRestoring + 1, "only for the leg drawn after it")
+        #expect(provider.reads == beforeRestoring + 1, "only for the leg drawn after it")
     }
 
     /// A leg whose question is still out can be taken away by one edit and

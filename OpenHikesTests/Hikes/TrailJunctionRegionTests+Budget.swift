@@ -84,7 +84,7 @@ extension TrailJunctionRegionTests {
         let regions = Self.farNorthRegions
         let budget = OverpassTrailGraphProvider.maximumPrefetchRegions
         #expect(regions.count == 27, "precondition: more regions than the network's budget")
-        let provider = GridTrailGraphProvider(graphs: Self.farNorthGraphs(), downloads: Set(regions))
+        let provider = ScriptedTrailGraph(graphs: Self.farNorthGraphs(), downloaded: Set(regions))
 
         let found = try await TrailJunctionFinder.find(along: Self.farNorthLine, from: provider)
 
@@ -92,8 +92,8 @@ extension TrailJunctionRegionTests {
         #expect(!found.isPartial)
         // The network's budget is spent on the first regions the line runs
         // through, and the rest are read off the device.
-        #expect(await provider.fetchedRegions() == Array(regions.prefix(budget)))
-        #expect(await provider.downloadedRegions() == Array(regions.dropFirst(budget)))
+        #expect(provider.fetched == Array(regions.prefix(budget)))
+        #expect(provider.downloadsRead == Array(regions.dropFirst(budget)))
     }
 
     @Test("a leg through more regions than the network's budget asks the network for no more, and keeps a fork past it")
@@ -109,11 +109,11 @@ extension TrailJunctionRegionTests {
         try #require(earlier.count == 1, "precondition: the fork is on the leg")
         // The area gone: the regions past the network's budget can be read
         // from nothing.
-        let provider = GridTrailGraphProvider(graphs: graphs)
+        let provider = ScriptedTrailGraph(graphs: graphs)
 
         let found = try await TrailJunctionFinder.find(along: Self.farNorthLine, from: provider, keeping: earlier)
 
-        #expect(await provider.fetchedRegions() == Array(regions.prefix(budget)))
+        #expect(provider.fetched == Array(regions.prefix(budget)))
         #expect(found.isPartial)
         #expect(!found.awaitsNetwork, "only a download fills a region past the network's budget")
         #expect(found.junctions == earlier)
@@ -124,9 +124,7 @@ extension TrailJunctionRegionTests {
         let whole = TrailJunctionFinder.junctions(along: Self.line, in: JunctionFixture.fork(inRegion: 0))
         try #require(whole.count == 1, "precondition: the fork is on the line")
         let refused = JunctionFixture.region(0)
-        let zoom = TrailGraphSquareGrid.regionZoom
-        let provider = RegionJunctionGraph(
-            rule: { TrailGraphRegion(containing: $0, zoom: zoom) },
+        let provider = ScriptedTrailGraph(
             graphs: [
                 JunctionFixture.region(-1): JunctionFixture.trail(inRegion: -1),
                 refused: JunctionFixture.fork(inRegion: 0),

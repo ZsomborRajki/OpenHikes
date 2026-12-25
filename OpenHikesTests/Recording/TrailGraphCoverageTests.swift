@@ -100,8 +100,8 @@ struct TrailGraphCoverageTests {
 
     @Test("assembling a route's graph stops at the region cap, from the route's start")
     func graphCoveringStopsAtTheRegionCap() async throws {
-        let provider = StubTrailGraphProvider(graph: .empty)
-        let cap = StubTrailGraphProvider.maximumPrefetchRegions
+        let provider = ScriptedTrailGraph(.empty)
+        let cap = ScriptedTrailGraph.maximumPrefetchRegions
         // Every coordinate its own region, twice the cap of them, and the
         // whole route walked twice so the second lap repeats every region.
         let lap = (0..<(cap * 2)).map { step in
@@ -111,7 +111,7 @@ struct TrailGraphCoverageTests {
         _ = try await provider.graph(covering: lap + lap)
 
         let expected = lap.prefix(cap).compactMap(provider.region(containing:))
-        #expect(await provider.prefetches() == expected)
+        #expect(provider.asked == expected)
     }
 
     @Test("a region that fails still yields the rest of the route's graph")

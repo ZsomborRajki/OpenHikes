@@ -55,11 +55,11 @@ struct TrailLegRouterCornerTests {
     /// the routing archive do: the first way runs from the north-west region
     /// into the south-west one, the second lies in the south-west one alone,
     /// and the third runs from it into the south-east one.
-    private static func provider() -> GridTrailGraphProvider {
+    private static func provider() -> ScriptedTrailGraph {
         let first = way(1, from: Node.start, to: Node.firstBend)
         let second = way(2, from: Node.firstBend, to: Node.secondBend)
         let third = way(3, from: Node.secondBend, to: Node.end)
-        return GridTrailGraphProvider(graphs: [
+        return ScriptedTrailGraph(graphs: [
             Region.northWest: first,
             Region.southWest: first.merging(second).merging(third),
             Region.southEast: third,
@@ -77,9 +77,8 @@ struct TrailLegRouterCornerTests {
         let router = OverpassTrailLegRouter(provider: provider)
 
         _ = try #require(await router.route(Self.ends))
-        let fetched = await provider.fetchedRegions()
 
-        #expect(fetched == [Region.northWest, Region.southWest, Region.southEast])
+        #expect(provider.fetched == [Region.northWest, Region.southWest, Region.southEast])
     }
 
     @Test("a leg follows a path through the region it clips")

@@ -332,7 +332,7 @@ struct TrailDraftControllerTraceTests {
 
     @Test("a path run on to a pin far from it is not said to be on paths all the way")
     func farPinIsNotSnapped() async throws {
-        let tracer = TrailStrokeTracer(graph: StubTrailGraphProvider(graph: Ground.graph()), places: nil)
+        let tracer = TrailStrokeTracer(graph: ScriptedTrailGraph(Ground.graph()), places: nil)
         let maker = TrailDraftController(
             router: StubTrailLegRouter(answering: .snapped),
             tracing: TrailDraftTracing(tracer: tracer)

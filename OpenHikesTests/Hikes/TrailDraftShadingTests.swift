@@ -16,52 +16,11 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import Synchronization
 import Testing
 
 @MainActor
 @Suite("Trail draft shading")
 struct TrailDraftShadingTests {
-    /// A graph that is never complete in the cache, and counts every time it
-    /// is asked to download.
-    nonisolated private final class UncachedProvider: TrailGraphProviding, @unchecked Sendable {
-        private let prefetches = Mutex(0)
-        var prefetchCount: Int { prefetches.withLock { $0 } }
-
-        func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? { nil }
-
-        func prefetch(around coordinate: CLLocationCoordinate2D) {
-            prefetches.withLock { $0 += 1 }
-        }
-
-        func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? { nil }
-
-        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
-    }
-
-    /// The fixture graph, with every region reported missing from the cache
-    /// — a line with one leg nobody downloaded the ground under. Counts every
-    /// time it is asked to download.
-    nonisolated private final class PartlyCachedProvider: TrailGraphProviding, @unchecked Sendable {
-        private let cached: BundledTrailGraphProvider
-        private let prefetches = Mutex(0)
-        var prefetchCount: Int { prefetches.withLock { $0 } }
-
-        init(_ cached: BundledTrailGraphProvider) { self.cached = cached }
-
-        func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? { nil }
-
-        func prefetch(around coordinate: CLLocationCoordinate2D) {
-            prefetches.withLock { $0 += 1 }
-        }
-
-        func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? {
-            cached.cachedGraph(covering: coordinates)
-        }
-
-        func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
-    }
-
     private enum Line {
         static let longitude: Double = 12.86
         static let south: Double = 47.6300
@@ -136,13 +95,13 @@ struct TrailDraftShadingTests {
     /// worth an Overpass request — see `HikeTrailAnalysis.difficultyRuns`.
     @Test("grading the drawn line never downloads the trail graph")
     func gradingNeverDownloads() async {
-        let provider = UncachedProvider()
+        let provider = ScriptedTrailGraph()
         let shading = TrailDraftShading(draft: Self.straightDraft(), provider: provider)
 
         shading.drawingDidChange()
         await shading.measurement?.value
 
-        #expect(provider.prefetchCount == 0)
+        #expect(provider.asked.isEmpty)
         #expect(shading.stretches(for: .difficulty).isEmpty)
         #expect(shading.offered.isEmpty)
     }
@@ -152,15 +111,21 @@ struct TrailDraftShadingTests {
     @Test("a line only partly in the cached graph is graded where it is, without downloading")
     func partlyCachedLineIsGraded() async throws {
         let draft = try Self.fixtureDraft()
+        let start = try #require(draft.routeCoordinates.first).clCoordinate
+        let region = TrailGraphRegion(containing: start, zoom: TrailGraphSquareGrid.regionZoom)
         let bundled = try #require(BundledTrailGraphProvider(fixtureName: UITestTrailTagFixture.trailGraphName))
-        let provider = PartlyCachedProvider(bundled)
+        let graph = try #require(bundled.cachedGraph(covering: []))
+        let provider = ScriptedTrailGraph(graphs: [region: graph])
+        try await provider.prefetch(around: start)
+        let crossed = TrailGraphCorridor.coordinates(along: draft.routeCoordinates, for: provider)
+        try #require(crossed.count > 1, "the line runs on into a region that is not kept")
         let shading = TrailDraftShading(draft: draft, provider: provider)
 
         shading.drawingDidChange()
         await shading.measurement?.value
 
         #expect(!shading.stretches(for: .difficulty).isEmpty)
-        #expect(provider.prefetchCount == 0)
+        #expect(provider.asked == [region], "only what was fetched before the line was graded")
     }
 
     /// The dashes are the maker's warning that a leg is a placeholder, and a

@@ -140,54 +140,6 @@ nonisolated private final class GapOverpass: Sendable {
     }
 }
 
-/// The real z12 grid with no signal until ``reconnect()``, over ground a
-/// download holds part of: a region it holds is read off the device, with
-/// nothing in it, and every prefetch once the signal is back is logged by
-/// region.
-private actor PartlyDownloadedTrailGraphProvider: TrailGraphProviding {
-    private let held: Set<TrailGraphRegion>
-    private var isConnected = false
-    private var fetched: [TrailGraphRegion] = []
-    private var read: [TrailGraphRegion] = []
-
-    init(holding held: Set<TrailGraphRegion>) {
-        self.held = held
-    }
-
-    nonisolated func region(containing coordinate: CLLocationCoordinate2D) -> TrailGraphRegion? {
-        TrailGraphRegion(containing: coordinate, zoom: TrailGraphSquareGrid.regionZoom)
-    }
-
-    func prefetch(around coordinate: CLLocationCoordinate2D) throws {
-        guard isConnected else { throw URLError(.notConnectedToInternet) }
-        if let region = region(containing: coordinate) { fetched.append(region) }
-    }
-
-    func cachedGraph(covering coordinates: [CLLocationCoordinate2D]) -> TrailGraph? {
-        nil
-    }
-
-    func isKept(around _: CLLocationCoordinate2D) -> Bool { false }
-
-    func downloadedGraph(around coordinate: CLLocationCoordinate2D) -> TrailGraph? {
-        guard let region = region(containing: coordinate), held.contains(region) else { return nil }
-        read.append(region)
-        return .empty
-    }
-
-    func reconnect() {
-        isConnected = true
-    }
-
-    func fetchedRegions() -> [TrailGraphRegion] {
-        fetched
-    }
-
-    func readRegions() -> [TrailGraphRegion] {
-        read
-    }
-}
-
 extension HikeRecorderTests {
     @Test("Stop bridges a lost stretch from a downloaded region with the network refused, and asks no one")
     func stopBridgesAGapFromADownloadOffline() async throws {
@@ -314,7 +266,10 @@ extension HikeRecorderTests {
         }
         let regions = fixes.map { TrailGraphRegion(containing: $0, zoom: TrailGraphSquareGrid.regionZoom) }
         try #require(Set(regions).count == count)
-        let provider = PartlyDownloadedTrailGraphProvider(holding: Set(regions.prefix(held)))
+        let provider = ScriptedTrailGraph(
+            refusing: URLError(.notConnectedToInternet),
+            downloaded: Set(regions.prefix(held))
+        )
         let recorder = makeRecorder(trailGraphProvider: provider)
         await recorder.start()
         for (index, coordinate) in fixes.enumerated() {
@@ -326,13 +281,13 @@ extension HikeRecorderTests {
                 if case .waiting? = recorder.trailGraphPrefetchStates[region] { true } else { false }
             }
         }
-        await provider.reconnect()
+        provider.comeBack()
 
         _ = try await recorder.stop()
 
-        #expect(await provider.readRegions() == Array(regions.prefix(held)))
+        #expect(provider.downloadsRead == Array(regions.prefix(held)))
         #expect(
-            await provider.fetchedRegions()
+            provider.fetched
                 == Array(regions.dropFirst(held).prefix(TrailGraphCorridor.maximumGapRegions))
         )
     }

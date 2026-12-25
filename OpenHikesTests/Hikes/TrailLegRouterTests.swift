@@ -79,7 +79,7 @@ struct TrailLegRouterTests {
     /// runs along the path rather than through the middle of the hillside.
     @Test("a leg between two points on a path follows it")
     func snapsToThePath() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
         let route = try #require(await router.route(ends))
@@ -104,7 +104,7 @@ struct TrailLegRouterTests {
     /// double-counted by the connectors at either end.
     @Test("a snapped leg is measured along what is drawn")
     func lengthFollowsTheShape() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
         let route = try #require(await router.route(ends))
@@ -117,7 +117,7 @@ struct TrailLegRouterTests {
     /// segment between them rather than with nothing.
     @Test("two points on one segment still snap")
     func bothEndsOnOneSegment() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(1))
 
         let route = try #require(await router.route(ends))
@@ -129,7 +129,7 @@ struct TrailLegRouterTests {
     /// The second pair stands closer than any two points of a leg's line may.
     @Test("a leg between two stops on one spot of a path is a line all the same", arguments: [0, 0.04])
     func twoStopsOnOneSpot(metersApart: Double) async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let start = Self.onPath(1)
         let end = CLLocationCoordinate2D(
             latitude: start.latitude + metersApart / RouteGeometry.metersPerDegreeLatitude,
@@ -150,7 +150,7 @@ struct TrailLegRouterTests {
     /// exactly where it was drawn.
     @Test("a leg far from any path does not snap to something absurd")
     func doesNotSnapFromFarAway() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let ends = Self.ends(from: Self.offPath(0), to: Self.offPath(3))
 
         let route = try #require(await router.route(ends))
@@ -168,7 +168,7 @@ struct TrailLegRouterTests {
     /// mapped.
     @Test("one end off the map is enough to leave the leg straight")
     func oneEndOffThePath() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let router = Self.router(ScriptedTrailGraph(Self.pathGraph()))
         let ends = Self.ends(from: Self.onPath(0), to: Self.offPath(3))
 
         let route = try #require(await router.route(ends))
@@ -180,7 +180,7 @@ struct TrailLegRouterTests {
     /// what an area nobody has mapped looks like.
     @Test("an empty graph leaves a straight leg and no warning")
     func emptyGraphIsAnAnswer() async throws {
-        let router = Self.router(StubTrailGraphProvider(graph: .empty))
+        let router = Self.router(ScriptedTrailGraph(.empty))
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
         let route = try #require(await router.route(ends))
@@ -193,7 +193,7 @@ struct TrailLegRouterTests {
     /// point in the middle.
     @Test("a leg longer than the ceiling is not asked about at all")
     func tooFarApartIsNotAsked() async throws {
-        let provider = StubTrailGraphProvider(graph: Self.pathGraph())
+        let provider = ScriptedTrailGraph(Self.pathGraph())
         let router = Self.router(provider)
         let start = Self.onPath(0)
         let ends = Self.ends(
@@ -208,7 +208,7 @@ struct TrailLegRouterTests {
 
         #expect(route.snap == .unmapped(.tooFarApart))
         #expect(
-            await provider.prefetches().isEmpty,
+            provider.asked.isEmpty,
             "nothing should be downloaded for a leg that is refused on sight"
         )
     }
@@ -221,7 +221,7 @@ struct TrailLegRouterTests {
     @Test("a refused fetch leaves a straight leg and reports the refusal")
     func refusalIsReported() async throws {
         let router = Self.router(
-            RefusingTrailGraphProvider(error: .server(statusCode: 504))
+            ScriptedTrailGraph(refusing: TrailGraphProviderError.server(statusCode: 504))
         )
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
@@ -234,7 +234,7 @@ struct TrailLegRouterTests {
     @Test("a rate limit is reported with what is left of the wait")
     func rateLimitCarriesItsWait() async throws {
         let router = Self.router(
-            RefusingTrailGraphProvider(error: .rateLimited(retryAfter: 42))
+            ScriptedTrailGraph(refusing: TrailGraphProviderError.rateLimited(retryAfter: 42))
         )
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
@@ -247,14 +247,14 @@ struct TrailLegRouterTests {
     /// does. Caching one would make the button a no-op.
     @Test("a refusal is not remembered, so asking again really asks")
     func refusalsAreNotCached() async {
-        let provider = RefusingTrailGraphProvider(error: .server(statusCode: 504))
+        let provider = ScriptedTrailGraph(refusing: TrailGraphProviderError.server(statusCode: 504))
         let router = Self.router(provider)
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
         _ = await router.route(ends)
         _ = await router.route(ends)
 
-        #expect(await provider.attemptCount() == 2)
+        #expect(provider.asked.count == 2)
     }
 
     /// And a settled answer is remembered, which is what makes toggling
@@ -262,7 +262,7 @@ struct TrailLegRouterTests {
     /// moves rows without moving anything on the ground.
     @Test("a settled answer is remembered and costs nothing to ask twice")
     func settledAnswersAreCached() async throws {
-        let provider = CountingTrailGraphProvider(graph: Self.pathGraph())
+        let provider = ScriptedTrailGraph(Self.pathGraph())
         let router = Self.router(provider)
         let ends = Self.ends(from: Self.onPath(0), to: Self.onPath(3))
 
@@ -270,6 +270,6 @@ struct TrailLegRouterTests {
         let second = try #require(await router.route(ends))
 
         #expect(first == second)
-        #expect(await provider.fetchCount() == 1)
+        #expect(provider.reads == 1)
     }
 }

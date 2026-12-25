@@ -29,7 +29,7 @@ struct TrailGraphCorridorTests {
 
     @Test("an unobserved stretch names every region between its fixes, then the fixes' own")
     func gapNamesEveryRegionBetween() throws {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         // Roughly 22 km due north, an hour of silence between them.
         let points = [
             point(47.6300, 12.8600, at: 0),
@@ -58,7 +58,7 @@ struct TrailGraphCorridorTests {
     /// recording lost may be there, and nothing else names it.
     @Test("a short gap names the region it clips between its fixes, ahead of the fixes' own")
     func shortGapNamesTheRegionItClips() {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         let points = [
             point(0.003, -0.007, at: 0),
             point(-0.004, 0.003, at: 3600),
@@ -81,7 +81,7 @@ struct TrailGraphCorridorTests {
     /// else names goes first, for every stretch.
     @Test("every stretch's regions between its fixes come before any fix's own")
     func regionsBetweenComeBeforeTheFixes() throws {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         // Two stretches of about ten kilometres due north, each with a row
         // between its fixes, and a recorded step between them.
         let points = [
@@ -131,7 +131,7 @@ struct TrailGraphCorridorTests {
 
     @Test("prefetch coordinates are deduplicated by region and capped")
     func prefetchCoordinatesAreCapped() {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph()
         // Far more distinct regions than the cap allows, in order.
         let corridor = (0..<40).map { step in
             CLLocationCoordinate2D(
@@ -152,13 +152,13 @@ struct TrailGraphCorridorTests {
 
     @Test("each region is named by its first coordinate, in the order first seen")
     func prefetchCoordinatesKeepTheFirstOfEachRegion() {
-        let provider = StubTrailGraphProvider(graph: .empty)
-        // The stub's regions are tenth-of-a-degree cells, so each pair below
-        // shares one and the pairs do not share with each other.
+        let provider = ScriptedTrailGraph()
+        // Each pair below shares a region, and the pairs do not share one
+        // with each other.
         let east = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.95)
-        let eastAgain = CLLocationCoordinate2D(latitude: 47.64, longitude: 12.96)
+        let eastAgain = CLLocationCoordinate2D(latitude: 47.62, longitude: 12.96)
         let west = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.85)
-        let westAgain = CLLocationCoordinate2D(latitude: 47.64, longitude: 12.86)
+        let westAgain = CLLocationCoordinate2D(latitude: 47.62, longitude: 12.86)
         // North of what Web Mercator can draw, so it is in no region at all.
         let offTheMap = CLLocationCoordinate2D(latitude: 89.9, longitude: 12.9)
 
@@ -173,7 +173,7 @@ struct TrailGraphCorridorTests {
 
     @Test("a region's neighbours surround it without repeating it")
     func neighboringRegionsSurroundTheOriginal() throws {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         let here = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
         let origin = try #require(provider.region(containing: here))
 
@@ -191,12 +191,12 @@ struct TrailGraphCorridorTests {
 
     @Test("the top row has no neighbours above it")
     func polarRegionIsClamped() {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         // Inside the topmost z12 row, which Web Mercator caps at ~85.05°N.
         let nearThePole = CLLocationCoordinate2D(
             latitude: (
-                SlippyTileMath.lat(y: 0, z: SlippyRegionProvider.zoom)
-                    + SlippyTileMath.lat(y: 1, z: SlippyRegionProvider.zoom)
+                SlippyTileMath.lat(y: 0, z: TrailGraphSquareGrid.regionZoom)
+                    + SlippyTileMath.lat(y: 1, z: TrailGraphSquareGrid.regionZoom)
             ) / 2,
             longitude: 0
         )
@@ -213,7 +213,7 @@ struct TrailGraphCorridorTests {
 
     @Test("neighbours across the antimeridian wrap rather than disappear")
     func antimeridianNeighborsWrap() throws {
-        let provider = SlippyRegionProvider()
+        let provider = ScriptedTrailGraph()
         let here = CLLocationCoordinate2D(latitude: 0, longitude: 179.99)
         let origin = try #require(provider.region(containing: here))
 
@@ -228,41 +228,9 @@ struct TrailGraphCorridorTests {
 
     @Test("an unrepresentable coordinate has no neighbours to prefetch")
     func unrepresentableCoordinateHasNoNeighbors() {
-        let provider = StubTrailGraphProvider(graph: .empty)
+        let provider = ScriptedTrailGraph()
         let nowhere = CLLocationCoordinate2D(latitude: .nan, longitude: .nan)
 
         #expect(provider.neighboringRegionCoordinates(around: nowhere).isEmpty)
     }
-}
-
-/// A provider whose only real behaviour is the z12 slippy-tile grid the app
-/// actually uses, so the neighbour arithmetic is tested against the coordinate
-/// system it ships with rather than against a stub's convenient one.
-private struct SlippyRegionProvider: TrailGraphProviding {
-    static let zoom = 12
-
-    func region(
-        containing coordinate: CLLocationCoordinate2D
-    ) -> TrailGraphRegion? {
-        guard Mercator.isRepresentable(
-            latitude: coordinate.latitude,
-            longitude: coordinate.longitude
-        ) else { return nil }
-        let indices = (
-            x: SlippyTileMath.tileX(coordinate.longitude, z: Self.zoom),
-            y: SlippyTileMath.tileY(coordinate.latitude, z: Self.zoom)
-        )
-        return TrailGraphRegion(zoom: Self.zoom, x: indices.x, y: indices.y)
-    }
-
-    // Only the region arithmetic is under test here; nothing fetches.
-    func prefetch(around coordinate: CLLocationCoordinate2D) {
-        // Deliberately inert.
-    }
-
-    func cachedGraph(
-        covering coordinates: [CLLocationCoordinate2D]
-    ) -> TrailGraph? { nil }
-
-    func isKept(around _: CLLocationCoordinate2D) -> Bool { true }
 }

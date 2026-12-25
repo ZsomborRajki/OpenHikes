@@ -253,7 +253,7 @@ struct TrailJunctionFinderTests {
 
         let passes = try await TrailJunctionFinder.passDistances(
             along: line,
-            from: StubTrailGraphProvider(graph: crossroads)
+            from: ScriptedTrailGraph(crossroads)
         )
 
         #expect(passes.count == 1)
@@ -261,7 +261,7 @@ struct TrailJunctionFinderTests {
         #expect(try await TrailJunctionFinder.passDistances(along: line, from: nil).isEmpty)
         let nowhere = try await TrailJunctionFinder.passDistances(
             along: line,
-            from: StubTrailGraphProvider(graph: .empty)
+            from: ScriptedTrailGraph(.empty)
         )
         #expect(nowhere.isEmpty)
     }

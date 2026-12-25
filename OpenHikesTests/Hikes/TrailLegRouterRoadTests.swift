@@ -88,7 +88,7 @@ struct TrailLegRouterRoadTests {
 
     @Test("a road joins two trails for a drawn leg")
     func roadJoinsTrails() async throws {
-        let router = OverpassTrailLegRouter(provider: StubTrailGraphProvider(graph: Self.joinedByRoad))
+        let router = OverpassTrailLegRouter(provider: ScriptedTrailGraph(Self.joinedByRoad))
 
         let route = try #require(await router.route(Self.ends(from: Self.point(47.700), to: Self.point(47.715))))
 
@@ -129,7 +129,7 @@ struct TrailLegRouterRoadTests {
                 FixtureWay(id: 5, through: [2, 4], highway: "path"),
             ]
         )
-        let router = OverpassTrailLegRouter(provider: StubTrailGraphProvider(graph: graph))
+        let router = OverpassTrailLegRouter(provider: ScriptedTrailGraph(graph))
 
         let route = try #require(await router.route(Self.ends(from: Self.point(47.6960), to: Self.point(47.7130))))
 
@@ -146,7 +146,7 @@ struct TrailLegRouterRoadTests {
     func fallsBackToAppleMaps() async throws {
         let calls = CallCount()
         let router = OverpassTrailLegRouter(
-            provider: StubTrailGraphProvider(graph: .empty),
+            provider: ScriptedTrailGraph(.empty),
             fallback: Self.directions({ Self.appleLine($0) }, counting: calls)
         )
         let ends = Self.ends(from: Self.point(47.700), to: Self.point(47.715))
@@ -165,7 +165,7 @@ struct TrailLegRouterRoadTests {
     func appleHasNothingEither() async throws {
         let calls = CallCount()
         let router = OverpassTrailLegRouter(
-            provider: StubTrailGraphProvider(graph: .empty),
+            provider: ScriptedTrailGraph(.empty),
             fallback: Self.directions({ _ in [] }, counting: calls)
         )
 
@@ -181,7 +181,7 @@ struct TrailLegRouterRoadTests {
     func refusalFallsBack() async throws {
         let calls = CallCount()
         let router = OverpassTrailLegRouter(
-            provider: RefusingTrailGraphProvider(error: .server(statusCode: 504)),
+            provider: ScriptedTrailGraph(refusing: TrailGraphProviderError.server(statusCode: 504)),
             fallback: Self.directions({ Self.appleLine($0) }, counting: calls)
         )
 
@@ -199,7 +199,7 @@ struct TrailLegRouterRoadTests {
     func appleFailureIsAskedAgain() async throws {
         let calls = CallCount()
         let router = OverpassTrailLegRouter(
-            provider: StubTrailGraphProvider(graph: .empty),
+            provider: ScriptedTrailGraph(.empty),
             fallback: Self.directions({ _ in throw URLError(.timedOut) }, counting: calls)
         )
         let ends = Self.ends(from: Self.point(47.700), to: Self.point(47.715))

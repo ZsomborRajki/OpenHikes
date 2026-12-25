@@ -43,8 +43,8 @@ struct HikeTrailAnalysisRegionTests {
 
     /// Gravel the whole way across three regions in a row, the middle one
     /// graded a mountain hike.
-    private static func provider() -> GridTrailGraphProvider {
-        GridTrailGraphProvider(graphs: [
+    private static func provider() -> ScriptedTrailGraph {
+        ScriptedTrailGraph(graphs: [
             JunctionFixture.region(-1): gravel(inRegion: -1),
             JunctionFixture.region(0): gravel(inRegion: 0, grade: "mountain_hiking"),
             JunctionFixture.region(1): gravel(inRegion: 1),
@@ -66,7 +66,7 @@ struct HikeTrailAnalysisRegionTests {
         #expect(surface.surveyedFraction.isApproximatelyEqual(to: 1, absoluteTolerance: 0.001))
         let difficulty = try #require(breakdowns.difficulty)
         #expect(difficulty.meters(for: .mountainHiking) > 6000)
-        #expect(await provider.fetchedRegions() == [-1, 0, 1].map(JunctionFixture.region))
+        #expect(provider.fetched == [-1, 0, 1].map(JunctionFixture.region))
     }
 
     /// The map colours the line from the same read.
@@ -89,7 +89,7 @@ struct HikeTrailAnalysisRegionTests {
 
         _ = await HikeTrailAnalysis.breakdowns(route: route, provider: provider)
 
-        #expect(await provider.fetchedRegions() == [-1, 1].map(JunctionFixture.region))
+        #expect(provider.fetched == [-1, 1].map(JunctionFixture.region))
     }
 
     /// Forty kilometres north and forty east, longer than the junction finder
@@ -99,12 +99,12 @@ struct HikeTrailAnalysisRegionTests {
     func longLegIsReadAlong() async {
         let start = JunctionFixture.inRegion(0)
         let end = JunctionFixture.inRegion(0, 40_000, 40_000)
-        let provider = GridTrailGraphProvider(graphs: [:])
+        let provider = ScriptedTrailGraph()
 
         _ = await HikeTrailAnalysis.breakdowns(route: JunctionFixture.line([start, end]), provider: provider)
 
         let crossed = TrailGraphCorridor.regions(from: start, to: end, limit: 100)
         #expect(crossed.count > 2, "precondition: the leg runs through regions between its ends")
-        #expect(await provider.fetchedRegions() == crossed)
+        #expect(provider.fetched == crossed)
     }
 }
