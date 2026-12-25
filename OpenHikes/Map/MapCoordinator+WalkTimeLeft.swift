@@ -7,8 +7,8 @@
 //
 //  Only over the walked hike's own line, because the walk outlives its screen
 //  and the map may be drawing another trail. Moved and not replaced, so a fix
-//  slides the bubble along the line. In the background nothing is moved, and the
-//  return puts the bubble where the walk is by then.
+//  slides the bubble along the line. In the background a change is only noted,
+//  and drawn once on return.
 //
 //  A tap on it opens the walked hike, as a tap on the line beside it does. The
 //  bubble is a view, so it takes the touch from the route's own recognizer
@@ -25,6 +25,10 @@ import UIKit
 struct WalkTimeLeftMapState {
     weak var walk: TrailWalkSession?
     var annotation: WalkTimeLeftAnnotation?
+    /// Whether the walk moved in the background, and the bubble is owed a pass.
+    /// Asked on the return, because the figure runs on the clock: a pass for a walk
+    /// that has not moved would count the time away against the hiker's pace.
+    var isPending = false
 }
 
 /// The time left on the walk under way, halfway along the way ahead.
@@ -81,9 +85,10 @@ extension MapView.Coordinator {
     }
 
     /// Puts the bubble where the walk now says, moves it there, or takes it away.
-    /// Does nothing in the background. Asked when the walk moves, when the route
-    /// under it changes, and on the return.
+    /// In the background, notes that it is owed a pass. Asked when the walk moves,
+    /// and when the route under it changes.
     func applyWalkTimeLeft(on mapView: MKMapView) {
+        walkTimeLeft.isPending = !isForeground
         guard isForeground else { return }
         let mark = walkTimeLeft.walk?.timeLeftMark().flatMap { $0.hikeID == routeID ? $0 : nil }
         guard let mark else {

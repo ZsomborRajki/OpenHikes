@@ -288,6 +288,31 @@ struct MapCoordinatorLifecycleTests {
         )
     }
 
+    /// The observation tells of a fix a turn late, so one that came just before the
+    /// return has not been heard of yet.
+    @Test("a fix that comes in the turn of the return is drawn by the return")
+    func aFixInTheTurnOfTheReturnIsDrawnAtOnce() {
+        let seededPoints = 2
+        let route = Self.route(seededPoints + 1)
+        let trace = RecordingTrace()
+        route.prefix(seededPoints).forEach { trace.append($0) }
+        let coordinator = MapView.Coordinator()
+        let map = Self.makeMap()
+        defer {
+            Self.restoreForeground()
+            Self.detach(map)
+        }
+        coordinator.map = map
+        coordinator.observeRecordingTrace(trace, on: map)
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        trace.append(route[seededPoints])
+        #expect(coordinator.recordingTailOverlay?.pointCount == seededPoints)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        #expect(coordinator.recordingTailOverlay?.pointCount == seededPoints + 1)
+    }
+
     /// The catch-up runs on every return, not only on one that owes a fix.
     @Test("a return that finds nothing new draws nothing")
     func aReturnWithNothingNewDrawsNothing() throws {

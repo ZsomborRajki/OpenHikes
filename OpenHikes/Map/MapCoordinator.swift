@@ -468,12 +468,12 @@ private extension MapView.Coordinator {
     }
 
     /// One catch-up pass for everything that arrived while the app was away: the
-    /// trace is a snapshot of the whole recording, not a stream of changes. Run on
-    /// every return, because a pass that finds nothing new draws nothing.
+    /// trace is a snapshot of the whole recording, not a stream of changes, and a
+    /// pass that finds nothing new in it draws nothing.
     func resumeForegroundDrawing() {
         isForeground = true
         guard let map else { return }
-        applyWalkTimeLeft(on: map)
+        if walkTimeLeft.isPending { applyWalkTimeLeft(on: map) }
         if let observedRecordingTrace { applyRecordingTrace(observedRecordingTrace, on: map) }
     }
 
