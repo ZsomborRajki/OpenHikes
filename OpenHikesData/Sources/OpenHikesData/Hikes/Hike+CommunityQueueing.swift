@@ -46,7 +46,6 @@ nonisolated public struct SentCommunityPhotos: Codable, Equatable, Sendable {
     }
 }
 
-/// Apart from the columns it reads, so that a suite can ask it without a store.
 nonisolated enum CommunityQueueingMarker {
     /// The submission still owed a review-queue entry, or `nil`.
     ///

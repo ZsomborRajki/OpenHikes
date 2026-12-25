@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The color a shared hike is drawn in, everywhere it is drawn. Apart from
-//  ``CommunityListing``, because the payload types are Foundation-only.
+//  ``CommunityListing``, because the payload types stay clear of SwiftUI.
 //
 
 import SwiftUI

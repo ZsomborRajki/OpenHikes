@@ -20,7 +20,8 @@ extension View {
     }
 }
 
-/// A modifier of its own, so that the screen under it does not read the queue.
+/// A modifier of its own, so that the screen under it does not read
+/// ``CommunityReviewQueue/outcomes``.
 private struct CommunityReviewOutcomeAlert: ViewModifier {
     let queue: CommunityReviewQueue?
     let submissionID: String?

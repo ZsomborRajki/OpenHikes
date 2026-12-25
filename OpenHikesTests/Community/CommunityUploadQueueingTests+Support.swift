@@ -2,13 +2,7 @@
 //  CommunityUploadQueueingTests+Support.swift
 //  OpenHikesTests
 //
-//  The target and the stub ``CommunityUploadQueueingTests`` is built from.
-//
-//  An extension of the suite rather than a type of its own, because the tests
-//  read these as their own and a second type would have to be handed round.
-//  What separates this file is length alone: `type_body_length` counts a
-//  suite's own body and not its extensions, so the fixtures live here and the
-//  file with the assertions stays under the limit.
+//  What the files of ``CommunityUploadQueueingTests`` build their uploads with.
 //
 
 import Foundation

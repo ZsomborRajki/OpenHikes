@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  The two sentences both review screens put under the strip
-//  (``CommunityReviewPhotoStrip``). Apart from the view, so that a suite can
-//  read the words.
+//  (``CommunityReviewPhotoStrip``).
 //
 
 import Foundation

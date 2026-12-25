@@ -37,9 +37,9 @@ nonisolated enum CommunityPublisher {
 
     /// Shares `hike`, waiting for CloudKit to accept it.
     ///
-    /// A refusal means nothing was uploaded, so trying again is safe. An upload
-    /// that was not queued, or whose answer was lost, is
-    /// ``CommunitySendOutcome/unfinished(_:)``, and
+    /// A refusal leaves nothing of this attempt in the public database, so
+    /// trying again is safe. An upload that was not queued, or whose answer was
+    /// lost, is ``CommunitySendOutcome/unfinished(_:)``, and
     /// ``CommunityUploadQueueing/finish(_:hike:transport:now:save:)`` repairs
     /// it.
     ///

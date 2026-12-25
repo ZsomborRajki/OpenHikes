@@ -15,9 +15,6 @@
 //  ``CommunityPublisher/selectedPhotos(from:excluding:onThisDevice:)``, so that
 //  striking a picture off lets the next one in.
 //
-//  Apart from the forms, which `Scripts/coverage-exclusions.txt` leaves out of
-//  the measured coverage.
-//
 
 import Foundation
 import OpenHikesData

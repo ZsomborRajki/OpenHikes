@@ -2,12 +2,8 @@
 //  CommunityReviewQueueTests+Retry.swift
 //  OpenHikesTests
 //
-//  The launch's one question, when the first asking answered nothing. A
-//  reviewer who opened the Community tab with no connection had their read
-//  fail, the launch counted it as asked, and the queue stayed empty until the
-//  app was relaunched. Rows, the server's refusal or a signed-out device are
-//  an answer; a failed read is not, and a later selection of the tab asks
-//  again, after a wait.
+//  When the launch's one question is asked again, and what a later answer says
+//  of the role. What counts as an answer is in ``CommunityReviewQueue``.
 //
 
 import Foundation
@@ -42,7 +38,6 @@ extension CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 2, "and now the launch has its answer")
     }
 
-    /// Tapping between the segments in a valley must not ask on every tap.
     @Test("a selection inside the wait after a failure does not ask")
     func aSelectionInsideTheWaitDoesNotAsk() async {
         let clock = TestClock()
@@ -65,7 +60,6 @@ extension CommunityReviewQueueTests {
         #expect(transport.recording.queueRequests == 2)
     }
 
-    /// Almost every launch: the server refuses, and that is the answer.
     @Test("a refusal is the launch's answer, however long it has been")
     func aRefusalIsAskedOnce() async {
         let clock = TestClock()
@@ -84,9 +78,7 @@ extension CommunityReviewQueueTests {
         #expect(!queue.isReviewer)
     }
 
-    /// A phone with no account is not one the server can place in the role,
-    /// and asking again would be told the same until the hiker signs in: the
-    /// once-a-launch rule is for them as much as for a refused account.
+    /// Asked again, it would be told the same until the hiker signs in.
     @Test("a signed-out device is the launch's answer too")
     func aSignedOutDeviceIsAskedOnce() async {
         let clock = TestClock()
@@ -105,8 +97,6 @@ extension CommunityReviewQueueTests {
         #expect(queue.waiting.isEmpty)
     }
 
-    /// The server's latest word about the role stands, so an account taken
-    /// out of it stops being offered a takedown.
     @Test("a refusal takes the reviewer answer back")
     func aRefusalRevokesReviewer() async {
         let transport = StubCommunityTransport()
@@ -124,8 +114,6 @@ extension CommunityReviewQueueTests {
         #expect(!queue.isReviewer)
     }
 
-    /// A device with no account was told nothing about the role, unlike one
-    /// that was refused.
     @Test("a signed-out answer does not revoke the reviewer answer")
     func aSignedOutAnswerDoesNotRevokeReviewer() async {
         let transport = StubCommunityTransport()
@@ -144,8 +132,7 @@ extension CommunityReviewQueueTests {
     }
 
     /// Leaving the tab cancels the read, and a cancelled read usually comes
-    /// back as a failure. Taken for one, it held the hiker who came straight
-    /// back behind the wait, for a read nobody was waiting for.
+    /// back as a failure.
     @Test("a read abandoned on the way out holds no later selection back")
     func anAbandonedFailureHoldsNothingBack() async {
         let clock = TestClock()

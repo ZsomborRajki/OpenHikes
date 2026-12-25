@@ -409,8 +409,7 @@ private extension CommunityPhotoShareSheet {
 
 // MARK: - What the footer promises
 
-/// The sentence under *What gets added*, apart from its view so that
-/// `CommunityPhotoDisclosureTests` can hold it to the draft. A field added to
+/// The sentence under *What gets added*. A field added to
 /// ``CommunityPhotoDraft`` has to be said here.
 nonisolated enum CommunityPhotoDisclosure {
     static func text(photoCount: Int, trailTitle: String) -> String {

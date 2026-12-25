@@ -8,9 +8,6 @@
 //  contribution's records and its contributor. The hike's own menu is
 //  untouched.
 //
-//  A view of its own, so that what the menu needs is not on every page
-//  ``CommunityPhotoViewer`` draws.
-//
 //  **A block or a takedown goes back to the trail, and going back fetches
 //  nothing.** The trail's detail was downloaded when it opened, so
 //  ``CommunityHikeView`` filters what it draws against the block list and
@@ -144,13 +141,12 @@ extension CommunityPhotoActions {
         gallery?.close(.withItsPhotograph)
     }
 
-    /// Deletes the contribution and its submission, then leaves the gallery
-    /// where it is on one of these photographs: the reviewer may have closed
+    /// Deletes the contribution and its submission, then closes the gallery if
+    /// it is still on one of these photographs: the reviewer may have closed
     /// it, and be looking at another hike's.
     ///
-    /// The server refuses it to anybody but a reviewer. What failed is
-    /// ``CommunityReviewQueue/outcomes``' to say, and the gallery stays for it,
-    /// because its menu can ask again.
+    /// What failed is ``CommunityReviewQueue/outcomes``' to say, and the gallery
+    /// stays for it, because its menu can ask again.
     func takeDown() {
         isTakingDown = true
         Task {

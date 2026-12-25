@@ -20,8 +20,8 @@
 //  **A failed action is reported here**, unlike the queue's failed load.
 //
 //  The form's body reads the phase and what the chrome binds. The title, the
-//  keyboard and the places' order are read by sections of their own
-//  (`CommunityReviewSections.swift`), or a keystroke would run all of it.
+//  keyboard and the places' order are read in `CommunityReviewSections.swift`
+//  alone.
 //
 
 import Foundation
@@ -101,8 +101,6 @@ private extension CommunityReviewView {
             }
         }
 
-        // In a section of its own, because putting the places in order walks
-        // the whole route (``CommunityReviewPlaceSection``).
         if !detail.places.isEmpty {
             CommunityReviewPlaceSection(places: detail.places, route: detail.route, review: review)
         }
