@@ -68,9 +68,6 @@ final class RouteShading {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let lines: SelectedLine
     @ObservationIgnored private var followed: Hike?
-    /// Identifies the current measurement, so a replaced one that already has its
-    /// answer drops it.
-    @ObservationIgnored private var generation = 0
 
     /// Raised by the first write to the followed hike's line after it was last
     /// measured. Synchronously, because the map can draw the new line before a hop
@@ -172,16 +169,14 @@ final class RouteShading {
 
     /// Runs `answer` and publishes it, unless something has replaced it by then.
     private func start(for hikeID: UUID, answer: @escaping @Sendable () async -> [Stretch]) {
-        let started = generation
         measurement = Task { [weak self] in
             let answered = await answer()
-            guard let self, !Task.isCancelled, started == generation else { return }
+            guard let self, !Task.isCancelled else { return }
             publish(hikeID: hikeID, stretches: answered)
         }
     }
 
     private func cancelMeasurement() {
-        generation &+= 1
         measurement?.cancel()
         measurement = nil
     }
