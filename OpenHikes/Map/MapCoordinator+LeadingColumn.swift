@@ -44,12 +44,21 @@ extension MapView.Coordinator {
     /// Stands each row on the next one down that is up. Asked whenever a view of
     /// the column comes up or goes, the credit line included.
     ///
-    /// A view on its way out is left on what it stood on, to fade there. A hidden
-    /// one is placed, or it would come up somewhere else and slide in.
+    /// A hidden view is placed too, or it would come up somewhere else and
+    /// slide in. One on its way out fades in place even if its support moves.
     func applyLeadingColumn() {
         var below: UIView? = attributionView?.isHidden == false ? attributionView : nil
         for row in leadingColumn {
-            for case let (view?, isUp) in row where isUp || view.isHidden { stand(view, on: below) }
+            for case let (view?, isUp) in row {
+                if isUp || view.isHidden {
+                    stand(view, on: below)
+                } else if let map = view.superview {
+                    // When a walk ends the pill steps down under the fading junction button.
+                    pin(view, to: map) {
+                        view.bottomAnchor.constraint(equalTo: map.topAnchor, constant: view.frame.maxY)
+                    }
+                }
+            }
             below = row.compactMap { $0.isUp ? $0.view : nil }.first ?? below
         }
     }
@@ -60,12 +69,19 @@ extension MapView.Coordinator {
     /// Writes nothing where it stands there already, because a constraint write
     /// lays the map out, and every tile-source pass asks.
     private func stand(_ view: UIView, on below: UIView?) {
+        guard let support = below ?? trackingButton else { return }
+        pin(view, to: support) {
+            below == nil
+                ? view.bottomAnchor.constraint(equalTo: support.bottomAnchor)
+                : view.bottomAnchor.constraint(equalTo: support.topAnchor, constant: -MapView.creditLineSpacing)
+        }
+    }
+
+    private func pin(_ view: UIView, to support: UIView, make: () -> NSLayoutConstraint) {
         let key = ObjectIdentifier(view)
-        guard let support = below ?? trackingButton, leadingColumnFeet[key]?.secondItem !== support else { return }
+        guard leadingColumnFeet[key]?.secondItem !== support else { return }
         leadingColumnFeet[key]?.isActive = false
-        let foot = below == nil
-            ? view.bottomAnchor.constraint(equalTo: support.bottomAnchor)
-            : view.bottomAnchor.constraint(equalTo: support.topAnchor, constant: -MapView.creditLineSpacing)
+        let foot = make()
         foot.isActive = true
         leadingColumnFeet[key] = foot
     }

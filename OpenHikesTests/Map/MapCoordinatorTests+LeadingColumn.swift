@@ -165,6 +165,34 @@ extension MapCoordinatorTests {
         try expectColumn([camera, junction], on: map, coordinator)
     }
 
+    @Test("ending the walk moves the maker down without carrying the fading junction button with it")
+    func junctionStaysAsThePillStepsDown() throws {
+        let activity = try CapsuleOverAWalk(clock: clock)
+        trailMaker.setHostScreenPresent(false)
+        var view = mapView()
+        view.activityCapsule = activity.capsule
+        view.junctionGuide = junctionGuide(for: activity.walk)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        let capsule = try #require(coordinator.activityCapsule.host)
+        let maker = try #require(coordinator.trailDraftControls)
+        let junction = try #require(coordinator.junctionButton.glass)
+        try expectColumn([capsule, maker, junction], on: map, coordinator)
+        let before = junction.frame
+        let pillBottom = maker.frame.maxY
+
+        activity.walk.end()
+        // Run the capsule's layout first, before either fade has hidden its view.
+        coordinator.activityCapsule.isUp = false
+        coordinator.applyLeadingColumn()
+
+        try expectColumn([maker], on: map, coordinator)
+        #expect(maker.frame.maxY > pillBottom)
+        #expect(!junction.isHidden)
+        #expect(junction.frame == before)
+    }
+
     /// A constraint write lays the map out, and each of these asks.
     @Test("a change of map that leaves the column as it was writes no constraint", arguments: [true, false])
     func anUnchangedColumnIsLeftAlone(isCredited: Bool) throws {
