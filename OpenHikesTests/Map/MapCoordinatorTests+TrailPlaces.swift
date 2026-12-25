@@ -20,6 +20,23 @@ import Testing
 import UIKit
 #endif
 
+#if canImport(UIKit)
+/// One of MapKit's recognizers, with a finger on the map or none.
+private final class HandGesture: UIGestureRecognizer {
+    private let isAtWork: Bool
+
+    override var state: UIGestureRecognizer.State {
+        get { isAtWork ? .began : .possible }
+        set { /* as made, whatever the touch system says */ }
+    }
+
+    init(isAtWork: Bool) {
+        self.isAtWork = isAtWork
+        super.init(target: nil, action: nil)
+    }
+}
+#endif
+
 extension MapCoordinatorTests {
     /// A north-running line inside the region ``makeMap(_:_:)`` frames.
     ///
@@ -233,6 +250,27 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.placesAroundMap.annotations.first === standing)
         #expect(map.annotations.count { $0 is TrailPlaceAnnotation } == 1)
+        #endif
+    }
+
+    /// What keeps *Places Nearby* from moving a map the hiker has moved since
+    /// it opened.
+    @Test("a move of the map counts as the hiker's own only while a gesture on it is at work")
+    func onlyAHandsMoveIsTheHikers() throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let content = try #require(map.subviews.first)
+        let before = placePins.around.hikerMoves
+
+        content.addGestureRecognizer(HandGesture(isAtWork: false))
+        coordinator.mapView(map, regionWillChangeAnimated: true)
+        #expect(placePins.around.hikerMoves == before, "the app's own move, or a fix the map follows")
+
+        content.addGestureRecognizer(HandGesture(isAtWork: true))
+        coordinator.mapView(map, regionWillChangeAnimated: false)
+        #expect(placePins.around.hikerMoves == before + 1)
         #endif
     }
 

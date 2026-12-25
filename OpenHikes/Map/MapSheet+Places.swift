@@ -49,6 +49,7 @@ extension MapSheet {
             position: { [recorder = hikeRecorder] in
                 PhotoTrailAnchor.recordingCoordinate(recorder.lastAcceptedPoint)
             },
+            hasFix: { [recorder = hikeRecorder] in recorder.stats.pointCount > 0 },
             onShowMap: presentation.makeRoomForTheMap,
             onOpenPhoto: { photo in openGallery(of: hike, at: photo.id) },
             onAddPlace: { spot in

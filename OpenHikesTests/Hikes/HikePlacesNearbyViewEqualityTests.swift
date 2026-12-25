@@ -3,7 +3,7 @@
 //  OpenHikesTests
 //
 //  `MapSheet` builds *Places Nearby* again on every push and pop over it, and
-//  on every pass of the sheet, handing it five new closures each time. It is
+//  on every pass of the sheet, handing it six new closures each time. It is
 //  `.equatable()` there so that a copy differing only in those closures is
 //  the same screen, and its places are not measured and sorted again (#1706)
 //  — see `HikePlacesNearbyView+Equatable.swift`. What is pinned here is the
@@ -53,6 +53,7 @@ struct HikePlacesNearbyViewEqualityTests {
                 session: session ?? self.session,
                 line: { [] },
                 position: position,
+                hasFix: { false },
                 onShowMap: { /* never tapped */ },
                 onOpenPhoto: { _ in /* never tapped */ },
                 onAddPlace: { _ in /* never pressed */ }

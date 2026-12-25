@@ -113,6 +113,7 @@ struct PlacesAroundScreen<Content: View>: View {
 
     /// Opens a place's card, and brings the map into view with it.
     private func select(_ id: UUID) {
+        around.hikerDidMoveMap()
         search.selection = id
         onShowMap()
     }
@@ -153,6 +154,8 @@ struct PlacesSearchStatus: View {
     /// The map's finder, on a screen that leaves every search to it.
     var finder: TrailPointFinder?
     let needsKind: Bool
+    /// Whether the walk's first fix is all the first search is waiting for.
+    var needsFix = false
     /// Whether there is no found place to add, and whether the hike's own
     /// places are not on the list either.
     let offersNothing: Bool
@@ -174,20 +177,20 @@ struct PlacesSearchStatus: View {
             } else {
                 PlacesSearchOutageRow(outage: outage)
             }
-        } else if listsNothing {
-            if search.phase == .found {
-                PlacesNothingMappedView(description: nothingMapped)
-            } else if let finder {
-                PlacesZoomPrompt(finder: finder)
-            }
+        } else if listsNothing, search.phase == .found {
+            PlacesNothingMappedView(description: nothingMapped)
+        } else if let finder, listsNothing || needsFix {
+            PlacesUnaskedPrompt(finder: finder, needsFix: needsFix)
         }
     }
 }
 
-/// Its own view, because the finder's area moves every time the map settles,
-/// and a pan must not redraw the list.
-private struct PlacesZoomPrompt: View {
+/// How to search the map while nothing has been asked. Its own view, because
+/// the finder's area moves every time the map settles, and a pan must not
+/// redraw the list.
+private struct PlacesUnaskedPrompt: View {
     let finder: TrailPointFinder
+    let needsFix: Bool
 
     var body: some View {
         if finder.searchableArea == nil {
@@ -195,6 +198,14 @@ private struct PlacesZoomPrompt: View {
                 "Zoom In to Search",
                 systemImage: "plus.magnifyingglass",
                 description: Text("The map shows too wide an area to search. Zoom in, then tap Search This Area.")
+            )
+        } else if needsFix {
+            // Never that it is waiting: a paused recording, or one refused
+            // location, gets no fix.
+            ContentUnavailableView(
+                "No Location Yet",
+                systemImage: "location.slash",
+                description: Text("Move the map and tap Search This Area to look somewhere else.")
             )
         }
     }

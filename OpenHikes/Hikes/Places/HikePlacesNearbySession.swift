@@ -23,6 +23,11 @@ final class HikePlacesNearbySession: SheetSession {
     /// middle of the first search where there was no fix.
     var origin: CLLocationCoordinate2D?
     var asked = PlacesNearbySearch()
+    /// How often the hiker had moved the map (``TrailPlacesAround/hikerMoves``)
+    /// as the screen opened with no walk and no fix to look around: the first
+    /// fix does not move a map they have moved since. `nil` once anything has
+    /// been asked about.
+    var movesBeforeFix: Int?
 
     /// Not observed: what it is ranked from is, and keeping a ranking must not
     /// redraw the body that asked for it.

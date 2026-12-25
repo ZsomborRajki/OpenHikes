@@ -52,6 +52,27 @@ extension PlaceUITests {
         XCTAssertTrue(row.exists, "the recording keeps the place")
     }
 
+    /// The location set before launch is refused as older than the recording,
+    /// so the screen opens with nowhere to look around yet.
+    @MainActor
+    func testPlacesNearbyLooksAroundOnceTheWalkHasAFix() {
+        let app = launchWithLocation(arguments: ["--ui-test-trail-points=seeded"])
+        startRecording(in: app)
+        openRecordingPlacesNearby(in: app)
+        XCTAssertTrue(
+            app.staticTexts["No Location Yet"].waitForExistence(timeout: UITestTimeout.navigation),
+            "the screen says why it lists nothing"
+        )
+
+        let list = element("places-nearby-list", in: app)
+        let isFound = waitUntil(timeout: UITestTimeout.trace) {
+            setSimulatedLocation(UITestFixture.trailheadCoordinate)
+            return list.waitForExistence(timeout: UITestFixture.paceSeconds)
+        }
+
+        XCTAssertTrue(isFound, "the first fix is looked around with no tap")
+    }
+
     /// The reason stays with the search, so nothing that takes the caption off
     /// the map takes it or *Try Again* off the sheet.
     @MainActor

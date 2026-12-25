@@ -118,6 +118,7 @@ extension MapView.Coordinator {
     func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
         #if canImport(UIKit)
         placePlacement.pin?.lift()
+        notePlacesAroundMove(of: mapView)
         #endif
     }
 

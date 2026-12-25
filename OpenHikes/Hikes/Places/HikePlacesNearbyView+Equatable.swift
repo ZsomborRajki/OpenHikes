@@ -6,9 +6,10 @@
 //  closures are left out of the comparison, or every push, pop and move between
 //  detents would filter, measure, sort and draw the whole list again.
 //
-//  Leaving them out is safe: `line` and `position` read the one recorder the
-//  model was built with, and the other three only reach the sheet's path and
-//  its presentation, so an older closure does exactly what a newer one would.
+//  Leaving them out is safe: `line`, `position` and `hasFix` read the one
+//  recorder the model was built with, and the other three only reach the
+//  sheet's path and its presentation, so an older closure does exactly what a
+//  newer one would.
 //  The rest is compared by identity, and this body observes its contents
 //  directly.
 //
