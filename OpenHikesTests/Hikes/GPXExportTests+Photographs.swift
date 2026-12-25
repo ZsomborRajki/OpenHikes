@@ -151,12 +151,8 @@ extension GPXExportTests {
 
     // MARK: The round trip
 
-    /// **The one this change makes load-bearing.** `GPXImport.track(from:)`
-    /// falls back to `<wpt>` only for a file with no `<trk>` and no `<rte>`,
-    /// so a file carrying both comes back as its track — and now that every
-    /// exported hike with a photograph carries both, that fallback ordering is
-    /// something the app depends on rather than a courtesy to other people's
-    /// files.
+    /// The app writes such a file for every hike with a photograph on its line,
+    /// so it depends on `GPXImport` reading the track ahead of the waypoints.
     @Test("a file carrying both a track and photo waypoints re-imports as the track")
     func reimportsTheTrackRatherThanTheWaypoints() throws {
         let payload = photographed()

@@ -138,7 +138,7 @@ struct TileStoreTests {
     /// Deleted outright rather than aged past the TTL, which no longer removes
     /// anything: saved coverage a week old is still saved, and the promote path
     /// is required to say so. That case is
-    /// `TileDurableAccountingTests.promoteTreatsStaleCoverageAsSaved`.
+    /// `TileDurableCoverageTests.promoteTreatsStaleCoverageAsSaved`.
     @Test("a known tile whose durable copy is gone is saved again when viewed")
     func refreshesExpiredKnownTile() async throws {
         let key = key(16, 3, 4)

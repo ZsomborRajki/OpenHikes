@@ -11,8 +11,8 @@ import Testing
 /// A pushed-over screen and a popped one are indistinguishable from inside a
 /// SwiftUI view, so a preview that disposed of itself on its own would delete,
 /// under a second preview pushed from a map pin, photographs its detail still
-/// points at. `CommunityImport.attachPhotos` skips unreadable paths silently,
-/// so the hike would be imported without them.
+/// points at. The hike would be imported without them, and trying again through
+/// `CommunityImport.copyPhotos` would find no files to read.
 @Suite("Sheet community lifetime")
 struct SheetCommunityLifetimeTests {
     private static let listing = CommunityListing.stub(id: "pilis")

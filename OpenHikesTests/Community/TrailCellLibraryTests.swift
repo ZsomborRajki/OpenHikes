@@ -14,9 +14,6 @@
 //  manifest that says which; and a square that could not be read beside ones
 //  that were.
 //
-//  The server is a stub and the directory is the case's own, for the reason
-//  the repository's *Deliberate test seams* section gives.
-//
 
 import CoreLocation
 import Foundation

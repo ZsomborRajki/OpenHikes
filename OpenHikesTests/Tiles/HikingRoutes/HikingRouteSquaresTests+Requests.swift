@@ -8,10 +8,6 @@
 //  sent on an answer that has since changed — nor once a request has found
 //  that the server lists no squares this build reads.
 //
-//  The tile server's stand-in holds every request until the case lets it go,
-//  so nothing here waits on a duration — see *Deliberate test seams* in the
-//  repository instructions.
-//
 
 import Foundation
 @testable import OpenHikes

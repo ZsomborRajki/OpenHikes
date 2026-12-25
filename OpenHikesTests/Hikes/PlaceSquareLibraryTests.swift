@@ -12,9 +12,6 @@
 //  kept on the device on either side of it, which is also what *Add Place*
 //  offers with no signal.
 //
-//  The server is the day hikes' stub and the directory is the case's own,
-//  for the reason the repository's *Deliberate test seams* section gives.
-//
 
 import CoreLocation
 import Foundation

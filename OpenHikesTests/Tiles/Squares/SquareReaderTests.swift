@@ -6,9 +6,6 @@
 //  is kept, and that a square that failed is never read as an empty one. What
 //  a library makes of the answer is its own suite's.
 //
-//  The server, the downloads and the directory are the case's own, for the
-//  reason the repository's *Deliberate test seams* section gives.
-//
 
 import Foundation
 @testable import OpenHikes

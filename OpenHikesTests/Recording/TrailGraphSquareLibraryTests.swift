@@ -8,9 +8,6 @@
 //  on: a region read from a square sits in the provider's cache beside
 //  regions read from Overpass, merged at the nodes they share.
 //
-//  The server is the day hikes' stub, for the reason the repository's
-//  *Deliberate test seams* section gives.
-//
 
 import CoreLocation
 import Foundation
