@@ -17,6 +17,20 @@ nonisolated enum TrackJournalError: LogOnlyError, Equatable, Sendable {
     case unsupportedVersion(UInt16)
 }
 
+/// Why the journal is short of what it was given: the one cause a hiker can
+/// put right, and every other.
+nonisolated enum TrackJournalWriteFailure: Equatable, Sendable {
+    case other
+    case storageFull
+
+    init(_ error: any Error) {
+        self = (error as? CocoaError)?.code == .fileWriteOutOfSpace ? .storageFull : .other
+    }
+}
+
+/// Whatever is to be written is noted in memory first and then written by
+/// ``flush()``. So a write that fails loses nothing: it stays owed, in its
+/// place, and the next write makes it.
 actor TrackJournal {
     static let headerByteCount = 64
     // Three Doubles, four Floats and one UInt32.
@@ -29,6 +43,9 @@ actor TrackJournal {
     private static let magic = Data("OTRK".utf8)
     private static let version: UInt16 = 1
     private static let batchSize = 10
+    /// The most points one write takes. With the disk full, each fix tries one
+    /// such write again, however long the walk has grown behind it.
+    private static let maximumWriteSize = 256
     private static let maximumFlushInterval: TimeInterval = 5
     private static let timestampMatchTolerance: TimeInterval = 0.001
     // Byte offsets within a record (latitude=0, longitude=8, timestamp=16 implicit)
@@ -41,16 +58,26 @@ actor TrackJournal {
     private let clock: @Sendable () -> Date
     private let openHandle: @Sendable (URL) throws -> any TrackJournalHandle
     private var fileHandle: (any TrackJournalHandle)?
-    /// Where the last complete record ends. A write that fails is cut back to
-    /// here, because a retry appended after a torn record would put every
+    /// Where the last record that counts ends. A write that fails is cut back
+    /// to here, because a retry appended after a torn record would put every
     /// fixed-width record behind it at the wrong offset.
     private var committedByteCount: UInt64 = 0
-    /// A failed write whose cut-back failed too. Nothing more is written until
-    /// the cut succeeds.
-    private var hasTornTail = false
+    /// Whether the file runs on past ``committedByteCount``: after a failed
+    /// write whose cut-back failed too, or with the records a backdated pause
+    /// took back. Nothing more is written until the cut succeeds.
+    private var hasTailToCut = false
+    /// The moment a backdated pause began, until the file has been read for
+    /// the records to take back.
+    private var owedCutoff: Date?
+    /// The points the file does not have yet, in the order they belong in it.
+    /// All that a disk that stays full can make grow, by 80 bytes a fix: 3.5 MB
+    /// for twelve hours of a fix every second.
     private var pending: [RecordingPoint] = []
     private var metadata: TrackJournalMetadata?
+    private var isMetadataOwed = false
     private var lastFlushAt: Date?
+    /// Why the last write failed, until one has written everything.
+    private(set) var writeFailure: TrackJournalWriteFailure?
 
     init(
         directory: URL,
@@ -92,18 +119,18 @@ actor TrackJournal {
             let newHandle = try openHandle(journalURL)
             fileHandle = newHandle
             committedByteCount = try newHandle.seekToEnd()
-            hasTornTail = false
-            let newMetadata = TrackJournalMetadata(
+            hasTailToCut = false
+            owedCutoff = nil
+            metadata = TrackJournalMetadata(
                 sessionID: sessionID,
                 startedAt: startedAt,
                 endedAt: nil,
                 lastUpdatedAt: clock(),
                 pausedIntervals: []
             )
-            metadata = newMetadata
+            isMetadataOwed = true
             pending = points
             lastFlushAt = clock()
-            try writeMetadata(newMetadata)
             try flush()
         } catch let error as TrackJournalError {
             throw error
@@ -121,25 +148,24 @@ actor TrackJournal {
         }
     }
 
+    /// Adds the widget's fixes the journal has none for to the points to be
+    /// written, and answers how many there were. The widget keeps its own copy
+    /// until a ``flush()`` after this has succeeded.
     @discardableResult func mergeWidgetFixes(_ points: [RecordingPoint]) throws -> Int {
         assertOffMainThread(
             "Widget fix journal merges must stay off the main thread"
         )
         guard !points.isEmpty else { return 0 }
-        try flush()
         guard fileHandle != nil else { throw TrackJournalError.io(String(
             localized: "The recording journal is closed."
         )) }
 
-        let data: Data
+        let timestamps: TimestampIndex
         do {
-            data = try Data(contentsOf: journalURL)
+            timestamps = TimestampIndex(try openRecords().map(\.timestamp))
         } catch {
             throw TrackJournalError.io(error.publicLogText)
         }
-        let timestamps = TimestampIndex(
-            Self.decodeRecords(data).map(\.timestamp)
-        )
         var accepted: [RecordingPoint] = []
         // Normalization's own window: a fix kept here and dropped there would
         // take the mark of a run it opens with it.
@@ -170,9 +196,6 @@ actor TrackJournal {
             lastAcceptedTimestamp = point.timestamp
         }
         pending.append(contentsOf: accepted)
-        if !accepted.isEmpty {
-            try flush()
-        }
         return accepted.count
     }
 
@@ -202,14 +225,14 @@ actor TrackJournal {
     }
 
     func pause(at date: Date) throws {
-        try flush()
-        try updateMetadata { metadata in
+        try changeMetadata { metadata in
             if metadata.pausedIntervals.last?.endedAt != nil || metadata.pausedIntervals.isEmpty {
                 metadata.pausedIntervals.append(
                     RecordingPauseInterval(startedAt: date, endedAt: nil)
                 )
             }
         }
+        try flush()
     }
 
     /// Pauses the session from `date`, a moment already behind it, and takes
@@ -225,29 +248,30 @@ actor TrackJournal {
     /// ends between the two leaves a recording that was never paused and is
     /// short the stop's wander, which a relaunch recovers as any other.
     func pause(backdatedTo date: Date) throws {
-        try flush()
-        try discardRecords(after: date)
+        pending.removeAll { $0.timestamp > date }
+        owedCutoff = owedCutoff.map { min($0, date) } ?? date
         try pause(at: date)
     }
 
     func resume(at date: Date) throws {
-        try flush()
-        try updateMetadata { metadata in
+        try changeMetadata { metadata in
             metadata.closeOpenPause(at: date)
             metadata.endedAt = nil
         }
+        try flush()
     }
 
     /// The names are for a launch that has to save the walk from this journal,
     /// and cannot ask for them again: see ``HikeRecorder/stop(customName:offeredTitle:)``.
     func finish(at date: Date, customName: String? = nil, offeredTitle: String? = nil) throws {
         try flush()
-        try updateMetadata { metadata in
+        try changeMetadata { metadata in
             metadata.closeOpenPause(at: date)
             metadata.endedAt = date
             metadata.customName = customName
             metadata.offeredTitle = offeredTitle
         }
+        try flush()
         try closeHandle()
     }
 
@@ -255,42 +279,34 @@ actor TrackJournal {
     /// save it by. One made up here can name a town that launch has yet to ask
     /// for.
     func keepTitle(_ title: String) throws {
-        try updateMetadata { $0.offeredTitle = title }
+        try changeMetadata { $0.offeredTitle = title }
+        try flush()
     }
 
+    /// Writes everything the files are short of: the points first, and then
+    /// the metadata, so that no pause or end is on disk before the walk it is
+    /// about.
     func flush() throws {
         assertOffMainThread("Track journal writes must stay off the main thread")
-        guard !pending.isEmpty else { return }
-        guard let fileHandle else { throw TrackJournalError.io(String(localized: "The recording journal is closed.")) }
-
         do {
-            var bytes = Data()
-            bytes.reserveCapacity(pending.count * Self.recordByteCount)
-            for point in pending {
-                bytes.append(Self.encode(point))
-            }
-            try appendRecords(bytes, to: fileHandle)
-            pending.removeAll(keepingCapacity: true)
-            let now = clock()
-            lastFlushAt = now
-            if var updatedMetadata = metadata {
-                updatedMetadata.lastUpdatedAt = now
-                metadata = updatedMetadata
-                try writeMetadata(updatedMetadata)
-            }
-        } catch let error as TrackJournalError {
-            throw error
+            try takeBackOwedRecords()
+            try writePending()
+            try writeMetadata()
+            writeFailure = nil
         } catch {
-            throw TrackJournalError.io(error.publicLogText)
+            writeFailure = TrackJournalWriteFailure(error)
+            throw error as? TrackJournalError ?? .io(error.publicLogText)
         }
     }
 
+    /// The recording as it stands: for an open journal with the points and the
+    /// changes still waiting to be written, and for any other as it is on disk.
     func loadSession() throws -> TrackJournalSession? {
         assertOffMainThread("Track journal recovery must stay off the main thread")
-        if fileHandle != nil {
-            try flush()
-        }
         do {
+            if fileHandle != nil, let metadata {
+                return TrackJournalSession(metadata: metadata, points: try openRecords())
+            }
             guard try Self.isPresent(journalURL), try Self.isPresent(metadataURL) else { return nil }
             let loadedMetadata = try matchedMetadata()
             let data = try Data(contentsOf: journalURL)
@@ -323,7 +339,7 @@ actor TrackJournal {
                 try newHandle.truncate(atOffset: completeSize)
             }
             committedByteCount = try newHandle.seekToEnd()
-            hasTornTail = false
+            hasTailToCut = false
             metadata = reopenedMetadata
             lastFlushAt = clock()
         } catch let error as TrackJournalError {
@@ -343,8 +359,11 @@ actor TrackJournal {
         do {
             try removeFiles()
             pending = []
+            owedCutoff = nil
             metadata = nil
+            isMetadataOwed = false
             lastFlushAt = nil
+            writeFailure = nil
         } catch {
             throw TrackJournalError.io(error.publicLogText)
         }
@@ -404,6 +423,56 @@ private extension TrackJournal {
         }
     }
 
+    /// The records of an open journal: the file's, and after them the points
+    /// it does not have yet.
+    func openRecords() throws -> [RecordingPoint] {
+        try takeBackOwedRecords()
+        return try committedRecords() + pending
+    }
+
+    /// The file's records, without a tail that is still to be cut.
+    func committedRecords() throws -> [RecordingPoint] {
+        try Self.decodeRecords(Data(contentsOf: journalURL).prefix(Int(committedByteCount)))
+    }
+
+    /// Leaves the records after ``owedCutoff`` to be cut off the file.
+    ///
+    /// They are the file's tail, except that a widget fix merged late can sit
+    /// behind a newer one. So any record behind the cut that is itself not
+    /// after the cutoff goes back to the points to be written, ahead of them.
+    func takeBackOwedRecords() throws {
+        guard let cutoff = owedCutoff else { return }
+        let records = try committedRecords()
+        if let firstTaken = records.firstIndex(where: { $0.timestamp > cutoff }) {
+            pending.insert(contentsOf: records[firstTaken...].filter { $0.timestamp <= cutoff }, at: 0)
+            committedByteCount = UInt64(Self.headerByteCount + firstTaken * Self.recordByteCount)
+            hasTailToCut = true
+        }
+        owedCutoff = nil
+    }
+
+    func writePending() throws {
+        guard hasTailToCut || !pending.isEmpty else { return }
+        guard let fileHandle else { throw TrackJournalError.io(String(localized: "The recording journal is closed.")) }
+        if hasTailToCut {
+            try fileHandle.truncate(atOffset: committedByteCount)
+            try fileHandle.synchronize()
+            hasTailToCut = false
+        }
+        while !pending.isEmpty {
+            let points = pending.prefix(Self.maximumWriteSize)
+            var bytes = Data()
+            bytes.reserveCapacity(points.count * Self.recordByteCount)
+            for point in points {
+                bytes.append(Self.encode(point))
+            }
+            try appendRecords(bytes, to: fileHandle)
+            pending.removeFirst(points.count)
+            lastFlushAt = clock()
+            isMetadataOwed = true
+        }
+    }
+
     /// Writes whole records after the last complete one. A write that fails is
     /// cut back to where the file ended, and a cut that fails too is made by
     /// the next call before it writes anything.
@@ -412,10 +481,6 @@ private extension TrackJournal {
     /// again. A `synchronize()` that fails is cut back too: the bytes may be
     /// in the file, and leaving them would write the same fixes twice.
     func appendRecords(_ bytes: Data, to handle: any TrackJournalHandle) throws {
-        if hasTornTail {
-            try handle.truncate(atOffset: committedByteCount)
-            hasTornTail = false
-        }
         do {
             try handle.write(contentsOf: bytes)
             try handle.synchronize()
@@ -423,43 +488,11 @@ private extension TrackJournal {
             do {
                 try handle.truncate(atOffset: committedByteCount)
             } catch {
-                hasTornTail = true
+                hasTailToCut = true
             }
             throw error
         }
         committedByteCount += UInt64(bytes.count)
-    }
-
-    /// Cuts the file back to its last record at or before `cutoff`.
-    ///
-    /// The records to go are the file's tail, except that a widget fix merged
-    /// late can sit behind a newer one, so any record after the cut that is
-    /// itself not after `cutoff` is written back.
-    func discardRecords(after cutoff: Date) throws {
-        guard let fileHandle else { throw TrackJournalError.io(String(localized: "The recording journal is closed.")) }
-        do {
-            let data = try Data(contentsOf: journalURL)
-            let points = Self.decodeRecords(data)
-            guard let firstDiscarded = points.firstIndex(where: { $0.timestamp > cutoff }) else { return }
-            var kept = Data()
-            for index in points.indices[firstDiscarded...] where points[index].timestamp <= cutoff {
-                let offset = Self.headerByteCount + index * Self.recordByteCount
-                kept.append(data[offset..<(offset + Self.recordByteCount)])
-            }
-            let cut = UInt64(Self.headerByteCount + firstDiscarded * Self.recordByteCount)
-            try fileHandle.truncate(atOffset: cut)
-            committedByteCount = cut
-            hasTornTail = false
-            if kept.isEmpty {
-                try fileHandle.synchronize()
-            } else {
-                try appendRecords(kept, to: fileHandle)
-            }
-        } catch let error as TrackJournalError {
-            throw error
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
-        }
     }
 
     /// The session's metadata, once the journal's header is found to name the
@@ -482,24 +515,20 @@ private extension TrackJournal {
         return metadata
     }
 
-    /// Changes the open session's metadata, stamps it and writes it. The
-    /// change stands in memory even when the write fails, so the next write
-    /// that succeeds carries it to the disk.
-    func updateMetadata(_ change: (inout TrackJournalMetadata) -> Void) throws {
+    /// Changes the open session's metadata, for the next ``flush()`` to write.
+    func changeMetadata(_ change: (inout TrackJournalMetadata) -> Void) throws {
         guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
         change(&metadata)
-        metadata.lastUpdatedAt = clock()
         self.metadata = metadata
-        try writeMetadata(metadata)
+        isMetadataOwed = true
     }
 
-    func writeMetadata(_ metadata: TrackJournalMetadata) throws {
-        do {
-            let data = try JSONEncoder().encode(metadata)
-            try data.write(to: metadataURL, options: .atomic)
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
-        }
+    func writeMetadata() throws {
+        guard isMetadataOwed, var metadata else { return }
+        metadata.lastUpdatedAt = clock()
+        try JSONEncoder().encode(metadata).write(to: metadataURL, options: .atomic)
+        self.metadata = metadata
+        isMetadataOwed = false
     }
 }
 

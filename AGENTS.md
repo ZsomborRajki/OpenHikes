@@ -725,6 +725,10 @@ is promoted, and stamps the version at build time: the tags, not
   with the names Stop was told, for the next launch that opens the saved hikes
   (`HikeRecorder+TemporaryStorage.swift`). Until then it takes no second Start,
   and Health is owed nothing.
+- **A failed write to the journal never ends a recording.** `TrackJournal`
+  notes every change in memory before it writes, and the next `flush()` writes
+  what is owed, so a new kind of change is noted the same way. Only a Start
+  whose journal cannot be made and a Stop that cannot finish one fail.
 - **Files outside SwiftData need an owner and a sweep.** Photo and tile
   deletion is fire-and-forget, so at launch `TileCache.trimCache(claimedBy:)`
   and `HikePhotoStore.reclaimOrphans(claimedBy:)` sweep from a *complete* claim

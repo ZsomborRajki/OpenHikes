@@ -529,6 +529,7 @@ extension HikeRecorder {
         startPlaceName = nil
         hasAskedForStartPlace = false
         offeredTitle = nil
+        journalWriteFailure = nil
         journalFlushTask?.cancel()
         journalFlushTask = nil
         pendingFixMergeTask?.cancel()

@@ -118,6 +118,9 @@ final class HikeRecorder: NSObject {
     /// after this.
     @ObservationIgnored var downloadsOpened: (() async -> Void)?
     @ObservationIgnored let journal: TrackJournal?
+    /// Why part of the walk is in memory alone, or `nil` while the journal has
+    /// all of it on disk: see `HikeRecorder+JournalWrites.swift`.
+    var journalWriteFailure: TrackJournalWriteFailure?
     @ObservationIgnored let powerMonitor: PowerStateMonitor
     /// The profile a recording last asked of the source, which outlives the
     /// feed it was for. The recording screen reads ``energyNotice``.
@@ -438,8 +441,8 @@ extension HikeRecorder {
         guard phase == .waitingForFix || phase == .recording else { return }
         // A Start still waiting on a prompt has no session to pause, and the
         // one its answer makes would run under the Pause. And a Discard leaves
-        // the phase as it was until its end: a Pause in its waits would mark a
-        // journal that is gone, and fail the recording being ended.
+        // the phase as it was until its end: a Pause in its waits would arm the
+        // reminders of a recording being ended.
         guard sessionID != nil, !isDiscarding else { return }
         resetAutoPause()
         phase = .paused
@@ -456,23 +459,17 @@ extension HikeRecorder {
             at: lastAcceptedPoint?.coordinate,
             on: pausedAt
         )
-        guard let journal else {
-            fail(.storageUnavailable)
-            return
+        enqueueJournalOperation { journal in
+            try await journal.pause(at: pausedAt)
         }
         journalQueue.enqueue { [weak self] in
-            do {
-                try await journal.pause(at: pausedAt)
-                await self?.parkLocationSensors()
-            } catch {
-                await self?.fail(.storage(error.publicLogText))
-            }
+            await self?.parkLocationSensors()
         }
     }
 
     /// Reopens the journal and marks the resume in it, answering when the walk
     /// resumed. `nil` when the Resume stopped being wanted across one of the
-    /// waits, or when the journal failed, which fails the walk.
+    /// waits, or when the journal would not open, which fails the walk.
     private func reopenJournal(resuming attempt: UUID, of session: UUID) async -> Date? {
         do {
             guard let journal else { throw RecordingFailure.storageUnavailable }
@@ -481,7 +478,8 @@ extension HikeRecorder {
             try await journal.reopenForAppending()
             guard isResumeWanted(attempt, of: session) else { return nil }
             let resumedAt = clock()
-            try await journal.resume(at: resumedAt)
+            await Self.write(to: journal) { try await $0.resume(at: resumedAt) }
+            await readJournalWriteFailure()
             return isResumeWanted(attempt, of: session) ? resumedAt : nil
         } catch {
             guard isResumeWanted(attempt, of: session) else { return nil }
@@ -646,11 +644,10 @@ extension HikeRecorder {
             guard let loaded = try await journal.loadSession() else { throw RecordingFailure.storageUnavailable }
             session = loaded
             stopLocationSensors()
-        } catch let failure as RecordingFailure {
-            fail(failure)
-            throw failure
         } catch {
-            let failure = RecordingFailure.storage(error.publicLogText)
+            // The journal keeps what it could not write, for the next Stop.
+            await readJournalWriteFailure()
+            let failure = error as? RecordingFailure ?? .storage(error.publicLogText)
             fail(failure)
             throw failure
         }
@@ -713,8 +710,8 @@ extension HikeRecorder {
     }
 
     func sceneWillResignActive() {
-        // A recovery has nothing here to write, and a flush it fails would
-        // report over the unreadable journal, whose phase holds every Start.
+        // A recovery has nothing here to write, and would publish a walk it
+        // has yet to read.
         guard isActive, phase != .recovering, !isJournalUnreadable else { return }
         publishSharedRecordingSnapshot(force: true)
         journalFlushTask?.cancel()
@@ -727,6 +724,13 @@ extension HikeRecorder {
     func sceneDidBecomeActive() {
         retryRecovery()
         guard isActive else { return }
+        // The hiker may be back from freeing some storage, and a paused walk
+        // has no fix coming to try the write again.
+        if journalWriteFailure != nil {
+            enqueueJournalOperation { journal in
+                try await journal.flush()
+            }
+        }
         schedulePendingWidgetFixMerge()
         publishSharedRecordingSnapshot(force: true)
     }
