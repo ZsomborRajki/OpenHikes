@@ -613,115 +613,115 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes používá vaši polohu k zobrazení toho, kde jste na mapě, k záznamu túr, které se rozhodnete spustit, a při zapnutých upozorněních na rozcestí k tomu, aby řekla, kudy jít na každém rozcestí sledované trasy."
+            "value" : "OpenHikes používá vaši polohu k zobrazení vaší pozice na mapě a k záznamu túr, které zahájíte. Se zapnutými upozorněními na rozcestí také aktualizuje váš postup po trase a říká vám, kudy jít, i při zamčené obrazovce."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes verwendet deinen Standort, um zu zeigen, wo du auf der Karte bist, um Wanderungen aufzuzeichnen, die du startest, und um dir mit eingeschalteten Abzweigungshinweisen an jeder Abzweigung eines Wegs, dem du folgst, zu sagen, wohin es geht."
+            "value" : "OpenHikes verwendet deinen Standort, um dir auf der Karte zu zeigen, wo du bist, und um Wanderungen aufzuzeichnen, die du startest. Mit eingeschalteten Abzweigungshinweisen aktualisiert die App auch bei gesperrtem Bildschirm deinen Fortschritt auf dem Weg und sagt dir, wo du abbiegen musst."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Το OpenHikes χρησιμοποιεί την τοποθεσία σας για να δείχνει πού βρίσκεστε στον χάρτη, να καταγράφει τις πεζοπορίες που επιλέγετε να ξεκινήσετε και, με ενεργές τις προειδοποιήσεις διασταυρώσεων, να λέει ποια κατεύθυνση να ακολουθήσετε σε κάθε διασταύρωση ενός μονοπατιού που ακολουθείτε."
+            "value" : "Το OpenHikes χρησιμοποιεί την τοποθεσία σας για να δείχνει πού βρίσκεστε στον χάρτη και να καταγράφει τις πεζοπορίες που ξεκινάτε. Με ενεργές τις προειδοποιήσεις διασταυρώσεων, ενημερώνει και την πρόοδό σας στο μονοπάτι και σας λέει ποια κατεύθυνση να ακολουθήσετε, ακόμη και με κλειδωμένη οθόνη."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "OpenHikes uses your location to show where you are on the map, record hikes you choose to start and, with junction warnings on, say which way to go at each junction of a trail you follow."
+            "value" : "OpenHikes uses your location to show where you are on the map and record hikes you start. With junction warnings on, it also updates your progress along the trail and tells you which way to go, even with the screen locked."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes usa tu ubicación para mostrar dónde estás en el mapa, para grabar las excursiones que decidas empezar y, con los avisos de cruces activados, para decirte hacia dónde ir en cada cruce del sendero que sigues."
+            "value" : "OpenHikes usa tu ubicación para mostrar dónde estás en el mapa y grabar las excursiones que inicias. Con los avisos de cruces activados, también actualiza tu progreso por el sendero y te dice hacia dónde ir, incluso con la pantalla bloqueada."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes utilise votre position pour indiquer où vous êtes sur la carte, pour enregistrer les randonnées que vous choisissez de démarrer et, avec les alertes d’intersection activées, pour indiquer la direction à prendre à chaque intersection du sentier que vous suivez."
+            "value" : "OpenHikes utilise votre position pour vous situer sur la carte et enregistrer les randonnées que vous démarrez. Lorsque les alertes d’intersection sont activées, l’app actualise aussi votre progression sur le sentier et vous indique la direction à prendre, même si l’écran est verrouillé."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes koristi vašu lokaciju kako bi prikazao gdje ste na karti, snimao ture koje sami pokrenete i, s uključenim upozorenjima na raskrižjima, govorio kojim smjerom ići na svakom raskrižju staze koju pratite."
+            "value" : "OpenHikes koristi vašu lokaciju kako bi prikazao gdje ste na karti i snimao ture koje pokrenete. Kad su uključena upozorenja na raskrižjima, također ažurira vaš napredak na stazi i govori vam kojim smjerom ići, čak i kad je zaslon zaključan."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az OpenHikes a helyzetét arra használja, hogy megmutassa, hol van a térképen, rögzítse az Ön által indított túrákat, és bekapcsolt elágazási figyelmeztetések esetén elmondja, merre menjen a követett útvonal minden elágazásánál."
+            "value" : "Az OpenHikes a helyzete alapján megmutatja, hol van a térképen, és rögzíti az Ön által indított túrákat. Ha bekapcsolja az elágazási figyelmeztetéseket, az alkalmazás lezárt képernyőnél is frissíti, hol tart az útvonalon, és elmondja, merre menjen."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes usa la tua posizione per mostrarti dove ti trovi sulla mappa, per registrare le escursioni che scegli di avviare e, con gli avvisi agli incroci attivati, per indicarti da che parte andare a ogni incrocio del sentiero che segui."
+            "value" : "OpenHikes usa la tua posizione per mostrarti dove ti trovi sulla mappa e registrare le escursioni che avvii. Con gli avvisi agli incroci attivati, aggiorna anche i tuoi progressi lungo il sentiero e ti indica da che parte andare, anche a schermo bloccato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikesは位置情報を使用して、マップ上に現在地を表示し、開始したハイキングを記録します。また、分岐点の案内がオンの場合は、たどっているトレイルの各分岐点で進む方向を伝えます。"
+            "value" : "OpenHikesは位置情報を使用して、マップ上に現在地を表示し、開始したハイキングを記録します。分岐点の案内がオンの場合は、画面がロックされていても、トレイルをどこまで進んだかを更新し、進む方向をお知らせします。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes gebruikt je locatie om te tonen waar je op de kaart bent, om wandelingen op te nemen die je zelf start en, met kruisingswaarschuwingen aan, om bij elke kruising van een pad dat je volgt te zeggen welke kant je op moet."
+            "value" : "OpenHikes gebruikt je locatie om te laten zien waar je op de kaart bent en om wandelingen op te nemen die je start. Met kruisingswaarschuwingen aan werkt de app ook je voortgang op het pad bij en vertelt hij je welke kant je op moet, zelfs als het scherm vergrendeld is."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes używa Twojego położenia, aby pokazywać, gdzie jesteś na mapie, nagrywać wędrówki, które postanowisz rozpocząć, i – gdy wskazówki na skrzyżowaniach są włączone – mówić, którędy iść na każdym skrzyżowaniu szlaku, którym idziesz."
+            "value" : "OpenHikes używa Twojego położenia, aby pokazywać, gdzie jesteś na mapie, i nagrywać wędrówki, które rozpoczynasz. Gdy wskazówki na skrzyżowaniach są włączone, aplikacja aktualizuje też Twoje postępy na szlaku i mówi, którędy iść, nawet przy zablokowanym ekranie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes usa sua localização para mostrar onde você está no mapa, gravar as trilhas que você decidir iniciar e, com os avisos de cruzamento ativados, dizer para onde ir em cada cruzamento de uma trilha que você segue."
+            "value" : "O OpenHikes usa sua localização para mostrar onde você está no mapa e gravar as trilhas que você inicia. Com os avisos de cruzamento ativados, o app também atualiza seu progresso na trilha e diz para onde ir, mesmo com a tela bloqueada."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes usa a sua localização para mostrar onde se encontra no mapa, gravar as caminhadas que decidir iniciar e, com os avisos de cruzamento ativados, indicar para onde ir em cada cruzamento de um trilho que segue."
+            "value" : "O OpenHikes usa a sua localização para mostrar onde se encontra no mapa e gravar as caminhadas que inicia. Com os avisos de cruzamento ativados, a aplicação também atualiza o seu progresso no trilho e indica-lhe para onde ir, mesmo com o ecrã bloqueado."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes folosește localizarea dvs. pentru a arăta unde vă aflați pe hartă, pentru a înregistra drumețiile pe care alegeți să le începeți și, cu avertizările la intersecții activate, pentru a vă spune încotro s-o luați la fiecare intersecție a traseului pe care îl urmați."
+            "value" : "OpenHikes folosește localizarea dvs. pentru a arăta unde vă aflați pe hartă și a înregistra drumețiile pe care le începeți. Cu avertizările la intersecții activate, aplicația vă actualizează și progresul pe traseu și vă spune încotro să mergeți, chiar și cu ecranul blocat."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes использует вашу геопозицию, чтобы показывать на карте, где вы находитесь, записывать походы, которые вы решили начать, а при включенных подсказках на перекрестках — подсказывать, куда идти на каждом перекрестке тропы, по которой вы идете."
+            "value" : "OpenHikes использует вашу геопозицию, чтобы показывать на карте, где вы находитесь, и записывать начатые вами походы. Если включены подсказки на перекрестках, приложение также обновляет данные о вашем продвижении по тропе и подсказывает, куда идти, даже при заблокированном экране."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes använder din plats för att visa var du är på kartan, spela in vandringar som du väljer att starta och, med korsningsvarningar på, säga vilket håll du ska gå i varje korsning på en led du följer."
+            "value" : "OpenHikes använder din plats för att visa var du är på kartan och spela in vandringar som du startar. Med korsningsvarningar på uppdaterar appen även hur långt du har kommit på leden och säger vilket håll du ska gå, även när skärmen är låst."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes konumunuzu; haritada nerede olduğunuzu göstermek, başlatmayı seçtiğiniz yürüyüşleri kaydetmek ve kavşak uyarıları açıkken takip ettiğiniz parkurun her kavşağında hangi yöne gideceğinizi söylemek için kullanır."
+            "value" : "OpenHikes konumunuzu haritada nerede olduğunuzu göstermek ve başlattığınız yürüyüşleri kaydetmek için kullanır. Kavşak uyarıları açıkken ekran kilitli olsa bile parkurdaki ilerlemenizi günceller ve hangi yöne gideceğinizi söyler."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes використовує вашу геопозицію, щоб показувати на карті, де ви перебуваєте, записувати походи, які ви вирішите почати, а з увімкненими підказками на перехрестях — підказувати, куди йти на кожному перехресті стежки, якою ви йдете."
+            "value" : "OpenHikes використовує вашу геопозицію, щоб показувати на карті, де ви перебуваєте, і записувати походи, які ви починаєте. Якщо ввімкнено підказки на перехрестях, програма також оновлює дані про ваш прогрес на стежці й підказує, куди йти, навіть коли екран заблоковано."
           }
         }
       }
