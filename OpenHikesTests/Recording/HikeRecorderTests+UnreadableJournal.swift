@@ -203,55 +203,51 @@ extension HikeRecorderTests {
         try await expectUntouched(walk)
     }
 
-    /// A read-only handle takes no write, as a full disk does not.
-    @Test("a recording that reads and cannot be written is kept too, and stays kept as the app leaves the front")
-    func unwritableJournalIsKept() async throws {
+    @Test("a recording that reads and cannot be written is taken up, and what is on disk stays as it was")
+    func unwritableJournalIsTakenUp() async throws {
         let walk = try await interruptedWalk()
         let sharedStore = StubRecordingSharedStateStore()
         await sharedStore.setPendingFixes([widgetFix(for: walk)])
+        let faults = JournalFaults()
+        faults.refuseWrites()
         let recorder = makeRecorder(
             sharedStateStore: sharedStore,
             photoStore: walk.photos.store,
-            openJournalHandle: { url in try FileHandle(forReadingFrom: url) }
+            openJournalHandle: faults.open
         )
         await recorder.recoverOpenSession()
-        #expect(recorder.phase == .unreadableJournal())
 
-        recorder.sceneWillResignActive()
-        await recorder.journalQueue.drain()
-        await recorder.start()
-
-        #expect(recorder.phase == .unreadableJournal())
-        #expect(source.startCount == 0)
+        #expect(recorder.phase == .recording)
+        #expect(recorder.stats.pointCount == walk.saved.points.count + 1)
+        #expect(recorder.journalWriteFailure == .storageFull)
         #expect(await sharedStore.pendingFixes(for: walk.sessionID).count == 1)
         try await expectUntouched(walk)
     }
 
-    /// The journal still holds the fix it could not write, so the flush of an
-    /// app that leaves the front fails too, and would end up reported over the
-    /// phase that holds every Start.
-    @Test("the app leaving the front during a read writes nothing")
-    func leavingTheFrontDuringAReadWritesNothing() async throws {
+    /// The session is known by then, and its figures are not.
+    @Test("the app leaving the front while a recording is read publishes no walk of nothing")
+    func leavingTheFrontDuringAReadPublishesNothing() async throws {
         let walk = try await interruptedWalk()
         let sharedStore = StubRecordingSharedStateStore()
-        await sharedStore.setPendingFixes([widgetFix(for: walk)])
+        let gate = HeldJournalOpen()
+        defer { gate.letThrough() }
         let recorder = makeRecorder(
             sharedStateStore: sharedStore,
             photoStore: walk.photos.store,
-            openJournalHandle: { url in try FileHandle(forReadingFrom: url) }
+            openJournalHandle: gate.open
         )
-        await recorder.recoverOpenSession()
+        let recovering = Task { await recorder.recoverOpenSession() }
+        await settleDelegateHop(until: "the recovery to open the journal") { gate.hasEntered }
 
-        recorder.retryRecovery()
-        // Behind this, so that the flush would land after the read has ended.
-        recorder.journalQueue.enqueue { await recorder.settleAutomaticRecovery() }
         recorder.sceneWillResignActive()
-        await recorder.journalQueue.drain()
-        await recorder.start()
+        gate.letThrough()
+        await recovering.value
+        await recorder.sharedStateQueue.drain()
 
-        #expect(recorder.phase == .unreadableJournal())
-        #expect(source.startCount == 0)
-        try await expectUntouched(walk)
+        #expect(recorder.phase == .recording)
+        let published = await sharedStore.savedSnapshots()
+        #expect(!published.isEmpty)
+        #expect(published.allSatisfy { $0.pointCount == walk.saved.points.count })
     }
 
     /// No later read helps this one, and only the hiker may end it.

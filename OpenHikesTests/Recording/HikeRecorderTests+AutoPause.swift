@@ -44,7 +44,7 @@ extension HikeRecorderTests {
     }
 
     /// A fix every ten metres and ten seconds, the first `meters` up the path.
-    private func walk(from meters: Double, fixes count: Int, speed: CLLocationSpeed = 1) {
+    func walk(from meters: Double, fixes count: Int, speed: CLLocationSpeed = 1) {
         for step in 0..<count {
             clock.advance(by: Self.stride)
             source.deliver(fix(latitude: north(meters + Double(step) * Self.strideMeters), speed: speed))
@@ -52,7 +52,7 @@ extension HikeRecorderTests {
     }
 
     /// A fix every thirty seconds, a couple of metres past `meters`.
-    private func stay(at meters: Double, for seconds: TimeInterval) {
+    func stay(at meters: Double, for seconds: TimeInterval) {
         for _ in 0..<Int(seconds / Self.heartbeat) {
             clock.advance(by: Self.heartbeat)
             source.deliver(fix(latitude: north(meters + 2), speed: 0))
@@ -79,7 +79,7 @@ extension HikeRecorderTests {
         return hikeRecorder
     }
 
-    private func settleAutoPause(_ hikeRecorder: HikeRecorder) async {
+    func settleAutoPause(_ hikeRecorder: HikeRecorder) async {
         await hikeRecorder.autoPause.refresh?.value
         await hikeRecorder.journalQueue.drain()
     }

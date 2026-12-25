@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The recording card's two notices: a recording recovered after a relaunch,
-//  and the system settings that thin a track out without stopping it.
+//  and what degrades a track without stopping it.
 
 import Foundation
 import OpenHikesData
@@ -74,8 +74,8 @@ struct RecordingRecoveryNotice: View {
     }
 }
 
-/// Warns about system settings that quietly degrade a recording without
-/// stopping it, and never blocks it.
+/// Warns about what quietly degrades a recording without stopping it, and
+/// never blocks it.
 struct RecordingConditionsNotice: View {
     let recorder: HikeRecorder
 
@@ -97,6 +97,9 @@ struct RecordingConditionsNotice: View {
     #if os(iOS)
     private var warnings: [String] {
         var warnings: [String] = []
+        if let notice = recorder.storageNotice {
+            warnings.append(notice)
+        }
         // The energy profile's own words, because a second message about the
         // same condition would contradict it.
         if let reason = recorder.energyNotice {

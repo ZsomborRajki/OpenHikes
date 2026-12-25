@@ -541,7 +541,6 @@ extension HikeRecorder {
         journal: TrackJournal
     ) async throws {
         await mergePendingWidgetFixes(for: session.metadata.sessionID)
-        if case let .failed(failure) = phase { throw failure }
         if let merged = try await journal.loadSession() {
             session = merged
         }

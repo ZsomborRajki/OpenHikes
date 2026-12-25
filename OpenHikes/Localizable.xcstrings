@@ -144860,6 +144860,118 @@
         }
       }
     },
+    "This recording can’t be written to your device right now. Don’t quit OpenHikes, or part of it will be lost." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tento záznam teď nelze zapsat do vašeho zařízení. Neukončujte OpenHikes, jinak se jeho část ztratí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Aufzeichnung kann gerade nicht auf deinem Gerät gespeichert werden. Beende OpenHikes nicht, sonst geht ein Teil davon verloren."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατή η αποθήκευση αυτής της εγγραφής στη συσκευή σας αυτήν τη στιγμή. Μην κλείσετε το OpenHikes, διαφορετικά θα χαθεί μέρος της."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta grabación no se puede guardar en tu dispositivo en este momento. No cierres OpenHikes, o se perderá una parte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire cet enregistrement sur votre appareil pour le moment. Ne quittez pas OpenHikes, sinon une partie sera perdue."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ova se snimka trenutačno ne može zapisati na vaš uređaj. Ne zatvarajte OpenHikes, inače će se njezin dio izgubiti."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ezt a rögzítést most nem lehet a készülékére írni. Ne lépjen ki az OpenHikesból, különben egy része elvész."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere questa registrazione sul tuo dispositivo in questo momento. Non chiudere OpenHikes, altrimenti una parte andrà persa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この記録を現在デバイスに書き込めません。OpenHikesを終了すると、記録の一部が失われます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze opname kan nu niet naar je apparaat worden weggeschreven. Stop OpenHikes niet, anders gaat een deel ervan verloren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można teraz zapisać tego nagrania na Twoim urządzeniu. Nie zamykaj OpenHikes, bo jego część przepadnie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível escrever esta gravação no seu dispositivo agora. Não feche o OpenHikes, ou parte dela será perdida."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível escrever esta gravação no seu dispositivo neste momento. Não feche o OpenHikes, ou parte dela será perdida."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Această înregistrare nu poate fi scrisă acum pe dispozitivul dvs. Nu închideți OpenHikes, altfel o parte din ea se va pierde."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас не удается сохранить эту запись на устройстве. Не закрывайте OpenHikes, иначе ее часть будет потеряна."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Den här inspelningen kan inte skrivas till enheten just nu. Avsluta inte OpenHikes, annars går en del av den förlorad."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu kayıt şu anda aygıtınıza yazılamıyor. OpenHikes’tan çıkmayın; yoksa bir bölümü kaybolur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз не вдається зберегти цей запис на пристрої. Не закривайте OpenHikes, інакше його частину буде втрачено."
+          }
+        }
+      }
+    },
     "This recording has only one track point." : {
       "localizations" : {
         "cs" : {
@@ -161692,6 +161804,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося зберегти зміни, внесені в це місце."
+          }
+        }
+      }
+    },
+    "Your device’s storage is full. Free up space and don’t quit OpenHikes, or part of this recording will be lost." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úložiště vašeho zařízení je plné. Uvolněte místo a neukončujte OpenHikes, jinak se část tohoto záznamu ztratí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicher deines Geräts ist voll. Gib Speicherplatz frei und beende OpenHikes nicht, sonst geht ein Teil dieser Aufzeichnung verloren."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ο χώρος αποθήκευσης της συσκευής σας είναι πλήρης. Απελευθερώστε χώρο και μην κλείσετε το OpenHikes, διαφορετικά θα χαθεί μέρος αυτής της εγγραφής."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El almacenamiento de tu dispositivo está lleno. Libera espacio y no cierres OpenHikes, o se perderá parte de esta grabación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de stockage de votre appareil est saturé. Libérez de l’espace et ne quittez pas OpenHikes, sinon une partie de cet enregistrement sera perdue."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pohrana vašeg uređaja je puna. Oslobodite prostor i ne zatvarajte OpenHikes, inače će se dio ove snimke izgubiti."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A készüléke tárhelye megtelt. Szabadítson fel helyet, és ne lépjen ki az OpenHikesból, különben a rögzítés egy része elvész."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio sul tuo dispositivo è esaurito. Libera spazio e non chiudere OpenHikes, altrimenti parte di questa registrazione andrà persa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイスのストレージがいっぱいです。空き領域を増やしてください。OpenHikesを終了すると、この記録の一部が失われます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De opslag van je apparaat is vol. Maak ruimte vrij en stop OpenHikes niet, anders gaat een deel van deze opname verloren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak miejsca na Twoim urządzeniu. Zwolnij miejsce i nie zamykaj OpenHikes, bo część tego nagrania przepadnie."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O armazenamento do seu dispositivo está cheio. Libere espaço e não feche o OpenHikes, ou parte desta gravação será perdida."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O armazenamento do seu dispositivo está cheio. Liberte espaço e não feche o OpenHikes, ou parte desta gravação será perdida."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spațiul de stocare al dispozitivului dvs. este plin. Eliberați spațiu și nu închideți OpenHikes, altfel o parte din această înregistrare se va pierde."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранилище устройства заполнено. Освободите место и не закрывайте OpenHikes, иначе часть этой записи будет потеряна."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enhetens lagring är full. Frigör utrymme och avsluta inte OpenHikes, annars går en del av den här inspelningen förlorad."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aygıtınızın saklama alanı dolu. Yer açın ve OpenHikes’tan çıkmayın; yoksa bu kaydın bir bölümü kaybolur."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сховище пристрою заповнено. Звільніть місце й не закривайте OpenHikes, інакше частину цього запису буде втрачено."
           }
         }
       }

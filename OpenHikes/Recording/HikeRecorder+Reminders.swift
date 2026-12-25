@@ -14,8 +14,8 @@ extension HikeRecorder {
     /// Everything off except whatever can still notice the hiker setting off
     /// again, for a recording that is paused.
     ///
-    /// Called from the journal queue once the pause is durably written, so
-    /// that a crash between the two cannot lose the pause's boundary.
+    /// Called from the journal queue behind the pause's write, because with
+    /// its feed gone the app can be suspended before it is made.
     ///
     /// The controller is asked here, because an answer from before the journal
     /// write is stale: a hiker refuses the notification prompt in exactly

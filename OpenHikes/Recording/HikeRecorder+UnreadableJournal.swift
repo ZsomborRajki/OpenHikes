@@ -3,9 +3,9 @@
 //  OpenHikes
 //
 //  An interrupted recording whose journal is on disk and could not be read:
-//  before the first unlock after a restart, say, or with the disk full. A Start
-//  would delete it, its draft and the draft's photographs, so none is taken
-//  until the journal reads or the hiker discards it.
+//  before the first unlock after a restart, say. A Start would delete it, its
+//  draft and the draft's photographs, so none is taken until the journal reads
+//  or the hiker discards it.
 //
 
 import Foundation
@@ -25,7 +25,7 @@ extension HikeRecorder {
             "An interrupted recording could not be read back: \(error.localizedDescription, privacy: .public)"
         )
         let readSession = sessionID
-        // Whatever the attempt had read, and a failure it met on the way.
+        // Whatever the attempt had read.
         resetSession()
         endRecordingActivity(.abandoned)
         // Only a journal that was read says which draft is its own, claimed by

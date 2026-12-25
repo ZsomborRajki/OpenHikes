@@ -11,14 +11,13 @@
 
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
 
 @Suite("Track journal write failures")
 struct TrackJournalWriteFailureTests {
-    private let start = Date(timeIntervalSince1970: 1_750_000_000)
+    let start = Date(timeIntervalSince1970: 1_750_000_000)
 
-    private func sandbox() throws -> URL {
+    func sandbox() throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(
                 "recording-journal-\(UUID().uuidString)",
@@ -31,7 +30,7 @@ struct TrackJournalWriteFailureTests {
         return directory
     }
 
-    private func point(_ index: Int) -> RecordingPoint {
+    func point(_ index: Int) -> RecordingPoint {
         RecordingPoint(
             latitude: 47.63 + Double(index) * 0.0001,
             longitude: 12.86,
@@ -42,16 +41,14 @@ struct TrackJournalWriteFailureTests {
         )
     }
 
-    private func journal(
+    func journal(
         in directory: URL,
         faults: JournalFaults
     ) -> TrackJournal {
-        TrackJournal(directory: directory, clock: TestClock(start).read) { url in
-            try FaultyJournalHandle(url: url, faults: faults)
-        }
+        TrackJournal(directory: directory, clock: TestClock(start).read, openHandle: faults.open)
     }
 
-    private func fileSize(_ journal: TrackJournal) throws -> Int? {
+    func fileSize(_ journal: TrackJournal) throws -> Int? {
         try FileManager.default.attributesOfItem(
             atPath: journal.journalURL.path
         )[.size] as? Int
@@ -59,13 +56,13 @@ struct TrackJournalWriteFailureTests {
 
     /// What a fresh launch reads back, rather than what the open journal
     /// says about itself.
-    private func recoveredPoints(in directory: URL) async throws -> [RecordingPoint] {
+    func recoveredPoints(in directory: URL) async throws -> [RecordingPoint] {
         try #require(
             try await TrackJournal(directory: directory).loadSession()
         ).points
     }
 
-    private func expectSameFixes(
+    func expectSameFixes(
         _ actual: [RecordingPoint],
         _ expected: [RecordingPoint],
         sourceLocation: SourceLocation = #_sourceLocation
@@ -171,91 +168,5 @@ struct TrackJournalWriteFailureTests {
             try await recoveredPoints(in: directory),
             [point(0), point(1), point(2)]
         )
-    }
-}
-
-/// The failures the next calls on a ``FaultyJournalHandle`` make, each used
-/// up as it fires.
-nonisolated private final class JournalFaults: Sendable {
-    private struct Pending {
-        var shortWrite: Int?
-        var synchronize = false
-        var truncations = 0
-    }
-
-    private let pending = Mutex(Pending())
-
-    func shortenNextWrite(keeping byteCount: Int) {
-        pending.withLock { $0.shortWrite = byteCount }
-    }
-
-    func failNextSynchronize() {
-        pending.withLock { $0.synchronize = true }
-    }
-
-    func failTruncations(_ count: Int) {
-        pending.withLock { $0.truncations = count }
-    }
-
-    func takeShortWrite() -> Int? {
-        pending.withLock { state in
-            defer { state.shortWrite = nil }
-            return state.shortWrite
-        }
-    }
-
-    func takeSynchronize() -> Bool {
-        pending.withLock { state in
-            defer { state.synchronize = false }
-            return state.synchronize
-        }
-    }
-
-    func takeTruncation() -> Bool {
-        pending.withLock { state in
-            guard state.truncations > 0 else { return false }
-            state.truncations -= 1
-            return true
-        }
-    }
-}
-
-/// A real file handle that fails the way a full disk does: a write that puts
-/// part of its bytes in the file before it throws, and a `synchronize()` that
-/// throws after all of them went out.
-nonisolated private final class FaultyJournalHandle: TrackJournalHandle {
-    private let file: FileHandle
-    private let faults: JournalFaults
-
-    init(url: URL, faults: JournalFaults) throws {
-        file = try FileHandle(forWritingTo: url)
-        self.faults = faults
-    }
-
-    func seekToEnd() throws -> UInt64 {
-        try file.seekToEnd()
-    }
-
-    func write(contentsOf data: Data) throws {
-        guard let kept = faults.takeShortWrite() else {
-            try file.write(contentsOf: data)
-            return
-        }
-        try file.write(contentsOf: data.prefix(kept))
-        throw CocoaError(.fileWriteOutOfSpace)
-    }
-
-    func synchronize() throws {
-        try file.synchronize()
-        if faults.takeSynchronize() { throw CocoaError(.fileWriteUnknown) }
-    }
-
-    func truncate(atOffset offset: UInt64) throws {
-        if faults.takeTruncation() { throw CocoaError(.fileWriteUnknown) }
-        try file.truncate(atOffset: offset)
-    }
-
-    func close() throws {
-        try file.close()
     }
 }

@@ -280,6 +280,8 @@ extension HikeRecorder {
 
     // MARK: Journal
 
+    /// Queues a write to the journal, whose failure never ends the recording:
+    /// see ``write(to:_:)``.
     func enqueueJournalOperation(
         _ operation: @escaping @Sendable (TrackJournal) async throws -> Void
     ) {
@@ -288,11 +290,8 @@ extension HikeRecorder {
             return
         }
         journalQueue.enqueue { [weak self] in
-            do {
-                try await operation(journal)
-            } catch {
-                await self?.fail(.storage(error.publicLogText))
-            }
+            await Self.write(to: journal, operation)
+            await self?.readJournalWriteFailure()
         }
     }
 
@@ -320,6 +319,10 @@ extension HikeRecorder {
                 || phase == .recording
                 || phase == .paused,
               pendingFixMergeTask == nil,
+              // Each merge reads the whole journal, and one that cannot be
+              // written would be made again at every fix. The widget keeps its
+              // fixes meanwhile, and Stop asks for them itself.
+              journalWriteFailure == nil,
               let sessionID,
               sharedStateStore != nil else { return }
         pendingFixMergeTask = Task { [weak self] in
@@ -347,9 +350,9 @@ extension HikeRecorder {
         }
         guard !fixes.isEmpty else { return }
 
-        // Once the queue drains, every fix accepted before now is on disk. One
-        // arriving later needs no ordering, because the merge deduplicates by
-        // timestamp.
+        // Once the queue drains, the journal has every fix accepted before
+        // now. One arriving later needs no ordering, because the merge
+        // deduplicates by timestamp.
         await journalQueue.drain()
         guard sessionID == expectedSessionID else { return }
         if case .failed = phase { return }
@@ -359,20 +362,26 @@ extension HikeRecorder {
                 fixes.map(RecordingPoint.init(sharedFix:))
             )
         } catch {
-            fail(.storage(error.publicLogText))
+            Self.logger.error(
+                "Widget fixes could not be merged: \(error.publicLogText, privacy: .public)"
+            )
             return
         }
 
-        do {
-            try await sharedStateStore.removePendingFixes(
-                ids: Set(fixes.map(\.id))
-            )
-        } catch {
-            // The merge is already durable, and the next one deduplicates by
-            // timestamp, so leaving the shared copies behind is safe.
-            Self.logger.error(
-                "Merged widget fixes could not be cleared: \(error.localizedDescription, privacy: .public)"
-            )
+        // The widget's copies go only once the journal's file has them. Left
+        // behind they are safe: the next merge deduplicates by timestamp.
+        let landed = await Self.write(to: journal) { try await $0.flush() }
+        await readJournalWriteFailure()
+        if landed {
+            do {
+                try await sharedStateStore.removePendingFixes(
+                    ids: Set(fixes.map(\.id))
+                )
+            } catch {
+                Self.logger.error(
+                    "Merged widget fixes could not be cleared: \(error.localizedDescription, privacy: .public)"
+                )
+            }
         }
 
         guard mergedCount > 0 else { return }
@@ -388,8 +397,8 @@ extension HikeRecorder {
     ///
     /// Each pass loads and normalizes every point, so the longer the hike, the
     /// likelier another fix lands inside it, and the loop needs a cap. Giving
-    /// up is safe: the live state keeps its values, the merged points are
-    /// durable, and the next merge or Stop reads them.
+    /// up is safe: the live state keeps its values, the journal has the merged
+    /// points, and the next merge or Stop reads them.
     static let journalMergeRefreshAttemptLimit = 3
 
     /// Rebuilds the live stats and trace from the journal after widget fixes
@@ -422,7 +431,9 @@ extension HikeRecorder {
                 publishSharedRecordingSnapshot(force: true)
                 return
             } catch {
-                fail(.storage(error.publicLogText))
+                Self.logger.error(
+                    "Live state kept its pre-merge value: \(error.publicLogText, privacy: .public)"
+                )
                 return
             }
         }
