@@ -247,6 +247,37 @@ extension MapCoordinatorTests {
     }
 
     #if os(iOS)
+    @Test("A press started on Community cannot search or dismiss a caption on the next screen")
+    func areaSearchPressBelongsToItsScreen() throws {
+        var searches = 0
+        var dismissals = 0
+        let pill = MapAreaSearchView(onTap: { searches += 1 }, onDismissNotice: { dismissals += 1 })
+        pill.identifiers = .community
+        pill.notice = CuratedTrailNotice.noTrailsHere.caption
+        let search = try #require(areaSearchButton(in: pill, .community))
+        let dismissID = MapAreaSearchView.Identifiers.community.dismiss
+        let dismiss = try #require(areaSearchElement(in: pill, id: dismissID) as? UIControl)
+
+        search.sendActions(for: .touchDown)
+        dismiss.sendActions(for: .touchDown)
+        pill.identifiers = .trailPoints
+        pill.notice = TrailPointNotice.nothingHere.caption
+        search.sendActions(for: .primaryActionTriggered)
+        dismiss.sendActions(for: .primaryActionTriggered)
+        #expect(searches == 0)
+        #expect(dismissals == 0)
+
+        // A new press and an activation without touch both work.
+        search.sendActions(for: .touchDown)
+        search.sendActions(for: .primaryActionTriggered)
+        dismiss.sendActions(for: .touchDown)
+        dismiss.sendActions(for: .touchCancel)
+        pill.identifiers = .placesAround
+        dismiss.sendActions(for: .primaryActionTriggered)
+        #expect(searches == 1)
+        #expect(dismissals == 1)
+    }
+
     /// The caption, its dismiss button and the search button keep their
     /// identity even as their accessibility identifiers change.
     @Test("Switching screens replaces the caption and directs both buttons to the visible search")

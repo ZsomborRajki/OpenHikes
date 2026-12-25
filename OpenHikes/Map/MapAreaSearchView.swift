@@ -157,6 +157,22 @@ final class MapAreaSearchView: UIView {
         )
     }
 
+    /// A push can change what the same button does between touch down and
+    /// release. A keyboard or accessibility activation has no touch down.
+    private func bind(_ action: @escaping () -> Void, to control: UIButton) {
+        var pressedFor: Identifiers?
+        let begin = UIAction { [weak self] _ in pressedFor = self?.identifiers }
+        let cancel = UIAction { _ in pressedFor = nil }
+        let activate = UIAction { [weak self] _ in
+            defer { pressedFor = nil }
+            guard let current = self?.identifiers, pressedFor == nil || pressedFor == current else { return }
+            action()
+        }
+        control.addAction(begin, for: .touchDown)
+        control.addAction(cancel, for: [.touchCancel, .touchUpOutside])
+        control.addAction(activate, for: .primaryActionTriggered)
+    }
+
     /// The *x* that takes the caption off. On an answer as well as on a
     /// warning, so that it is always in the same place.
     private func buildDismissButton() -> MapNoticeDismissButton {
@@ -165,10 +181,8 @@ final class MapAreaSearchView: UIView {
         configuration.baseForegroundColor = .secondaryLabel
         configuration.contentInsets = .zero
 
-        let dismiss = MapNoticeDismissButton(
-            configuration: configuration,
-            primaryAction: UIAction { [onDismissNotice] _ in onDismissNotice() }
-        )
+        let dismiss = MapNoticeDismissButton(configuration: configuration, primaryAction: nil)
+        bind(onDismissNotice, to: dismiss)
         dismiss.translatesAutoresizingMaskIntoConstraints = false
         dismiss.setContentHuggingPriority(.required, for: .horizontal)
         dismiss.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -235,10 +249,8 @@ final class MapAreaSearchView: UIView {
         )
         configuration.titleLineBreakMode = .byTruncatingTail
 
-        let searchButton = UIButton(
-            configuration: configuration,
-            primaryAction: UIAction { [onTap] _ in onTap() }
-        )
+        let searchButton = UIButton(configuration: configuration, primaryAction: nil)
+        bind(onTap, to: searchButton)
         searchButton.translatesAutoresizingMaskIntoConstraints = false
         searchButton.titleLabel?.adjustsFontForContentSizeCategory = true
         button = searchButton
