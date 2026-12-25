@@ -76,7 +76,7 @@ private extension HostedWindow {
 }
 
 @MainActor
-@Suite("Edit Place's presentation", .serialized, .timeLimit(.minutes(2)))
+@Suite("Edit Place's presentation", .timeLimit(.minutes(2)))
 struct HikePlaceEditorPresentationTests {
     private static let typed = "Ferry"
     private static let own = TrailPlace(latitude: 47.605, longitude: 12.98, name: "Boathouse", symbol: .shelter)

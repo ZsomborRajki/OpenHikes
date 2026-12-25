@@ -6,7 +6,7 @@
 //  every surface (*The app* in AGENTS.md).
 //
 //  An extension, so that the parent's `init()` resets the App Group before each
-//  test and its trait runs them one at a time, against the one container.
+//  test.
 //
 
 import Foundation
@@ -14,7 +14,7 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites.TrailWidgetTests {
+extension TrailWidgetTests {
     @Test("a live recording takes over the widget and deep links back to it")
     func recordingTakesOver() throws {
         defer { try? SharedStore.clearRecording() }

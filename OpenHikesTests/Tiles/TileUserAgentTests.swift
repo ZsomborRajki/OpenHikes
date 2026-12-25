@@ -20,7 +20,7 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-@Suite("Tile user agent", .serialized)
+@Suite("Tile user agent")
 struct TileUserAgentTests {
 
     /// The whole header, spelled out. A shape assertion (`hasPrefix`,

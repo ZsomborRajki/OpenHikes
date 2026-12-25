@@ -9,9 +9,6 @@
 //  whichever fix was published. When the reminder speaks, given the distances,
 //  is `MovementReminderControllerTests+OffTrail`'s.
 //
-//  Hosted by the widget-feed parent because `publishLiveFix` writes the App
-//  Group snapshot.
-//
 
 import Foundation
 @testable import OpenHikes
@@ -20,8 +17,7 @@ import OpenHikesShared
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Foreground off-trail feed", .serialized)
+@Suite("Foreground off-trail feed", .enabled(if: SharedStoreProbe.isAvailable))
 final class ForegroundOffTrailFeedTests {
     /// Well inside the foreground feed's 45-second throttle, so that the dwell
     /// counts every fix and not every publish.
@@ -148,5 +144,4 @@ final class ForegroundOffTrailFeedTests {
         _ = await leaveForADwell(hike, profile: profile)
         #expect(reminders.notifier.postedKinds == [.leftTheTrail, .leftTheTrail])
     }
-}
 }

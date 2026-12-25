@@ -290,7 +290,7 @@ extension TrailWalkSessionTests {
     @Test("fixes on another hike's screen share one look at the walked line until it is due or edited")
     func fixesOnAnotherHikesScreenShareALook() async throws {
         let session = session()
-        let reads = WidgetFeedSuites.SelectedLineImportTests.FetchCount()
+        let reads = SelectedLineImportTests.FetchCount()
         session.lineLooks.fetch = reads.fetch
         let walked = hike()
         let shown = hike(title: "Shown")

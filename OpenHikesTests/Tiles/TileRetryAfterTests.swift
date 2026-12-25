@@ -7,15 +7,13 @@
 //  can push a retry out, but neither bring one forward nor stop the per-tile
 //  backoff escalating underneath it (`TileRetryTests`).
 //
-//  `.serialized` because `StubTileProtocol`'s script is process-wide.
-//
 
 import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
 
-@Suite("Retry-After", .serialized)
+@Suite("Retry-After")
 struct TileRetryAfterTests {
     private let key = "osm/14/2638/6357@2.0"
     private let start = ContinuousClock.now

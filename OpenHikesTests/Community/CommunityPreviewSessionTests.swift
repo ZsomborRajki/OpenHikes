@@ -28,7 +28,7 @@ import SwiftUI
 import Testing
 
 @MainActor
-@Suite("Community preview session", .serialized, .timeLimit(.minutes(1)))
+@Suite("Community preview session", .timeLimit(.minutes(1)))
 struct CommunityPreviewSessionTests {
     /// How far along the ridge the chart's marker is left before the turn —
     /// anywhere but the trailhead, where a screen starting over puts it.

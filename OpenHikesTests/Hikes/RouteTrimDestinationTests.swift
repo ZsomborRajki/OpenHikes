@@ -29,7 +29,7 @@ import SwiftData
 import Testing
 
 @MainActor
-@Suite("Route trim destination", .serialized)
+@Suite("Route trim destination")
 final class RouteTrimDestinationTests {
     /// Where the look at a save another context made is held.
     enum Hold: String, CaseIterable, Sendable {

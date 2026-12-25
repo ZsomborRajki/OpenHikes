@@ -7,8 +7,10 @@
 #
 # Scripts/tests has a file for each script, under the script's own name. A file
 # of Scripts/lib that several scripts share has one too, and one that a single
-# script uses is tested in that script's. Each runs in a shell of its own, on the
-# stubs of Scripts/tests/support.sh, so nothing one leaves behind reaches another.
+# script uses is tested in that script's. test-plan.sh is about no script: it
+# holds OpenHikes.xctestplan to running the unit tests one at a time. Each file
+# runs in a shell of its own, on the stubs of Scripts/tests/support.sh, so
+# nothing one leaves behind reaches another.
 
 set -euo pipefail
 

@@ -78,19 +78,6 @@ struct NamedTests {
     @Test func one() {}
 }
 FIXTURE
-echo 'enum Umbrella {}' > "$sources_tests/Umbrella.swift"
-cat > "$sources_tests/NestedTests.swift" <<'FIXTURE'
-extension Umbrella {
-    @Suite struct NestedTests {
-        @Test func one() {}
-    }
-}
-FIXTURE
-cat > "$sources_tests/NestedTests+More.swift" <<'FIXTURE'
-extension Umbrella.NestedTests {
-    @Test func two() {}
-}
-FIXTURE
 # Helpers, one of which only talks about a suite.
 cat > "$sources_tests/Helper.swift" <<'FIXTURE'
 /// Shared by `OtherTests`, whose every @Test uses it.
@@ -103,22 +90,12 @@ left_out() {
 }
 
 run_script "sanitized-sources leaves out the files of the suites not named, but for what a kept one uses" \
-    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests Umbrella
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests
 if expect_status 0 \
     && expect_contains "$(cat "$sources_config")" \
         'EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(SANITIZED_LEAVES_OUT_$(TARGET_NAME))' "the settings" \
-    && expect_contains "$output" "Compiling 10 of the 14 files" "the summary"; then
+    && expect_contains "$output" "Compiling 7 of the 11 files" "the summary"; then
     if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/NamedTests.swift */SomeTests/PlainTests.swift " ]]; then
-        pass
-    else
-        fail "left out something else" "$(left_out)"
-    fi
-fi
-
-run_script "sanitized-sources leaves an enclosing type's nested suites out whole" \
-    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests OtherTests PlainTests NamedTests
-if expect_status 0; then
-    if [[ "$(left_out)" == "*/SomeTests/NestedTests+More.swift */SomeTests/NestedTests.swift */SomeTests/Umbrella.swift " ]]; then
         pass
     else
         fail "left out something else" "$(left_out)"
@@ -127,9 +104,9 @@ fi
 
 rm -f "$sources_config"
 run_script "sanitized-sources refuses a suite no file declares" \
-    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests NestedTests Helper
+    "$sanitized_sources" --xcconfig "$sources_config" --tests "$sources_tests" KeptTests GoneTests Helper
 if expect_status 1 \
-    && expect_contains "$output" "NestedTests is on the sanitized list" "the error" \
+    && expect_contains "$output" "GoneTests is on the sanitized list" "the error" \
     && expect_contains "$output" "Helper is on the sanitized list" "the error" \
     && expect_absent "$output" "KeptTests" "the error" \
     && [[ ! -e "$sources_config" ]]; then

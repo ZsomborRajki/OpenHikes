@@ -12,8 +12,7 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites {
-@Suite("Trail widget weather", .serialized)
+@Suite("Trail widget weather", .enabled(if: WidgetStoreProbe.isAvailable))
 struct TrailWidgetWeatherTests {
     static let now = Date(timeIntervalSince1970: 1_750_000_000)
 
@@ -234,5 +233,4 @@ struct TrailWidgetWeatherTests {
         )
         #expect(TrailWidgetSpeech.spoken(status: "", metrics: "", weather: nil).words.isEmpty)
     }
-}
 }

@@ -24,7 +24,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Hike elevation request", .serialized)
+@Suite("Hike elevation request")
 final class HikeElevationRequestTests {
     /// Heights rising a metre per point asked about, counting every request.
     /// Holds the first until opened, and answers any asked meanwhile at once.

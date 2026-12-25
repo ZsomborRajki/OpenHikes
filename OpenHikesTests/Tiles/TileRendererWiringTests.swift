@@ -80,8 +80,6 @@ struct TileRendererWiringTests {
         #expect(remaining == 0)
     }
 
-    /// Two renderers on two sandboxes stay in their own lists — the property
-    /// that makes tile suites safe to run in parallel.
     @Test("renderers on different caches don't share a listener list")
     func renderersAreIsolatedPerCache() {
         let first = TileSandbox()

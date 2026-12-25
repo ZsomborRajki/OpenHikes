@@ -33,7 +33,6 @@ private func runsOnMainThread(on renderer: isolated TrailBasemapRenderer) -> Boo
 /// With the snapshot boundary injected the suite needs nothing near a minute.
 @Suite(
     "Trail basemap rendering",
-    .serialized,
     .timeLimit(.minutes(1)),
     .enabled(if: SharedStoreProbe.isAvailable)
 )

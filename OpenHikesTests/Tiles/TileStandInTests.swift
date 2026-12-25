@@ -10,15 +10,13 @@
 //  Where a request matters, the map is the light one over ground held in dark:
 //  with no tile server, as here, a dark map asks nobody.
 //
-//  Serialized for the reason `TileRendererSavedTileTests` is.
-//
 
 import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
 
-@Suite("Tile stand-ins", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tile stand-ins", .timeLimit(.minutes(1)))
 struct TileStandInTests {
     /// Where the light tile is when the map turns dark.
     nonisolated enum Holding: CaseIterable, Sendable {

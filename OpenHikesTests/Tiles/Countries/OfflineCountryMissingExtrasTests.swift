@@ -3,8 +3,7 @@
 //  OpenHikesTests
 //
 //  A downloaded country's tile whose extras are on the device and could not be
-//  had: the basemap is drawn and shown, and it is not the tile. The responses
-//  are `StubTileProtocol`'s, which is process-wide, so the suite is serialized.
+//  had: the basemap is drawn and shown, and it is not the tile.
 //
 
 import CoreGraphics
@@ -30,7 +29,7 @@ nonisolated private final class SlowHeights: TrailCellFetching {
     }
 }
 
-@Suite("Offline countries: a tile without its extras", .serialized)
+@Suite("Offline countries: a tile without its extras")
 struct OfflineCountryMissingExtrasTests {
     nonisolated enum Extras: CaseIterable, Sendable {
         /// The country's record lists no file of them.

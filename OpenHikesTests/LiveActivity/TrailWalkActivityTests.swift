@@ -16,8 +16,7 @@ import RealModule
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Trail walk Live Activity", .serialized)
+@Suite("Trail walk Live Activity", .enabled(if: SharedStoreProbe.isAvailable))
 final class TrailWalkActivityTests {
     private let container: ModelContainer
     private let context: ModelContext
@@ -325,5 +324,4 @@ final class TrailWalkActivityTests {
         #expect(session.coveredFraction > 0)
     }
 
-}
 }

@@ -21,11 +21,7 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
-// Nested in the widget-feed group for the reason `BackgroundTrackingProximityTests`
-// gives: selecting a trail publishes the App Group snapshot, and that file is
-// shared with the suites there.
-extension WidgetFeedSuites {
-@Suite("Background tracking region gate", .serialized)
+@Suite("Background tracking region gate", .enabled(if: SharedStoreProbe.isAvailable))
 final class BackgroundTrackingRegionGateTests {
     private let fixture: TrackerFixture
 
@@ -234,5 +230,4 @@ final class BackgroundTrackingRegionGateTests {
         #expect(await regionMonitor.observerCount == 1)
         #expect(await regionMonitor.setRegionCount == 0, "a launch watches; a selection registers")
     }
-}
 }

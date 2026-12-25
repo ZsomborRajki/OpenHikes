@@ -17,7 +17,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("OpenHikes Terrain Dark's tiles", .serialized)
+@Suite("OpenHikes Terrain Dark's tiles")
 struct VectorTileTerrainDarkMapTests {
     private static let terrainDark = TileProvider.openHikesTerrainDark.id
     private static let dark = TileProvider.openHikesDark.id
@@ -172,8 +172,6 @@ struct VectorTileTerrainDarkMapTests {
         "\(providerID)/\(wide.z)/\(wide.x)/\(wide.y)"
     }
 
-    /// The responses are `StubTileProtocol`'s, which is process-wide, so
-    /// the suite is serialized.
     @Test("a tile is drawn dark with its ground's shadow over it, under a key of its own, and OpenHikes Dark's is not")
     func tileIsShaded() async throws {
         let ground = ReliefFixture.squares(under: Self.wide, height: ReliefFixture.hillside)

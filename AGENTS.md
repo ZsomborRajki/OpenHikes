@@ -91,10 +91,10 @@ Scripts/sim-pool.sh release
   bootstrapping", or after nearly six minutes with "The test runner hung before
   establishing connection".
 - **`-only-testing:` can select nothing and still pass.** An identifier it
-  cannot resolve is ignored: a suite declared inside an `extension`
-  (`BackgroundDeliveryTests` lives in `extension WidgetFeedSuites`), or a
-  method missing its `()`. A job that pins identifiers has to count what ran,
-  as `Scripts/check-sanitized-selection.sh` does for TSan.
+  cannot resolve is ignored: a misspelled name, a suite nested in another type
+  and asked for by its own name, or a method missing its `()`. A job that pins
+  identifiers has to count what ran, as `Scripts/check-sanitized-selection.sh`
+  does for TSan.
 - **Suspect the device before the code.** Failures that differ on every run
   (`Test crashed with signal kill`, `kAXErrorServerNotFound`,
   `Application … is not running`) mean two runs shared a simulator.
@@ -317,7 +317,11 @@ and `CONTRIBUTING.md` ask for it too.
   builds a `TileSandbox`, never `TileCache.shared`, and one that needs a view
   run in a window a `HostedWindow`.
 - **Both unit bundles are hosted by the app and serialized**
-  (`parallelizable: false` in `OpenHikes.xctestplan`).
+  (`parallelizable: false` in `OpenHikes.xctestplan`, which
+  `Scripts/tests/test-plan.sh` checks).
+  - That runs one test at a time across every suite, and a test's cases one by
+    one. So a suite that writes the App Group or `StubTileProtocol`'s script
+    takes no `.serialized`, and is never nested in another to be ordered.
   - The app's `.task`s run before any test, so startup work that writes shared
     state, or would mirror to iCloud, stays behind
     `AppLaunchEnvironment.isRunningTests`.

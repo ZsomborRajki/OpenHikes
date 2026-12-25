@@ -3,8 +3,7 @@
 //  OpenHikesTests
 //
 //  A tile server and the raster server behind it, told apart by host in
-//  `StubTileProtocol`'s script. That script is process-wide, so a suite that
-//  uses it is serialized.
+//  `StubTileProtocol`'s script.
 //
 
 import Foundation

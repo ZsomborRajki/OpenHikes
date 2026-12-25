@@ -55,10 +55,7 @@ actor FakeTrailRegionMonitor: TrailRegionMonitor {
     }
 }
 
-// Nested in the widget-feed group because selecting a trail publishes the App
-// Group snapshot, a file those suites share.
-extension WidgetFeedSuites {
-@Suite("Background tracking proximity", .serialized)
+@Suite("Background tracking proximity", .enabled(if: SharedStoreProbe.isAvailable))
 final class BackgroundTrackingProximityTests {
     private let fixture: TrackerFixture
 
@@ -236,5 +233,4 @@ final class BackgroundTrackingProximityTests {
         #expect(!monitor.isMonitoring)
         #expect(SharedStore.load() == nil)
     }
-}
 }

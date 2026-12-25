@@ -17,7 +17,7 @@ import Testing
 
 private struct UnreadableHike: Error {}
 
-extension WidgetFeedSuites.TrailFollowActivityTests {
+extension TrailFollowActivityTests {
     /// The tracker of a launch that opens on `hike` again, as its first frame
     /// does, with the panel the launch before put up for it.
     private func relaunchedTracker(following hike: Hike) async -> BackgroundTrailTracker {

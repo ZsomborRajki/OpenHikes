@@ -21,7 +21,7 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites.TrailWidgetTests {
+extension TrailWidgetTests {
     /// The Lock Screen families draw a glyph, a ring or one line of text —
     /// all of which are hidden from VoiceOver — so what a reader actually
     /// gets is the label and value ``TrailWidgetEntry/Subject`` supplies.

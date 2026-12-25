@@ -6,8 +6,7 @@
 //  has the manifest read again and the tile drawn from what it names now,
 //  rather than from the raster server, and a tile drawn before the move
 //  is drawn again. The server answers 410 for every archive the test has
-//  not made live, through `StubTileProtocol`'s script, which is
-//  process-wide, so the suite is serialized.
+//  not made live.
 //
 
 import CoreGraphics
@@ -16,7 +15,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("Vector tiles: a retired archive", .serialized)
+@Suite("Vector tiles: a retired archive")
 struct VectorTileRetirementTests {
     private let key = "osm/14/8800/5700"
     private let vectorHost = VectorTileServerFixture.vectorHost

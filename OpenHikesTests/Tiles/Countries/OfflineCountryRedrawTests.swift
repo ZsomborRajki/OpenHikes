@@ -6,8 +6,7 @@
 //  of it, is filed under the same key as the one the country draws now. It
 //  is not current, in memory or on either disk, where the country's outline
 //  holds it: the load draws it again out of the country, with no request,
-//  and leaves alone what lies outside. The responses are
-//  `StubTileProtocol`'s, which is process-wide, so the suite is serialized.
+//  and leaves alone what lies outside.
 //
 
 import CoreGraphics
@@ -16,7 +15,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("Offline countries: tiles drawn before an install", .serialized)
+@Suite("Offline countries: tiles drawn before an install")
 struct OfflineCountryRedrawTests {
     /// Zoom 14's tile over Ljubljana, inside the fixture's Slovenia, and one
     /// over Madrid, outside it.

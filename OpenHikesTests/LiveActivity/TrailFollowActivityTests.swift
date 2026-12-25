@@ -4,8 +4,7 @@
 //
 //  That following a trail reaches the Lock Screen, and leaves it: how
 //  ``BackgroundTrailTracker`` is wired to the policy
-//  `HikeLiveActivityControllerTests` holds. In ``WidgetFeedSuites``, because
-//  the activity is published from the path that writes the App Group.
+//  `HikeLiveActivityControllerTests` holds.
 //
 
 import CoreLocation
@@ -18,8 +17,7 @@ import SwiftData
 import Testing
 import UIKit
 
-extension WidgetFeedSuites {
-@Suite("Trail follow Live Activity", .serialized)
+@Suite("Trail follow Live Activity", .enabled(if: SharedStoreProbe.isAvailable))
 final class TrailFollowActivityTests {
     let container: ModelContainer
     let context: ModelContext
@@ -223,5 +221,4 @@ final class TrailFollowActivityTests {
         #expect(SharedStore.load()?.liveFix != nil)
         #expect(presenter.calls.isEmpty)
     }
-}
 }

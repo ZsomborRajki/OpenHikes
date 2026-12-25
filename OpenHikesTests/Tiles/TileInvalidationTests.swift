@@ -10,16 +10,13 @@
 //  A map card's requests and a downloaded country's tile are held to the same
 //  in `TilePreviewRendererTests` and `OfflineCountryTerrainMapTests`.
 //
-//  Serialized because `StubTileProtocol`'s response script is process-wide,
-//  for the same reason `TileTransportTests` is.
-//
 
 import Foundation
 @testable import OpenHikes
 import Synchronization
 import Testing
 
-@Suite("Tile invalidation", .serialized)
+@Suite("Tile invalidation")
 struct TileInvalidationTests {
     nonisolated private static let osm = TileProvider.openStreetMap.id
 

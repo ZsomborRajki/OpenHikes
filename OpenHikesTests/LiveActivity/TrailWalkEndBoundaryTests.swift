@@ -9,8 +9,6 @@
 //  panel beside the result. Leaving the route, or asking to follow the trail
 //  again, clears it.
 //
-//  Hosted by the same App Group probe the other feed suites are.
-//
 
 import CoreLocation
 import Foundation
@@ -20,8 +18,7 @@ import OpenHikesShared
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Trail walk end boundary", .serialized)
+@Suite("Trail walk end boundary", .enabled(if: SharedStoreProbe.isAvailable))
 final class TrailWalkEndBoundaryTests {
     /// Past the foreground feed's 45-second throttle, so that every fix a test
     /// hands over is one that publishes.
@@ -252,5 +249,4 @@ final class TrailWalkEndBoundaryTests {
         #expect(presenter.startedSubjects == [.following(hikeID: hike.id)], "the walk's own start, and no other")
         #expect(controller.activeSubject == nil)
     }
-}
 }

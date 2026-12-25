@@ -16,7 +16,7 @@ import OpenHikesShared
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites.SelectedLineTests {
+extension SelectedLineTests {
     /// A saved hike on the ridge, the line its four readers share, and them.
     private struct Selection {
         let hike: Hike

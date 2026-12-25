@@ -13,7 +13,7 @@ import OpenHikesShared
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites.WidgetFeedTests {
+extension WidgetFeedTests {
     /// An import can take the selection with a followed hike's screen still up,
     /// whose next fix can start its walk.
     @Test("a walk that starts while another hike is being published gets its fixes through, and the hike its turn")

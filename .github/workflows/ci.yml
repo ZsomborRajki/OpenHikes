@@ -427,9 +427,6 @@ jobs:
       # with `async` tests, or one that calls a type off the main thread. Leave
       # out suites that build an `MKMapView` per test: with TSan's memory use,
       # the simulator kills the app part-way through.
-      #
-      # A nested suite is selected by its enclosing type: `WidgetFeedSuites`
-      # runs every suite in its extensions.
       SANITIZED_SUITES: >-
         GPXImportTests
         GPXImportDateTests
@@ -460,7 +457,19 @@ jobs:
         LocationPublishingTests
         LocationFixStreamTests
         BackgroundTrackingAuthorizationTests
-        WidgetFeedSuites
+        BackgroundDeliveryTests
+        BackgroundTrackingProximityTests
+        BackgroundTrackingRegionGateTests
+        BackgroundTrackingSelectionTests
+        ForegroundOffTrailFeedTests
+        SelectedLineImportTests
+        SelectedLineTests
+        TrailFollowActivityTests
+        TrailWalkActivityTests
+        TrailWalkEndBoundaryTests
+        WalkMoveTests
+        WidgetFeedBudgetTests
+        WidgetFeedTests
         CommunityBrowserTests
         CommunityBrowserBlockingTests
         CommunityBrowserOptInTests
@@ -525,9 +534,9 @@ jobs:
       # The scheme is the app and OpenHikesTests alone, without the UI and
       # widget bundles this job never runs.
       #
-      # `WidgetFeedSuites` is skipped on a runner that cannot reach the App
-      # Group container, and the count below would read that as a name that no
-      # longer resolves. With `REQUIRE_ALL_SUITES`, `SuitePreconditionTests`
+      # The suites that need the App Group container are skipped on a runner that
+      # cannot reach it, and the count below would read that as names that no
+      # longer resolve. With `REQUIRE_ALL_SUITES`, `SuitePreconditionTests`
       # fails instead and names the container.
       - name: Build the concurrency suites under TSan
         run: |
@@ -585,14 +594,13 @@ jobs:
       #
       # The suite count is exact in both directions. A fall means a suite is no
       # longer selected. A rise means this number has to follow, or the next
-      # fall would go unseen. A suite written into an extension of
-      # `WidgetFeedSuites` is one more here without a new line in the list.
+      # fall would go unseen.
       #
       # The test count is a floor, so that removing a test does not turn the
       # build red and losing many does. Raise it when the measured number rises.
       - name: Check the sanitized selection actually ran
         env:
-          EXPECTED_SUITES: "89"
+          EXPECTED_SUITES: "88"
           TEST_FLOOR: "1100"
         run: |
           set -o pipefail

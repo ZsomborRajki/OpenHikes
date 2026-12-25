@@ -11,8 +11,7 @@
 //  finds. The tile names one city, in German and in French differently, and
 //  every picture is held to the drawing in the language it should be in,
 //  pixel for pixel. Each launch is one `VectorTileArchives` keeping what it
-//  draws by in the test's own file; the responses are `StubTileProtocol`'s,
-//  which is process-wide, so the suite is serialized.
+//  draws by in the test's own file.
 //
 
 import CoreGraphics
@@ -21,7 +20,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("Vector tiles: a launch in another language", .serialized)
+@Suite("Vector tiles: a launch in another language")
 struct VectorTileLanguageTests {
     /// Zoom 14's tile over Ljubljana, inside the fixture's Slovenia.
     private static let tile = VectorTileAddress(z: 14, x: 8851, y: 5825)

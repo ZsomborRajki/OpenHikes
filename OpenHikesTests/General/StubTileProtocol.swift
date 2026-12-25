@@ -11,6 +11,9 @@
 //  a cache hit is supposed to *not* make, and the single request two loads of
 //  one tile share. A stub further up would take all of that on trust.
 //
+//  The script is the whole process's, so two tests at once would answer each
+//  other's requests. `OpenHikes.xctestplan` runs one at a time.
+//
 
 import Foundation
 @testable import OpenHikes

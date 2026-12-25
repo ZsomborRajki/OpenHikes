@@ -27,7 +27,7 @@ import SwiftUI
 import Testing
 
 @MainActor
-@Suite("Community Commons arrivals", .serialized, .timeLimit(.minutes(1)))
+@Suite("Community Commons arrivals", .timeLimit(.minutes(1)))
 struct CommunityCommonsArrivalTests {
     /// Commons, answering a route a step at a time: it waits for the suite to
     /// end the search, reports the pick, lands the second photograph before

@@ -22,7 +22,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Pro subscription launch", .serialized, .timeLimit(.minutes(1)))
+@Suite("Pro subscription launch", .timeLimit(.minutes(1)))
 struct ProSubscriptionStoreLaunchTests {
     @Test("starting the store resolves the subscription and publishes it")
     func startResolvesAndPublishes() async {

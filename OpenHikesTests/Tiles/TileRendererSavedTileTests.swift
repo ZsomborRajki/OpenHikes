@@ -18,9 +18,6 @@
 //  gets a gate of its own with the app's budget, because the shared one is
 //  live in the host app and filling it would stall whatever is drawing there.
 //
-//  Serialized because `StubTileProtocol`'s response script is process-wide,
-//  for the same reason `TileTransportTests` is.
-//
 
 import CoreLocation
 import Foundation
@@ -28,7 +25,7 @@ import MapKit
 @testable import OpenHikes
 import Testing
 
-@Suite("Tile renderer saved tiles", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tile renderer saved tiles", .timeLimit(.minutes(1)))
 struct TileRendererSavedTileTests {
     /// Which disk tier a test puts its tile in before asking for it.
     nonisolated enum Placement: Sendable {

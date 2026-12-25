@@ -10,9 +10,6 @@
 //  through a sibling context, and leave that hike a single point. So a reader
 //  that still read it there would draw, color, save and publish nothing.
 //
-//  One of the widget feeds because selecting a hike publishes to the App Group
-//  file they share.
-//
 
 import CoreLocation
 import Foundation
@@ -24,8 +21,7 @@ import SwiftData
 import Synchronization
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Selected line", .serialized)
+@Suite("Selected line", .enabled(if: SharedStoreProbe.isAvailable))
 final class SelectedLineTests {
     /// Which threads the store's fetch ran on, one entry per call. Given a
     /// stand-in, it answers with that row instead of the one asked for.
@@ -407,5 +403,4 @@ final class SelectedLineTests {
 
         #expect(await SelectedLine().read(of: hike).route.isEmpty)
     }
-}
 }
