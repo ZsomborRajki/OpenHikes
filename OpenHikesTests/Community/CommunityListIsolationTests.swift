@@ -86,13 +86,13 @@ struct CommunityListIsolationTests {
         let heading = ObservationCounter { _ = CommunityAnswerHeading(browser: browser).body }
         let notices = ObservationCounter { _ = CommunityAnswerNotices(browser: browser).body }
 
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforeListingsReturn = { await gate.wait() }
         transport.listingsResult = .failure(.unreachable)
         browser.searchVisibleArea()
-        await settleDelegateHop(until: "the heading sees the search start") { heading.count == 1 }
+        await settleDelegateHop(until: "the heading sees the search start") { heading.count == 1 && gate.isHolding }
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         #expect(browser.state == .failed(.unreachable))
         await settleDelegateHop(until: "the heading sees it end") { heading.count == 2 }
@@ -130,20 +130,22 @@ struct CommunityListIsolationTests {
     func theNameStaysWithTheHeading() async throws {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success(Self.rows)
-        let gate = AsyncGate()
+        let gate = TestGate()
+        defer { gate.open() }
         let names = StubAreaNames(answer: "Esztergom")
         names.beforeNameReturns = { await gate.wait() }
         let browser = CommunityBrowser(transport: transport, blockList: .scratch(), areaNames: names)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
         await settleRequests(of: browser)
+        await settleDelegateHop(until: "the name to be asked for") { gate.isHolding }
         #expect(browser.areaName == nil, "precondition: the rows landed before their name")
 
         let sheet = try hikes(over: browser)
         let list = ObservationCounter { _ = sheet.communityList }
         let heading = ObservationCounter { _ = CommunityAnswerHeading(browser: browser).body }
 
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the heading sees the name") { heading.count == 1 }
         #expect(browser.areaName == "Esztergom")
 
@@ -164,16 +166,15 @@ struct CommunityListIsolationTests {
                 RouteCoordinate(latitude: 47.64, longitude: 12.88),
             ],
         ])
-        let gate = AsyncGate()
+        let gate = TestGate()
+        defer { gate.open() }
         transport.beforeOutlinesReturn = { await gate.wait() }
         let names = StubAreaNames(answer: "Esztergom")
         names.beforeNameReturns = { await gate.wait() }
         let browser = CommunityBrowser(transport: transport, blockList: .scratch(), areaNames: names)
         browser.regionDidSettle(Self.region())
         browser.startBrowsing()
-        await settleDelegateHop(until: "the line and the name to be asked for") {
-            !transport.recording.outlineRequests.isEmpty && !names.asked.isEmpty
-        }
+        await settleDelegateHop(until: "the line and the name to be asked for") { gate.waiting == 2 }
         browser.stopBrowsing()
         browser.titleSearch.search(matching: "ridge")
         await settleDelegateHop(until: "the search result") { !browser.titleSearch.matchingListings.isEmpty }
@@ -189,7 +190,7 @@ struct CommunityListIsolationTests {
             _ = sheet.nearbySuggestionsSection(imported: [:])
         }
         let result = ObservationCounter { _ = CommunityRowMark(listing: ridge, browser: browser).body }
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         await settleDelegateHop(until: "the name to land") { browser.areaName == "Esztergom" }
         await map.settle()

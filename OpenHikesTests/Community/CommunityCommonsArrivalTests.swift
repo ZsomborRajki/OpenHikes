@@ -32,19 +32,16 @@ struct CommunityCommonsArrivalTests {
     /// Commons, answering a route a step at a time: it waits for the suite to
     /// end the search, reports the pick, lands the second photograph before
     /// the first, and waits for the suite before the first and the last.
-    /// Each wait is what keeps the next report from landing before the suite
-    /// has looked at the last one.
+    /// Each gate keeps the next report from landing before the suite has looked
+    /// at the last one, and holds only once the preview has heard that one.
     nonisolated private final class SteppedCommons: CommonsPhotoSourcing, @unchecked Sendable {
         let photos: [CommonsPhoto]
         /// Throws once the pick has been reported and the suite lets it go
         /// on, as a connection lost before the first thumbnail would.
         let failsAfterPick: Bool
-        let searchEnds = AsyncGate()
-        let firstLands = AsyncGate()
-        let lastStepGoes = AsyncGate()
-        /// Yields each time the preview has heard the stand-in up to a step
-        /// the suite looks at.
-        let checkpoints = AsyncStream<Void>.makeStream()
+        let searchEnds = TestGate()
+        let firstLands = TestGate()
+        let lastStepGoes = TestGate()
 
         init(photos: [CommonsPhoto], failsAfterPick: Bool = false) {
             self.photos = photos
@@ -60,15 +57,12 @@ struct CommunityCommonsArrivalTests {
             await searchEnds.wait()
             await progress(.picked(photos.count))
             if failsAfterPick {
-                checkpoints.continuation.yield()
                 await lastStepGoes.wait()
                 throw URLError(.networkConnectionLost)
             }
             await progress(.landed(slot: 1, photo: photos[1]))
-            checkpoints.continuation.yield()
             await firstLands.wait()
             await progress(.landed(slot: 0, photo: photos[0]))
-            checkpoints.continuation.yield()
             await lastStepGoes.wait()
             await progress(.landed(slot: 2, photo: photos[2]))
             return photos
@@ -169,27 +163,27 @@ struct CommunityCommonsArrivalTests {
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
         defer { window.dismiss() }
-        var steps = commons.checkpoints.stream.makeAsyncIterator()
 
         await window.settle(until: "the route is up, and Commons is being asked") {
             Self.detail(of: session) != nil && session.commonsArrivals?.isSearching == true
+                && commons.searchEnds.isHolding
         }
         #expect(session.commonsArrivals?.owed.isEmpty == true, "no placeholders before anybody knows how many")
 
-        await commons.searchEnds.open()
-        _ = await steps.next()
+        commons.searchEnds.open()
+        await settleDelegateHop(until: "the second photograph to have been heard of") { commons.firstLands.isHolding }
         // The second landed first, and waits for the one ahead of it.
         #expect(session.commonsArrivals?.owed == [0, 1, 2])
         #expect(Self.detail(of: session)?.commonsPhotos.isEmpty == true)
         #expect(browser.preview.photoPins.isEmpty)
 
-        await commons.firstLands.open()
-        _ = await steps.next()
+        commons.firstLands.open()
+        await settleDelegateHop(until: "the first photograph to have been heard of") { commons.lastStepGoes.isHolding }
         #expect(Self.detail(of: session)?.commonsPhotos == Array(Self.photos.prefix(2)))
         #expect(session.commonsArrivals?.owed == [2], "the last is still owed, and the spinner still up")
         #expect(browser.preview.photoPins.count == 2, "each photograph's pin stands as soon as it joins the strip")
 
-        await commons.lastStepGoes.open()
+        commons.lastStepGoes.open()
         await window.settle(until: "the answer is in, and nothing says photographs are coming") {
             session.commonsArrivals == nil
         }
@@ -203,16 +197,15 @@ struct CommunityCommonsArrivalTests {
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
         defer { window.dismiss() }
-        var steps = commons.checkpoints.stream.makeAsyncIterator()
         await window.settle(until: "the route is up, and Commons is being asked") {
-            Self.detail(of: session) != nil && session.commonsArrivals != nil
+            Self.detail(of: session) != nil && session.commonsArrivals != nil && commons.searchEnds.isHolding
         }
 
-        await commons.searchEnds.open()
-        _ = await steps.next()
+        commons.searchEnds.open()
+        await settleDelegateHop(until: "the pick to have been heard of") { commons.lastStepGoes.isHolding }
         #expect(session.commonsArrivals?.owed == [0, 1, 2])
 
-        await commons.lastStepGoes.open()
+        commons.lastStepGoes.open()
         await window.settle(until: "the failure has taken the loading state down") {
             session.commonsArrivals == nil
         }
@@ -222,28 +215,31 @@ struct CommunityCommonsArrivalTests {
 
     @Test("photographs moved along by a later contributed set are still found by their pin and an open gallery")
     func photographsStayFoundWhenContributionsLandAhead() async throws {
-        let contributions = AsyncGate()
+        let contributions = TestGate()
         published.contributedPhotosResult = .success([Self.contribution])
         published.beforeContributionsReturn = { await contributions.wait() }
         let commons = SteppedCommons(photos: Self.photos)
+        defer { commons.lastStepGoes.open() }
         let session = presentation.communityPreview(of: listing)
         let window = try host(commons)
         defer { window.dismiss() }
-        var steps = commons.checkpoints.stream.makeAsyncIterator()
         await window.settle(until: "the route is up, and Commons is being asked") {
             Self.detail(of: session) != nil && session.commonsArrivals?.isSearching == true
+                && commons.searchEnds.isHolding
         }
-        await commons.searchEnds.open()
-        _ = await steps.next()
-        await commons.firstLands.open()
-        _ = await steps.next()
+        commons.searchEnds.open()
+        await settleDelegateHop(until: "the second photograph to have been heard of") { commons.firstLands.isHolding }
+        commons.firstLands.open()
+        await settleDelegateHop(until: "the first photograph to have been heard of") {
+            commons.lastStepGoes.isHolding && contributions.isHolding
+        }
         // A gallery opened now, on the first Commons photograph, at the front.
         let first = Self.photos[0].fileURL
         let gallery = CommunityPhotoViewer.Live(session: session, blockList: blockList, review: nil)
         #expect(gallery.photos(otherwise: []).map(\.fileURL) == Self.photos.prefix(2).map(\.fileURL))
         #expect(browser.preview.photoPins.first { $0.fileURL == first }?.index == 0)
 
-        await contributions.open()
+        contributions.open()
         await window.settle(until: "the contributed set has landed ahead of the Commons photographs") {
             Self.detail(of: session)?.contributions.isEmpty == false
         }
@@ -255,7 +251,7 @@ struct CommunityCommonsArrivalTests {
         let tapped = try #require(opened.calls.last)
         #expect(tapped.photos[tapped.index].fileURL == first, "the pin opens the photograph it stands for")
 
-        await commons.lastStepGoes.open()
+        commons.lastStepGoes.open()
         await window.settle(until: "the last Commons photograph has landed") { session.commonsArrivals == nil }
         let everything = Self.contribution.photoFileURLs + Self.photos.map(\.fileURL)
         #expect(

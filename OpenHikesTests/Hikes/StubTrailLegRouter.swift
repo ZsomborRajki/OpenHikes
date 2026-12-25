@@ -19,6 +19,7 @@
 import CoreLocation
 import Foundation
 @testable import OpenHikes
+import Testing
 
 actor StubTrailLegRouter: TrailLegRouting {
     /// What the next answer says, or `nil` for the answer a cancelled
@@ -30,15 +31,11 @@ actor StubTrailLegRouter: TrailLegRouting {
     private(set) var mostOutAtOnce = 0
     /// The legs an area has come down over since they were asked about.
     private var downloaded: Set<TrailLegEnds> = []
-    /// Whether answers are held back until ``release()``.
-    private var isHolding: Bool
-    /// The callers waiting for that release.
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-    private var observingRequest: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
+    private let gate: TestGate
 
     init(answering snap: TrailLegSnap?, holding: Bool = false) {
         self.snap = snap
-        isHolding = holding
+        gate = TestGate(isOpen: !holding)
     }
 
     func route(_ ends: TrailLegEnds) async -> TrailLegRoute? {
@@ -47,14 +44,7 @@ actor StubTrailLegRouter: TrailLegRouting {
         mostOutAtOnce = max(mostOutAtOnce, out)
         defer { out -= 1 }
         downloaded.remove(ends)
-        let ready = observingRequest.filter { $0.count <= asked.count }
-        observingRequest.removeAll { $0.count <= asked.count }
-        for observer in ready { observer.continuation.resume() }
-        if isHolding {
-            await withCheckedContinuation { continuation in
-                waiting.append(continuation)
-            }
-        }
+        await gate.wait()
         guard let snap else { return nil }
         return .straight(along: ends, snap)
     }
@@ -75,25 +65,18 @@ actor StubTrailLegRouter: TrailLegRouting {
     }
 
     /// Lets everything waiting through, and stops holding the next question.
-    func release() {
-        isHolding = false
-        let resuming = waiting
-        waiting = []
-        for continuation in resuming { continuation.resume() }
-    }
+    func release() { gate.open() }
 
     /// Lets the question that has waited longest through, and holds the rest.
-    func releaseOne() {
-        guard !waiting.isEmpty else { return }
-        waiting.removeFirst().resume()
-    }
+    func releaseOne() { gate.releaseOne() }
 
     func askedCount() -> Int { asked.count }
 
-    func waitUntilAsked(_ count: Int = 1) async {
-        guard asked.count < count else { return }
-        await withCheckedContinuation { continuation in
-            observingRequest.append((count, continuation))
+    /// Returns once a question is out and held.
+    @MainActor
+    func waitUntilAsked(sourceLocation: SourceLocation = #_sourceLocation) async {
+        await settleDelegateHop(until: "the router to be asked", sourceLocation: sourceLocation) {
+            self.gate.isHolding
         }
     }
 

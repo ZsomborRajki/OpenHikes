@@ -45,13 +45,13 @@ struct CommunityReviewDecisionTests {
     @Test("a review opened again sends nothing until the first one's publish fails", arguments: Kind.allCases)
     func oneDecisionAtATime(about kind: Kind) async throws {
         let desk = try await Desk()
-        let gate = AsyncGate()
+        let gate = TestGate()
         desk.transport.beforePublishReturns = { await gate.wait() }
         desk.transport.publishResult = .failure(.unreachable)
 
         let first = await desk.openReview(of: kind)
         first.publish()
-        await settleDelegateHop(until: "the publish to go out") { desk.published(kind) == 1 }
+        await settleDelegateHop(until: "the publish to go out") { gate.isHolding }
         #expect(desk.isDeciding(kind))
 
         desk.presentation.path = []
@@ -60,7 +60,7 @@ struct CommunityReviewDecisionTests {
         second.publish()
         second.decline()
 
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the first publish to fail") { !desk.isDeciding(kind) }
         #expect(desk.queue.waiting.count == 2, "a failure keeps the row")
         #expect(desk.published(kind) == 1)
@@ -90,7 +90,7 @@ struct CommunityReviewDecisionTests {
     @Test("however a decision ends, its row can be opened again", arguments: Ending.allCases, [false, true])
     func everyEndingLetsTheRowGo(ending: Ending, afterBack: Bool) async throws {
         let desk = try await Desk()
-        let gate = AsyncGate()
+        let gate = TestGate()
         desk.decideOnTheHike {
             await gate.wait()
             if let failure = ending.failure { throw failure }
@@ -99,7 +99,8 @@ struct CommunityReviewDecisionTests {
         #expect(!desk.isDeciding(.photographs), "the other row stays open")
 
         if afterBack { desk.presentation.path = [] }
-        await gate.open()
+        await settleDelegateHop(until: "the decision to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the decision to end") { !desk.isDeciding(.hike) }
 
         #expect(desk.queue.waiting.hikes.isEmpty == (ending == .landed || ending == .gone))
@@ -109,15 +110,15 @@ struct CommunityReviewDecisionTests {
     @Test("a submission that is gone leaves the queue, and the review opened since as it is", arguments: Kind.allCases)
     func aGoneSubmissionLeavesTheQueue(kind: Kind) async throws {
         let desk = try await Desk()
-        let gate = AsyncGate()
+        let gate = TestGate()
         desk.transport.beforePublishReturns = { await gate.wait() }
         desk.transport.publishResult = .failure(.noLongerAvailable)
         await desk.openReview(of: kind).publish()
-        await settleDelegateHop(until: "the publish to go out") { desk.published(kind) == 1 }
+        await settleDelegateHop(until: "the publish to go out") { desk.published(kind) == 1 && gate.isHolding }
 
         let next = await desk.openReview(of: kind == .hike ? .photographs : .hike)
         let path = desk.presentation.path
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the publish to fail") { !desk.isDeciding(kind) }
 
         #expect(desk.queue.waiting.hikes.isEmpty == (kind == .hike))
@@ -129,7 +130,7 @@ struct CommunityReviewDecisionTests {
     @Test("a reload of the queue neither ends a decision nor keeps it", arguments: Reload.allCases)
     func aReloadLeavesTheDecisionAlone(answering reload: Reload) async throws {
         let desk = try await Desk()
-        let gate = AsyncGate()
+        let gate = TestGate()
         desk.decideOnTheHike {
             await gate.wait()
             throw CommunityFailure.unreachable
@@ -141,12 +142,12 @@ struct CommunityReviewDecisionTests {
         case .refused: desk.transport.pendingResult = .failure(.notPermitted)
         }
         desk.queue.refresh()
-        await settleDelegateHop(until: "the queue to be read again") { !desk.queue.isLoading }
+        await settleDelegateHop(until: "the queue to be read again") { !desk.queue.isLoading && gate.isHolding }
         #expect(desk.queue.waiting.hikes.isEmpty == (reload == .dropped))
         #expect(desk.queue.isReviewer == (reload != .refused))
         #expect(desk.isDeciding(.hike), "the row waits for as long as the decision does")
 
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the decision to end") { !desk.isDeciding(.hike) }
     }
 }

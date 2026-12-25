@@ -181,15 +181,13 @@ struct CommunityPublicationCheckTests {
         let hike = Self.sentHike(kind, in: context)
         let transport = StubCommunityTransport()
         Self.publish(kind, through: transport)
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.beforePublicationReturns = { await gate.wait() }
 
         let check = Task { await CommunityUploadCheck.refresh(kind, of: hike, transport: transport) }
-        await settleDelegateHop(until: "the check reaches the transport") {
-            transport.recording.publicationChecks == [kind: ["sub-1"]]
-        }
+        await settleDelegateHop(until: "the check to be out") { gate.isHolding }
         hike[keyPath: kind.submission] = "sub-2"
-        await gate.open()
+        gate.open()
 
         #expect(await !check.value)
         #expect(kind.state(of: hike) == .awaitingReview)

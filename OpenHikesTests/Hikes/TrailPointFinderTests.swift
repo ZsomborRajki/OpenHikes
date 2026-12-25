@@ -226,11 +226,11 @@ struct TrailPointFinderTests {
 
     @Test("a kind switched off while a search is out is not added when it lands")
     func aKindSwitchedOffMidSearchIsNotAdded() async {
-        let (gate, open) = AsyncStream<Void>.makeStream()
+        let gate = TestGate()
         let hut = Self.place(47.6005, 12.92, name: "Hut", symbol: .shelter)
         let spring = Self.place(47.6005, 12.93, name: "Spring", symbol: .water)
         let finder = TrailPointFinder(source: StubPointSource {
-            for await _ in gate { break }
+            await gate.wait()
             return [hut, spring]
         })
         let delivered = Self.delivering(finder)
@@ -238,8 +238,9 @@ struct TrailPointFinderTests {
 
         finder.search(along: Self.line, avoiding: [])
         #expect(finder.isSearching)
+        await settleDelegateHop(until: "the question to be out") { gate.isHolding }
         finder.filter.setShows(false, .shelter)
-        open.yield()
+        gate.open()
         await settleDelegateHop(until: "the search to land") { !finder.isSearching }
 
         #expect(delivered.names == ["Spring"])
@@ -248,21 +249,22 @@ struct TrailPointFinderTests {
     /// The hut is there, and did not fit among the nearest places.
     @Test("an answer cut to a kind since switched off does not say nothing is here")
     func aCutAnswerIsNotNothingHere() async {
-        let (gate, open) = AsyncStream<Void>.makeStream()
+        let gate = TestGate()
         let carParks = (0..<TrailPointQuery.maximumResults).map { index in
             Self.place(47.6, 12.9 + Double(index) * 0.0001, name: "Car Park", symbol: .parking)
         }
         let hut = Self.place(47.6, 12.95, name: "Hut", symbol: .shelter)
         let finder = TrailPointFinder(source: StubPointSource {
-            for await _ in gate { break }
+            await gate.wait()
             return carParks + [hut]
         })
         let delivered = Self.delivering(finder)
         Self.settled(finder)
 
         finder.search(along: [], avoiding: [])
+        await settleDelegateHop(until: "the question to be out") { gate.isHolding }
         finder.filter.setShows(false, .parking)
-        open.yield()
+        gate.open()
         await settleDelegateHop(until: "the search to land") { !finder.isSearching }
 
         #expect(delivered.names.isEmpty)

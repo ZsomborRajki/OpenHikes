@@ -294,13 +294,14 @@ struct HikePlacesAroundSearchTests {
     func anAreaLeavesTheLinesSearchUnderWay() async {
         let search = HikePlacesAroundSearch()
         search.receive(.init(rows: [Self.row(Self.hut)], outage: .busy), reach: 1000, symbols: Self.everything)
-        let (gate, open) = AsyncStream<Void>.makeStream()
+        let gate = TestGate()
         let out = search.search(along: Line.route, from: HeldSource(gate: gate), showing: Self.everything)
+        await settleDelegateHop(until: "the line to be asked about") { gate.isHolding }
 
         await search.receiveArea([], along: Line.route).value
         #expect(search.phase == .searching)
 
-        open.finish()
+        gate.open()
         await out.value
         #expect(search.phase == .found)
         #expect(search.outage == nil)
@@ -389,12 +390,12 @@ struct HikePlacesAroundSearchTests {
     }
 }
 
-/// Answers with nothing, once its gate is finished.
+/// Answers with nothing, once its gate is open.
 private struct HeldSource: TrailPointSourcing {
-    let gate: AsyncStream<Void>
+    let gate: TestGate
 
     func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) async -> [TrailPlace] {
-        for await _ in gate { break }
+        await gate.wait()
         return []
     }
 }

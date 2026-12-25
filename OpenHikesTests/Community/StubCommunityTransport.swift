@@ -127,13 +127,13 @@ final class StubCommunityTransport: CommunityReading, CommunityPublishing, @unch
     /// A slower OpenStreetMap half: the scripted rows go up through
     /// `firstHalf` at once, and the answer waits on `gate` and adds `rows`.
     /// `nil`, the default, answers in one piece.
-    var curatedHalf: (rows: [CommunityListing], gate: AsyncGate)?
+    var curatedHalf: (rows: [CommunityListing], gate: TestGate)?
     /// The lines a nearby answer brings with its rows, by listing. None by
     /// default.
     var broughtOutlines: [String: [RouteCoordinate]] = [:]
     /// What a title search hands up through `firstHalf` before its answer,
     /// which waits on `gate`. `nil`, the default, answers in one piece.
-    var titleFirstHalf: (rows: [CommunityListing], gate: AsyncGate)?
+    var titleFirstHalf: (rows: [CommunityListing], gate: TestGate)?
     /// What a title search says of the routes' squares: `.incomplete` for one
     /// that missed a square, `nil` for one that read them all.
     var titleNotice: CuratedTrailNotice?

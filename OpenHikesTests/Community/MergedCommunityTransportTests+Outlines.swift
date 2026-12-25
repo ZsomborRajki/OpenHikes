@@ -59,20 +59,26 @@ extension MergedCommunityTransportTests {
     @Test("routes handed up while CloudKit is still out bring their lines", .timeLimit(.minutes(1)))
     func anEarlyHalfBringsItsLines() async throws {
         let merged = Self.merged(curated: [Self.winding(Relation.wimbach)])
-        let gate = AsyncGate()
+        let gate = TestGate()
         merged.cloudKit.beforeListingsReturn = { await gate.wait() }
         let early = Mutex<[CommunityNearbyAnswer]>([])
 
-        let answer = try await merged.transport.listings(
-            near: Self.area,
-            limit: Self.page,
-            excluding: [],
-            scope: .withCuratedTrails,
-            firstHalf: { half in
-                early.withLock { $0.append(half) }
-                await gate.open()
-            }
-        )
+        let request = Task {
+            try await merged.transport.listings(
+                near: Self.area,
+                limit: Self.page,
+                excluding: [],
+                scope: .withCuratedTrails,
+                firstHalf: { half in early.withLock { $0.append(half) } }
+            )
+        }
+        // Opened out here and not by the half itself, or a transport that hands
+        // up none would wait for ever.
+        await settleDelegateHop(until: "the routes to be handed up, CloudKit still out") {
+            early.withLock { !$0.isEmpty } && gate.isHolding
+        }
+        gate.open()
+        let answer = try await request.value
 
         let halves = early.withLock { $0 }
         let half = try #require(halves.first)

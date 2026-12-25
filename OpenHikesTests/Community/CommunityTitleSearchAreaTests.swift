@@ -138,7 +138,7 @@ struct CommunityTitleSearchAreaTests {
     @Test("the same words over a map that has moved wait for the search they supersede")
     func movedMapWaitsForTheSearchItSupersedes() async {
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.titleFirstHalf = (rows: [.stub(id: "early")], gate: gate)
         transport.listingsResult = .success([.stub(id: "whole")])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -150,7 +150,7 @@ struct CommunityTitleSearchAreaTests {
         browser.regionDidSettle(first)
         browser.titleSearch.search(matching: "Ridge Loop")
         await settleDelegateHop(until: "the first search is out") {
-            browser.titleSearch.matchingListings.map(\.id) == ["early"]
+            browser.titleSearch.matchingListings.map(\.id) == ["early"] && gate.isHolding
         }
 
         browser.regionDidSettle(panned)
@@ -161,7 +161,7 @@ struct CommunityTitleSearchAreaTests {
         }
         #expect(transport.recording.titleQueries.count == 1, "the first search has not come back")
 
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
         #expect(
             transport.recording.titleAreas == [first, panned].map(CommunityQueryPolicy.titleSearchArea(for:))
@@ -196,7 +196,7 @@ struct CommunityTitleSearchAreaTests {
     @Test("a typed name's first half is drawn while the other half is still out")
     func titleFirstHalf() async {
         let transport = StubCommunityTransport()
-        let gate = AsyncGate()
+        let gate = TestGate()
         transport.titleFirstHalf = (rows: [.stub(id: "early")], gate: gate)
         transport.listingsResult = .success([.stub(id: "whole")])
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
@@ -204,9 +204,9 @@ struct CommunityTitleSearchAreaTests {
 
         browser.titleSearch.search(matching: "Sisakvirág")
         await settleDelegateHop(until: "the first half is drawn") {
-            browser.titleSearch.matchingListings.map(\.id) == ["early"]
+            browser.titleSearch.matchingListings.map(\.id) == ["early"] && gate.isHolding
         }
-        await gate.open()
+        gate.open()
         await settleRequests(of: browser)
 
         #expect(browser.titleSearch.matchingListings.map(\.id) == ["whole"])
