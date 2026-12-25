@@ -68,6 +68,9 @@ struct ScreenWake: View {
     ///
     /// Reads nothing that moves with a fix.
     static func isUnderWay(recorder: HikeRecorder, walk: TrailWalkSession) -> Bool {
-        (recorder.isActive && !recorder.isJournalUnreadable) || walk.walkedHikeID != nil
+        walk.walkedHikeID != nil || (
+            recorder.isActive && !recorder.isJournalUnreadable
+                && (recorder.phase != .recovering || recorder.sessionStartedAt != nil)
+        )
     }
 }
