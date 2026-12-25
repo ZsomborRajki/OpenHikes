@@ -125,6 +125,16 @@ nonisolated enum HikeDeletion {
     ) throws {
         guard !hikes.isEmpty else { return }
         let files = hikes.flatMap { $0.photos.map(HikePhotoStore.PhotoFiles.init) }
+        let context = hikes.firstNonNil(\.modelContext)
+        do {
+            // One that could not be read would stay behind, and with sync off
+            // nothing sweeps it.
+            for hike in hikes { _ = try hike.resolveLocalState() }
+            if let context, context.hasChanges { try save(context) }
+        } catch {
+            logKept(error)
+            throw error
+        }
         // What the sidecars and the rows say is read while they are here to
         // ask. A write Health is still answering is named too, though it may
         // not have saved everything yet:
@@ -133,15 +143,6 @@ nonisolated enum HikeDeletion {
         let healthHikeIDs = hikes.filter { $0.localState?.wroteToHealth == true }.map(\.id)
         let watchSessionIDs = hikes.compactMap { $0.localState?.watchSessionID }
         let deletedIDs = hikes.map(\.id)
-        let context = hikes.firstNonNil(\.modelContext)
-        if let context, context.hasChanges {
-            do {
-                try save(context)
-            } catch {
-                logKept(error)
-                throw error
-            }
-        }
         var rows: [ChildRows] = []
         for hike in hikes {
             // Before the row, because the sidecar is reached through the hike's

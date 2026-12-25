@@ -193,8 +193,8 @@ extension HikeDeletionTests {
             writer.deleted == [hikeID]
         }
         writer.gate.open()
-        _ = await export.value
 
+        #expect(await export.value == .failed, "taken back, it is not in Health, and a hike that returns owes it")
         #expect(try context.fetch(FetchDescriptor<Hike>()).isEmpty)
         #expect(
             HikeLocalState.existing(for: hikeID, in: context) == nil,

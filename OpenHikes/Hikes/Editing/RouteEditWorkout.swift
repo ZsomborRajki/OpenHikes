@@ -91,9 +91,7 @@ enum RouteEditWorkout {
                 return
             }
         }
-        // A hike that went missing in the meantime was refused, and is owed yet.
-        if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed,
-           isInLibrary(hikeID, of: health.container) {
+        if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
         }
     }

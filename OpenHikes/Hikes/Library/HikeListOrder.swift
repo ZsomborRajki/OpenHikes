@@ -110,13 +110,11 @@ enum HikeListOrder {
     }
 
     /// Gives the hiker's order up. Off every row that has a position, and not
-    /// off `hikes` alone: one that iCloud took away for a while would bring its
-    /// position back, and the hiker's order with it.
-    static func reset(_ hikes: [Hike]) {
+    /// by the hikes on the list: one that iCloud took away for a while would
+    /// bring its position back, and the hiker's order with it.
+    static func reset(in context: ModelContext) {
         let placed = FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.listOrder != nil })
-        guard let context = hikes.lazy.compactMap(\.modelContext).first,
-              let rows = try? context.fetch(placed) else { return }
-        for row in rows { row.listOrder = nil }
+        for row in (try? context.fetch(placed)) ?? [] { row.listOrder = nil }
     }
 
     /// Writes 0, 1, 2… down every row, moved or not: gaps would make a second
