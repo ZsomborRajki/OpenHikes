@@ -146,6 +146,7 @@ extension OpenHikesUITests {
         XCTAssertTrue(end.waitForExistence(timeout: UITestTimeout.existence), "the map draws a handle on each end")
         let save = element("route-trim-save", in: app)
         XCTAssertFalse(save.isEnabled)
+        let endFrame = end.frame
 
         // Halfway along the drive, which runs level across the map from the end
         // handle back towards the walk.
@@ -159,5 +160,6 @@ extension OpenHikesUITests {
             "a line pulled off itself is a stretch redrawn, and a change to save"
         )
         XCTAssertTrue(element("route-step-undo", in: app).waitForExistence(timeout: UITestTimeout.existence))
+        XCTAssertEqual(end.frame.midY, endFrame.midY, accuracy: 1, "the map does not move with the line")
     }
 }

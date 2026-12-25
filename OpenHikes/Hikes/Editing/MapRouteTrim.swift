@@ -15,9 +15,8 @@
 //    (``RouteTrimSession/drawsKeptLine``), after an earlier trim or a changed
 //    answer, the whole line is drawn once more between the cuts: see
 //    `MapRouteTrim+KeptLine.swift`.
-//  - **A handle has a recognizer of this file's**, for the reasons in
-//    `MapTrailDraftDrag.swift`, and goes to the spot nearest the finger,
-//    looking only near where it is: see
+//  - **A handle is held by a ``MapPressDrag``**, and goes to the spot nearest
+//    the finger, looking only near where it is: see
 //    ``RouteTrimLine/distance(nearest:around:)``.
 //  - **Where both handles stand on one spot**, as on a loop, a press takes the
 //    end: the one a recording left running moves.
@@ -75,17 +74,15 @@ struct RouteTrimMapState {
     var endHandle: RouteTrimHandleAnnotation?
 
     #if canImport(UIKit)
-    var dragRecognizer: UILongPressGestureRecognizer?
+    var dragRecognizer: MapPressDrag?
     #endif
 
     /// The handle under a finger, and how far its center was from the touch
     /// when it was taken, so that it does not jump.
     var held: RouteTrimHandle?
     var dragOffset: CGSize = .zero
-    /// Where along the line the drag has left that handle.
-    var heldMeters = 0.0
-    /// Whether this drag is why the map is not scrolling.
-    var pausedScrolling = false
+    /// The trim as the drag has left it.
+    var heldOn: RouteTrimSession.StepGround?
 }
 
 extension MapView.Coordinator {
@@ -363,54 +360,39 @@ final class RouteTrimHandleView: MKAnnotationView {
 #if canImport(UIKit)
 extension MapView.Coordinator {
     func installRouteTrimDrag(on mapView: MKMapView) {
-        let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRouteTrimDrag(_:)))
-        recognizer.minimumPressDuration = Self.trimHandlePressDuration
-        // The delegate's `gestureRecognizerShouldBegin` lets it begin only
-        // over a handle.
-        recognizer.delegate = self
-        routeTrimMap.dragRecognizer = recognizer
-        mapView.addGestureRecognizer(recognizer)
-    }
-
-    @objc func handleRouteTrimDrag(_ recognizer: UILongPressGestureRecognizer) {
-        guard let mapView = recognizer.view as? MKMapView else { return }
-        let point = recognizer.location(in: mapView)
-        switch recognizer.state {
-        case .began: beginRouteTrimDrag(at: point, in: mapView)
-        case .changed: moveRouteTrimDrag(to: point, in: mapView)
-        case .ended, .cancelled, .failed: releaseRouteTrimDrag(on: mapView)
-        case .possible: break
-        @unknown default: releaseRouteTrimDrag(on: mapView)
+        let press = MapPressDrag(after: Self.trimHandlePressDuration, delegate: self) { [weak self] point, map in
+            self?.routeTrimHandle(at: point, in: map) != nil
+        } onStep: { [weak self] step, map in
+            switch step {
+            case .began(let point): self?.beginRouteTrimDrag(at: point, in: map)
+            case .moved(let point): self?.moveRouteTrimDrag(to: point, in: map)
+            // A cancelled handle stays where it was dragged to.
+            case .ended, .cancelled: self?.releaseRouteTrimDrag(on: map)
+            }
         }
+        routeTrimMap.dragRecognizer = press
+        mapView.addGestureRecognizer(press)
     }
 
-    /// The handle within a fingertip of `point`, or the nearer of two, and the
-    /// end where they are equally near.
+    /// The handle within a fingertip of `point`, or the nearer of two.
     func routeTrimHandle(at point: CGPoint, in mapView: MKMapView) -> RouteTrimHandle? {
         guard routeTrimMap.session != nil else { return nil }
-        let reach = Self.lineTapTolerancePoints
+        // The end first, because the first of two as near is the one taken.
         let handles = [routeTrimMap.endHandle, routeTrimMap.startHandle].compactMap(\.self)
-        let within = handles.compactMap { handle -> (handle: RouteTrimHandle, distance: CGFloat)? in
-            let center = mapView.convert(handle.coordinate, toPointTo: mapView)
-            let distance = hypot(point.x - center.x, point.y - center.y)
-            return distance <= reach ? (handle.handle, distance) : nil
-        }
-        // `min` keeps the first of two equals, which is the end.
-        return within.min { $0.distance < $1.distance }?.handle
+        return nearestIndex(to: point, among: handles.map(\.coordinate), in: mapView).map { handles[$0].handle }
     }
 
     /// Takes hold of whichever handle is under `point`. Apart from the
-    /// recognizer's handler, so that a suite can call it.
+    /// recognizer, so that a suite can call it.
     @discardableResult func beginRouteTrimDrag(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let session = routeTrimMap.session, let handle = routeTrimHandle(at: point, in: mapView),
               let annotation = handle == .start ? routeTrimMap.startHandle : routeTrimMap.endHandle
         else { return false }
         let center = mapView.convert(annotation.coordinate, toPointTo: mapView)
         routeTrimMap.held = handle
-        routeTrimMap.heldMeters = session.position(of: handle)
+        routeTrimMap.heldOn = session.stepGround
         routeTrimMap.dragOffset = CGSize(width: center.x - point.x, height: center.y - point.y)
-        routeTrimMap.pausedScrolling = mapView.isScrollEnabled
-        mapView.isScrollEnabled = false
+        routeTrimMap.dragRecognizer?.holdStill(mapView)
         HapticMoment.targetHit.play()
         return true
     }
@@ -418,9 +400,10 @@ extension MapView.Coordinator {
     /// Slides the held handle along the line towards the finger.
     func moveRouteTrimDrag(to point: CGPoint, in mapView: MKMapView) {
         guard let handle = routeTrimMap.held, let session = routeTrimMap.session else { return }
-        // *Undo* has put it back meanwhile, and this finger would cut there
-        // again.
-        guard session.position(of: handle) == routeTrimMap.heldMeters else {
+        // *Undo* has taken the trim back meanwhile, and this finger would cut
+        // again. The whole trim, because a pause given back to the line's end
+        // leaves the handle as far along it.
+        guard session.stepGround == routeTrimMap.heldOn else {
             releaseRouteTrimDrag(on: mapView)
             return
         }
@@ -429,7 +412,7 @@ extension MapView.Coordinator {
             y: point.y + routeTrimMap.dragOffset.height
         )
         session.move(handle, toward: mapView.convert(aimed, toCoordinateFrom: mapView))
-        routeTrimMap.heldMeters = session.position(of: handle)
+        routeTrimMap.heldOn = session.stepGround
         // Applied here as well as by the observation, which is a hop behind
         // and would trail the finger.
         applyRouteTrim(session, on: mapView)
@@ -438,9 +421,7 @@ extension MapView.Coordinator {
     /// Lets go, and hands the map back its scrolling.
     func releaseRouteTrimDrag(on mapView: MKMapView) {
         routeTrimMap.held = nil
-        guard routeTrimMap.pausedScrolling else { return }
-        routeTrimMap.pausedScrolling = false
-        mapView.isScrollEnabled = true
+        routeTrimMap.dragRecognizer?.letScroll(mapView)
     }
 }
 #endif

@@ -124,7 +124,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         #endif
     }
 
-    /// Whether a recognizer on this map may start: a press or a pull only over
+    /// Whether a recognizer on this map may start: a ``MapPressDrag`` only over
     /// what it takes hold of. The maker's two presses split the map between
     /// them, a stop to one and open map or a line to the other, and the second
     /// also drops *Places Around Trail*'s pin. With neither screen up, neither
@@ -135,21 +135,11 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         #if os(iOS)
         // A finger that paused along the line it is drawing takes hold of no
         // stop and drops no pin.
-        if isTracingStroke, recognizer === trailDraftDragRecognizer || recognizer is TrailDraftPinDropRecognizer {
+        if isTracingStroke, recognizer is MapPressDrag || recognizer is TrailDraftPinDropRecognizer {
             return false
         }
         #endif
-        if recognizer === trailDraftDragRecognizer {
-            return trailDraftWaypointIndex(at: point, in: mapView) != nil
-        }
-        // Only over a trim's handle.
-        if recognizer === routeTrimMap.dragRecognizer {
-            return routeTrimHandle(at: point, in: mapView) != nil
-        }
-        // Only on the line, away from its handles.
-        if recognizer === routeTrimMap.stretch.pullRecognizer {
-            return routePullStretch(at: point, in: mapView) != nil
-        }
+        if let press = recognizer as? MapPressDrag { return press.mayBegin(point, mapView) }
         if recognizer is TrailDraftPinDropRecognizer {
             return mayDropTrailDraftPin(at: point, in: mapView)
         }
@@ -208,6 +198,16 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
             Self.mayMeet(line.boundingMapRect, ground) ? Self.points(of: line, in: mapView) : []
         }
         return RouteHitTest.nearest(to: point, among: projected, tolerance: Self.lineTapTolerancePoints)
+    }
+
+    /// The index of the spot a finger at `point` is on, chosen as
+    /// ``nearestLine(to:among:in:)`` chooses a line, or `nil`.
+    func nearestIndex(to point: CGPoint, among spots: [CLLocationCoordinate2D], in mapView: MKMapView) -> Int? {
+        RouteHitTest.nearest(
+            to: point,
+            among: spots.map { [mapView.convert($0, toPointTo: mapView)] },
+            tolerance: Self.lineTapTolerancePoints
+        )
     }
 
     /// A map rectangle holding all the ground within the tolerance of a tap. The

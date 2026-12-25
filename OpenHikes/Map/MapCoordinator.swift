@@ -227,8 +227,8 @@ extension MapView {
         #endif
 
         #if canImport(UIKit)
-        /// The press that moves a waypoint, held so it cannot be installed twice.
-        var trailDraftDragRecognizer: UILongPressGestureRecognizer?
+        /// The press that moves a waypoint.
+        var trailDraftDragRecognizer: MapPressDrag?
         #endif
 
         /// The drag the last pass drew, so a restore knows which pin and which two
@@ -237,9 +237,6 @@ extension MapView {
         /// How far the pin was from the finger when the press was recognized, kept
         /// for the whole gesture so the point does not jump.
         var trailDraftDragOffset: CGSize = .zero
-        /// Whether this drag is why the map is not scrolling, so a map that was
-        /// already still is left still.
-        var trailDraftDragPausedScrolling = false
 
         // MARK: Photo pins
 

@@ -41,13 +41,6 @@ private final class PlacedTap: UITapGestureRecognizer {
     override func location(in _: UIView?) -> CGPoint { point }
 }
 
-/// A press whose finger is at ``point``.
-private final class PlacedPress: UILongPressGestureRecognizer {
-    var point = CGPoint.zero
-
-    override func location(in _: UIView?) -> CGPoint { point }
-}
-
 extension MapCoordinatorTests {
     private enum Ground {
         static let ljubljana = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
@@ -242,8 +235,7 @@ extension MapCoordinatorTests {
         trailMaker.setEditing(true)
         trailMaker.addStop(at: Ground.ljubljana)
         await settle(until: "the stop to reach the map") { coordinator.trailDraftCoordinates.count == 1 }
-        let press = PlacedPress()
-        coordinator.trailDraftDragRecognizer = press
+        let press = PlacedPress(inPlaceOf: try #require(coordinator.trailDraftDragRecognizer), of: coordinator)
 
         try expectThePillKeeps(press, at: map.convert(Ground.ljubljana, toPointTo: map), on: map, coordinator)
     }
@@ -265,12 +257,12 @@ extension MapCoordinatorTests {
         let middle = try #require(line.profile.coordinate(atDistance: line.totalMeters / 2))
         show(Ground.alongTheRidge, around: middle, on: map)
 
-        let drag = PlacedPress()
-        coordinator.routeTrimMap.dragRecognizer = drag
+        let handles = try #require(coordinator.routeTrimMap.dragRecognizer)
+        let drag = PlacedPress(inPlaceOf: handles, of: coordinator)
         try expectThePillKeeps(drag, at: map.convert(end, toPointTo: map), on: map, coordinator)
 
-        let pull = PlacedPress()
-        coordinator.routeTrimMap.stretch.pullRecognizer = pull
+        let pulls = try #require(coordinator.routeTrimMap.stretch.pullRecognizer)
+        let pull = PlacedPress(inPlaceOf: pulls, of: coordinator)
         try expectThePillKeeps(pull, at: map.convert(middle, toPointTo: map), on: map, coordinator)
     }
 }

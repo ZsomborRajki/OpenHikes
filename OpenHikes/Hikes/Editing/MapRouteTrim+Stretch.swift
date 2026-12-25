@@ -14,8 +14,8 @@
 //    the zoom gives, is grayed, and a dashed band runs through the finger from
 //    end to end of it. Lifting the finger asks for the path, unless it is
 //    lifted where it came down.
-//  - **A recognizer of its own**, slower than the handles': a line runs across
-//    the whole map, and a pan begun on it has to stay a pan.
+//  - **Its press is slower than the handles'**: a line runs across the whole
+//    map, and a pan begun on it has to stay a pan.
 //
 
 import MapKit
@@ -33,7 +33,7 @@ struct RouteStretchMapState {
     weak var pickedRenderer: MKPolylineRenderer?
 
     #if canImport(UIKit)
-    var pullRecognizer: UILongPressGestureRecognizer?
+    var pullRecognizer: MapPressDrag?
     #endif
     /// The stretch a pull under way would redraw, in metres along the line.
     var pulled: ClosedRange<Double>?
@@ -44,7 +44,6 @@ struct RouteStretchMapState {
     /// The stretch as it is, grayed, and the band through the finger.
     var pullCover: MKPolyline?
     var pullBand: MKPolyline?
-    var pausedScrolling = false
 }
 
 extension MapView.Coordinator {
@@ -103,26 +102,18 @@ extension MapView.Coordinator {
     // MARK: A pull
 
     func installRoutePull(on mapView: MKMapView) {
-        let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(handleRoutePull(_:)))
-        recognizer.minimumPressDuration = Self.pullPressDuration
-        // The delegate's `gestureRecognizerShouldBegin` lets it begin only on
-        // the line, away from its handles.
-        recognizer.delegate = self
-        routeTrimMap.stretch.pullRecognizer = recognizer
-        mapView.addGestureRecognizer(recognizer)
-    }
-
-    @objc func handleRoutePull(_ recognizer: UILongPressGestureRecognizer) {
-        guard let mapView = recognizer.view as? MKMapView else { return }
-        let point = recognizer.location(in: mapView)
-        switch recognizer.state {
-        case .began: beginRoutePull(at: point, in: mapView)
-        case .changed: moveRoutePull(to: point, in: mapView)
-        case .ended: endRoutePull(at: point, in: mapView)
-        case .cancelled, .failed: cancelRoutePull(on: mapView)
-        case .possible: break
-        @unknown default: cancelRoutePull(on: mapView)
+        let press = MapPressDrag(after: Self.pullPressDuration, delegate: self) { [weak self] point, map in
+            self?.routePullStretch(at: point, in: map) != nil
+        } onStep: { [weak self] step, map in
+            switch step {
+            case .began(let point): self?.beginRoutePull(at: point, in: map)
+            case .moved(let point): self?.moveRoutePull(to: point, in: map)
+            case .ended(let point): self?.endRoutePull(at: point, in: map)
+            case .cancelled: self?.cancelRoutePull(on: map)
+            }
         }
+        routeTrimMap.stretch.pullRecognizer = press
+        mapView.addGestureRecognizer(press)
     }
 
     /// How many metres a point on the map is, where `point` is.
@@ -146,8 +137,8 @@ extension MapView.Coordinator {
         return session.pullBounds(around: meters, reach: Double(Self.pullReachPoints) * scale)
     }
 
-    /// Takes hold of the line under `point`. Apart from the recognizer's
-    /// handler, so that a suite can call it.
+    /// Takes hold of the line under `point`. Apart from the recognizer, so that
+    /// a suite can call it.
     @discardableResult func beginRoutePull(at point: CGPoint, in mapView: MKMapView) -> Bool {
         guard let session = routeTrimMap.session, let line = session.line,
               let stretch = routePullStretch(at: point, in: mapView)
@@ -163,8 +154,7 @@ extension MapView.Coordinator {
         routeTrimMap.stretch.pulledOn = session.stepGround
         routeTrimMap.stretch.pullOrigin = point
         routeTrimMap.stretch.pullCover = cover
-        routeTrimMap.stretch.pausedScrolling = mapView.isScrollEnabled
-        mapView.isScrollEnabled = false
+        routeTrimMap.stretch.pullRecognizer?.holdStill(mapView)
         mapView.addOverlay(cover, level: .aboveLabels)
         moveRoutePull(to: point, in: mapView)
         HapticMoment.targetHit.play()
@@ -196,7 +186,7 @@ extension MapView.Coordinator {
             cancelRoutePull(on: mapView)
             return
         }
-        releaseRoutePullScrolling(on: mapView)
+        state.pullRecognizer?.letScroll(mapView)
         let via = mapView.convert(point, toCoordinateFrom: mapView)
         // The band stays while the path is asked for. A new line takes it off
         // with the old one, and this does where none lands.
@@ -209,19 +199,13 @@ extension MapView.Coordinator {
 
     /// Takes the pull off the map and asks for nothing.
     func cancelRoutePull(on mapView: MKMapView) {
-        releaseRoutePullScrolling(on: mapView)
         let state = routeTrimMap.stretch
+        state.pullRecognizer?.letScroll(mapView)
         mapView.removeOverlays([state.pullCover, state.pullBand].compactMap(\.self))
         routeTrimMap.stretch.pullCover = nil
         routeTrimMap.stretch.pullBand = nil
         routeTrimMap.stretch.pulled = nil
         routeTrimMap.stretch.pulledOn = nil
-    }
-
-    private func releaseRoutePullScrolling(on mapView: MKMapView) {
-        guard routeTrimMap.stretch.pausedScrolling else { return }
-        routeTrimMap.stretch.pausedScrolling = false
-        mapView.isScrollEnabled = true
     }
 }
 #endif
