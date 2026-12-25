@@ -137,8 +137,8 @@ struct TrailDraftControllerTests {
 
     // MARK: The canvas
 
-    @Test("a tap adds nothing while the maker is closed")
-    func tapsAreIgnoredWhenNotEditing() {
+    @Test("Add Stop adds nothing while the maker is closed")
+    func addStopIsIgnoredWhenNotEditing() {
         let maker = TrailDraftController()
 
         maker.addStop(at: Self.coordinate(Line.south))
@@ -146,8 +146,8 @@ struct TrailDraftControllerTests {
         #expect(maker.draft.isEmpty)
     }
 
-    @Test("a tap puts a point down while the maker is open")
-    func tapsAddPointsWhileEditing() {
+    @Test("Add Stop puts a point down while the maker is open")
+    func addStopAddsPointsWhileEditing() {
         let maker = TrailDraftController()
         maker.setEditing(true)
 
@@ -161,8 +161,8 @@ struct TrailDraftControllerTests {
     /// A stop arriving during the pop animation is what this refuses, and
     /// it is the reason the flag is derived from the sheet's path rather than
     /// from the screen's own `onDisappear`.
-    @Test("a tap arriving as the maker closes adds nothing")
-    func tapsAfterClosingAreIgnored() {
+    @Test("an Add Stop arriving as the maker closes adds nothing")
+    func addStopAfterClosingIsIgnored() {
         let maker = TrailDraftController()
         maker.setEditing(true)
         maker.addStop(at: Self.coordinate(Line.south))

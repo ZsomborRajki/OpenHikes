@@ -13,8 +13,7 @@
 //  which a refused save leaves as it was. None are with
 //  ``TrailPlaceFilter/placesShown`` off.
 //
-//  **A leg still routing is saved as it stands**, as the straight line on
-//  screen.
+//  **A leg still routing is saved as it stands** on screen.
 //
 //  **The commit happens before anything is told there is a hike**: selecting
 //  it, drawing it and clearing the draft all act on the claim that it is

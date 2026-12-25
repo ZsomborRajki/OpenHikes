@@ -7,9 +7,9 @@
 //  ``TrailMatcherGraphIndex``). `OpenHikesModel.TrailGraphProviders` says why
 //  the maker's provider is one of its own.
 //
-//  This router alone builds its index over the roads as well as the trails, a
-//  road costing more. What the graph cannot join, or could not be asked, goes
-//  to Apple Maps' walking directions before it is drawn straight.
+//  The index is over the roads as well as the trails, a road costing more.
+//  What the graph cannot join, or could not be asked, goes to Apple Maps'
+//  walking directions before it is drawn straight.
 //
 //  **A refusal is never cached**, or *Retry* would have nothing to do. A leg
 //  the graph could not join while a region it crosses could not be fetched is

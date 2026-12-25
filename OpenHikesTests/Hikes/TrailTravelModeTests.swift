@@ -53,7 +53,7 @@ struct TrailTravelModeTests {
         #expect(await walking.askedCount() == 1)
     }
 
-    @Test("legs added on another tap wait for the running request")
+    @Test("a leg added by another stop waits for the running request")
     func requestsAreSerial() async throws {
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
         let maker = TrailDraftController(router: router)

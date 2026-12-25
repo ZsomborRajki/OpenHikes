@@ -73,7 +73,7 @@ struct TrailStopNameTests {
     /// An address is what "here" means, which is the same answer Apple Maps
     /// gives a dropped pin.
     @available(iOS 26.0, *)
-    @Test("a tapped spot is named by its address, never by its name")
+    @Test("a dropped pin is named by its address, never by its name")
     func aSpotIsItsAddress() {
         let item = Self.item(name: "Lurdy Ház", address: Self.address)
         #expect(TrailStopName.here(item, at: Self.somewhere.coordinate) == "Könyves Kálmán körút 12-14")

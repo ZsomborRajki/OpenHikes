@@ -49,7 +49,7 @@ public final class TrailDraftRecord {
     /// Whether the route goes back to where it began.
     public var returnsToStart = false
 
-    /// The ways the hiker picked over the router's own for legs of this drawing
+    /// The ways the hiker picked or drew for legs of this drawing
     /// (``TrailLegChoice``).
     public var chosenLegs: [TrailLegChoice] = []
 

@@ -5,7 +5,7 @@
 //  The climb and descent of the trail being drawn, read from the elevation
 //  squares (``ElevationSquareLibrary``).
 //
-//  Every tap and every leg that lands changes the line, so the heights are
+//  Every edit and every leg that lands changes the line, so the heights are
 //  asked for once the drawing has been still for ``quietPeriod``. The figures
 //  go the moment the line moves, not when it settles: a climb beside another
 //  line's length is worse than none. That also moves the revision on, so a

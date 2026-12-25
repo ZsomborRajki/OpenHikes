@@ -92,9 +92,9 @@ final class TrailDraft {
     /// body may read it.
     private(set) var dragRevision = 0
 
-    /// The ways the hiker picked over the router's own, by their two ends. Kept
-    /// for ends no longer in the line, so a stop dragged away and back brings
-    /// its choice back.
+    /// The ways the hiker picked or drew, by their two ends. Kept for ends no
+    /// longer in the line, so a stop dragged away and back brings its choice
+    /// back.
     @ObservationIgnored private var choices: [TrailLegEnds: TrailLegChoice] = [:]
 
     /// The ways chosen for the legs this line has, in drawing order: what is

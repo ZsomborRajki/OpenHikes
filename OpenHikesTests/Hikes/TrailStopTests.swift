@@ -98,8 +98,8 @@ struct TrailStopTests {
 
     // MARK: - Names
 
-    @Test("a point put down by a tap is not named")
-    func aTappedPointHasNoName() {
+    @Test("a point put down on open map is not named")
+    func aPointOnOpenMapHasNoName() {
         let draft = Self.drawn([Ridge.south])
         #expect(draft.name(ofWaypointAt: 0).isEmpty)
     }
