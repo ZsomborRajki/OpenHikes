@@ -124,6 +124,7 @@ extension HikeRecorderTests {
         #expect(points.map { $0.flags.contains(.resumed) } == [false, true, false, true])
     }
 
+    /// As a build that wrote the metadata second could leave a Start.
     @Test("a recording the app ended in before its first fix comes back empty, and Stop ends it at once")
     func startWithoutMetadata() async throws {
         let journal = TrackJournal(directory: directory, clock: clock.read)

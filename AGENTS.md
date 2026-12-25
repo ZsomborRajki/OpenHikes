@@ -724,9 +724,9 @@ is promoted, and stamps the version at build time: the tags, not
   read takes the walk up or the hiker discards it.
 - **A journal that lost `recording.json` is still a walk**, and comes back
   paused, never resumed, saved or deleted unasked
-  (`TrackJournalMetadata.init(recovering:startedAt:from:pausedAt:)`). So whatever
-  removes a journal, or gives up on starting one, removes `recording.otrk`
-  first.
+  (`TrackJournalMetadata.init(recovering:startedAt:from:pausedAt:)`). So
+  `recording.otrk` is the last of the two to be written at a Start, and the
+  first to be removed.
 - **A journal goes only once its walk is in a store that lasts.** On the
   in-memory fallback Stop saves into memory, and the journal stays, ended and
   with the names Stop was told, for the next launch that opens the saved hikes
