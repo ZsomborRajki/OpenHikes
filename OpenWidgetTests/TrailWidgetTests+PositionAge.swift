@@ -36,9 +36,7 @@ extension TrailWidgetStoreSuites.TrailWidgetTests {
             SharedTrailSnapshot.Walk(
                 state: state,
                 coveredFraction: 0.6,
-                furthestDistanceMeters: 2520,
                 activeSeconds: 2520,
-                startedAt: taken.addingTimeInterval(-2520),
                 secondsLeft: secondsLeft,
                 metersLeft: 1680,
                 ascentLeftMeters: 90

@@ -104,11 +104,8 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
 
         public var state: State
         public var coveredFraction: Double
-        /// In meters along the route.
-        public var furthestDistanceMeters: Double
         /// With the pauses taken out.
         public var activeSeconds: TimeInterval
-        public var startedAt: Date
         /// The rest of the trail at this walk's own pace, or `nil` when the
         /// app's `WalkTimeLeft` had nothing honest to say.
         public var secondsLeft: TimeInterval?
@@ -133,9 +130,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         public init(
             state: State,
             coveredFraction: Double,
-            furthestDistanceMeters: Double,
             activeSeconds: TimeInterval,
-            startedAt: Date,
             secondsLeft: TimeInterval? = nil,
             metersLeft: Double? = nil,
             ascentLeftMeters: Double? = nil,
@@ -144,9 +139,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         ) {
             self.state = state
             self.coveredFraction = coveredFraction
-            self.furthestDistanceMeters = furthestDistanceMeters
             self.activeSeconds = activeSeconds
-            self.startedAt = startedAt
             self.secondsLeft = secondsLeft
             self.metersLeft = metersLeft
             self.ascentLeftMeters = ascentLeftMeters

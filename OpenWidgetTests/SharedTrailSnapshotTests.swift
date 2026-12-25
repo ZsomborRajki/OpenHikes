@@ -143,9 +143,7 @@ struct SharedTrailSnapshotTests {
         SharedTrailSnapshot.Walk(
             state: state,
             coveredFraction: covered,
-            furthestDistanceMeters: 5000,
             activeSeconds: 1800,
-            startedAt: Date(timeIntervalSince1970: 1_000_000),
             metersLeft: metersLeft
         )
     }

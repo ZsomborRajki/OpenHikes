@@ -500,10 +500,7 @@ extension HikeRecorder {
         liveActivityController.update(
             HikeActivityRequest(
                 attributes: recordingActivityAttributes(for: snapshot),
-                state: .init(
-                    recording: snapshot,
-                    elapsedSeconds: elapsedSeconds()
-                )
+                state: .init(recording: snapshot)
             )
         )
     }

@@ -239,9 +239,7 @@ struct PinnedTrailLivePublicationTests {
         SharedTrailSnapshot.Walk(
             state: paused ? .paused : .active,
             coveredFraction: 0.5,
-            furthestDistanceMeters: 500,
-            activeSeconds: 300,
-            startedAt: Date(timeIntervalSince1970: 1_750_000_000)
+            activeSeconds: 300
         )
     }
 

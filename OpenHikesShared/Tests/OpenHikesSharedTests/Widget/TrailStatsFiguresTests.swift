@@ -28,9 +28,7 @@ struct TrailStatsFiguresTests {
         SharedTrailSnapshot.Walk(
             state: state,
             coveredFraction: covered,
-            furthestDistanceMeters: 4000,
             activeSeconds: activeSeconds,
-            startedAt: written.addingTimeInterval(-activeSeconds),
             secondsLeft: secondsLeft,
             metersLeft: 6000,
             ascentLeftMeters: ascentLeft

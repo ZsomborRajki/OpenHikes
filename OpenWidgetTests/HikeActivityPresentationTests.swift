@@ -14,15 +14,13 @@ struct HikeActivityPresentationTests {
     private static let recordingAttributes = HikeActivityAttributes.recording(
         sessionID: UUID(),
         title: "Morning walk",
-        tintHex: "#34C759",
-        startedAt: Date(timeIntervalSince1970: 1_000_000)
+        tintHex: "#34C759"
     )
 
     private static let followingAttributes = HikeActivityAttributes(
         subject: .following(hikeID: UUID()),
         title: "Thumsee Loop",
         tintHex: "#FF9500",
-        startedAt: Date(timeIntervalSince1970: 1_000_000),
         routeDistanceMeters: 10_000
     )
 
@@ -71,7 +69,8 @@ struct HikeActivityPresentationTests {
     /// "Paused" would say the opposite.
     @Test("a finished recording says finished, not paused")
     func finishedRecordingIsNotPaused() {
-        let finished = Self.runningRecording.finished()
+        var finished = Self.runningRecording
+        finished.runState = .finished
         let presentation = Self.recordingAttributes.presentation(
             for: finished,
             isStale: false,
@@ -83,17 +82,6 @@ struct HikeActivityPresentationTests {
         #expect(presentation.statusLabel == "Finished")
         #expect(presentation.symbolName == "checkmark.circle.fill")
         #expect(presentation.accessibilityLabel.hasSuffix(", Finished"))
-    }
-
-    /// `finished()` marks, it does not recompute — the figures on the final
-    /// card are the ones the hiker was looking at when they hit Stop.
-    @Test("finishing keeps every figure it was handed")
-    func finishingChangesNothingElse() {
-        let finished = Self.runningRecording.finished()
-        #expect(finished.distanceMeters == Self.runningRecording.distanceMeters)
-        #expect(finished.elapsedSeconds == Self.runningRecording.elapsedSeconds)
-        #expect(finished.elevationGainMeters == Self.runningRecording.elevationGainMeters)
-        #expect(finished.updatedAt == Self.runningRecording.updatedAt)
     }
 
     @Test("a recording's chips are the widget's, most useful first")

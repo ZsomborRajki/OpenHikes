@@ -40,9 +40,7 @@ struct TrailWayBehindTests {
                 ? SharedTrailSnapshot.Walk(
                     state: .active,
                     coveredFraction: 0.25,
-                    furthestDistanceMeters: 3000,
                     activeSeconds: 1200,
-                    startedAt: Date(timeIntervalSince1970: 1_750_000_000),
                     direction: direction
                 )
                 : nil
@@ -116,9 +114,7 @@ struct TrailWayBehindTests {
         let walk = SharedTrailSnapshot.Walk(
             state: .active,
             coveredFraction: 0.5,
-            furthestDistanceMeters: 2000,
             activeSeconds: 600,
-            startedAt: Date(timeIntervalSince1970: 1_750_000_000),
             direction: .towardsStart
         )
         let encoded = try JSONEncoder().encode(walk)

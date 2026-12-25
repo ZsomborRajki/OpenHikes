@@ -121,8 +121,7 @@ struct HikeActivityUpdatePolicyTests {
         let original = HikeActivityAttributes(
             subject: .following(hikeID: hikeID),
             title: "Ridge",
-            tintHex: "#FF0000",
-            startedAt: .now
+            tintHex: "#FF0000"
         )
         var renamed = original
         renamed.title = "Ridge Loop"

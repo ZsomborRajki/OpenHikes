@@ -122,8 +122,7 @@ enum LiveActivityHarness {
             attributes: .recording(
                 sessionID: session,
                 title: "Morning walk",
-                tintHex: "#34C759",
-                startedAt: start
+                tintHex: "#34C759"
             ),
             state: .init(
                 distanceMeters: distanceMeters,
@@ -145,7 +144,6 @@ enum LiveActivityHarness {
                 subject: .following(hikeID: hikeID),
                 title: "Thumsee Loop",
                 tintHex: "#34C759",
-                startedAt: start,
                 routeDistanceMeters: routeDistanceMeters
             ),
             state: .init(

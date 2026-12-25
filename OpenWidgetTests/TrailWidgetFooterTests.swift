@@ -25,9 +25,7 @@ struct TrailWidgetFooterTests {
         SharedTrailSnapshot.Walk(
             state: state,
             coveredFraction: 0.4,
-            furthestDistanceMeters: 4000,
             activeSeconds: 3600,
-            startedAt: written.addingTimeInterval(-3600),
             secondsLeft: secondsLeft,
             metersLeft: 6000
         )
