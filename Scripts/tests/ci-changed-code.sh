@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/support.sh"
 changed_code="$repository_root/Scripts/ci-changed-code.sh"
 filter_work="$work/change-filter"
 mkdir -p "$filter_work"
-all_jobs="quality debug-build unit-tests accessibility-ui-tests release-build archive thread-sanitizer"
+all_jobs="quality debug-build unit-tests accessibility-ui-tests archive thread-sanitizer"
 
 run_filter() {
     local description="$1" paths="$2"
@@ -91,8 +91,8 @@ OpenHikesData/Tests/OpenHikesDataTests/A.swift|quality
 OpenHikesTests/Tiles/A.swift|quality debug-build unit-tests thread-sanitizer
 OpenWidgetTests/A.swift|quality debug-build unit-tests
 OpenHikesUITests/A.swift|quality debug-build accessibility-ui-tests
-OpenHikesWatch/A.swift|quality debug-build unit-tests release-build archive
-OpenHikesWatchWidgets/A.swift|quality debug-build unit-tests release-build archive
+OpenHikesWatch/A.swift|quality debug-build unit-tests archive
+OpenHikesWatchWidgets/A.swift|quality debug-build unit-tests archive
 Scripts/check-coverage-floor.sh|quality debug-build unit-tests
 Scripts/run-ui-tests.sh|quality debug-build accessibility-ui-tests
 Scripts/sync-string-catalogs.sh|quality debug-build
