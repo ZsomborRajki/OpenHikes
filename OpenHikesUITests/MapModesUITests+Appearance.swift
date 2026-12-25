@@ -72,8 +72,13 @@ extension MapModesUITests {
         device.appearance = appearance
         guard device.appearance != appearance else { return }
 
+        guard appearance == .light || appearance == .dark else {
+            XCTFail("XCTest could not restore the phone’s original appearance")
+            return
+        }
         let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        settings.activate()
+        // A running Settings may have been left on another page.
+        settings.launch()
         let card = settings.images[appearance == .dark ? "AppearanceDark" : "AppearanceLight"]
         if !card.exists {
             tapWhenReady(settings.buttons["com.apple.settings.appearance"])
