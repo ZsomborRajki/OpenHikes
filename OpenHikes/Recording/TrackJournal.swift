@@ -506,7 +506,7 @@ private extension TrackJournal {
     /// from the records.
     ///
     /// Nothing writes it for being made again: until the recording changes,
-    /// every read makes the same one.
+    /// every read makes the same walk, paused from that read on.
     func matchedMetadata() throws -> TrackJournalMetadata {
         let reader = try FileHandle(forReadingFrom: journalURL)
         defer { try? reader.close() }
