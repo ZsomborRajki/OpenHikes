@@ -18,7 +18,7 @@ extension HikeIntentCoordinatorTests {
     private func pausedWalkMeetingPrecisionPrompt() async throws -> (HikeIntentCoordinator, HikeRecorder) {
         let coordinator = makeCoordinator()
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         _ = try await coordinator.pauseRecording()
         await settleDelegateHop(until: "the pause to stop the GPS") { self.source.stopCount == 1 }
         source.hasFullAccuracy = false

@@ -10,7 +10,6 @@
 //  & ProvidesDialog`, whose dialog a caller cannot read back.
 //
 
-import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import OpenHikesShared
@@ -21,23 +20,10 @@ import Testing
 final class HikeIntentPerformTests {
     private let container: ModelContainer
     private let source = StubRecordingLocationSource()
-    private let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent(
-            "intent-perform-\(UUID().uuidString)",
-            isDirectory: true
-        )
     private var recorder: HikeRecorder?
 
     init() throws {
         container = try Fixture.modelContainer()
-        try FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: directory)
     }
 
     @Test("the start intent starts the recorder it was given")
@@ -135,18 +121,7 @@ final class HikeIntentPerformTests {
     private func withCoordinator(
         _ body: () async throws -> Void
     ) async throws {
-        let instance = HikeRecorder(
-            container: container,
-            source: source,
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: directory,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let instance = Fixture.recorder(in: container, source: source)
         recorder = instance
         let coordinator = HikeIntentCoordinator(
             recorder: instance,

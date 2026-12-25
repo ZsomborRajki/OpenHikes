@@ -21,7 +21,6 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesShared
-import RealModule
 import SwiftData
 import Testing
 
@@ -56,7 +55,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         // Read first, so the comparison below is against the report this
         // reading was taken from rather than a later one.
@@ -70,13 +69,7 @@ final class WatchRecordingMirrorTests {
         #expect(reading.distanceMeters == report.distance.converted(to: .meters).value)
         #expect(reading.trailName == report.trailName)
         #expect(reading.isTrailNameStale == report.isTrailNameStale)
-        // Within a second rather than equal, and the tolerance is about the
-        // *quantity* rather than about flakiness: `HikeRecorder.elapsedSeconds()`
-        // counts by a clock of its own, so it genuinely moves between two
-        // adjacent calls however the injected clock is frozen. What is being
-        // asserted is that the watch is handed that number rather than zero
-        // or a different one, which a second of slack cannot hide.
-        #expect(reading.elapsedSeconds.isApproximatelyEqual(to: report.elapsed, absoluteTolerance: 1))
+        #expect(reading.elapsedSeconds == report.elapsed)
     }
 
     @Test("a reading that says nothing new is not sent again")
@@ -85,7 +78,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         await mirror.publishCurrentState()
         await mirror.publishCurrentState()
@@ -103,7 +96,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         await mirror.publishCurrentState()
 
         // Out of range, which is where a watch spends most of a walk. The
@@ -182,7 +175,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         await mirror.publishCurrentState()
         _ = try await coordinator.pauseRecording()
 
@@ -212,7 +205,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: Published(), coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         let paused = await mirror.perform(WatchRecordingCommand(action: .pause))
         #expect(paused.recording.state == .paused)
@@ -241,7 +234,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: Published(), coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
 
         let outcome = await mirror.perform(WatchRecordingCommand(action: .stop))
 
@@ -281,7 +274,7 @@ final class WatchRecordingMirrorTests {
         let coordinator = makeCoordinator()
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         await mirror.publishCurrentState()
         let command = WatchRecordingCommand(action: .stop)
         _ = await mirror.perform(command)
@@ -302,7 +295,7 @@ final class WatchRecordingMirrorTests {
         let mirror = makeMirror(publishing: published, coordinator: coordinator)
         await mirror.publishCurrentState()
         _ = try await coordinator.startRecording()
-        walk()
+        source.walk(clock)
         _ = await mirror.perform(WatchRecordingCommand(action: .pause))
         let resumed = await mirror.perform(WatchRecordingCommand(action: .resume))
         let command = WatchRecordingCommand(action: .stop)
@@ -371,40 +364,13 @@ final class WatchRecordingMirrorTests {
     }
 
     private func makeCoordinator() -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
-            source: source,
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-            journalDirectory: directory,
-            clock: clock.read,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let instance = Fixture.recorder(in: container, source: source, clock: clock, journal: directory)
         recorder = instance
         return HikeIntentCoordinator(
             recorder: instance,
             container: container,
             calendar: Calendar(identifier: .gregorian),
             clock: clock.read
-        )
-    }
-
-    /// Two fixes a minute and 200-odd metres apart, which is enough for the
-    /// distance accumulator to call it walking rather than standing still.
-    private func walk() {
-        source.deliver(fix(latitude: 47.6300))
-        clock.advance(by: 60)
-        source.deliver(fix(latitude: 47.6320))
-    }
-
-    private func fix(latitude: Double) -> CLLocation {
-        CLLocation(
-            coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: 12.8600),
-            altitude: 600,
-            horizontalAccuracy: 5,
-            verticalAccuracy: 5,
-            timestamp: clock.read()
         )
     }
 }

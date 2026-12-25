@@ -19,9 +19,8 @@ import Testing
 
 @Suite("Selected hike followed in the store")
 struct SelectedHikeStoreFollowTests {
-    /// A real ``OpenHikesModel`` with every dependency that would otherwise
-    /// reach a singleton handed in, the way `StorageStartupAlertTests` builds
-    /// one, and its colours set to steepness, which needs no trail graph.
+    /// A real ``OpenHikesModel`` with its colours set to steepness, which needs
+    /// no trail graph.
     @MainActor
     private final class ModelProbe {
         let container: ModelContainer
@@ -36,19 +35,7 @@ struct SelectedHikeStoreFollowTests {
             sandbox = tiles
             let modelDefaults = Scratch.defaults()
             modelDefaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
-            model = OpenHikesModel(
-                container: container,
-                backgroundTracker: BackgroundTrailTracker(
-                    container: container,
-                    monitor: StubLocationMonitor(),
-                    defaults: Scratch.defaults()
-                ),
-                autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-                hikeRecorder: HikeRecorder(container: container),
-                locationManager: LocationManager(),
-                weatherManager: WeatherManager(widgetPublisher: .inert),
-                defaults: modelDefaults
-            )
+            model = Fixture.appModel(in: container, tiles: tiles, defaults: modelDefaults)
         }
     }
 

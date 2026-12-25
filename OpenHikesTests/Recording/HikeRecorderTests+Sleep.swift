@@ -40,17 +40,12 @@ extension HikeRecorderTests {
     ) -> HikeRecorder {
         let defaults = Scratch.defaults()
         defaults.set(false, forKey: SettingsSwitch.autoPause.key)
-        return HikeRecorder(
-            container: container,
+        return Fixture.recorder(
+            in: container,
             source: source,
+            clock: clock,
             defaults: defaults,
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
-            sharedStateStore: sharedStateStore,
-            journalDirectory: directory,
-            clock: clock.read,
-            uptime: { [clock] in clock.now.timeIntervalSince1970 },
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
+            sharedStateStore: sharedStateStore
         )
     }
 

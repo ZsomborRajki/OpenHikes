@@ -237,15 +237,7 @@ extension HikeRecorderTests {
     @Test("elapsed time comes from a monotonic source, not the wall clock")
     func elapsedTimeSurvivesAClockChange() async {
         let uptime = TestClock(Date(timeIntervalSince1970: 1000))
-        let hikeRecorder = HikeRecorder(
-            container: container,
-            source: source,
-            journalDirectory: directory,
-            clock: clock.read,
-            uptime: { uptime.now.timeIntervalSince1970 },
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let hikeRecorder = Fixture.recorder(in: container, source: source, clock: clock, uptime: uptime)
         await hikeRecorder.start()
 
         uptime.advance(by: 90)

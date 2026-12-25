@@ -21,8 +21,6 @@ import Testing
 final class HikeEntityQueryTests {
     private let container: ModelContainer
     private let context: ModelContext
-    // periphery:ignore - as in `HikeIntentQueryTests`.
-    private var recorder: HikeRecorder?
 
     init() throws {
         container = try Fixture.modelContainer()
@@ -131,20 +129,8 @@ final class HikeEntityQueryTests {
     }
 
     private func coordinator(storageIsDurable: Bool = true) -> HikeIntentCoordinator {
-        let instance = HikeRecorder(
-            container: container,
-            source: StubRecordingLocationSource(),
-            defaults: Scratch.defaults(),
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: nil,
-            automaticallyRecovers: false
-        )
-        recorder = instance
-        return HikeIntentCoordinator(
-            recorder: instance,
+        HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
             container: container,
             clock: { [now] in now },
             storageIsDurable: storageIsDurable

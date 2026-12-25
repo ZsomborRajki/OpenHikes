@@ -346,15 +346,13 @@ struct HikeHealthExportTests {
             recorder = HikeRecorder(
                 container: container,
                 saveModelContext: saveModelContext,
+                photoStore: PhotoStoreSandbox().store,
                 source: StubRecordingLocationSource(),
                 defaults: defaults,
-                powerMonitor: PowerStateMonitor(
-                    read: { PowerState() },
-                    observesNotifications: false
-                ),
+                powerMonitor: .steady,
                 workoutWriter: stub,
                 weatherState: { weather },
-                journalDirectory: nil,
+                journalDirectory: Scratch.path(),
                 automaticallyRecovers: false
             )
         }

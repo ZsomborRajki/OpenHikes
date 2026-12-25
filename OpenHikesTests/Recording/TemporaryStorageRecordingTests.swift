@@ -67,7 +67,7 @@ final class TemporaryStorageRecordingTests {
             photoStore: photos.store,
             source: source,
             defaults: defaults,
-            powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
+            powerMonitor: .steady,
             sharedStateStore: sharedStateStore,
             workoutWriter: workouts,
             journalDirectory: directory,

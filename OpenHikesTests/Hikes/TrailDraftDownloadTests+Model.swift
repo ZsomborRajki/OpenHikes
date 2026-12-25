@@ -14,30 +14,8 @@ extension TrailDraftDownloadTests {
     func theModelTellsTheMaker() async throws {
         let container = try Fixture.modelContainer()
         let tiles = TileSandbox()
-        let photos = PhotoStoreSandbox()
         let ground = Ground()
-        let model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults()
-            ),
-            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(
-                container: container,
-                photoStore: photos.store,
-                source: StubRecordingLocationSource(),
-                defaults: Scratch.defaults(),
-                journalDirectory: Scratch.path(),
-                automaticallyRecovers: false
-            ),
-            locationManager: LocationManager(manager: DormantLocationSource()),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            routingGraphProvider: ground.provider,
-            defaults: Scratch.defaults()
-        )
+        let model = Fixture.appModel(in: container, tiles: tiles, routingGraph: ground.provider)
         let maker = model.trailMaker
         maker.setEditing(true)
         Self.draw(on: maker)

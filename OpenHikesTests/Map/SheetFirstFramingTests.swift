@@ -27,6 +27,7 @@ struct SheetFirstFramingTests {
     private let presentation = SheetPresentation(detent: .medium)
     private let mapController = MapController()
     private let maker = TrailDraftController()
+    private let clock = TestClock()
     private let journals = Scratch.path()
     /// Follows every recording that begins, whatever is on the sheet. So once
     /// it has, the sheet has heard of the start as well.
@@ -34,24 +35,10 @@ struct SheetFirstFramingTests {
 
     init() throws {
         container = try Fixture.modelContainer()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                defaults: Scratch.defaults()
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(
-                container: container,
-                source: StubRecordingLocationSource(),
-                defaults: Scratch.defaults(),
-                journalDirectory: journals,
-                automaticallyRecovers: false
-            ),
-            locationManager: LocationManager(manager: DormantLocationSource()),
-            weatherManager: WeatherManager(widgetPublisher: .inert),
-            defaults: Scratch.defaults()
+        model = Fixture.appModel(
+            in: container,
+            tiles: sandbox,
+            recorder: Fixture.recorder(in: container, clock: clock, journal: journals)
         )
     }
 
@@ -268,7 +255,7 @@ struct SheetFirstFramingTests {
     /// journal of the recording it shows.
     @Test("a recording recovered under its open screen is not followed a second time")
     func aRecoveredRecordingIsFollowedOnce() async throws {
-        try await TrackJournal(directory: journals).start(sessionID: UUID(), startedAt: .now)
+        try await TrackJournal(directory: journals, clock: clock.read).start(sessionID: UUID(), startedAt: clock.now)
         presentation.path = [.recording]
         let window = try host()
         defer { window.dismiss() }

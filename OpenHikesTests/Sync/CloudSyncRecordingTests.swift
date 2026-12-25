@@ -28,11 +28,6 @@ final class CloudSyncRecordingTests {
     private let context: ModelContext
     private let source = StubRecordingLocationSource()
     private let clock = TestClock()
-    private let journalDirectory = FileManager.default.temporaryDirectory
-        .appendingPathComponent(
-            "cloud-sync-recording-\(UUID().uuidString)",
-            isDirectory: true
-        )
     // periphery:ignore - the strong reference that keeps the recorder alive
     // for the length of the test; never read back.
     private var recorder: HikeRecorder?
@@ -40,14 +35,6 @@ final class CloudSyncRecordingTests {
     init() throws {
         container = try Fixture.modelContainer()
         context = ModelContext(container)
-        try FileManager.default.createDirectory(
-            at: journalDirectory,
-            withIntermediateDirectories: true
-        )
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: journalDirectory)
     }
 
     /// A walk that spans the flip is finished by the store it started in, and
@@ -95,22 +82,7 @@ final class CloudSyncRecordingTests {
     }
 
     private func makeRecorder() -> HikeRecorder {
-        let defaults = Scratch.defaults()
-        let instance = HikeRecorder(
-            container: container,
-            source: source,
-            defaults: defaults,
-            // Never the process-wide monitor in a test: it would assert
-            // against the machine's battery rather than against the policy.
-            powerMonitor: PowerStateMonitor(
-                read: { PowerState() },
-                observesNotifications: false
-            ),
-            journalDirectory: journalDirectory,
-            clock: clock.read,
-            journalFlushDelay: .zero,
-            automaticallyRecovers: false
-        )
+        let instance = Fixture.recorder(in: container, source: source, clock: clock)
         recorder = instance
         return instance
     }

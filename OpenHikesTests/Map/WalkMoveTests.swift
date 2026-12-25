@@ -85,7 +85,7 @@ final class WalkMoveTests {
             container: container,
             backgroundTracker: tracker,
             autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
+            hikeRecorder: Fixture.recorder(in: container, clock: clock),
             locationManager: LocationManager(manager: DormantLocationSource(), clock: clock.read),
             weatherManager: WeatherManager(widgetPublisher: .inert),
             walkSession: session,

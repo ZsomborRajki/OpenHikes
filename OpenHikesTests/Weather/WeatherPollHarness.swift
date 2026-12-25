@@ -23,7 +23,7 @@ struct WeatherPollHarness {
     init(
         forecasts: any WeatherReadingFetching,
         notifier: (any MovementReminderNotifying)? = nil,
-        locationManager: LocationManager = LocationManager()
+        locationManager: LocationManager? = nil
     ) throws {
         let defaults = Scratch.defaults()
         store = WeatherReadingStore(defaults: defaults)
@@ -34,17 +34,11 @@ struct WeatherPollHarness {
             readings: forecasts
         )
         container = try Fixture.modelContainer()
-        model = OpenHikesModel(
-            container: container,
-            backgroundTracker: BackgroundTrailTracker(
-                container: container,
-                monitor: StubLocationMonitor(),
-                defaults: defaults
-            ),
-            autoSaveController: AutoSaveController(store: sandbox.store, drainInterval: nil),
-            hikeRecorder: HikeRecorder(container: container),
-            locationManager: locationManager,
-            weatherManager: manager,
+        model = Fixture.appModel(
+            in: container,
+            tiles: sandbox,
+            location: locationManager,
+            weather: manager,
             defaults: defaults
         )
     }
