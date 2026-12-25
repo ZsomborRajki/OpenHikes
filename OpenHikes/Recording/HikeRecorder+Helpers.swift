@@ -283,6 +283,7 @@ extension HikeRecorder {
                     "Widget fixes could not be merged: \(error.publicLogText, privacy: .public)"
                 )
             }
+            retryFailedJournalWrite()
             pendingFixMergeTask = nil
         }
     }

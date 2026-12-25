@@ -16,8 +16,12 @@ extension TrackJournalWriteFailureTests {
     private func time(_ index: Int) -> Date { point(index).timestamp }
 
     /// A journal whose files hold points 0 to 3, and nothing owed.
-    private func journalOnDisk(in directory: URL, faults: JournalFaults) async throws -> TrackJournal {
-        let journal = journal(in: directory, faults: faults)
+    private func journalOnDisk(
+        in directory: URL,
+        faults: JournalFaults,
+        clock: TestClock? = nil
+    ) async throws -> TrackJournal {
+        let journal = journal(in: directory, faults: faults, clock: clock)
         try await journal.start(sessionID: UUID(), startedAt: start)
         for index in 0..<Self.pointsOnDisk {
             try await journal.append(point(index))
@@ -103,18 +107,24 @@ extension TrackJournalWriteFailureTests {
     @Test("a fix on disk whose metadata could not be written is a write that failed")
     func metadataOfAFixIsOwed() async throws {
         let directory = try Scratch.folder()
-        let journal = try await journalOnDisk(in: directory, faults: JournalFaults())
+        let clock = TestClock(start)
+        let journal = try await journalOnDisk(in: directory, faults: JournalFaults(), clock: clock)
+        clock.advance(by: 60)
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
 
         await #expect(throws: CocoaError.self) { try await journal.append(point(4)) }
         #expect(await journal.writeFailure == .other)
-        expectSameFixes(try await recoveredPoints(in: directory), (0...4).map(point))
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+        let refused = try #require(try await TrackJournal(directory: directory).loadSession())
+        expectSameFixes(refused.points, (0...4).map(point))
+        #expect(refused.metadata.lastUpdatedAt == start)
 
-        try await journal.append(point(5))
+        try await journal.flush()
 
         #expect(await journal.writeFailure == nil)
-        expectSameFixes(try await recoveredPoints(in: directory), (0...5).map(point))
+        let written = try #require(try await TrackJournal(directory: directory).loadSession())
+        expectSameFixes(written.points, (0...4).map(point))
+        #expect(written.metadata.lastUpdatedAt == clock.now)
     }
 
     @Test("the widget's fixes are merged once, however often the merge is made again")

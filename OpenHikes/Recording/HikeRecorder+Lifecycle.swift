@@ -326,6 +326,9 @@ extension HikeRecorder {
         enqueueJournalOperation { journal in
             try await journal.append(accepted)
         }
+        journalQueue.enqueue { [weak self] in
+            await self?.retryFailedJournalWrite()
+        }
         schedulePendingWidgetFixMerge()
         publishSharedRecordingSnapshot(force: stats.pointCount == 1)
     }

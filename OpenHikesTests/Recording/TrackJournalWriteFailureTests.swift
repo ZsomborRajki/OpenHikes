@@ -30,9 +30,10 @@ struct TrackJournalWriteFailureTests {
 
     func journal(
         in directory: URL,
-        faults: JournalFaults
+        faults: JournalFaults,
+        clock: TestClock? = nil
     ) -> TrackJournal {
-        TrackJournal(directory: directory, clock: TestClock(start).read, openHandle: faults.open)
+        TrackJournal(directory: directory, clock: (clock ?? TestClock(start)).read, openHandle: faults.open)
     }
 
     func fileSize(_ journal: TrackJournal) throws -> Int? {
