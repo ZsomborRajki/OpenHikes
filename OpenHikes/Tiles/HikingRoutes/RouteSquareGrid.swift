@@ -146,13 +146,6 @@ nonisolated struct RouteSquare: Hashable, Sendable {
     var column: Int
 }
 
-nonisolated struct RouteSquareBounds: Equatable, Sendable {
-    var south: Double
-    var west: Double
-    var north: Double
-    var east: Double
-}
-
 nonisolated enum RouteSquareGrid {
     /// The generation of ``RouteSquareFile`` these squares hold, and part of
     /// every square's name, for the reason ``TrailCellGrid/generation`` is.
@@ -186,16 +179,16 @@ nonisolated extension RouteSquareGrid {
 
     /// Every square of `level` that overlaps `box`, whose longitudes run west
     /// to east and may go on past ±180°. Empty for a box that is not one.
-    static func squares(at level: RouteSquareLevel, covering box: RouteSquareBounds) -> [RouteSquare] {
-        grid(of: level).squares(south: box.south, west: box.west, north: box.north, east: box.east) { row, column in
+    static func squares(at level: RouteSquareLevel, covering box: GridBox) -> [RouteSquare] {
+        grid(of: level).squares(covering: box) { row, column in
             RouteSquare(level: level, row: row, column: column)
         }
     }
 
-    static func bounds(of square: RouteSquare) -> RouteSquareBounds {
+    static func bounds(of square: RouteSquare) -> GridBox {
         let side = square.level.squareDegrees
         let corner = grid(of: square.level).southWest(row: square.row, column: square.column)
-        return RouteSquareBounds(
+        return GridBox(
             south: corner.latitude,
             west: corner.longitude,
             north: corner.latitude + side,

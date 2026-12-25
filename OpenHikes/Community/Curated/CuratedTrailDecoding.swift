@@ -29,10 +29,10 @@ nonisolated struct CuratedTrail: Hashable, Sendable {
     var relationID: Int64
     var name: String
     var tags: [String: String]
-    var box: TrailCellBounds
+    var box: GridBox
     var route: [RouteCoordinate]
 
-    /// Where this route's pin stands: see ``TrailCellBounds/centerCoordinate``.
+    /// Where this route's pin stands: see ``GridBox/centerCoordinate``.
     var coordinate: CLLocationCoordinate2D {
         box.centerCoordinate
     }
@@ -268,8 +268,8 @@ nonisolated extension CuratedTrailDecoding {
         let maxlat: Double
         let maxlon: Double
 
-        var box: TrailCellBounds {
-            TrailCellBounds(south: minlat, west: minlon, north: maxlat, east: maxlon)
+        var box: GridBox {
+            GridBox(south: minlat, west: minlon, north: maxlat, east: maxlon)
         }
     }
 

@@ -34,15 +34,6 @@ nonisolated struct TrailCell: Hashable, Sendable {
     var column: Int
 }
 
-/// A south/west/north/east box in degrees: a route's extent, or an area
-/// searched.
-nonisolated struct TrailCellBounds: Hashable, Sendable {
-    var south: Double
-    var west: Double
-    var north: Double
-    var east: Double
-}
-
 /// Where the squares are, and what they are called.
 nonisolated enum TrailCellGrid {
     /// The generation of ``TrailCellFile`` the squares hold, which every
@@ -106,10 +97,8 @@ nonisolated extension TrailCellGrid {
     /// `box` is one ``CuratedTrailQuery/searchBoxes(for:)`` has split, so its
     /// `east` is never west of its `west`. The reach can still carry it across
     /// the antimeridian, and the columns wrap.
-    static func cells(reaching box: TrailCellBounds) -> [TrailCell] {
-        guard box.south.isFinite, box.west.isFinite, box.north.isFinite, box.east.isFinite,
-              box.south <= box.north, box.west <= box.east
-        else { return [] }
+    static func cells(reaching box: GridBox) -> [TrailCell] {
+        guard box.isFiniteAndOrdered else { return [] }
         let latitudeReach = reachMeters / metersPerDegree
         let south = max(-quarterTurnDegrees, box.south - latitudeReach)
         let north = min(quarterTurnDegrees, box.north + latitudeReach)
@@ -117,12 +106,13 @@ nonisolated extension TrailCellGrid {
         let poleward = max(abs(south), abs(north))
         let longitudeReach = reachMeters
             / (metersPerDegree * max(cos(poleward * .pi / halfTurnDegrees), minimumCosine))
-        return grid.squares(
+        let expanded = GridBox(
             south: south,
             west: box.west - longitudeReach,
             north: north,
             east: box.east + longitudeReach
-        ) { TrailCell(row: $0, column: $1) }
+        )
+        return grid.squares(covering: expanded) { TrailCell(row: $0, column: $1) }
     }
 }
 
@@ -152,7 +142,7 @@ nonisolated extension TrailCellGrid {
 
 // MARK: - Measuring a route's box
 
-nonisolated extension TrailCellBounds {
+nonisolated extension GridBox {
     /// How wide the box is in degrees of longitude, read the short way round.
     ///
     /// A route's box is a plain minimum and maximum, Overpass's `bb` included,

@@ -207,7 +207,8 @@ struct OverpassTrailGraphProviderTests {
         let requests = await recorder.requests
         #expect(requests.count == 1)
         let request = try #require(requests.first)
-        try assertOverpassQueryShape(request)
+        let region = try #require(provider.region(containing: coordinate))
+        try assertOverpassQueryShape(request, covering: TrailGraphSquareLibrary.bounds(of: region))
 
         clock.advance(by: 31 * 24 * 60 * 60)
         let reloaded = OverpassTrailGraphProvider(
@@ -362,7 +363,7 @@ struct OverpassTrailGraphProviderTests {
         #expect(await transport.requestCount == 2)
     }
 
-    private func assertOverpassQueryShape(_ request: URLRequest) throws {
+    private func assertOverpassQueryShape(_ request: URLRequest, covering box: GridBox) throws {
         #expect(request.httpMethod == "POST")
         #expect(
             request.value(forHTTPHeaderField: "User-Agent")
@@ -377,6 +378,7 @@ struct OverpassTrailGraphProviderTests {
         let query = try #require(
             form?.queryItems?.first { $0.name == "data" }?.value
         )
+        #expect(query.contains("(\(box.overpassLiteral))->.ways;"))
         #expect(query.contains("rel(bw.ways)"))
         #expect(query.contains("node(w.ways)"))
         #expect(query.contains("|residential|"), "the roads that join trails are asked for")

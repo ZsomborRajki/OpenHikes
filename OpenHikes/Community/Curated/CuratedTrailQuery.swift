@@ -73,7 +73,7 @@ nonisolated extension CuratedTrailQuery {
     /// Longitude is continuous here, not wrapped: near the date line `west` can
     /// be below −180 or `east` above 180, which Overpass does not take.
     /// ``searchBoxes(for:)`` splits it, and is what callers use.
-    static func box(for area: CommunitySearchArea) -> TrailCellBounds? {
+    static func box(for area: CommunitySearchArea) -> GridBox? {
         guard abs(area.latitude) < polarLatitudeLimit, area.longitude.isFinite,
               reachMeters(of: area) <= maximumRadiusMeters
         else { return nil }
@@ -94,7 +94,7 @@ nonisolated extension CuratedTrailQuery {
         // seam to look for. A map can hand back a longitude that has wrapped
         // several times.
         let longitude = RouteGeometry.normalizedLongitude(area.longitude)
-        return TrailCellBounds(
+        return GridBox(
             south: max(-90, area.latitude - halfHeight),
             west: longitude - halfWidth,
             north: min(90, area.latitude + halfHeight),
@@ -117,18 +117,18 @@ nonisolated extension CuratedTrailQuery {
     /// antimeridian, or none where there is nothing to ask. Split rather than
     /// clamped, or the far side of the date line goes missing from the answer.
     /// Two boxes are still one request: see ``listingWithLinesQuery(in:)``.
-    static func searchBoxes(for area: CommunitySearchArea) -> [TrailCellBounds] {
+    static func searchBoxes(for area: CommunitySearchArea) -> [GridBox] {
         guard let box = box(for: area) else { return [] }
         if box.west < -180 {
             return [
-                TrailCellBounds(south: box.south, west: box.west + 360, north: box.north, east: 180),
-                TrailCellBounds(south: box.south, west: -180, north: box.north, east: box.east),
+                GridBox(south: box.south, west: box.west + 360, north: box.north, east: 180),
+                GridBox(south: box.south, west: -180, north: box.north, east: box.east),
             ]
         }
         if box.east > 180 {
             return [
-                TrailCellBounds(south: box.south, west: box.west, north: box.north, east: 180),
-                TrailCellBounds(south: box.south, west: -180, north: box.north, east: box.east - 360),
+                GridBox(south: box.south, west: box.west, north: box.north, east: 180),
+                GridBox(south: box.south, west: -180, north: box.north, east: box.east - 360),
             ]
         }
         return [box]
@@ -139,14 +139,14 @@ nonisolated extension CuratedTrailQuery {
 
 nonisolated extension CuratedTrailQuery {
     /// Both sides of a search crossing the date line count toward the ceiling.
-    static func isWithinOverpassCeiling(_ boxes: [TrailCellBounds]) -> Bool {
+    static func isWithinOverpassCeiling(_ boxes: [GridBox]) -> Bool {
         !boxes.isEmpty && boxes.reduce(0) { $0 + areaSquareMeters(of: $1) } <= maximumOverpassAreaSquareMeters
     }
 
     /// How much ground a search box covers, in square meters, on flat ground.
     /// For a box ``searchBoxes(for:)`` has split, whose `east` is never west of
     /// its `west`.
-    static func areaSquareMeters(of box: TrailCellBounds) -> Double {
+    static func areaSquareMeters(of box: GridBox) -> Double {
         let middle = (box.south + box.north) / 2
         let height = (box.north - box.south) * RouteGeometry.metersPerDegreeLatitude
         let width = (box.east - box.west) * RouteGeometry.metersPerDegreeLongitude(atLatitude: middle)
@@ -154,7 +154,7 @@ nonisolated extension CuratedTrailQuery {
     }
 
     /// Every named hiking route that touches the search area, with its line.
-    static func listingWithLinesQuery(in boxes: [TrailCellBounds]) -> String? {
+    static func listingWithLinesQuery(in boxes: [GridBox]) -> String? {
         guard isWithinOverpassCeiling(boxes) else { return nil }
         return """
         [out:json][timeout:\(geometryTimeoutSeconds)];
@@ -167,7 +167,7 @@ nonisolated extension CuratedTrailQuery {
 
     /// Testing the member count leaves out continental paths before Overpass
     /// gathers their geometry. 103 of 106 measured relations have a name.
-    private static func routeFilter(in box: TrailCellBounds) -> String {
+    private static func routeFilter(in box: GridBox) -> String {
         "  rel[\"route\"=\"hiking\"][\"name\"](\(box.overpassLiteral))"
             + "(if: count_members() < \(maximumMemberCount));"
     }
@@ -185,8 +185,8 @@ nonisolated extension CuratedTrailQuery {
 // MARK: - A box, as the app reads it
 
 /// What of a box needs the app. The tool that files the squares compiles
-/// ``TrailCellBounds`` without this file.
-nonisolated extension TrailCellBounds {
+/// ``GridBox`` without this file.
+nonisolated extension GridBox {
     /// The four numbers in the order an Overpass filter takes them.
     var overpassLiteral: String {
         "\(south),\(west),\(north),\(east)"

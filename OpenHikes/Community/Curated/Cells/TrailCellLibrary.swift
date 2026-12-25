@@ -119,7 +119,7 @@ nonisolated struct TrailCellLibrary: Sendable {
     /// nobody is waiting for.
     @concurrent
     func trails(
-        in boxes: [TrailCellBounds],
+        in boxes: [GridBox],
         nearest center: CLLocationCoordinate2D,
         limit: Int
     ) async throws -> TrailCellAnswer {
@@ -218,7 +218,7 @@ nonisolated extension TrailCellLibrary {
         in cell: TrailCellFile,
         named queryKey: String,
         locale: Locale,
-        touching boxes: [TrailCellBounds],
+        touching boxes: [GridBox],
         from center: CLLocationCoordinate2D
     ) -> [(rank: Int, candidate: CuratedTrailDecoding.CellCandidate)] {
         var ranks: [Int64: Int] = [:]
@@ -292,7 +292,7 @@ nonisolated private extension TrailCellLibrary {
 
     /// The squares within reach of `boxes`, or `nil` when they do not reach the
     /// area: see ``TrailCellAnswer/uncovered``.
-    func reading(reaching boxes: [TrailCellBounds]) async throws -> Reading? {
+    func reading(reaching boxes: [GridBox]) async throws -> Reading? {
         let names = Self.recordNames(reaching: boxes)
         guard !names.isEmpty, names.count <= Self.maximumCellsPerSearch else { return nil }
 
@@ -316,7 +316,7 @@ nonisolated private extension TrailCellLibrary {
 
     /// The names of every square within reach of `boxes`, each once, in the
     /// order the boxes first reach them.
-    static func recordNames(reaching boxes: [TrailCellBounds]) -> [String] {
+    static func recordNames(reaching boxes: [GridBox]) -> [String] {
         boxes.lazy
             .flatMap(TrailCellGrid.cells(reaching:))
             .uniqued()

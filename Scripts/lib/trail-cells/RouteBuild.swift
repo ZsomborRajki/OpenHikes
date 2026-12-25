@@ -299,19 +299,19 @@ enum Antimeridian {
         from start: RouteSquareFile.Point,
         to end: RouteSquareFile.Point,
         units: Double
-    ) -> [RouteSquareBounds] {
+    ) -> [GridBox] {
         let south = Double(min(start.latitude, end.latitude)) / units
         let north = Double(max(start.latitude, end.latitude)) / units
         let west = Double(min(start.longitude, end.longitude)) / units
         let east = Double(max(start.longitude, end.longitude)) / units
         guard east - west > halfTurnDegrees else {
-            return [RouteSquareBounds(south: south, west: west, north: north, east: east)]
+            return [GridBox(south: south, west: west, north: north, east: east)]
         }
         // The short way runs east from the larger longitude to 180°, and on
         // from −180° to the smaller one.
         return [
-            RouteSquareBounds(south: south, west: east, north: north, east: halfTurnDegrees),
-            RouteSquareBounds(south: south, west: -halfTurnDegrees, north: north, east: west)
+            GridBox(south: south, west: east, north: north, east: halfTurnDegrees),
+            GridBox(south: south, west: -halfTurnDegrees, north: north, east: west)
         ]
     }
 }

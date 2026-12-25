@@ -197,7 +197,7 @@ nonisolated enum OfflineCountryFixture {
             )
             return RoutingGraphArchive.squareName(for: TrailGraphSquare(x: region.x, y: region.y))
         case .places:
-            let point = TrailCellBounds(south: latitude, west: longitude, north: latitude, east: longitude)
+            let point = GridBox(south: latitude, west: longitude, north: latitude, east: longitude)
             return PlaceSquareGrid.squares(covering: point).map(PlaceSquareGrid.recordName(for:)).first ?? ""
         case .routes:
             return ""

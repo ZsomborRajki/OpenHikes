@@ -43,7 +43,7 @@ nonisolated extension CuratedTrailDecoding {
     /// ``CuratedTrailQuery/searchBoxes(for:)``'s.
     static func candidates(
         in cell: TrailCellFile,
-        touching boxes: [TrailCellBounds],
+        touching boxes: [GridBox],
         from center: CLLocationCoordinate2D
     ) -> [CellCandidate] {
         let scale = Double(cell.coordinateScale)
@@ -165,21 +165,20 @@ nonisolated private struct CellExtent {
 
 /// One search box, in a square's own coordinate units.
 nonisolated private struct CellArea {
-    let south: Double
-    let west: Double
-    let north: Double
-    let east: Double
+    let bounds: GridBox
     /// Half the way round the world, in units: a longer step between two points
     /// has crossed the date line.
     let halfTurn: Double
 
     private static let halfTurnDegrees: Double = 180
 
-    init(_ box: TrailCellBounds, scale: Double) {
-        south = box.south * scale
-        west = box.west * scale
-        north = box.north * scale
-        east = box.east * scale
+    init(_ box: GridBox, scale: Double) {
+        bounds = GridBox(
+            south: box.south * scale,
+            west: box.west * scale,
+            north: box.north * scale,
+            east: box.east * scale
+        )
         halfTurn = Self.halfTurnDegrees * scale
     }
 
@@ -200,17 +199,18 @@ nonisolated private struct CellArea {
     private func contains(_ point: TrailCellFile.Point) -> Bool {
         let latitude = Double(point.latitude)
         let longitude = Double(point.longitude)
-        return latitude >= south && latitude <= north && longitude >= west && longitude <= east
+        return latitude >= bounds.south && latitude <= bounds.north
+            && longitude >= bounds.west && longitude <= bounds.east
     }
 
     /// Whether the straight step between two points outside the box passes
-    /// through it (``SquareStepClip``).
+    /// through it. A step across the date line does not count.
     private func crosses(from start: TrailCellFile.Point, to end: TrailCellFile.Point) -> Bool {
         let startLatitude = Double(start.latitude)
         let startLongitude = Double(start.longitude)
         let longitudeStep = Double(end.longitude) - startLongitude
         guard abs(longitudeStep) < halfTurn else { return false }
-        return SquareStepClip(west: west, south: south, east: east, north: north).touches(
+        return bounds.touches(
             from: (x: startLongitude, y: startLatitude),
             step: (x: longitudeStep, y: Double(end.latitude) - startLatitude)
         )

@@ -57,8 +57,8 @@ nonisolated extension PlaceSquareGrid {
     /// never split, so its `east` is never west of its `west`. Longitudes may
     /// have wrapped, and the north pole belongs to the last row. Empty for a
     /// box that is not one.
-    static func squares(covering box: TrailCellBounds) -> [PlaceSquare] {
-        grid.squares(south: box.south, west: box.west, north: box.north, east: box.east) { row, column in
+    static func squares(covering box: GridBox) -> [PlaceSquare] {
+        grid.squares(covering: box) { row, column in
             PlaceSquare(row: row, column: column)
         }
     }

@@ -314,8 +314,8 @@ private extension TrailCellBuild {
     /// is no point at all.
     ///
     /// The plain minimum and maximum Overpass computes, date line and all:
-    /// `TrailCellBounds` is what reads a box that spans it the short way.
-    static func bounds(of ways: [TrailCellFile.Way]) -> TrailCellBounds? {
+    /// `GridBox` is what reads a box that spans it the short way.
+    static func bounds(of ways: [TrailCellFile.Way]) -> GridBox? {
         var south = Int32.max, west = Int32.max, north = Int32.min, east = Int32.min
         for way in ways {
             for point in way.points {
@@ -327,7 +327,7 @@ private extension TrailCellBuild {
         }
         guard south <= north else { return nil }
         let scale = Double(TrailCellFile.standardCoordinateScale)
-        return TrailCellBounds(
+        return GridBox(
             south: Double(south) / scale,
             west: Double(west) / scale,
             north: Double(north) / scale,

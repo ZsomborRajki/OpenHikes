@@ -54,7 +54,7 @@ struct PlaceSearchOfflineTests {
     /// The area's places file: the square under Triglav with its four
     /// places, and the square east of it, with none.
     private static func placesFile() -> Data {
-        let point = TrailCellBounds(south: 46.378, west: 13.84, north: 46.378, east: 13.84)
+        let point = GridBox(south: 46.378, west: 13.84, north: 46.378, east: 13.84)
         guard let square = PlaceSquareGrid.squares(covering: point).first,
               let tile = SquareArchive.places.tile(named: PlaceSquareGrid.recordName(for: square)),
               let east = SquareArchive.places.tile(

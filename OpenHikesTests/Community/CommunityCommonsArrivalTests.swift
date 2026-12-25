@@ -82,7 +82,7 @@ struct CommunityCommonsArrivalTests {
         relationID: 4242,
         name: "Soleleitensteig",
         tags: ["name": "Soleleitensteig"],
-        box: TrailCellBounds(south: 47.6, west: 12.8, north: 47.7, east: 12.9),
+        box: GridBox(south: 47.6, west: 12.8, north: 47.7, east: 12.9),
         route: Fixture.ridgeRoute
     )
 

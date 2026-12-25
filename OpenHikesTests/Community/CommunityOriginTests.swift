@@ -55,7 +55,7 @@ struct CommunityOriginTests {
             relationID: relationID,
             name: "Soleleitungsweg",
             tags: tags,
-            box: TrailCellBounds(
+            box: GridBox(
                 south: latitude,
                 west: longitude,
                 north: latitude + 0.02,

@@ -64,7 +64,7 @@ struct RouteSquareGridTests {
 
     @Test("a box needs every square it overlaps, and a square's bounds hold its own corner")
     func squaresCoveringABox() {
-        let box = RouteSquareBounds(south: 47.4, west: 12.9, north: 47.6, east: 13.1)
+        let box = GridBox(south: 47.4, west: 12.9, north: 47.6, east: 13.1)
         let squares = RouteSquareGrid.squares(at: .detail, covering: box)
         #expect(Set(squares.map(\.row)) == [549, 550])
         #expect(Set(squares.map(\.column)) == [771, 772])
@@ -79,11 +79,11 @@ struct RouteSquareGridTests {
     func invalidBoxes() {
         #expect(RouteSquareGrid.squares(
             at: .area,
-            covering: RouteSquareBounds(south: 48, west: 12, north: 47, east: 13)
+            covering: GridBox(south: 48, west: 12, north: 47, east: 13)
         ).isEmpty)
         #expect(RouteSquareGrid.squares(
             at: .area,
-            covering: RouteSquareBounds(south: .nan, west: 12, north: 47, east: 13)
+            covering: GridBox(south: .nan, west: 12, north: 47, east: 13)
         ).isEmpty)
     }
 

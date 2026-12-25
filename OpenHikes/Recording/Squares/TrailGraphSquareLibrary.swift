@@ -161,17 +161,9 @@ nonisolated extension TrailGraphSquareLibrary {
         .map(RoutingGraphArchive.squareName(for:))
     }
 
-    /// A box in degrees.
-    struct Bounds: Equatable, Sendable {
-        var south: Double
-        var west: Double
-        var north: Double
-        var east: Double
-    }
-
     /// The box of a region, which is the box the provider asks Overpass about.
-    static func bounds(of region: TrailGraphRegion) -> Bounds {
-        Bounds(
+    static func bounds(of region: TrailGraphRegion) -> GridBox {
+        GridBox(
             south: SlippyTileMath.lat(y: region.y + 1, z: region.zoom),
             west: SlippyTileMath.lon(x: region.x, z: region.zoom),
             north: SlippyTileMath.lat(y: region.y, z: region.zoom),
@@ -188,7 +180,7 @@ nonisolated extension TrailGraphSquareLibrary {
     /// a few centimetres apart can be one point here, and leaving the segment
     /// out would cut the trail in two: 330 of 75 million segments, in two
     /// samples of the planet.
-    static func graph(of square: TrailGraphSquareFile, crossing bounds: Bounds) -> TrailGraph {
+    static func graph(of square: TrailGraphSquareFile, crossing bounds: GridBox) -> TrailGraph {
         let scale = Double(square.coordinateScale)
         var nodes: [Int64: TrailGraphNode] = [:]
         var edges: [TrailGraphEdge] = []
@@ -236,29 +228,13 @@ nonisolated extension TrailGraphSquareLibrary {
     /// (``TrailGraphSquareGrid/turn(fromLongitude:to:)``): one from 179.9° to
     /// −179.9° crosses the regions at both edges of the map, and none at
     /// Greenwich.
-    static func crosses(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D, _ bounds: Bounds) -> Bool {
+    static func crosses(from start: CLLocationCoordinate2D, to end: CLLocationCoordinate2D, _ bounds: GridBox) -> Bool {
         let deltaY = end.latitude - start.latitude
         let turn = TrailGraphSquareGrid.turn(fromLongitude: start.longitude, to: end.longitude)
-        guard turn != 0 else {
-            return clips(from: start, deltaX: end.longitude - start.longitude, deltaY: deltaY, bounds)
-        }
-        // Read the short way, the step runs on past ±180° from either end: a
-        // region on its start's side meets it running on from the start, and
-        // one on its end's side running back from the end.
         let deltaX = end.longitude + turn - start.longitude
-        return clips(from: start, deltaX: deltaX, deltaY: deltaY, bounds)
-            || clips(from: end, deltaX: -deltaX, deltaY: -deltaY, bounds)
-    }
-
-    /// Whether the segment that runs `deltaX` east and `deltaY` north from
-    /// `start` touches `bounds` (``SquareStepClip``).
-    private static func clips(
-        from start: CLLocationCoordinate2D,
-        deltaX: Double,
-        deltaY: Double,
-        _ bounds: Bounds
-    ) -> Bool {
-        SquareStepClip(west: bounds.west, south: bounds.south, east: bounds.east, north: bounds.north)
-            .touches(from: (x: start.longitude, y: start.latitude), step: (x: deltaX, y: deltaY))
+        if bounds.touches(from: (start.longitude, start.latitude), step: (deltaX, deltaY)) { return true }
+        // A step across the date line can meet a region on its other side,
+        // running back from the end.
+        return turn != 0 && bounds.touches(from: (end.longitude, end.latitude), step: (-deltaX, -deltaY))
     }
 }
