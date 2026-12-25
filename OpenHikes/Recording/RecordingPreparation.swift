@@ -34,8 +34,6 @@ nonisolated struct PreparedRecording: Sendable {
     /// still counts.
     let recordedSeconds: TimeInterval
     let startedAt: Date
-    let matchedTrailName: String?
-    let matchResult: TrailMatchResult?
     /// What the line was put together from, where trail matching left a
     /// stretch the hiker can still answer for: see ``RouteAssembly``.
     var assembly: RouteAssembly?
@@ -150,10 +148,6 @@ nonisolated enum RecordingPreparation {
             routeLengthMeters: distances.last ?? 0,
             recordedSeconds: accumulator.recordedDuration,
             startedAt: startedAt,
-            matchedTrailName: usesMatchedRoute
-                ? match?.matchedTrailName
-                : nil,
-            matchResult: match,
             notOnFoot: RouteEdit.NotOnFoot(RouteCarriedEnds.found(in: route, distances: distances)),
             shape: RouteShape.of(route: route)
         )

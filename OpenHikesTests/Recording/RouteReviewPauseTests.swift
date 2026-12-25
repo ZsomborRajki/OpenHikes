@@ -138,7 +138,7 @@ extension RouteReviewPauseTests {
 
         // At every default, Stop's join draws the matcher's own line: the
         // fix the walk resumed at where the matcher put it, as before.
-        let match = try #require(prepared.matchResult)
+        let match = TrailMatcher.match(points: pausedWalk, graph: ridge)
         let defaults = RouteReviewSection.defaultLegChoices(of: RouteReviewSection.sections(in: match))
         #expect(match.points(resolving: defaults) == match.points)
         #expect((metersOffItsFix(prepared.route[2]) ?? 0) > 5, "the fix it resumed at, on the trail")
@@ -173,8 +173,8 @@ extension RouteReviewPauseTests {
     /// The line Stop would have saved with the checks at `positions` handed
     /// to GPS and every other at its default: the matcher's legs resolved and
     /// joined as Stop joins them.
-    private func atStop(_ prepared: PreparedRecording, gpsAt positions: [Int]) throws -> [RouteCoordinate] {
-        let match = try #require(prepared.matchResult)
+    private func atStop(gpsAt positions: [Int]) -> [RouteCoordinate] {
+        let match = TrailMatcher.match(points: pausedWalk, graph: ridge)
         let sections = RouteReviewSection.sections(in: match)
         var choices = RouteReviewSection.defaultLegChoices(of: sections)
         for position in positions {
@@ -219,7 +219,7 @@ extension RouteReviewPauseTests {
         #expect(line.route.count { $0.isPauseBoundary } == 1)
         #expect(fixesNotWrittenOnce(in: line.route).isEmpty)
         expectNoCheckAcrossAPause(line)
-        #expect(try line.route == atStop(prepared, gpsAt: [0]))
+        #expect(line.route == atStop(gpsAt: [0]))
     }
 
     /// The fix the walk resumed at is the paused leg's last point and the
@@ -249,7 +249,7 @@ extension RouteReviewPauseTests {
         #expect((metersOffItsFix(resumedAt) ?? .infinity) < 0.01, "the fix it resumed at, where it was recorded")
         #expect(Array(line.route[gpsRange]) == Array(prepared.rawRoute[2...3]))
         expectNoCheckAcrossAPause(line)
-        #expect(try line.route == atStop(prepared, gpsAt: [1]))
+        #expect(line.route == atStop(gpsAt: [1]))
     }
 
     @Test("handing the walk on both sides of a pause to GPS draws every fix where it was recorded, with one pause")
@@ -273,7 +273,7 @@ extension RouteReviewPauseTests {
         #expect(worst < 0.01, "every point where its fix was recorded")
         #expect(line.route == prepared.rawRoute)
         expectNoCheckAcrossAPause(line)
-        #expect(try line.route == atStop(prepared, gpsAt: [0, 1]))
+        #expect(line.route == atStop(gpsAt: [0, 1]))
     }
 }
 
@@ -316,7 +316,6 @@ extension RouteReviewPauseTests {
         for leg in legs { points.appendJoiningRoute(leg.defaultPoints) }
         let result = TrailMatchResult(
             points: points,
-            matchedTrailName: nil,
             currentTrail: nil,
             legs: legs
         )

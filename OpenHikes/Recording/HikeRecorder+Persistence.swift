@@ -41,7 +41,6 @@ extension HikeRecorder {
             """
             Prepared recording: points=\(normalized.count, privacy: .public) \
             graph=\(graph != nil, privacy: .public) \
-            matched=\(prepared.matchResult != nil, privacy: .public) \
             checks=\(prepared.assembly?.checks.count ?? 0, privacy: .public)
             """
         )
@@ -199,7 +198,6 @@ extension HikeRecorder {
         customName: String? = nil
     ) throws(RecordingFailure) -> Hike {
         let hikeID = session.metadata.sessionID
-        stats.dominantTrailName = prepared.matchedTrailName
         // Where no name was shown (Siri, the watch, a recovered walk),
         // measured against the prepared distance and shape, which are the last
         // word on the walk: see

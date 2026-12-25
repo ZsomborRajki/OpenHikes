@@ -12,7 +12,6 @@ nonisolated extension TrailMatcher {
     static func emptyMatchResult(points: [RecordingPoint]) -> TrailMatchResult {
         TrailMatchResult(
             points: points,
-            matchedTrailName: nil,
             currentTrail: nil,
             legs: []
         )
@@ -39,21 +38,6 @@ nonisolated extension TrailMatcher {
             name: path.trailNames.min(),
             edge: index.edges[candidate.edgeIndex]
         )
-    }
-
-    /// The trail the most confident legs run along, and the first by name of
-    /// two that share the most.
-    static func matchedTrailName(legs: [MatchLeg]) -> String? {
-        var counts: [String: Int] = [:]
-        for leg in legs where leg.isConfident {
-            for name in leg.transition?.path.trailNames ?? [] {
-                counts[name, default: 0] += 1
-            }
-        }
-        return counts.max { lhs, rhs in
-            if lhs.value == rhs.value { return lhs.key > rhs.key }
-            return lhs.value < rhs.value
-        }?.key
     }
 
     static func transitionParameters(

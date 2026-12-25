@@ -47,8 +47,6 @@ struct RecordedWalkTests {
             routeLengthMeters: routeLengthMeters,
             recordedSeconds: recordedSeconds,
             startedAt: startedAt,
-            matchedTrailName: nil,
-            matchResult: nil,
             shape: nil
         )
     }

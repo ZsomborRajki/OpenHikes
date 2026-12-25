@@ -23,9 +23,6 @@ final class RecordingStats {
     /// match runs, and clearing it would make the name flicker for the whole
     /// hike.
     var isCurrentTrailStale = false
-    /// The trail the finished walk mostly followed, written once when the
-    /// recording is persisted. `nil` for a walk still in progress.
-    var dominantTrailName: String?
     var averageSpeedMetersPerSecond: Double?
     /// Speed over the last few minutes.
     var recentSpeedMetersPerSecond: Double?
@@ -55,8 +52,6 @@ final class RecordingStats {
         segments = accumulator.segments.shown
     }
 
-    /// Forgets the live trail, leaving ``dominantTrailName`` alone: this runs
-    /// when live matching stops, the stop that writes that name included.
     func clearCurrentTrail() {
         currentTrail = nil
         isCurrentTrailStale = false
@@ -67,7 +62,6 @@ final class RecordingStats {
         pointCount = 0
         horizontalAccuracy = nil
         clearCurrentTrail()
-        dominantTrailName = nil
         averageSpeedMetersPerSecond = nil
         recentSpeedMetersPerSecond = nil
         movingSeconds = 0
