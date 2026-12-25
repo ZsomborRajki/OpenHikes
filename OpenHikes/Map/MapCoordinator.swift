@@ -212,12 +212,6 @@ extension MapView {
         var tipCards = MapTipCardState()
 
         #if canImport(UIKit)
-        /// The maker's own *Search this area*, never on screen at the same time as
-        /// the Community tab's.
-        weak var trailPointSearchControl: MapAreaSearchView?
-        #endif
-
-        #if canImport(UIKit)
         /// The press that moves a waypoint.
         var trailDraftDragRecognizer: MapPressDrag?
         #endif
@@ -267,8 +261,7 @@ extension MapView {
         var communityPreviewHighlight: CommunityPreviewHighlightAnnotation?
         /// Whether a callout is open, which the area-search pill gives way to.
         var hasOpenCallout = false
-        /// Whether the trail maker has the strip at the top of the map. The
-        /// *Community* tab's pins, photographs and lines are off the map meanwhile.
+        /// While drawing, the library lines and Community annotations are off the map.
         var isDrawingTrail = false
         /// The last preview the camera was moved for, so opening one hike fits its
         /// route once rather than on every rebuild.

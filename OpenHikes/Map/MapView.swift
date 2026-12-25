@@ -300,9 +300,7 @@ struct MapView: MapViewRepresentable, Equatable {
         }
         addPhotoControls(to: mapView, coordinator, alignedTo: guide)
         addTrailDraftControls(to: mapView, coordinator, alignedTo: guide)
-        addAreaSearchControl(to: mapView, coordinator, alignedTo: guide)
-        addTrailPointSearchControl(to: mapView, coordinator, alignedTo: guide)
-        addPlacesAroundSearchControl(to: mapView, coordinator, alignedTo: guide)
+        coordinator.addAreaSearchControl(to: mapView, alignedTo: guide)
         addTraceButton(to: mapView, coordinator, alignedTo: guide)
         addJunctionButton(to: mapView, coordinator, alignedTo: guide)
         coordinator.applyLeadingColumn()

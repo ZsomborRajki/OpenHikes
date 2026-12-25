@@ -1,26 +1,13 @@
 //
-//  MapCommunitySearchControl.swift
+//  MapAreaSearchView.swift
 //  OpenHikes
 //
-//  *Search this area*: the pill that stands at the top of the map for as long
-//  as the *Community* tab is selected, and the caption under it. When it may
-//  ask, and why nothing asks by itself: ``CommunityQueryPolicy``.
-//
-//  Above the zoom ceiling it is dimmed and not taken away: the list says why.
-//  Nothing else disables it but a search in flight. A rate-limited
-//  OpenStreetMap leaves the published hikes to ask for, so then it only gets a
-//  caption.
-//
-//  The caption is what ``CuratedTrailNotice`` says. It clears the weather
-//  badge, which SwiftUI draws under this strip from another hierarchy, by
-//  keeping the badge's distance from the top of the safe area.
-//
-//  UIKit rather than a SwiftUI overlay: an overlay would put every change of
-//  the pill through the body that draws the map, the badge and the sheet.
+//  One *Search this area* pill and caption for the map. UIKit keeps a
+//  change of caption or spinner out of the SwiftUI body that draws the map,
+//  the weather badge and the sheet.
 //
 
 import Foundation
-import MapKit
 
 #if os(iOS)
 import UIKit
@@ -48,15 +35,9 @@ private final class MapNoticeDismissButton: UIButton {
     }
 }
 
-/// The pill itself: its look and its action.
-/// ``MapView/placeInAreaSearchStrip(_:on:alignedTo:)`` says where it sits.
-///
-/// The *Community* tab, the trail maker and *Places Around Trail* each have
-/// one. What is asked, what the caption says and when the pill is up are the
-/// caller's.
+/// The map changes the pill's search in place as screens come and go.
 final class MapAreaSearchView: UIView {
-    /// What UI automation calls the three things in here. The caller's, because
-    /// one map holds several of these.
+    /// What UI automation calls the three elements for each search.
     struct Identifiers: Equatable, Sendable {
         let button: String
         let notice: String
@@ -102,7 +83,15 @@ final class MapAreaSearchView: UIView {
     private static let noticeCornerRadius: CGFloat = 12
     private static let noticeSymbolPointSize: CGFloat = 11
 
-    private let identifiers: Identifiers
+    var identifiers: Identifiers? {
+        didSet {
+            guard identifiers != oldValue else { return }
+            button?.accessibilityIdentifier = identifiers?.button
+            noticeLabel?.accessibilityIdentifier = identifiers?.notice
+            dismissButton?.accessibilityIdentifier = identifiers?.dismiss
+        }
+    }
+
     private let onTap: () -> Void
     private let onDismissNotice: () -> Void
     private var button: UIButton?
@@ -113,11 +102,9 @@ final class MapAreaSearchView: UIView {
     private var dismissButton: MapNoticeDismissButton?
 
     init(
-        identifiers: Identifiers,
         onTap: @escaping () -> Void,
         onDismissNotice: @escaping () -> Void
     ) {
-        self.identifiers = identifiers
         self.onTap = onTap
         self.onDismissNotice = onDismissNotice
         super.init(frame: .zero)
@@ -186,7 +173,6 @@ final class MapAreaSearchView: UIView {
         dismiss.setContentHuggingPriority(.required, for: .horizontal)
         dismiss.setContentCompressionResistancePriority(.required, for: .horizontal)
         dismiss.accessibilityLabel = String(localized: "Dismiss")
-        dismiss.accessibilityIdentifier = identifiers.dismiss
         dismissButton = dismiss
         return dismiss
     }
@@ -255,7 +241,6 @@ final class MapAreaSearchView: UIView {
         )
         searchButton.translatesAutoresizingMaskIntoConstraints = false
         searchButton.titleLabel?.adjustsFontForContentSizeCategory = true
-        searchButton.accessibilityIdentifier = identifiers.button
         button = searchButton
 
         let glass = MapGlass.view(.capsule)
@@ -313,7 +298,6 @@ final class MapAreaSearchView: UIView {
         label.adjustsFontForContentSizeCategory = true
         label.textColor = .label
         label.numberOfLines = 2
-        label.accessibilityIdentifier = identifiers.notice
         noticeLabel = label
 
         let sentence = UIStackView(arrangedSubviews: [icon, label])
@@ -353,161 +337,6 @@ final class MapAreaSearchView: UIView {
             ),
         ])
         return glass
-    }
-}
-#endif
-
-extension MapView.Coordinator {
-    /// Observes the browser and shows, hides, dims, spins or captions the pill,
-    /// with no SwiftUI view evaluated.
-    ///
-    /// `animated` is false for the first pass alone, which arranges a control
-    /// nobody has seen yet.
-    func observeAreaSearch(_ browser: CommunityBrowser, animated: Bool = false) {
-        applyAreaSearchVisibility(animated: animated)
-        reobserving(self, browser) {
-            _ = browser.isBrowsing
-            _ = browser.isTooFarOut
-            _ = browser.curatedNotice
-            _ = browser.isSearching
-        } onChange: { coordinator, model in
-            coordinator.observeAreaSearch(model, animated: true)
-        }
-    }
-
-    /// Takes the *Search this area* pill off the map while a callout is open,
-    /// and puts it back when one closes. MapKit draws a callout *above* its
-    /// pin, so near the top of the map it opens underneath the pill, which
-    /// would take the tap that opens the gallery.
-    func withdrawAreaSearchForCallout(open: Bool) {
-        guard hasOpenCallout != open else { return }
-        hasOpenCallout = open
-        applyAreaSearchVisibility(animated: true)
-        // The maker's pill and *Places Around Trail*'s stand in the same strip.
-        applyTrailPointSearchVisibility(animated: true)
-        applyPlacesAroundSearchVisibility(animated: true)
-    }
-
-    /// Asks the map itself whether a callout is still up. Taking a selected
-    /// annotation off the map closes its callout, and MapKit does not reliably
-    /// report that as a deselection: the pill would stay away for the rest of
-    /// the session. So this is called wherever annotations are removed.
-    ///
-    /// `canShowCallout`, because a route dot left selected has nothing drawn
-    /// above it.
-    func refreshOpenCallout(on mapView: MKMapView) {
-        let open = mapView.selectedAnnotations.contains { annotation in
-            mapView.view(for: annotation)?.canShowCallout == true
-        }
-        withdrawAreaSearchForCallout(open: open)
-    }
-
-    /// Takes the *Community* tab's pill off the map while a trail is being
-    /// drawn, and puts it back when the maker closes. The tab stays selected
-    /// under a pushed screen, so without this there would be two pills in the
-    /// one strip.
-    func withdrawAreaSearchForDrawing(_ drawing: Bool) {
-        guard isDrawingTrail != drawing else { return }
-        isDrawingTrail = drawing
-        applyAreaSearchVisibility(animated: true)
-    }
-
-    /// The same for *Places Around Trail*, which has a pill of its own there.
-    func withdrawAreaSearchForPlacesAround(_ browsing: Bool) {
-        guard placesAroundMap.isBrowsing != browsing else { return }
-        placesAroundMap.isBrowsing = browsing
-        applyAreaSearchVisibility(animated: true)
-    }
-
-    /// Whether the *Community* tab's pill belongs on the map: while the tab is
-    /// selected, and nothing else needs the strip. The first-run tip about the
-    /// pill reads this too (`MapTipCards.swift`).
-    var isAreaSearchOffered: Bool {
-        community?.isBrowsing == true && !hasOpenCallout && !isDrawingTrail
-            && !placesAroundMap.isBrowsing
-    }
-
-    private func applyAreaSearchVisibility(animated: Bool) {
-        #if os(iOS)
-        guard let areaSearchControl else { return }
-        let visible = isAreaSearchOffered
-        let searching = community?.isSearching == true
-        areaSearchControl.isSearching = searching
-        areaSearchControl.isEnabled = community?.isTooFarOut != true && !searching
-        // Cleared along with the pill when the tab goes, so the caption never
-        // outlives the list it is about.
-        areaSearchControl.notice = visible ? community?.curatedNotice?.caption : nil
-        areaSearchControl.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
-        // The tip waits for the first answer rather than sitting over the
-        // spinner.
-        syncMapTips(animated: animated)
-        #endif
-    }
-}
-
-#if os(iOS)
-extension MapView {
-    /// How much room a *Search this area* pill leaves on each side: enough for
-    /// MapKit's compass on the trailing edge, which cannot be anchored against,
-    /// and the same on the leading edge to keep the pill centered.
-    private static let areaSearchSideClearance: CGFloat = 56
-
-    /// *Search this area*, centered at the top of the map, where the sheet
-    /// never reaches it.
-    ///
-    /// The tap tells the browser what is on screen first, with the sheet where
-    /// it is now: a settle measures the map above the sheet's middle detent,
-    /// and the hiker may have lowered it since. See
-    /// `MapCoordinator+AreaSearchRegion.swift`.
-    func addAreaSearchControl(
-        to mapView: MKMapView,
-        _ coordinator: Coordinator,
-        alignedTo guide: UILayoutGuide
-    ) {
-        let control = MapAreaSearchView(
-            identifiers: .community,
-            onTap: { [community, weak coordinator, weak mapView] in
-                if let coordinator, let mapView {
-                    community.regionDidSettle(
-                        coordinator.areaSearchRegionForTap(of: mapView, within: CommunityQueryPolicy.isWithinCeiling)
-                    )
-                }
-                coordinator?.controlUsed(retiring: SearchThisAreaTip())
-                community.searchVisibleArea()
-            },
-            onDismissNotice: { [community] in community.dismissCuratedNotice() }
-        )
-        placeInAreaSearchStrip(control, on: mapView, alignedTo: guide)
-        coordinator.areaSearchControl = control
-    }
-
-    /// Puts a *Search this area* pill in the strip at the top of the map,
-    /// hidden until its first visibility pass. Every pill is placed here, so
-    /// that they cannot drift apart. Between side clearances rather than at a
-    /// fixed width, so that a long translation truncates and does not slide
-    /// under the compass.
-    func placeInAreaSearchStrip(
-        _ control: MapAreaSearchView,
-        on mapView: MKMapView,
-        alignedTo guide: UILayoutGuide
-    ) {
-        control.translatesAutoresizingMaskIntoConstraints = false
-        control.isHidden = true
-        control.alpha = 0
-        mapView.addSubview(control)
-
-        NSLayoutConstraint.activate([
-            control.topAnchor.constraint(equalTo: guide.topAnchor, constant: Self.controlInset),
-            control.leadingAnchor.constraint(
-                equalTo: guide.leadingAnchor,
-                constant: Self.areaSearchSideClearance
-            ),
-            control.trailingAnchor.constraint(
-                equalTo: guide.trailingAnchor,
-                constant: -Self.areaSearchSideClearance
-            ),
-        ])
-        control.keepNoticeClear(of: guide.topAnchor)
     }
 }
 #endif

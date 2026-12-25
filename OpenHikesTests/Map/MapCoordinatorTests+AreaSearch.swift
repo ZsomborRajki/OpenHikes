@@ -13,7 +13,11 @@
 import Foundation
 import MapKit
 @testable import OpenHikes
+import OpenHikesData
 import Testing
+#if os(iOS)
+import UIKit
+#endif
 
 extension MapCoordinatorTests {
     private static let pannedLatitude = 48.03
@@ -84,6 +88,7 @@ extension MapCoordinatorTests {
         try #require(!pill.isHidden, "precondition: the tab has its pill up")
 
         coordinator.withdrawAreaSearchForCallout(open: true)
+        #expect(!coordinator.isAreaSearchOffered)
         await settle(until: "the withdrawn pill to be hidden") { pill.isHidden }
 
         coordinator.withdrawAreaSearchForCallout(open: false)
@@ -166,14 +171,18 @@ extension MapCoordinatorTests {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
         let held = TestGate()
+        defer { held.open() }
+        let maker = TrailDraftController(placeSource: AreaRecordingSource())
+        maker.setHostScreenPresent(true)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
+        let map = makeMap(mapView(community: browser, trailMaker: maker), coordinator)
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
+        let button = try #require(areaSearchButton(in: pill, .community))
         #expect(!pill.isSearching, "nothing has been asked yet")
 
         transport.beforeListingsReturn = { await held.wait() }
@@ -186,6 +195,15 @@ extension MapCoordinatorTests {
             !pill.isEnabled,
             "a second tap cannot answer sooner, only queue another Overpass pass"
         )
+
+        #expect(button.accessibilityValue != nil)
+        maker.setEditing(true)
+        await settle(until: "the maker to replace the pending Community search") { pill.identifiers == .trailPoints }
+        #expect(!pill.isSearching)
+        #expect(button.accessibilityValue == nil)
+        maker.setEditing(false)
+        await settle(until: "the Community spinner to return") { pill.isSearching }
+        #expect(!pill.isEnabled)
 
         held.open()
         await settle(until: "the pill to stop spinning") { !pill.isSearching }
@@ -227,4 +245,106 @@ extension MapCoordinatorTests {
         await settle(until: "the pill to answer again") { pill.isEnabled }
         #endif
     }
+
+    #if os(iOS)
+    /// The caption, its dismiss button and the search button keep their
+    /// identity even as their accessibility identifiers change.
+    @Test("Switching screens replaces the caption and directs both buttons to the visible search")
+    func areaSearchFollowsTheScreen() async throws {
+        let browser = await browsingBrowser(curatedNotice: .noTrailsHere)
+        let maker = TrailDraftController(placeSource: AreaRecordingSource())
+        maker.setHostScreenPresent(true)
+        let around = TrailPlacesAround(finder: TrailPointFinder(source: AreaRecordingSource()))
+        let coordinator = MapView.Coordinator()
+        let view = mapView(community: browser, trailMaker: maker, placePins: TrailPlacePinController(around: around))
+        let map = searchedMap(view, coordinator)
+        defer { detach(map) }
+        coordinator.mapView(map, regionDidChangeAnimated: false)
+        let pill = try #require(coordinator.areaSearchControl)
+        let ids = MapAreaSearchView.Identifiers.community
+        let search = try #require(areaSearchButton(in: pill, ids))
+        let caption = try #require(areaSearchElement(in: pill, id: ids.notice) as? UILabel)
+        let dismiss = try #require(areaSearchElement(in: pill, id: ids.dismiss) as? UIControl)
+        await searchThisArea(browser)
+        let original = CuratedTrailNotice.noTrailsHere.caption
+        await settle(until: "the Community caption") { pill.notice == original }
+
+        around.finder.search(along: [], avoiding: [])
+        await settle(until: "the places screen to hold an answer") { around.finder.notice == .nothingHere }
+        let token = around.attach(TrailPlacesAround.Handlers(
+            select: { _ in /* no pins */ },
+            searchArea: { around.finder.search(along: [], avoiding: []) },
+            dropPin: { _ in /* no pins */ }
+        ))
+        defer { around.detach(token: token) }
+        await settle(until: "the places screen to claim the search") { pill.identifiers == .placesAround }
+        #expect(pill.notice == TrailPointNotice.nothingHere.caption)
+        #expect(!coordinator.isAreaSearchOffered)
+        dismiss.sendActions(for: .primaryActionTriggered)
+        await settle(until: "the first places caption to clear") { caption.text == nil }
+        try await checkPlaceSearch(.placesAround, search: search, caption: caption, dismiss: dismiss, on: around.finder)
+        #expect(browser.curatedNotice == .noTrailsHere)
+
+        maker.setEditing(true)
+        await settle(until: "the maker to claim the search") { pill.identifiers == .trailPoints }
+        try await checkPlaceSearch(.trailPoints, search: search, caption: caption, dismiss: dismiss, on: maker.finder)
+        #expect(browser.curatedNotice == .noTrailsHere)
+        #expect(!coordinator.isAreaSearchOffered)
+
+        maker.setEditing(false)
+        around.detach(token: token)
+        await settle(until: "the Community caption to return") { pill.notice == original }
+        #expect(coordinator.isAreaSearchOffered)
+        #expect(search.accessibilityIdentifier == ids.button)
+        #expect(dismiss.accessibilityIdentifier == ids.dismiss)
+        #expect(caption.accessibilityIdentifier == ids.notice)
+        #expect(caption.text == original.text)
+        dismiss.sendActions(for: .primaryActionTriggered)
+        #expect(browser.curatedNotice == nil)
+    }
+
+    private func checkPlaceSearch(
+        _ ids: MapAreaSearchView.Identifiers,
+        search: UIControl,
+        caption: UILabel,
+        dismiss: UIControl,
+        on finder: TrailPointFinder
+    ) async throws {
+        #expect(search.accessibilityIdentifier == ids.button)
+        #expect(caption.accessibilityIdentifier == ids.notice)
+        #expect(dismiss.accessibilityIdentifier == ids.dismiss)
+        try #require(search.isEnabled)
+        search.sendActions(for: .primaryActionTriggered)
+        await settle(until: "the place search's answer") { caption.text == TrailPointNotice.nothingHere.caption.text }
+        #expect(finder.notice == .nothingHere)
+        dismiss.sendActions(for: .primaryActionTriggered)
+        #expect(finder.notice == nil)
+        await settle(until: "the dismissed caption to clear") { caption.text == nil }
+    }
+
+    @Test("An active places screen with no kinds selected still blocks the Community search and tip")
+    func placesOwnTheSearchEvenWhenEmpty() async throws {
+        let browser = await browsingBrowser()
+        let around = TrailPlacesAround(finder: TrailPointFinder(source: AreaRecordingSource()))
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(community: browser, placePins: TrailPlacePinController(around: around)), coordinator)
+        defer { detach(map) }
+        let pill = try #require(coordinator.areaSearchControl)
+        let token = around.attach(TrailPlacesAround.Handlers(
+            select: { _ in /* no pins */ },
+            searchArea: { Issue.record("No places are shown") },
+            dropPin: { _ in /* no pins */ }
+        ))
+        defer { around.detach(token: token) }
+        await settle(until: "the places screen to take over") { pill.identifiers == .placesAround }
+        let filter = around.finder.filter
+        for kind in filter.shown { filter.setShows(false, kind) }
+        await settle(until: "the last switch to withdraw the pill") { pill.isHidden }
+        #expect(!coordinator.isAreaSearchOffered)
+        #expect(!pill.isUserInteractionEnabled)
+        filter.setShows(true, .water)
+        await settle(until: "the pill to return") { pill.identifiers == .placesAround }
+        #expect(!pill.isHidden)
+    }
+    #endif
 }

@@ -46,8 +46,7 @@ extension MapCoordinatorTests {
         span: MKCoordinateSpan(latitudeDelta: Wide.latitudeSpan, longitudeDelta: Wide.longitudeSpan)
     )
 
-    /// A map showing ``searchedRegion`` unless told otherwise. The place
-    /// pills' file uses it too.
+    /// A map showing ``searchedRegion`` unless told otherwise.
     func searchedMap(
         _ view: MapView,
         _ coordinator: MapView.Coordinator,
@@ -60,14 +59,15 @@ extension MapCoordinatorTests {
     }
 
     #if os(iOS)
-    /// One pill's *Search this area*, which sits in the pill's glass and not
-    /// among its own subviews.
     func areaSearchButton(in pill: UIView, _ identifiers: MapAreaSearchView.Identifiers) -> UIControl? {
+        areaSearchElement(in: pill, id: identifiers.button) as? UIControl
+    }
+
+    /// The button and the caption sit inside the glass.
+    func areaSearchElement(in pill: UIView, id: String) -> UIView? {
         var pending: [UIView] = [pill]
         while let view = pending.popLast() {
-            if view.accessibilityIdentifier == identifiers.button {
-                return view as? UIControl
-            }
+            if view.accessibilityIdentifier == id { return view }
             pending.append(contentsOf: view.subviews)
         }
         return nil
@@ -303,13 +303,13 @@ extension MapCoordinatorTests {
         let map = searchedMap(mapView(community: browser), coordinator, showing: Self.nearTheCeiling)
         defer { detach(map) }
         let pill = try #require(coordinator.areaSearchControl)
-        let button = try #require(areaSearchButton(in: pill, .community))
         settle(sheetMetrics, at: map.bounds.height * 0.45)
         coordinator.mapView(map, regionDidChangeAnimated: false)
         browser.startBrowsing()
         await settle(until: "the first search to be asked") { !transport.recording.nearbyRequests.isEmpty }
         await settle(until: "the first search to finish") { !browser.isSearching && browser.requestsInFlight == 0 }
         await settle(until: "the pill to be enabled") { pill.isEnabled && !pill.isSearching }
+        let button = try #require(areaSearchButton(in: pill, .community))
         let asked = transport.recording.nearbyRequests.count
 
         sheetMetrics.report(topY: map.bounds.height - 100, atMiddleDetent: false)
