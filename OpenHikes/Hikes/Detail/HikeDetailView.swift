@@ -296,7 +296,12 @@ private extension HikeDetailView {
     private func closingActions(_ scroller: ScrollViewProxy) -> some View {
         PlaceCardList {
             if let communityTransport {
-                CommunityShareButton(hike: hike, line: line, transport: communityTransport)
+                CommunityShareButton(
+                    hike: hike,
+                    line: line,
+                    transport: communityTransport,
+                    session: interaction.community
+                )
             }
             // A drawn trail is edited here too: see ``TrailDraftSave``.
             if line.pointCount > 1 {

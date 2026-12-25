@@ -26,19 +26,15 @@ struct CommunityShareButton: View {
     let hike: Hike
     let line: ShownLine
     let transport: any CommunityPublishing
+    /// Read by this body alone, never by the screen's.
+    @Bindable var session: CommunityButtonSession
 
     @Environment(\.modelContext) private var modelContext
+    /// The form a tap opened.
     @State private var form: CommunityButtonForm?
-    /// What ``finishSendingPhotos(to:)`` had to look up. Apart from ``form``,
-    /// because it can come while a form is up: there it would replace that one
-    /// and what was typed in it, and here SwiftUI holds it until that one is
-    /// closed.
-    @State private var lookedUpForm: CommunityButtonForm?
-    /// Non-`nil` while its alert is up.
-    @State private var answer: CommunityLivenessAnswer?
-    /// Not a case of ``answer``: *Reset* is a button of the alert that state
-    /// presents, and SwiftUI opens no alert for an answer written into the
-    /// state it is dismissing.
+    /// Not a case of ``CommunityButtonSession/answer``: *Reset* is a button of
+    /// the alert that state presents, and SwiftUI opens no alert for an answer
+    /// written into the state it is dismissing.
     @State private var isShowingResetRefusal = false
 
     var body: some View {
@@ -61,8 +57,12 @@ struct CommunityShareButton: View {
             // On the button, which is inside the sheet's contents: see *The
             // map screen* in `AGENTS.md`.
             .sheet(item: $form) { sheet(for: $0) }
-            .sheet(item: $lookedUpForm) { sheet(for: $0) }
-            .alert(answer?.title ?? "", isPresented: $answer.isPresent(), presenting: answer) { answer in
+            .sheet(item: $session.form) { sheet(for: $0) }
+            .alert(
+                session.answer?.title ?? "",
+                isPresented: $session.answer.isPresent(),
+                presenting: session.answer
+            ) { answer in
                 if answer.offersReset {
                     // Destructive, because it forgets the record names a
                     // removal request quotes.
@@ -311,15 +311,15 @@ private extension CommunityShareButton {
             form = known
             return
         }
-        Task { lookedUpForm = await .finishingPhotos(ofRetread: hike, in: modelContext) }
+        Task { await session.finishPhotos(ofRetread: hike, in: modelContext) }
     }
 
     func checkWhetherStillLive() {
-        Task { answer = await .forListing(of: hike, transport: transport) }
+        Task { session.answer = await .forListing(of: hike, transport: transport) }
     }
 
     func checkWhetherStillWaiting(_ kind: CommunityUploadKind) {
-        Task { answer = await .forWaiting(kind, on: hike, transport: transport) }
+        Task { session.answer = await .forWaiting(kind, on: hike, transport: transport) }
     }
 
     /// *Reset*, and the sentence a refused save gets, since nothing on screen

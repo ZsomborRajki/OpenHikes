@@ -3,13 +3,14 @@
 //  OpenHikesTests
 //
 //  The community button on a hike's screen is a view of its own: the screen
-//  reads nothing of what the hike has sent, and the button reads none of the
-//  photographs, by which it offers *Ask for Photo Removal*. With no line to
-//  show, the button holds back nothing but the form that sends it.
+//  reads nothing of what the hike has sent, nor of the forms and alerts the
+//  button puts up, and the button reads none of the photographs, by which it
+//  offers *Ask for Photo Removal*. With no line to show, the button holds back
+//  nothing but the form that sends it.
 //
-//  No form is opened here, because a hosted test cannot tap a SwiftUI button.
-//  That the screen draws a ``CommunityShareButton`` is what keeps its forms'
-//  state out of the screen's body.
+//  A hosted test cannot tap a SwiftUI button. So the form that is opened here
+//  is the one that was looked up, and what holds the others is that the screen
+//  draws a ``CommunityShareButton``, whose state is private to it.
 //
 
 import Foundation
@@ -82,9 +83,9 @@ struct HikeDetailCommunityIsolationTests {
         let proxy = try await scrollProxy()
         for column in Self.columns {
             let hike = Fixture.hike(in: dependencies.container.mainContext)
-            let card = try card(of: hike, from: dependencies, proxy: proxy)
-            let drawn = try #require(parts(CommunityShareButton.self, of: card()).first)
-            let screen = ObservationCounter { _ = card() }
+            let detail = screen(of: hike, from: dependencies)
+            let drawn = try #require(shareButton(in: detail, proxy: proxy))
+            let screen = ObservationCounter { _ = shareButton(in: detail, proxy: proxy) }
             let button = ObservationCounter { _ = drawn.body }
 
             hike[keyPath: column] = "record-1"
@@ -98,19 +99,42 @@ struct HikeDetailCommunityIsolationTests {
         }
     }
 
+    @Test("a form or an alert that comes up, and goes, wakes the button and not the screen")
+    func theButtonAloneReadsWhatIsUp() async throws {
+        let dependencies = try HikeDetailViewEqualityTests.Dependencies()
+        let proxy = try await scrollProxy()
+        let hike = Fixture.hike(in: dependencies.container.mainContext)
+        let detail = screen(of: hike, from: dependencies)
+        let session = detail.interaction.community
+        let drawn = try #require(shareButton(in: detail, proxy: proxy))
+        let screen = ObservationCounter { _ = shareButton(in: detail, proxy: proxy) }
+        let button = ObservationCounter { _ = drawn.body }
+
+        let changes: [() -> Void] = [
+            { session.form = .share }, { session.form = nil }, { session.answer = .live }, { session.answer = nil },
+        ]
+        for (step, change) in changes.enumerated() {
+            change()
+            await settleDelegateHop(until: "the button has heard of change \(step)") { button.count == step + 1 }
+        }
+        await screen.settle()
+        #expect(screen.count == 0)
+    }
+
     @Test("a launch that must not reach CloudKit draws no button")
     func noTransportNoButton() async throws {
         let dependencies = try HikeDetailViewEqualityTests.Dependencies()
         let hike = Fixture.hike(in: dependencies.container.mainContext)
-        let card = try card(of: hike, from: dependencies, proxy: try await scrollProxy(), transport: nil)
-        #expect(parts(CommunityShareButton.self, of: card()).isEmpty)
+        let proxy = try await scrollProxy()
+        #expect(shareButton(in: screen(of: hike, from: dependencies), proxy: proxy) != nil)
+        #expect(shareButton(in: screen(of: hike, from: dependencies, transport: nil), proxy: proxy) == nil)
     }
 
     @Test("a set of photographs to ask back wakes the control offering it, not the button", arguments: Stage.allCases)
     func aSetWakesTheControlAlone(stage: Stage) async throws {
         let dependencies = try HikeDetailViewEqualityTests.Dependencies()
         let hike = Fixture.hike(in: dependencies.container.mainContext, configure: stage.configure)
-        let share = CommunityShareButton(hike: hike, line: ShownLine(), transport: StubCommunityTransport())
+        let share = button(of: hike, line: ShownLine())
         let form = formControl(in: share.body)
         #expect((form != nil) == stage.opensForm)
         let button = ObservationCounter { _ = share.body }
@@ -141,7 +165,7 @@ struct HikeDetailCommunityIsolationTests {
             line.land(.nothing, from: read)
         }
         try #require(line.current?.route.count == (isRead ? 0 : nil))
-        let share = CommunityShareButton(hike: hike, line: line, transport: StubCommunityTransport())
+        let share = button(of: hike, line: line)
 
         // No photographs sent, a set that waits for review, and one that is live.
         let sets: [(submission: String?, contribution: String?)] = [(nil, nil), ("set-1", nil), ("set-1", "photos-1")]
@@ -156,17 +180,31 @@ struct HikeDetailCommunityIsolationTests {
         }
     }
 
-    /// The card as the screen draws it, built afresh at each call.
-    private func card(
+    private func screen(
         of hike: Hike,
         from dependencies: HikeDetailViewEqualityTests.Dependencies,
-        proxy: ScrollViewProxy,
         transport: (any CommunityPublishing)? = StubCommunityTransport()
-    ) throws -> () -> any View {
+    ) -> HikeDetailView {
         var detail = dependencies.screen(of: hike, interaction: HikeDetailInteraction())
         detail.communityTransport = transport
-        let reader = try #require(parts((any ScrollReading).self, of: detail.body).first)
-        return { reader.content(with: proxy) }
+        return detail
+    }
+
+    /// The button as the screen draws it. Runs both of the screen's bodies: its
+    /// own, and the closure its card is drawn in.
+    private func shareButton(in detail: HikeDetailView, proxy: ScrollViewProxy) -> CommunityShareButton? {
+        parts((any ScrollReading).self, of: detail.body).lazy
+            .flatMap { parts(CommunityShareButton.self, of: $0.content(with: proxy)) }
+            .first
+    }
+
+    private func button(of hike: Hike, line: ShownLine) -> CommunityShareButton {
+        CommunityShareButton(
+            hike: hike,
+            line: line,
+            transport: StubCommunityTransport(),
+            session: CommunityButtonSession()
+        )
     }
 
     private func scrollProxy() async throws -> ScrollViewProxy {

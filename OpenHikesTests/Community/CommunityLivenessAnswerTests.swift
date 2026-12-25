@@ -109,6 +109,17 @@ struct CommunityLivenessAnswerTests {
         #expect(CommunityUploadKind.route.state(of: published) == .published)
     }
 
+    @Test("a reset that cannot read this device's own row is a refusal too", arguments: kinds)
+    func unreadableRow(kind: CommunityUploadKind) {
+        let waiting = sentHike(kind, result: nil)
+        waiting.cachedLocalState = nil
+        let isReset = HikeLocalState.$lookupFault.withValue(.init(CocoaError(.fileReadUnknown))) {
+            CommunityLivenessAnswer.gone(kind, submissionID: "sub-1").reset(waiting)
+        }
+        #expect(!isReset)
+        #expect(kind.state(of: waiting) == .awaitingReview)
+    }
+
     /// The alert can stand open while another device's change arrives.
     @Test("an upload forgotten or sent again meanwhile is no refusal", arguments: kinds)
     func nothingLeftToForget(kind: CommunityUploadKind) {
