@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import OpenHikesData
 
 /// The one state the community button is in, of everything a hike knows about
 /// its uploads.
@@ -53,6 +54,23 @@ enum CommunityShareState: Equatable {
             case .refused(let reason): self = .refused(reason)
             }
         }
+    }
+
+    /// What `hike` alone can answer. Whether it retraces a walk already sent
+    /// needs a fetch, so the share form asks that: see
+    /// ``CommunityPublishingCheck``.
+    init(of hike: Hike) {
+        self.init(
+            publication: CommunityUploadKind.route.state(of: hike),
+            eligibility: CommunityPublishingEligibility.of(
+                importedFromListingID: hike.importedFromListingID,
+                importedAuthorName: hike.importedAuthorName,
+                distanceMeters: hike.distanceMeters,
+                title: hike.displayTitle
+            ),
+            contribution: CommunityUploadKind.photos.state(of: hike),
+            unfinished: CommunityUploadKind.unfinished(of: hike)
+        )
     }
 
     var tap: CommunityShareTap {

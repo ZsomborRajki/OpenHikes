@@ -80,24 +80,6 @@ struct HikeDetailView: View {
     @Environment(\.modelContext) var modelContext
     /// Which alert is raised: see ``StoredTileDeletion``.
     @State var storageDeletionFailure: StoredTileDeletion.Failure?
-    /// This flag and the forms below are presented from inside this screen,
-    /// which is inside the sheet's contents: see *The map screen* in
-    /// `AGENTS.md`.
-    @State var isSharingToCommunity = false
-    @State var isWithdrawingFromCommunity = false
-    /// Where the photographs would go, non-`nil` while their form is up. The
-    /// hike alone does not say: ``CommunityPublishingCheck`` works it out.
-    @State var contributionTarget: CommunityPhotoTarget?
-    /// The takedown form about the photographs, which names other records than
-    /// ``isWithdrawingFromCommunity`` does.
-    @State var isWithdrawingPhotosFromCommunity = false
-    /// The answer to *Check Whether It's Still Live* or *Still Waiting*,
-    /// non-`nil` while its alert is up.
-    @State var publicationLiveness: CommunityLivenessAnswer?
-    /// Not a case of ``publicationLiveness``: *Reset* is a button of the alert
-    /// that state presents, and SwiftUI opens no alert for an answer written
-    /// into the state it is dismissing.
-    @State var isShowingResetRefusal = false
     // swiftlint:enable private_swiftui_state
     /// Kept by the navigation session, so a change of presentation keeps the
     /// section and an unfinished rename.
@@ -313,7 +295,9 @@ private extension HikeDetailView {
     /// Sharing it is in ``actionRow``.
     private func closingActions(_ scroller: ScrollViewProxy) -> some View {
         PlaceCardList {
-            communityShareButton
+            if let communityTransport {
+                CommunityShareButton(hike: hike, line: line, transport: communityTransport)
+            }
             // A drawn trail is edited here too: see ``TrailDraftSave``.
             if line.pointCount > 1 {
                 HikeRouteTrimLink(hike: hike)

@@ -2,11 +2,13 @@
 //  CommunityLivenessAnswer.swift
 //  OpenHikes
 //
-//  What the community button's two checks came back with, and what their alert
-//  says about it.
+//  What the community button's two checks came back with, what their alert says
+//  about it, and what its *Reset* does.
 //
 
 import Foundation
+import OpenHikesData
+import SwiftData
 
 /// What *Check Whether It's Still Live* or *Check Whether It's Still Waiting*
 /// came back with. A check that throws is ``failed``.
@@ -83,5 +85,80 @@ enum CommunityLivenessAnswer: Equatable, Sendable {
         case .waiting(.photos):
             String(localized: "These photos were sent and have not been published yet.")
         }
+    }
+}
+
+// MARK: - The checks
+
+extension CommunityLivenessAnswer {
+    /// Spends one request on whether a published hike's listing is still
+    /// there.
+    ///
+    /// - Returns: `nil` when the hike stopped being published while the request
+    ///   was in flight. The menu has already been rebuilt.
+    static func forListing(of hike: Hike, transport: any CommunityPublishing) async -> Self? {
+        do {
+            switch try await CommunityPublicationCheck.liveness(of: hike, transport: transport) {
+            case .live: return .live
+            case .takenDown: return .takenDown
+            case .notPublished: return nil
+            }
+        } catch {
+            return .failed
+        }
+    }
+
+    /// Spends up to two requests on where a waiting upload has got to.
+    ///
+    /// - Returns: `nil` when it stopped waiting meanwhile, for the reason
+    ///   ``forListing(of:transport:)`` gives.
+    static func forWaiting(
+        _ kind: CommunityUploadKind,
+        on hike: Hike,
+        transport: any CommunityPublishing
+    ) async -> Self? {
+        do {
+            switch try await CommunityWaitingCheck.standing(of: kind, hike: hike, transport: transport) {
+            case .gone(let submissionID): return .gone(kind, submissionID: submissionID)
+            case .notWaiting: return nil
+            case .published: return .published(kind)
+            case .waiting: return .waiting(kind)
+            }
+        } catch {
+            return .failed
+        }
+    }
+}
+
+// MARK: - Reset
+
+extension CommunityLivenessAnswer {
+    /// Forgets the upload that is gone.
+    ///
+    /// - Returns: `false` when the save was refused. A hike that is gone or has
+    ///   nothing left to forget, as one reset on another device has, is no
+    ///   refusal: *Couldn’t reset* would be untrue of it.
+    func reset(_ hike: Hike, save: (ModelContext) throws -> Void = Self.save) -> Bool {
+        switch self {
+        case let .gone(kind, submissionID):
+            CommunityWaitingCheck.forget(kind, submissionID: submissionID, of: hike, save: save)
+                || !kind.isWaiting(for: submissionID, on: hike)
+        case .takenDown:
+            CommunityPublicationCheck.forgetPublication(hike, save: save)
+                || !hike.isAttached
+                || CommunityUploadKind.route.state(of: hike) == .notShared
+        case .failed, .live, .published, .waiting:
+            true
+        }
+    }
+
+    /// `--ui-test-refuse-publication-reset` refuses the save.
+    private static var save: (ModelContext) throws -> Void {
+        #if DEBUG
+        if AppLaunchEnvironment.launch.refusesPublicationReset {
+            return { _ in throw CocoaError(.fileWriteUnknown) }
+        }
+        #endif
+        return { try $0.save() }
     }
 }
