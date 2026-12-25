@@ -255,8 +255,9 @@ final class JunctionGuide {
         let onTrail = match.offRouteMeters <= RouteProfile.followMatchThresholdMeters
         // The walk matches for itself, heading first. The last fix before parking
         // may be the one that earns an off-trail warning.
-        let finishing = couldFinish(near: fix, on: profile)
-        walk.tracker?.handleBackgroundFix(fix, from: .junction(current.identity, boundary: parks || finishing))
+        walk.tracker?.handleBackgroundFix(fix, from: .junction(current.identity)) {
+            parks || couldFinish(near: fix, on: profile, matchedAt: onTrail ? match.distanceAlongRoute : nil)
+        }
         guard walk.walkIdentity == current.identity else { return }
         if parks {
             park()
@@ -269,19 +270,26 @@ final class JunctionGuide {
         if let cue { voice.speak(cue.sentence) }
     }
 
-    /// The announcer may still see the outbound leg on an out-and-back.
-    /// Check both ends, allowing for a fix off to one side of the trail.
-    /// Only the walk's heading-first match can actually finish it.
-    private func couldFinish(near fix: CLLocation, on profile: RouteProfile) -> Bool {
+    /// A break between GPX segments adds no walking distance. The last
+    /// fifty meters can be far from the final coordinate. Conversely, on an
+    /// out-and-back the announcer can still see the outbound leg at the
+    /// finish. Only the walk's heading-first match can actually finish it.
+    private func couldFinish(near fix: CLLocation, on profile: RouteProfile, matchedAt distance: Double?) -> Bool {
         guard let record = walk.record, let first = profile.coordinates.first, let last = profile.coordinates.last
         else { return false }
-        let reach = TrailWalkPolicy.reachedEndProximityMeters + RouteProfile.followMatchThresholdMeters
-        func near(_ endpoint: CLLocationCoordinate2D, at distance: Double) -> Bool {
-            guard RouteGeometry.distanceMeters(from: fix.coordinate, to: endpoint) <= reach else { return false }
+        func reachesEnd(at distance: Double) -> Bool {
             var projected = record
             projected.coverage.record(distance: distance, accuracy: fix.horizontalAccuracy)
             return projected.reachesEnd(atMatch: distance)
         }
-        return near(first, at: 0) || near(last, at: record.routeDistanceMeters)
+        let proximity = TrailWalkPolicy.reachedEndProximityMeters
+        let length = record.routeDistanceMeters
+        if let distance, min(distance, length - distance) <= proximity, reachesEnd(at: distance) { return true }
+
+        // Allow for a fix to one side of the trail. Away from the ends
+        // there is no need to project coverage.
+        let reach = proximity + RouteProfile.followMatchThresholdMeters
+        return (RouteGeometry.distanceMeters(from: fix.coordinate, to: first) <= reach && reachesEnd(at: 0))
+            || (RouteGeometry.distanceMeters(from: fix.coordinate, to: last) <= reach && reachesEnd(at: length))
     }
 }
