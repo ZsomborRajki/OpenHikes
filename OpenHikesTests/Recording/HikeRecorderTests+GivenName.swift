@@ -114,15 +114,16 @@ extension HikeRecorderTests {
         #expect(try stored(id).customName == typed ?? Self.given)
     }
 
-    /// Saved in between, as the context's autosave does. A draft whose put-back
-    /// values are still waiting hears of no other save.
-    @Test("a name that arrives between a refused save and its retry stays")
-    func nameArrivesBeforeTheRetry() async throws {
+    /// The refused save leaves the draft with unsaved changes, until the
+    /// context's autosave.
+    @Test("a name that arrives between a refused save and its retry stays", arguments: [false, true])
+    func nameArrivesBeforeTheRetry(afterAnAutosave: Bool) async throws {
         let saver = ScriptedModelContextSaver(failedSaveNumbers: [2])
         let recorder = makeRecorder(saveModelContext: saver.save)
         let (id, _) = try await trailWalk(recorder)
         await #expect(throws: RecordingFailure.self) { _ = try await recorder.stop() }
-        try container.mainContext.save()
+        #expect(container.mainContext.hasChanges)
+        if afterAnAutosave { try container.mainContext.save() }
         try renameElsewhere(id)
 
         let hike = try await recorder.retrySave()
