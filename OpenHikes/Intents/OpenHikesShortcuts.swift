@@ -94,15 +94,15 @@ nonisolated struct OpenHikesShortcuts: AppShortcutsProvider {
             systemImageName: "point.topleft.down.curvedto.point.bottomright.up"
         )
         AppShortcut(
-            intent: OpenHikeIntent(),
+            intent: OpenSavedHikeIntent(),
             phrases: [
-                // Both forms, because a phrase with `\(\.$hike)` matches only when
+                // Both forms, because a phrase with `\(\.$target)` matches only when
                 // the hike is said in that place, and one without opens the
                 // picker.
                 "Open a hike in \(.applicationName)",
                 "Show a hike in \(.applicationName)",
-                "Open \(\.$hike) in \(.applicationName)",
-                "Show me \(\.$hike) in \(.applicationName)",
+                "Open \(\.$target) in \(.applicationName)",
+                "Show me \(\.$target) in \(.applicationName)",
             ],
             shortTitle: "Open Hike",
             systemImageName: "map"

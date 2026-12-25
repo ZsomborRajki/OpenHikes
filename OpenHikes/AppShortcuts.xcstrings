@@ -565,8 +565,8 @@
             "values" : [
               "Otevři túru v ${applicationName}",
               "Ukaž túru v ${applicationName}",
-              "Otevři ${hike} v ${applicationName}",
-              "Ukaž mi ${hike} v ${applicationName}"
+              "Otevři ${target} v ${applicationName}",
+              "Ukaž mi ${target} v ${applicationName}"
             ]
           }
         },
@@ -576,8 +576,8 @@
             "values" : [
               "Öffne eine Wanderung in ${applicationName}",
               "Zeige eine Wanderung in ${applicationName}",
-              "Öffne ${hike} in ${applicationName}",
-              "Zeige mir ${hike} in ${applicationName}"
+              "Öffne ${target} in ${applicationName}",
+              "Zeige mir ${target} in ${applicationName}"
             ]
           }
         },
@@ -587,8 +587,8 @@
             "values" : [
               "Άνοιξε μια πεζοπορία στο ${applicationName}",
               "Δείξε μια πεζοπορία στο ${applicationName}",
-              "Άνοιξε ${hike} στο ${applicationName}",
-              "Δείξε μου ${hike} στο ${applicationName}"
+              "Άνοιξε ${target} στο ${applicationName}",
+              "Δείξε μου ${target} στο ${applicationName}"
             ]
           }
         },
@@ -598,8 +598,8 @@
             "values" : [
               "Open a hike in ${applicationName}",
               "Show a hike in ${applicationName}",
-              "Open ${hike} in ${applicationName}",
-              "Show me ${hike} in ${applicationName}"
+              "Open ${target} in ${applicationName}",
+              "Show me ${target} in ${applicationName}"
             ]
           }
         },
@@ -609,8 +609,8 @@
             "values" : [
               "Abre una excursión en ${applicationName}",
               "Muestra una excursión en ${applicationName}",
-              "Abre ${hike} en ${applicationName}",
-              "Muéstrame ${hike} en ${applicationName}"
+              "Abre ${target} en ${applicationName}",
+              "Muéstrame ${target} en ${applicationName}"
             ]
           }
         },
@@ -620,8 +620,8 @@
             "values" : [
               "Ouvre une randonnée dans ${applicationName}",
               "Affiche une randonnée dans ${applicationName}",
-              "Ouvre ${hike} dans ${applicationName}",
-              "Montre-moi ${hike} dans ${applicationName}"
+              "Ouvre ${target} dans ${applicationName}",
+              "Montre-moi ${target} dans ${applicationName}"
             ]
           }
         },
@@ -631,8 +631,8 @@
             "values" : [
               "Otvori turu u aplikaciji ${applicationName}",
               "Prikaži turu u aplikaciji ${applicationName}",
-              "Otvori ${hike} u aplikaciji ${applicationName}",
-              "Pokaži mi ${hike} u aplikaciji ${applicationName}"
+              "Otvori ${target} u aplikaciji ${applicationName}",
+              "Pokaži mi ${target} u aplikaciji ${applicationName}"
             ]
           }
         },
@@ -642,8 +642,8 @@
             "values" : [
               "Nyiss meg egy túrát az ${applicationName} appban",
               "Mutass egy túrát az ${applicationName} appban",
-              "${hike} megnyitása az ${applicationName} appban",
-              "Mutasd meg ezt az ${applicationName} appban: ${hike}"
+              "${target} megnyitása az ${applicationName} appban",
+              "Mutasd meg ezt az ${applicationName} appban: ${target}"
             ]
           }
         },
@@ -653,8 +653,8 @@
             "values" : [
               "Apri un’escursione in ${applicationName}",
               "Mostra un’escursione in ${applicationName}",
-              "Apri ${hike} in ${applicationName}",
-              "Mostrami ${hike} in ${applicationName}"
+              "Apri ${target} in ${applicationName}",
+              "Mostrami ${target} in ${applicationName}"
             ]
           }
         },
@@ -664,8 +664,8 @@
             "values" : [
               "${applicationName}でハイキングを開く",
               "${applicationName}でハイキングを表示",
-              "${applicationName}で${hike}を開く",
-              "${applicationName}で${hike}を表示"
+              "${applicationName}で${target}を開く",
+              "${applicationName}で${target}を表示"
             ]
           }
         },
@@ -675,8 +675,8 @@
             "values" : [
               "Open een wandeling in ${applicationName}",
               "Toon een wandeling in ${applicationName}",
-              "Open ${hike} in ${applicationName}",
-              "Laat ${hike} zien in ${applicationName}"
+              "Open ${target} in ${applicationName}",
+              "Laat ${target} zien in ${applicationName}"
             ]
           }
         },
@@ -686,8 +686,8 @@
             "values" : [
               "Otwórz wędrówkę w ${applicationName}",
               "Pokaż wędrówkę w ${applicationName}",
-              "Otwórz ${hike} w ${applicationName}",
-              "Pokaż mi ${hike} w ${applicationName}"
+              "Otwórz ${target} w ${applicationName}",
+              "Pokaż mi ${target} w ${applicationName}"
             ]
           }
         },
@@ -697,8 +697,8 @@
             "values" : [
               "Abrir uma trilha no ${applicationName}",
               "Mostrar uma trilha no ${applicationName}",
-              "Abrir ${hike} no ${applicationName}",
-              "Mostrar ${hike} no ${applicationName}"
+              "Abrir ${target} no ${applicationName}",
+              "Mostrar ${target} no ${applicationName}"
             ]
           }
         },
@@ -708,8 +708,8 @@
             "values" : [
               "Abrir uma caminhada no ${applicationName}",
               "Mostrar uma caminhada no ${applicationName}",
-              "Abrir ${hike} no ${applicationName}",
-              "Mostrar ${hike} no ${applicationName}"
+              "Abrir ${target} no ${applicationName}",
+              "Mostrar ${target} no ${applicationName}"
             ]
           }
         },
@@ -719,8 +719,8 @@
             "values" : [
               "Deschide o drumeție în ${applicationName}",
               "Arată o drumeție în ${applicationName}",
-              "Deschide ${hike} în ${applicationName}",
-              "Arată-mi ${hike} în ${applicationName}"
+              "Deschide ${target} în ${applicationName}",
+              "Arată-mi ${target} în ${applicationName}"
             ]
           }
         },
@@ -730,8 +730,8 @@
             "values" : [
               "Открой поход в ${applicationName}",
               "Покажи поход в ${applicationName}",
-              "Открой ${hike} в ${applicationName}",
-              "Покажи мне ${hike} в ${applicationName}"
+              "Открой ${target} в ${applicationName}",
+              "Покажи мне ${target} в ${applicationName}"
             ]
           }
         },
@@ -741,8 +741,8 @@
             "values" : [
               "Öppna en vandring i ${applicationName}",
               "Visa en vandring i ${applicationName}",
-              "Öppna ${hike} i ${applicationName}",
-              "Visa ${hike} i ${applicationName}"
+              "Öppna ${target} i ${applicationName}",
+              "Visa ${target} i ${applicationName}"
             ]
           }
         },
@@ -752,8 +752,8 @@
             "values" : [
               "${applicationName} ile bir yürüyüş aç",
               "${applicationName} ile bir yürüyüş göster",
-              "${applicationName} ile ${hike} yürüyüşünü aç",
-              "${applicationName} ile bana ${hike} yürüyüşünü göster"
+              "${applicationName} ile ${target} yürüyüşünü aç",
+              "${applicationName} ile bana ${target} yürüyüşünü göster"
             ]
           }
         },
@@ -763,8 +763,8 @@
             "values" : [
               "Відкрий похід в ${applicationName}",
               "Покажи похід в ${applicationName}",
-              "Відкрий похід ${hike} в ${applicationName}",
-              "Покажи мені похід ${hike} в ${applicationName}"
+              "Відкрий похід ${target} в ${applicationName}",
+              "Покажи мені похід ${target} в ${applicationName}"
             ]
           }
         }

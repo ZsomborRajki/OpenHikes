@@ -17,7 +17,7 @@ import AppIntents
 import Foundation
 import OpenHikesShared
 
-/// Not `nonisolated`, for the reason ``OpenHikeIntent`` gives.
+/// Not `nonisolated`, for the reason ``OpenSavedHikeIntent`` gives.
 struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Record Along a Trail"
     static let description = IntentDescription(
