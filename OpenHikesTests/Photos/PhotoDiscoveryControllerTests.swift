@@ -139,6 +139,21 @@ struct PhotoDiscoveryControllerTests {
         #expect(controller.canImport)
     }
 
+    @Test("a match is drawn with its own asset's picture")
+    func aMatchIsDrawnWithItsOwnPicture() async throws {
+        let library = StubPhotoLibraryFixture(assets: [
+            PhotoDiscoveryFixture.asset("a", atStep: 1),
+            PhotoDiscoveryFixture.asset("b", atStep: 2),
+        ])
+        let controller = PhotoDiscoveryController(reader: library)
+        let context = try Fixture.modelContext()
+        await controller.search(in: Fixture.hike(in: context, route: PhotoDiscoveryFixture.route))
+
+        let match = try #require(controller.matches.last)
+        #expect(await controller.thumbnail(for: match) != nil)
+        #expect(library.calls.withLock(\.thumbnails) == [match.id])
+    }
+
     @Test("a library with nothing from this walk reaches the empty state")
     func noMatchesReachesEmpty() async throws {
         let library = StubPhotoLibraryFixture(

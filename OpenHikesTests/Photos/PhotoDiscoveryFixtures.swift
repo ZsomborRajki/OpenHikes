@@ -15,6 +15,7 @@ import RealModule
 import SwiftData
 import Synchronization
 import Testing
+import UIKit
 
 nonisolated enum PhotoDiscoveryFixture {
     static let latitude: Double = 47.6300
@@ -168,6 +169,8 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         var accessRequests = 0
         var fetches = 0
         var dataReads = 0
+        /// The asset each thumbnail was asked of.
+        var thumbnails: [String] = []
         var limitedPickerPresentations = 0
         var lastWindow: ClosedRange<Date>?
     }
@@ -263,7 +266,8 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         for localIdentifier: String,
         maxPixelSize: Int
     ) async -> LoadedPhotoImage? {
-        nil
+        calls.withLock { $0.thumbnails.append(localIdentifier) }
+        return LoadedPhotoImage(image: PhotoImage())
     }
 
     @concurrent

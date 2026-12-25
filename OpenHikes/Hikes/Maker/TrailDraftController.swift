@@ -344,16 +344,6 @@ final class TrailDraftController {
         await geocoder?.mapItem(at: coordinate).flatMap(TrailStopName.address(of:))
     }
 
-    /// The address, handed to `show` only while the task that asked still owns
-    /// the card. The card keeps its state from spot to spot, so a late answer
-    /// would land on the next one. Checked on the main actor, where SwiftUI
-    /// cancels.
-    func address(at coordinate: CLLocationCoordinate2D, show: (String?) -> Void) async {
-        let address = await address(at: coordinate)
-        guard !Task.isCancelled else { return }
-        show(address)
-    }
-
     // MARK: - A point under a finger
 
     /// Answers whether there was a point. Nothing is written or asked until

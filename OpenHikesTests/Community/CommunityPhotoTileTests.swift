@@ -2,17 +2,11 @@
 //  CommunityPhotoTileTests.swift
 //  OpenHikesTests
 //
-//  What a downloaded photograph's tile draws once it is handed another file,
-//  and what a decode its task has moved on from may do afterwards, which is
-//  nothing (#1351).
+//  What a downloaded photograph's tile draws once it is handed another file.
 //
 //  Both strips key their tiles by position, so a set going from the preview's
 //  strip, or one landing late, hands the tile at a position another file and
-//  leaves it its state. The tile decoded only while it had no picture, so it
-//  went on drawing the last file's. And ImageIO's decode cannot be cut short,
-//  so every `.task(id:)` over these files — the tile, the gallery's page and
-//  the maker card's photograph — reads through the form that drops an answer
-//  its task no longer owns.
+//  leaves it its state.
 //
 
 import Foundation
@@ -50,24 +44,6 @@ struct CommunityPhotoTileTests {
     /// A picture the tile already has, of `url`'s file.
     private static func picture(of url: URL) -> CommunityPhotoTile.Picture {
         CommunityPhotoTile.Picture(url: url, image: PhotoImage())
-    }
-
-    /// The decode a page or a card has moved on from runs to the end
-    /// regardless, and must then draw nothing, or the last file's picture
-    /// lands over the one the view is on now.
-    @Test("a picture decoded for a view that has moved on is not drawn")
-    func aPictureForAViewThatMovedOnIsNotDrawn() async throws {
-        let files = try Files()
-        // Cancelled before it starts: the task is the main actor's, and
-        // cannot run until this test suspends.
-        let movedOn = Task {
-            var drawn = false
-            await CommunityPhotoTile.decode(files.first, maxPixelSize: Self.pixels) { _ in drawn = true }
-            return drawn
-        }
-        movedOn.cancel()
-
-        #expect(await movedOn.value == false)
     }
 
     /// The case a block in the gallery makes: the tile at a position is handed

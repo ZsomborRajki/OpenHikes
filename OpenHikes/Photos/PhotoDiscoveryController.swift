@@ -314,15 +314,6 @@ final class PhotoDiscoveryController {
         )
     }
 
-    /// The same picture, handed to `show` only while the task that asked still
-    /// owns the cell. PhotoKit finishes a load that a scroll cancelled; see
-    /// ``HikePhotoLoader/thumbnail(for:in:show:)``.
-    func thumbnail(for match: LibraryPhotoMatch, show: (LoadedPhotoImage?) -> Void) async {
-        let image = await thumbnail(for: match)
-        guard !Task.isCancelled else { return }
-        show(image)
-    }
-
     /// Runs an import as *the* import, so closing the sheet can stop it. A
     /// `Task` started in a button is owned by nobody, and one left running
     /// would write its tail over the next presentation's search, because this

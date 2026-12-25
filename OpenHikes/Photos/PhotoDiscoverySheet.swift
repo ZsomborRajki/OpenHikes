@@ -400,7 +400,7 @@ private struct DiscoveryAddButton: View {
 
 /// One square of the review grid. `.task(id:)` rather than `onAppear`, because
 /// the grid reuses cells, and a reused one must not show the previous photo
-/// until its own lands. See ``PhotoDiscoveryController/thumbnail(for:show:)``.
+/// until its own lands.
 private struct DiscoveredPhotoTile: View {
     let match: LibraryPhotoMatch
     let controller: PhotoDiscoveryController
@@ -427,7 +427,7 @@ private struct DiscoveredPhotoTile: View {
                 .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 3)
         }
         .task(id: match.id) {
-            await controller.thumbnail(for: match) { image = $0?.image }
+            showUnlessCancelled(await controller.thumbnail(for: match)) { image = $0?.image }
         }
     }
 

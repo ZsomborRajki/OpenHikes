@@ -118,7 +118,7 @@ private struct TrailPlaceCardView: View {
         .accessibilityIdentifier("trail-place-sheet")
         .task(id: [card.latitude, card.longitude]) {
             address = nil
-            await maker.address(at: card.coordinate) { address = $0 }
+            showUnlessCancelled(await maker.address(at: card.coordinate)) { address = $0 }
         }
     }
 

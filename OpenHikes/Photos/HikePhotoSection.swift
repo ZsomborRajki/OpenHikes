@@ -252,9 +252,7 @@ struct HikePhotoSection: View {
 /// One square of the strip.
 ///
 /// `.task(id:)` rather than `onAppear`: tiles are reused as the strip scrolls,
-/// and a reused one must not show the previous photo until its own lands. See
-/// ``HikePhotoLoader/thumbnail(for:in:show:)`` for what a cancelled load
-/// writes.
+/// and a reused one must not show the previous photo until its own lands.
 struct HikePhotoThumbnail: View {
     let photo: HikePhoto
     let store: HikePhotoStore
@@ -285,7 +283,7 @@ struct HikePhotoThumbnail: View {
         .accessibilityElement()
         .accessibilityLabel(accessibilityLabel)
         .task(id: photo.id) {
-            await HikePhotoLoader.thumbnail(for: photo, in: store) { display = $0 }
+            showUnlessCancelled(await HikePhotoLoader.thumbnail(for: photo, in: store)) { display = $0 }
         }
     }
 

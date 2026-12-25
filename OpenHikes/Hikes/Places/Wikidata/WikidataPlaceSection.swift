@@ -100,7 +100,7 @@ struct WikidataPlacePhotoView: View {
             // never shows the last one's.
             .task(id: photo.credit.license.sourceURL) {
                 image = nil
-                await WikidataPlaceLookup.image(from: photo.imageData) { image = $0 }
+                showUnlessCancelled(await WikidataPlaceLookup.image(from: photo.imageData)) { image = $0 }
             }
     }
 

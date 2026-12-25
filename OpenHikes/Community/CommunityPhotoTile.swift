@@ -105,7 +105,7 @@ struct CommunityPhotoTile: View {
         show: (Picture) -> Void
     ) async {
         guard current?.image(of: url) == nil else { return }
-        await decode(url, maxPixelSize: maxPixelSize) { image in
+        showUnlessCancelled(await decode(url, maxPixelSize: maxPixelSize)) { image in
             show(Picture(url: url, image: image))
         }
     }
@@ -117,20 +117,6 @@ struct CommunityPhotoTile: View {
     static func decode(_ url: URL, maxPixelSize: Int) async -> PhotoImage? {
         guard let cgImage = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
         return PhotoImage(cgImage: cgImage)
-    }
-
-    /// The same picture, handed to `show` only while the task that asked still
-    /// owns what it draws: the form every `.task(id:)` over these files reads
-    /// through.
-    ///
-    /// SwiftUI starts the next task without waiting for the one it cancels, and
-    /// a decode cannot be cut short, so the last file's picture can come back
-    /// after the new one's. Asked on the main actor, where SwiftUI cancels, so
-    /// nothing comes between the check and the write.
-    static func decode(_ url: URL, maxPixelSize: Int, show: (PhotoImage?) -> Void) async {
-        let image = await decode(url, maxPixelSize: maxPixelSize)
-        guard !Task.isCancelled else { return }
-        show(image)
     }
 }
 

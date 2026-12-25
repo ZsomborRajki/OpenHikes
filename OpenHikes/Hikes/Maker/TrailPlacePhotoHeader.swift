@@ -60,7 +60,9 @@ struct TrailPlacePhotoHeader: View {
         // after.
         .task(id: photo.fileURL) {
             image = nil
-            await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize) { image = $0 }
+            showUnlessCancelled(
+                await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: Self.maxPixelSize)
+            ) { image = $0 }
         }
     }
 }
