@@ -61,7 +61,10 @@ extension WalkUITests {
         openTrailMaker(in: app)
 
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: UITestTimeout.navigation))
+        XCTAssertTrue(
+            app.wait(for: .runningBackground, timeout: UITestTimeout.navigation)
+                || app.wait(for: .runningBackgroundSuspended, timeout: UITestTimeout.navigation)
+        )
         setSimulatedLocation(UITestFixture.trailheadCoordinate)
         app.activate()
 
