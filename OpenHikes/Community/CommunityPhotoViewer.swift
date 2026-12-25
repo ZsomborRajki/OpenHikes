@@ -269,7 +269,7 @@ private struct CommunityPhotoPage: View {
     /// decode would answer the same.
     private var unreadable: some View {
         VStack(spacing: 8) {
-            Image(systemName: "exclamationmark.triangle")
+            Image(systemName: PhotoUnavailability.unreadable.symbolName)
                 .font(.largeTitle)
             Text("This photograph couldn\u{2019}t be opened.")
                 .font(.subheadline)
@@ -280,6 +280,6 @@ private struct CommunityPhotoPage: View {
 
     private var accessibilityLabel: String {
         guard didFinishDecoding else { return label }
-        return String(localized: "\(label), unavailable")
+        return PhotoUnavailability.unreadable.spoken(after: label)
     }
 }

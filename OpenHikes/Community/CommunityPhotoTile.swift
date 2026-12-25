@@ -86,7 +86,7 @@ struct CommunityPhotoTile: View {
 
     private var accessibilityLabel: String {
         guard let label else { return "" }
-        return picture?.isUnreadable(url) == true ? String(localized: "\(label), unavailable") : label
+        return picture?.isUnreadable(url) == true ? PhotoUnavailability.unreadable.spoken(after: label) : label
     }
 
     private func load() async {
