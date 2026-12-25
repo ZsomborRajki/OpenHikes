@@ -120,7 +120,7 @@ extension HikeRecorderTests {
     /// property holding two facts, which is why the screen said "Following:"
     /// for a walk that had already stopped. Clearing one must not touch the
     /// other — and the stop path does exactly this, in this order.
-    @Test("clearing the live trail leaves the finished walk's name alone")
+    @Test("clearing the live trail keeps the name of the trail the finished walk followed")
     func clearingTheLiveTrailKeepsTheDominantName() {
         let recorder = makeRecorder()
         recorder.applyCurrentTrail(Self.trail("Ridge Path"), isCurrent: true)

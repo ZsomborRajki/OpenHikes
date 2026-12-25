@@ -119,7 +119,7 @@ extension HikeRecorderTests {
     /// minus the journal's own pauses, this walk of one minute reported an
     /// hour and eleven minutes of walking — see
     /// ``PreparedRecording/recordedSeconds``.
-    @Test("time spent on the recovery screen is not walking")
+    @Test("time a recovered recording waits for the hiker is not walking")
     func recoveredSessionDoesNotBankItsWaitAsActiveTime() async throws {
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: UUID(), startedAt: clock.now)
