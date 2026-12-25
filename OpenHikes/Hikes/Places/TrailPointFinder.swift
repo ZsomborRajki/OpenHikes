@@ -219,9 +219,9 @@ final class TrailPointFinder {
         }
     }
 
-    /// Hands over what landed, less any kind switched off while it was out:
-    /// that switch has taken its pins off the map, and this must not put them
-    /// back.
+    /// Hands over what landed, drawn as the kinds that are on now: one switched
+    /// off while it was out has taken its pins off the map, and this must not
+    /// put them back.
     private func receive(_ landed: TrailPointAnswer?) {
         isSearching = false
         guard var answer = landed else { return }
@@ -234,8 +234,9 @@ final class TrailPointFinder {
                 """
             )
         }
-        answer.places.removeAll { !filter.admits($0) }
-        answer.held.removeAll { !filter.admits($0) }
+        let shown = filter.shown
+        answer.places = answer.places.compactMap { $0.drawn(showing: shown) }
+        answer.held = answer.held.compactMap { $0.drawn(showing: shown) }
         notice = Self.notice(for: answer)
         deliver?(answer)
     }

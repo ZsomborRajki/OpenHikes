@@ -60,12 +60,6 @@ final class TrailPlaceFilter {
         !hidden.contains(symbol)
     }
 
-    /// Whether a found place may go on the trail. One that claims no symbol has
-    /// no switch to be turned off by.
-    func admits(_ place: TrailPlace) -> Bool {
-        place.symbol.map(shows) ?? true
-    }
-
     func setShows(_ shows: Bool, _ symbol: TrailPlaceSymbol) {
         guard self.shows(symbol) != shows else { return }
         if shows {
@@ -104,5 +98,39 @@ final class TrailPlaceFilter {
             logger.error("The hidden place kinds held something other than names; ignoring it.")
         }
         return Set(names.compactMap(TrailPlaceSymbol.named))
+    }
+}
+
+nonisolated extension TrailPlace {
+    /// This place as the first of its kinds that is in `shown`, or `nil` where
+    /// none is. One that claims no symbol has no switch to be turned off by.
+    func drawn(showing shown: Set<TrailPlaceSymbol>) -> Self? {
+        guard let symbol else { return self }
+        // Nearly every place is of one kind, and a body asks this of each.
+        guard let named = osm?.kinds, named.count > 1 else { return shown.contains(symbol) ? self : nil }
+        guard let kind = named.first(where: shown.contains) else { return nil }
+        guard kind != symbol else { return self }
+        var place = self
+        place.symbol = kind
+        return place
+    }
+
+    /// This place as the kind it is in a later answer, with every kind either
+    /// answer knew: an answer can come from a copy that was kept, which knows
+    /// one.
+    func foundAgain(as later: Self) -> Self {
+        var place = self
+        place.symbol = later.symbol
+        if !later.kinds.allSatisfy(kinds.contains) {
+            let known = Set(kinds + later.kinds)
+            place.osm?.kinds = TrailPointQuery.searchableSymbols.filter(known.contains)
+        }
+        return place
+    }
+
+    /// The kinds this place can be drawn as.
+    private var kinds: [TrailPlaceSymbol] {
+        guard let osm, !osm.kinds.isEmpty else { return symbol.map { [$0] } ?? [] }
+        return osm.kinds
     }
 }

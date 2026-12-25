@@ -193,32 +193,40 @@ struct TrailPointQueryTests {
         ]
     )
     func eachKindIsDrawnAsItsSymbol(tags: [String: String], symbol: TrailPlaceSymbol) {
-        #expect(TrailPointQuery.symbol(for: tags) == symbol)
+        #expect(TrailPointQuery.symbols(for: tags) == [symbol])
     }
 
     /// One element routinely carries several of these — a summit with a bench
     /// and a view — and the same search must draw the same map twice. The
     /// order ``TrailPointQuery/kinds`` is written in is the tie-break, and a
     /// summit wins.
-    @Test("a peak that is also a viewpoint is a summit")
+    @Test("a peak that is also a viewpoint is a summit first")
     func aPeakThatIsAlsoAViewpointIsASummit() {
         let tags = ["natural": "peak", "tourism": "viewpoint", "amenity": "bench"]
 
-        #expect(TrailPointQuery.symbol(for: tags) == .summit)
+        #expect(TrailPointQuery.symbols(for: tags) == [.summit, .viewpoint])
     }
 
     /// **The tie-break is among the switches that are on.** With *Summits*
-    /// off in the maker, that same peak was asked for as a viewpoint, and a
-    /// hiker who kept *Viewpoints* on is owed it — drawn as a summit, the
-    /// finder would throw it away as a kind they turned off.
+    /// off, that same peak was asked for as a viewpoint, and a hiker who kept
+    /// *Viewpoints* on is owed it.
     @Test("with summits switched off, a peak that is also a viewpoint is a viewpoint")
-    func aPeakWithSummitsOffIsAViewpoint() {
-        let tags = ["natural": "peak", "tourism": "viewpoint", "amenity": "bench"]
+    func aPeakWithSummitsOffIsAViewpoint() throws {
         let summitsOff = Set(TrailPointQuery.searchableSymbols).subtracting([.summit])
+        func peak(showing symbols: Set<TrailPlaceSymbol>) -> TrailPlace? {
+            TrailPointDecoding.place(
+                elementType: "node",
+                id: 1,
+                latitude: 47.6,
+                longitude: 12.9,
+                tags: ["natural": "peak", "tourism": "viewpoint", "amenity": "bench"],
+                showing: symbols
+            )
+        }
 
-        #expect(TrailPointQuery.symbol(for: tags, among: summitsOff) == .viewpoint)
+        #expect(try #require(peak(showing: summitsOff)).symbol == .viewpoint)
         #expect(
-            TrailPointQuery.symbol(for: tags, among: summitsOff.subtracting([.viewpoint])) == nil,
+            peak(showing: summitsOff.subtracting([.viewpoint])) == nil,
             "with both off it is nothing this search asked for"
         )
     }
@@ -239,7 +247,7 @@ struct TrailPointQueryTests {
     /// name is not offered.
     @Test("an element carrying none of the tags has no symbol")
     func anUnknownElementHasNoSymbol() {
-        #expect(TrailPointQuery.symbol(for: ["tourism": "information"]) == nil)
-        #expect(TrailPointQuery.symbol(for: [:]) == nil)
+        #expect(TrailPointQuery.symbols(for: ["tourism": "information"]).isEmpty)
+        #expect(TrailPointQuery.symbols(for: [:]).isEmpty)
     }
 }

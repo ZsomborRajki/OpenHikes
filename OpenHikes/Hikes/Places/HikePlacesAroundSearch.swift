@@ -96,6 +96,17 @@ struct TrailPlaceAroundListing: Equatable {
     }
 }
 
+nonisolated private extension TrailPlaceRow {
+    /// See ``TrailPlace/drawn(showing:)``.
+    func drawn(showing shown: Set<TrailPlaceSymbol>) -> Self? {
+        guard let drawn = place.drawn(showing: shown) else { return nil }
+        guard drawn.symbol != place.symbol else { return self }
+        var row = self
+        row.place = drawn
+        return row
+    }
+}
+
 @MainActor
 @Observable
 final class HikePlacesAroundSearch: SheetSession {
@@ -114,8 +125,9 @@ final class HikePlacesAroundSearch: SheetSession {
     private(set) var phase = Phase.idle
     /// Why the screen's own question was refused, until it is answered.
     private(set) var outage: CuratedTrailOutage?
-    /// Everything found, not filtered by reach, kind or what the hike holds:
-    /// see ``candidates(showing:held:)``.
+    /// Everything found, each as the kind it was last found as, and not
+    /// filtered by reach, kind or what the hike holds: see
+    /// ``candidates(showing:held:)``.
     private(set) var found: [TrailPlaceRow] = []
     /// The places *Search This Area* found, shown whatever the reach.
     private(set) var askedAbout: Set<UUID> = []
@@ -230,8 +242,9 @@ final class HikePlacesAroundSearch: SheetSession {
         }
     }
 
-    /// The found places the list and the map offer: of a kind switched on,
-    /// within reach or asked about, and not already on the hike.
+    /// The found places the list and the map offer, each drawn as the first of
+    /// its kinds that is switched on: within reach or asked about, and not
+    /// already on the hike.
     func candidates(showing symbols: Set<TrailPlaceSymbol>, held: [TrailPlace]) -> [TrailPlaceRow] {
         TrailPlaceHolding.unheld(eligible(showing: symbols), by: held)
     }
@@ -240,28 +253,31 @@ final class HikePlacesAroundSearch: SheetSession {
     /// what the hike holds, which compares each of these with each place it
     /// holds. ``HikePlacesNearbySession`` keeps that answer.
     func eligible(showing symbols: Set<TrailPlaceSymbol>) -> [TrailPlaceRow] {
-        found.filter { row in
-            let kind = row.place.symbol.map(symbols.contains) ?? true
+        found.compactMap { row in
             let near = row.offRouteMeters.map { $0 <= reach.meters } ?? false
-            return kind && (near || askedAbout.contains(row.id))
+            return near || askedAbout.contains(row.id) ? row.drawn(showing: symbols) : nil
         }
     }
 
-    /// The found place `id`. Reads through the whole list, so it is for the
-    /// open card and a tap on ⊕, never for each row.
-    func row(_ id: UUID) -> TrailPlaceRow? {
-        found.first { $0.id == id }
+    /// The found place `id`, drawn as the list and the map draw it, or as it
+    /// was last found once every kind it is has been switched off under its
+    /// open card. Reads through the whole list, so it is for that card and a
+    /// tap on ⊕, never for each row.
+    func row(_ id: UUID, showing symbols: Set<TrailPlaceSymbol>) -> TrailPlaceRow? {
+        found.first { $0.id == id }.map { $0.drawn(showing: symbols) ?? $0 }
     }
 
-    /// Puts one found place on `hike` and saves it, answering whether it went
-    /// in. A refused save throws with the hike as it was.
+    /// Puts one found place on `hike`, as the kind it is drawn as, and saves
+    /// it, answering whether it went in. A refused save throws with the hike as
+    /// it was.
     @discardableResult func add(
         _ id: UUID,
+        showing symbols: Set<TrailPlaceSymbol>,
         to hike: Hike,
         in context: ModelContext,
         save: HikePlaceChange.Save = { try $0.save() }
     ) throws(HikePlaceRefusal) -> Bool {
-        guard let place = row(id)?.place else { return false }
+        guard let place = row(id, showing: symbols)?.place else { return false }
         return try HikePlaceChange.add(place, to: hike, in: context, save: save)
     }
 
@@ -279,26 +295,28 @@ final class HikePlacesAroundSearch: SheetSession {
 
     /// Adds the rows not already found, one of each OpenStreetMap element, and
     /// answers the ids that now stand for every row given. An element found
-    /// before takes the kind it has now: a peak also tagged a viewpoint is a
-    /// viewpoint while *Summits* is off. One pass over `rows`, because a search
-    /// can answer with thousands and this runs on the main actor.
+    /// before takes the kinds it has now beside those it had. One pass over
+    /// `rows`, because a search can answer with thousands and this runs on the
+    /// main actor.
     @discardableResult private func merge(_ rows: [TrailPlaceRow]) -> Set<UUID> {
         var added: [TrailPlaceRow] = []
-        var kinds: [UUID: TrailPlaceSymbol] = [:]
+        var again: [UUID: TrailPlace] = [:]
         let standing = rows.map { row in
             let key = TrailPlaceSearchKey(row.place)
             if let id = ids[key] {
-                kinds[id] = row.place.symbol
+                again[id] = row.place
                 return id
             }
             ids[key] = row.id
             added.append(row)
             return row.id
         }
-        let changed = found.indices.filter { index in
-            kinds[found[index].id].map { $0 != found[index].place.symbol } ?? false
+        let changed = found.indices.compactMap { index -> (index: Int, place: TrailPlace)? in
+            guard let later = again[found[index].id] else { return nil }
+            let place = found[index].place.foundAgain(as: later)
+            return place == found[index].place ? nil : (index, place)
         }
-        for index in changed { found[index].place.symbol = kinds[found[index].id] }
+        for (index, place) in changed { found[index].place = place }
         if !added.isEmpty { found += added }
         return Set(standing)
     }

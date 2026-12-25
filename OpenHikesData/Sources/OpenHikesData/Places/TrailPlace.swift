@@ -145,6 +145,14 @@ nonisolated public struct TrailPlace: Codable, Hashable, Identifiable, Sendable 
 
 /// An OpenStreetMap element, and the tags on it a hiker would want to read.
 nonisolated public struct TrailPlaceOSM: Codable, Hashable, Sendable {
+    /// Without ``kinds``, which is never written down.
+    private enum CodingKeys: String, CodingKey {
+        case elementID = "elementID"
+        case elementType = "elementType"
+        case facts = "facts"
+        case wikidata = "wikidata"
+    }
+
     /// `node`, `way` or `relation`, as Overpass spells it.
     public let elementType: String
     public let elementID: Int64
@@ -153,6 +161,10 @@ nonisolated public struct TrailPlaceOSM: Codable, Hashable, Sendable {
     /// name exactly one: see ``wikidataItem(fromTag:)``. What the place card
     /// asks Wikidata about, and never shown itself.
     public var wikidata: String?
+    /// Every kind the element's tags name, the preferred one first: a peak can
+    /// be a viewpoint too. For a search's screens, whose kinds are switched off
+    /// and on. A place that is kept has the one kind in ``TrailPlace/symbol``.
+    public var kinds: [TrailPlaceSymbol] = []
 
     /// The element types Overpass answers with. Anything else in a stored row
     /// or a shared file is no element.
@@ -189,11 +201,18 @@ nonisolated public struct TrailPlaceOSM: Codable, Hashable, Sendable {
         self.init(elementType: parts[0], elementID: id)
     }
 
-    public init(elementType: String, elementID: Int64, facts: [TrailPlaceFact] = [], wikidata: String? = nil) {
+    public init(
+        elementType: String,
+        elementID: Int64,
+        facts: [TrailPlaceFact] = [],
+        wikidata: String? = nil,
+        kinds: [TrailPlaceSymbol] = []
+    ) {
         self.elementType = elementType
         self.elementID = elementID
         self.facts = facts
         self.wikidata = wikidata
+        self.kinds = kinds
     }
 
     /// An element's type and number: the key every place search sorts out

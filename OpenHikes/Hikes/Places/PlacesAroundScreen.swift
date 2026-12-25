@@ -67,6 +67,7 @@ struct PlacesAroundScreen<Content: View>: View {
         .sheet(isPresented: $search.selection.isPresent()) {
             HikePlaceAroundCard(
                 search: search,
+                filter: around.finder.filter,
                 hike: hike,
                 line: line,
                 placeRows: placePins?.placeRows,
@@ -120,7 +121,7 @@ struct PlacesAroundScreen<Content: View>: View {
 
     private func add(_ id: UUID) {
         do throws(HikePlaceRefusal) {
-            if try search.add(id, to: hike, in: modelContext) {
+            if try search.add(id, showing: around.finder.filter.shown, to: hike, in: modelContext) {
                 HapticMoment.targetHit.play()
             }
         } catch {
