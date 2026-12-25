@@ -1,5 +1,5 @@
 //
-//  HikeRecorderTests.swift
+//  HikeRecorderTests+Sensors.swift
 //  OpenHikesTests
 //
 //  `source.deliver(…)`, `elevation.deliver(…)` and `motion.deliver(…)` need no

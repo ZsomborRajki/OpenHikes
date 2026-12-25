@@ -2,8 +2,8 @@
 //  TrailGraphCoverageTests.swift
 //  OpenHikesTests
 //
-//  Covers assembling a whole route's trail graph, and knowing when what's on
-//  disk is enough to measure against.
+//  Covers assembling a whole route's trail graph, and knowing which of its
+//  regions are on disk and current.
 //
 
 import CoreLocation
@@ -47,8 +47,8 @@ struct TrailGraphCoverageTests {
         #expect(await !provider.isKept(around: east))
 
         try await provider.prefetch(around: west)
-        // Half a route's worth of graph still merges into a usable match, but
-        // it can't measure the half nobody downloaded.
+        // Half a route's worth of graph still merges into a usable match, so
+        // only this says which half nobody downloaded.
         #expect(await provider.isKept(around: west))
         #expect(await !provider.isKept(around: east))
         #expect(await recorder.count == 1)
@@ -58,8 +58,8 @@ struct TrailGraphCoverageTests {
         #expect(await provider.isKept(around: east))
         #expect(await recorder.count == 2)
 
-        // Matching falls back to an expired graph rather than losing the
-        // trail; a measurement refetches instead of reporting stale tagging.
+        // An expired graph is still read rather than losing the trail, but it
+        // is not a kept one.
         clock.advance(by: Self.beyondCacheLifetime)
         #expect(await !provider.isKept(around: west))
         #expect(await !provider.isKept(around: east))

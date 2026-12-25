@@ -2,7 +2,8 @@
 //  OverpassFileStore.swift
 //  OpenHikes
 //
-//  How a directory of things Overpass answered behaves on disk.
+//  How a directory of answers kept from Overpass, Wikimedia Commons or the
+//  tile server behaves on disk.
 //
 //  ``CuratedTrailStore`` and ``TrailPointStore`` were the same file twice: a
 //  read that expires, a write that stamps and trims once, a re-stamp on use
@@ -18,7 +19,7 @@ import CoreLocation
 import Foundation
 import OpenHikesData
 
-/// What every on-disk OpenStreetMap cache shares, whatever its files hold.
+/// What these on-disk caches share, whatever their files hold.
 nonisolated enum OverpassCache {
     /// How long anything OpenStreetMap answered is trusted, in seconds.
     ///
@@ -161,7 +162,7 @@ nonisolated extension OverpassFileEntry {
     }
 }
 
-/// One directory of JSON files, one per thing Overpass answered, trusted for
+/// One directory of JSON files, one per thing a server answered, trusted for
 /// ``OverpassCache/lifetime`` and kept to `maximumFiles` by dropping the least
 /// recently used.
 ///
@@ -201,7 +202,7 @@ nonisolated extension OverpassFileEntry {
 ///
 /// Failure is silent throughout, and that is deliberate: this is a cache, a
 /// caller writing to it already has the answer in hand, and a hiker has
-/// nothing to do about a full disk. The next search asks Overpass again,
+/// nothing to do about a full disk. The next search asks the server again,
 /// which is what would have happened anyway.
 nonisolated struct OverpassFileStore<Value: Codable & Sendable>: Sendable {
     private let directory: URL

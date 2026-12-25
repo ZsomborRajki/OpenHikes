@@ -109,7 +109,8 @@ extension HikeRecorderTests {
         #expect(reported == [hike.id])
     }
 
-    /// A recording found open at launch and parked on the recovery screen.
+    /// A recording found open at launch and left paused until the hiker resumes
+    /// it or stops it.
     ///
     /// The journal knows nothing about that wait: `finishRecovery` moves to
     /// `.paused` / `.needsDecision` without writing a pause interval, and no
@@ -141,7 +142,7 @@ extension HikeRecorderTests {
         )
         try await journal.close()
 
-        // Ten minutes dead, then an hour on the recovery screen: too old to
+        // Ten minutes dead, then an hour waiting for the hiker: too old to
         // resume automatically, so the hiker is asked.
         clock.advance(by: 600)
         let recorder = makeRecorder()

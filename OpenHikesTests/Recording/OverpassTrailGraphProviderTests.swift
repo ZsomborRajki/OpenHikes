@@ -37,9 +37,9 @@ private actor ConsecutiveRateLimitTransport {
     }
 }
 
-/// The Overpass payload both Overpass suites decode: two ways sharing a node,
-/// one of them `access=private`, and a hiking relation naming the first. Shared
-/// rather than duplicated so a change to the shape reaches both suites.
+/// The Overpass payload the trail graph's suites decode: two ways sharing a
+/// node, one of them `access=private`, and a hiking relation naming the first.
+/// Shared rather than duplicated so a change to the shape reaches them all.
 enum OverpassGraphFixture {
     nonisolated static let alpineRoute = """
     {

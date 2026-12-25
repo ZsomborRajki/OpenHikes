@@ -53,8 +53,8 @@ nonisolated struct TrailMatchResult: Sendable {
     /// records about it. `nil` when the last leg was not confidently matched.
     ///
     /// ``matchedTrailName`` is the trail the whole window mostly ran along,
-    /// which a finished hike is named after. The two can differ, and the live
-    /// readout wants this one.
+    /// which the recording's card says a finished walk followed. The two can
+    /// differ, and the live readout wants this one.
     let currentTrail: RecordingTrailContext?
     let legs: [TrailMatchLeg]
 

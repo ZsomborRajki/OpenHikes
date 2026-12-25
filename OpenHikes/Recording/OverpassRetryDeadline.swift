@@ -7,7 +7,7 @@
 //  The two trail graph providers, the Community search and the place search
 //  all ask from one address, so a `429` any of them earns has to stop the
 //  others too. The launch makes one of these and hands it to all four
-//  (`OpenHikesModel.makeDependencies(container:defaults:)`).
+//  (`OpenHikesModel.makeDependencies(container:defaults:storageIsDurable:)`).
 
 import Foundation
 import Synchronization

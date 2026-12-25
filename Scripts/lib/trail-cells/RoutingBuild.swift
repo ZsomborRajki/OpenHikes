@@ -13,7 +13,7 @@
 //  time, because no index of every node's position fits in memory at once. A
 //  way across two bands' edge comes in once from each, and is filed once.
 //
-//  They are spooled by the trail graph's own squares, four levels up from a
+//  They are spooled by the trail graph's own squares, two levels up from a
 //  tile, a few gigabytes in memory at a time and the rest in a file a square
 //  (`Spool`), and each square is then written as its sixteen tiles. A square's
 //  tiles are consecutive along the archive's Hilbert curve, so writing the

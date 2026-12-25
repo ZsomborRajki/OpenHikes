@@ -2,7 +2,7 @@
 //  TrailMatcherReviewLoadTests.swift
 //  OpenHikesTests
 //
-//  How much of an ordinary walk ends up on the review screen.
+//  How much of an ordinary walk the hiker is left to check.
 //
 //  The matcher abstains from a leg far more often than it looks: over the
 //  bundled 330-point walk, ordinary consumer GPS noise leaves 50-90 of its 329
@@ -10,11 +10,11 @@
 //  conservative answer, and those legs are drawn as the raw fixes rather than
 //  moved onto a trail nobody can vouch for.
 //
-//  It does mean the review screen is one rule away from being useless. Surface
-//  every non-confident leg and an ordinary walk ends with 74-130 sections to
-//  read, against 4-8 today; a prompt that appears in that shape after every
-//  walk is worse than the silence it replaces, and would be a behaviour change
-//  to a shipped flow. Surface none of them and a cut switchback corner is
+//  It does mean *Edit Route*'s checks are one rule away from being useless.
+//  Surface every non-confident leg and an ordinary walk ends with 74-130
+//  sections to check, against 4-8 today; a list of that length after every walk
+//  is worse than the silence it replaces, and would be a behaviour change to a
+//  shipped flow. Surface none of them and a cut switchback corner is
 //  never disclosed, which is the bug ``TrailMatcher/minimumDeclinedDetourMeters``
 //  exists to fix.
 //

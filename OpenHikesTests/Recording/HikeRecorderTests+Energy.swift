@@ -84,8 +84,8 @@ extension HikeRecorderTests {
     /// to resolve to one configuration rather than flipping between profiles.
     ///
     /// Nothing to settle for: a fix is applied to the profile inside
-    /// ``HikeRecorder/accept(_:)``, which `onMainActor` runs synchronously
-    /// while `deliver` is still on the stack.
+    /// ``HikeRecorder/accept(_:receivedAt:)``, which `onMainActor` runs
+    /// synchronously while `deliver` is still on the stack.
     @Test("An unchanged profile is not re-applied")
     func unchangedProfileIsNotReapplied() async {
         let hikeRecorder = makeRecorder()

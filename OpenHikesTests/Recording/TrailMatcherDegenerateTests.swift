@@ -63,9 +63,9 @@ struct TrailMatcherDegenerateTests {
         #expect(!RouteReviewSection.pointsMoved(result.points, from: points))
     }
 
-    /// The review path has to survive the same input: with no legs there is
-    /// nothing to choose between, and resolving must still return the fix
-    /// rather than an empty route.
+    /// The choices Stop resolves have to survive the same input: with no legs
+    /// there is nothing to choose between, and resolving must still return the
+    /// fix rather than an empty route.
     @Test("resolving a single-fix result returns the fix")
     func singlePointSurvivesResolution() {
         let points = [point(47.63005, 12.8610, at: 0)]
@@ -107,8 +107,9 @@ struct TrailMatcherDegenerateTests {
 
     /// A walk 40 km from the only mapped trail is looked at properly: legs are
     /// built and reported, they simply carry no trail. The count is the
-    /// difference that matters — an early return here would leave the review
-    /// screen with nothing to show for a real recording.
+    /// difference that matters — an early return here would leave
+    /// ``RouteReviewSection/sections(in:)`` no legs to find a stretch to check
+    /// in.
     @Test("a walk far from the graph keeps its fixes and reports empty legs")
     func walkFarFromTheGraphKeepsItsFixes() {
         let points = [

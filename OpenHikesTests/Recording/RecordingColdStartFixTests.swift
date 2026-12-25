@@ -2,9 +2,7 @@
 //  RecordingColdStartFixTests.swift
 //  OpenHikesTests
 //
-//  What ``RecordingFixPolicy``'s speed gate may and may not hold out. Its own
-//  file rather than another suite in `RecordingFixPolicyTests.swift`, which is
-//  already at the length a file is allowed.
+//  What ``RecordingFixPolicy``'s speed gate may and may not hold out.
 //
 
 import CoreLocation
