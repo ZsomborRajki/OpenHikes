@@ -6,9 +6,10 @@
 //  what is pinned is the store: a manifest always has its images, and no image
 //  outlives the manifest that names it.
 //
-//  No test reaches `MKMapSnapshotter`: each injects the render's result. A
-//  pass suspends at every snapshot and another call can enter there, so a
-//  burst is asserted through that invariant, never through which caller won.
+//  No test reaches `MKMapSnapshotter`: each injects the render's result, and a
+//  renderer handed none has none. A pass suspends at every snapshot and
+//  another call can enter there, so a burst is asserted through that
+//  invariant, never through which caller won.
 //
 
 import CoreGraphics
@@ -29,9 +30,7 @@ private func runsOnMainThread(on renderer: isolated TrailBasemapRenderer) -> Boo
     pthread_main_np() != 0
 }
 
-/// The `.timeLimit` is what catches a live snapshot: one fails no `#expect`,
-/// it waits out a framework timeout and the test stays green. With the
-/// boundary injected the suite needs nothing near a minute.
+/// With the snapshot boundary injected the suite needs nothing near a minute.
 @Suite(
     "Trail basemap rendering",
     .serialized,
@@ -336,6 +335,32 @@ extension TrailBasemapRendererTests {
 // MARK: - What is refused before any network is touched
 
 extension TrailBasemapRendererTests {
+    /// Every suite that publishes a trail reaches `shared`. Looked at, and not
+    /// asked to draw: a live snapshot fails no `#expect`.
+    @Test("a test launch has no live render, in the app's renderer or in one of its own")
+    func testLaunchHasNoLiveRender() async {
+        #expect(await TrailBasemapRenderer.shared.render == nil)
+        #expect(await TrailBasemapRenderer().render == nil)
+    }
+
+    /// The set is the trail's own and out of date, so the pass runs. It has to
+    /// leave the old map, and not a set that would count as the new one.
+    @Test("without a render, a trail's outdated map is left exactly as it is")
+    func withoutARenderTheStoreIsLeftAlone() async throws {
+        let renderer = TrailBasemapRenderer()
+        try #require(await renderer.render == nil, "or this test would ask Apple's servers")
+        let hikeID = UUID()
+        let seeded = Self.seedPublishedSet(
+            hikeID: hikeID,
+            coverage: try #require(UnitMercatorRect(bounding: Self.meridian))
+        )
+
+        await renderer.refreshIfNeeded(hikeID: hikeID, polyline: Self.trail)
+
+        #expect(SharedStore.loadBasemapSet(for: hikeID) == seeded)
+        #expect(Self.Container.fileNames == Set(seeded.images.map(\.fileName)))
+    }
+
     /// The guard runs before the store is read, so a manifest for the same
     /// hike survives.
     @Test("a polyline of fewer than two points renders nothing", arguments: [0, 1])

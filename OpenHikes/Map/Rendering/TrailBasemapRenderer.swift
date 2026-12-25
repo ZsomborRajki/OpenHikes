@@ -66,7 +66,9 @@ actor TrailBasemapRenderer {
     /// the pass publishes whatever else did.
     typealias Render = @Sendable (RenderInput) async -> Rendered?
 
-    private let render: Render
+    /// `nil` in a test launch that handed none in, whose passes then come to
+    /// nothing, as they do offline. Readable for the suites.
+    let render: Render?
 
     /// Which trails a placed widget is pinned to, or that WidgetKit cannot say,
     /// which decides whose set outlives a change of selection.
@@ -115,7 +117,7 @@ actor TrailBasemapRenderer {
         widgetReload: TrailWidgetReload = .system,
         pinnedHikeIDs: @escaping PinnedHikes = { .known([]) }
     ) {
-        self.render = render ?? TrailBasemapRenderer.renderWithMapKit
+        self.render = render ?? TrailBasemapRenderer.renderForThisLaunch()
         self.widgetReload = widgetReload
         self.pinnedHikeIDs = pinnedHikeIDs
     }
@@ -225,7 +227,7 @@ actor TrailBasemapRenderer {
             let framed = coverage.framed(toAspectRatio: variant.aspectRatio)
             for appearance in TrailBasemapAppearance.allCases {
                 let input = RenderInput(unitRect: framed, variant: variant, appearance: appearance)
-                guard let rendered = await render(input) else { continue }
+                guard let rendered = await render?(input) else { continue }
                 guard stillCurrent(request, in: lane) else { return }
 
                 let fileName = Self.fileName(
@@ -331,6 +333,14 @@ extension TrailBasemapRenderer {
                 longitude: Mercator.longitude(unitX: Mercator.wrappedUnitX(unitX))
             )
         }
+    }
+
+    /// MapKit's, or `nil` for a test launch, UI tests included: a snapshot is
+    /// fetched from Apple's servers, and its files land in the App Group after
+    /// the test that published the trail has ended.
+    private static func renderForThisLaunch() -> Render? {
+        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        return renderWithMapKit
     }
 
     private static func renderWithMapKit(_ input: RenderInput) async -> Rendered? {
