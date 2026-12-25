@@ -220,10 +220,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         // Empty is every way the file can fail to be a route worth opening.
         guard !route.isEmpty else { throw CommunityFailure.noLongerAvailable }
 
-        // Again before the photographs: a copy started after the screen has
-        // gone is a file nobody will collect.
-        try Task.checkCancellation()
-        let photos = Self.downloadedPhotos(
+        let photos = try Self.downloadedPhotos(
             of: .route,
             in: record,
             takenOn: listing.hikeDate ?? .distantPast,
@@ -260,7 +257,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
     /// pairs each with its pin.
     ///
     /// A hike's screen says nothing of a photograph or of pins that were lost,
-    /// so the log has to.
+    /// so the log has to. Only a cancellation is thrown.
     ///
     /// - Parameter date: What a photograph is dated once the pins are dropped
     ///   (``pins(_:for:of:takenOn:)``).
@@ -269,9 +266,12 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         in record: CKRecord,
         takenOn date: Date,
         into directory: URL
-    ) -> DownloadedPhotos {
+    ) throws -> DownloadedPhotos {
         let assets = record[kind.photosField] as? [CKAsset] ?? []
         let decoded = decodePins(in: record, field: kind.photoPinsField)
+        // The last moment before the files: once the screen has gone, they are
+        // copied for nobody, and its clean-up waits for them.
+        try Task.checkCancellation()
         let copied = copyPhotos(assets, into: directory)
         if copied.count != assets.count {
             logger.error(

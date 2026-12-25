@@ -127,11 +127,11 @@ nonisolated extension CloudKitCommunityTransport {
         // As in ``contents(of:downloadingInto:)``: a screen that has gone has
         // deleted the directory.
         try Task.checkCancellation()
-        return published.compactMap { entry in
+        return try published.compactMap { entry in
             guard let record = try? submissions[CKRecord.ID(recordName: entry.photoSubmissionID)]?
                 .get()
             else { return nil }
-            return Self.contribution(entry, from: record, downloadingInto: directory)
+            return try Self.contribution(entry, from: record, downloadingInto: directory)
         }
     }
 
@@ -163,7 +163,7 @@ nonisolated extension CloudKitCommunityTransport {
         _ entry: ContributionRecord,
         from record: CKRecord,
         downloadingInto parent: URL
-    ) -> CommunityPhotoContribution? {
+    ) throws -> CommunityPhotoContribution? {
         let directory = parent.appending(
             path: "contributed-\(entry.id)",
             directoryHint: .isDirectory
@@ -173,7 +173,7 @@ nonisolated extension CloudKitCommunityTransport {
             withIntermediateDirectories: true
         )) != nil else { return nil }
 
-        let photos = downloadedPhotos(of: .photos, in: record, takenOn: entry.publishedAt, into: directory)
+        let photos = try downloadedPhotos(of: .photos, in: record, takenOn: entry.publishedAt, into: directory)
         guard !photos.fileURLs.isEmpty else { return nil }
         return CommunityPhotoContribution(
             id: entry.id,

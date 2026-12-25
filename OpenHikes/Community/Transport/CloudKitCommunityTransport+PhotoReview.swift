@@ -37,8 +37,7 @@ nonisolated extension CloudKitCommunityTransport {
             withIntermediateDirectories: true
         )
 
-        try Task.checkCancellation()
-        let photos = Self.downloadedPhotos(of: .photos, in: record, takenOn: pending.takenOn, into: directory)
+        let photos = try Self.downloadedPhotos(of: .photos, in: record, takenOn: pending.takenOn, into: directory)
 
         return CommunityPhotoContribution(
             // The *notice*'s name while this is still pending

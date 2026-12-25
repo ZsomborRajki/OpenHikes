@@ -139,6 +139,25 @@ struct CloudKitDownloadedPhotosTests {
         #expect(opened?.photosOnRecord ?? Self.photoCount == Self.photoCount)
     }
 
+    @Test("nothing is copied for a screen that has gone")
+    func cancelled() async throws {
+        try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
+        let submission = try records(for: .photoReview, pins: pins)[0]
+
+        let asked = Task { [downloads] in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try CloudKitCommunityTransport.downloadedPhotos(
+                of: .photos,
+                in: submission,
+                takenOn: Self.published,
+                into: downloads
+            )
+        }
+
+        await #expect(throws: CancellationError.self) { try await asked.value }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: downloads.path).isEmpty)
+    }
+
     @Test("two contributed sets do not write over each other's files")
     func twoSets() async throws {
         let names = ["photos-1", "photos-2"]
