@@ -408,198 +408,198 @@ private extension MapSheet {
 // MARK: - Actions
 
 private extension MapSheet {
-private func delete(_ hike: Hike, among hikes: [Hike]) {
-    // An abandoned draft deletes like any other hike: the recording screen
-    // cannot adopt one without this device's journal.
-    guard hike.canBeDeletedFromLibrary(currentHikeID: hikeRecorder.currentHike?.id) else {
-        openRecording()
-        return
-    }
+    func delete(_ hike: Hike, among hikes: [Hike]) {
+        // An abandoned draft deletes like any other hike: the recording screen
+        // cannot adopt one without this device's journal.
+        guard hike.canBeDeletedFromLibrary(currentHikeID: hikeRecorder.currentHike?.id) else {
+            openRecording()
+            return
+        }
 
-    // Nothing on screen is touched until the store answers: ``HikeDeletion``
-    // puts everything back if the save is refused, and the hike is still
-    // there. Its id is read first, because the hike is gone afterwards.
-    let hikeID = hike.id
-    let context = hike.modelContext
-    guard case let .committed(deletionPlan) = HikeDeletion.delete(
-        hike,
-        among: hikes,
-        autoSave: autoSave,
-        storageIsDurable: appModel.storageIsDurable,
-        // The instance that wrote the hike's workout.
-        workouts: hikeRecorder.workoutWriter,
-        save: Self.deletionSave
-    ) else {
-        onHikeDeletionRefused()
-        return
-    }
+        // Nothing on screen is touched until the store answers: ``HikeDeletion``
+        // puts everything back if the save is refused, and the hike is still
+        // there. Its id is read first, because the hike is gone afterwards.
+        let hikeID = hike.id
+        let context = hike.modelContext
+        guard case let .committed(deletionPlan) = HikeDeletion.delete(
+            hike,
+            among: hikes,
+            autoSave: autoSave,
+            storageIsDurable: appModel.storageIsDurable,
+            // The instance that wrote the hike's workout.
+            workouts: hikeRecorder.workoutWriter,
+            save: Self.deletionSave
+        ) else {
+            onHikeDeletionRefused()
+            return
+        }
 
-    // The pop draws the hike's screen once more, off the detached row, which
-    // ``Hike/resolveDecodedColumns()`` is what makes safe. After the save is
-    // early enough: this method holds the main actor from the delete to
-    // here, so no body runs in between.
-    appModel.letGo(ofDeletedHike: hikeID, selectedHike: $selectedHike, sheet: presentation, highlight: highlight)
-    Task { await hikeRecorder.discardKeptWalk(ofDeletedHike: hikeID) }
-    // Stopped now, and at every launch until they are: see
-    // ``HikeLinkSharing``.
-    if let context, let hikeLinks = appModel.hikeLinks {
-        Task { await hikeLinks.stopLinks(ofDeletedHike: hikeID, in: context) }
-    }
+        // The pop draws the hike's screen once more, off the detached row, which
+        // ``Hike/resolveDecodedColumns()`` is what makes safe. After the save is
+        // early enough: this method holds the main actor from the delete to
+        // here, so no body runs in between.
+        appModel.letGo(ofDeletedHike: hikeID, selectedHike: $selectedHike, sheet: presentation, highlight: highlight)
+        Task { await hikeRecorder.discardKeptWalk(ofDeletedHike: hikeID) }
+        // Stopped now, and at every launch until they are: see
+        // ``HikeLinkSharing``.
+        if let context, let hikeLinks = appModel.hikeLinks {
+            Task { await hikeLinks.stopLinks(ofDeletedHike: hikeID, in: context) }
+        }
 
-    if let deletionPlan {
-        // Enumerating a route's tile grid is real CPU work, off the main
-        // thread.
-        Task(priority: .utility) {
-            await deletionPlan.removeExclusiveTiles(from: .shared)
+        if let deletionPlan {
+            // Enumerating a route's tile grid is real CPU work, off the main
+            // thread.
+            Task(priority: .utility) {
+                await deletionPlan.removeExclusiveTiles(from: .shared)
+            }
         }
     }
-}
 
-/// *Delete Hike* on the hike's own screen, which has no list of the other
-/// hikes to hand. A read of them that fails deletes nothing: taken for an
-/// empty library, it would free tiles other hikes are drawn from.
-private func deleteFromItsScreen(_ hike: Hike) {
-    guard let context = hike.modelContext,
-          let hikes = try? context.fetch(FetchDescriptor<Hike>())
-    else {
-        onHikeDeletionRefused()
-        return
+    /// *Delete Hike* on the hike's own screen, which has no list of the other
+    /// hikes to hand. A read of them that fails deletes nothing: taken for an
+    /// empty library, it would free tiles other hikes are drawn from.
+    func deleteFromItsScreen(_ hike: Hike) {
+        guard let context = hike.modelContext,
+              let hikes = try? context.fetch(FetchDescriptor<Hike>())
+        else {
+            onHikeDeletionRefused()
+            return
+        }
+        delete(hike, among: hikes)
     }
-    delete(hike, among: hikes)
-}
 
-/// The save *Delete* commits through, which `--ui-test-refuse-hike-deletion`
-/// makes fail.
-private static var deletionSave: (ModelContext) throws -> Void {
-    #if DEBUG
-    if AppLaunchEnvironment.launch.refusesHikeDeletion {
-        return { _ in throw CocoaError(.fileWriteUnknown) }
+    /// The save *Delete* commits through, which `--ui-test-refuse-hike-deletion`
+    /// makes fail.
+    static var deletionSave: (ModelContext) throws -> Void {
+        #if DEBUG
+        if AppLaunchEnvironment.launch.refusesHikeDeletion {
+            return { _ in throw CocoaError(.fileWriteUnknown) }
+        }
+        #endif
+        return { try $0.save() }
     }
-    #endif
-    return { try $0.save() }
-}
 
-private func select(_ hike: Hike) {
-    clearSearch()
-    searchFocused = false
-    completer.clear()
-    open(hike)
-}
-
-/// Opens a tapped published hike. The search field keeps its text, unlike for
-/// a tapped hike or place: this is a detour, and backing out of it should
-/// find the query still there.
-private func select(_ listing: CommunityListing, importedAs imported: Hike?) {
-    searchFocused = false
-    presentation.open(listing, importedAs: imported, selectedHike: $selectedHike)
-}
-
-private func select(_ completion: MKLocalSearchCompletion) {
-    searchText = completion.title
-    searchFocused = false
-    completer.commit(query: completion.title)
-    startSearch(request: .init(completion: completion), fallbackName: completion.title)
-}
-
-/// Searches for the raw text, when the hiker hits Return.
-private func performSearch() {
-    let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !query.isEmpty else { return }
-    appModel.community.titleSearch.search(matching: query)
-    searchFocused = false
-    // Return ends autocomplete too: the search moves the camera, and its
-    // settle would ask a fragment still set again.
-    completer.commit(query: query)
-    let request = MKLocalSearch.Request()
-    request.naturalLanguageQuery = query
-    // The three the suggestions are drawn from: see ``SearchCompleter``.
-    request.resultTypes = [.address, .pointOfInterest, .physicalFeature]
-    // The suggestions' own bias, or the two halves of one field disagree.
-    if let region = completer.region {
-        request.region = region
-        request.regionPriority = .default
+    func select(_ hike: Hike) {
+        clearSearch()
+        searchFocused = false
+        completer.clear()
+        open(hike)
     }
-    startSearch(request: request, fallbackName: query)
-}
 
-/// Cancels the previous request, MapKit's included, before starting another.
-/// The checks below are for a request that finishes after its cancellation
-/// rather than throwing.
-private func startSearch(request: MKLocalSearch.Request, fallbackName: String) {
-    searchTask?.cancel()
-    searchTask = Task {
-        let response: MKLocalSearch.Response
-        do {
-            response = try await MKLocalSearch(request: request).startCancellingWithTask()
-        } catch {
+    /// Opens a tapped published hike. The search field keeps its text, unlike for
+    /// a tapped hike or place: this is a detour, and backing out of it should
+    /// find the query still there.
+    func select(_ listing: CommunityListing, importedAs imported: Hike?) {
+        searchFocused = false
+        presentation.open(listing, importedAs: imported, selectedHike: $selectedHike)
+    }
+
+    func select(_ completion: MKLocalSearchCompletion) {
+        searchText = completion.title
+        searchFocused = false
+        completer.commit(query: completion.title)
+        startSearch(request: .init(completion: completion), fallbackName: completion.title)
+    }
+
+    /// Searches for the raw text, when the hiker hits Return.
+    func performSearch() {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        appModel.community.titleSearch.search(matching: query)
+        searchFocused = false
+        // Return ends autocomplete too: the search moves the camera, and its
+        // settle would ask a fragment still set again.
+        completer.commit(query: query)
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        // The three the suggestions are drawn from: see ``SearchCompleter``.
+        request.resultTypes = [.address, .pointOfInterest, .physicalFeature]
+        // The suggestions' own bias, or the two halves of one field disagree.
+        if let region = completer.region {
+            request.region = region
+            request.regionPriority = .default
+        }
+        startSearch(request: request, fallbackName: query)
+    }
+
+    /// Cancels the previous request, MapKit's included, before starting another.
+    /// The checks below are for a request that finishes after its cancellation
+    /// rather than throwing.
+    func startSearch(request: MKLocalSearch.Request, fallbackName: String) {
+        searchTask?.cancel()
+        searchTask = Task {
+            let response: MKLocalSearch.Response
+            do {
+                response = try await MKLocalSearch(request: request).startCancellingWithTask()
+            } catch {
+                guard !Task.isCancelled else { return }
+                onSearchFailed(SearchFailure(underlying: error))
+                return
+            }
             guard !Task.isCancelled else { return }
-            onSearchFailed(SearchFailure(underlying: error))
-            return
-        }
-        guard !Task.isCancelled else { return }
-        // An empty response still has a `boundingRegion`, which is not a place.
-        guard !response.mapItems.isEmpty else {
-            onSearchFailed(SearchFailure(reason: .noResults))
-            return
-        }
-        mapController.show(response.boundingRegion)
-        // The weather badge moves with the map, to the region's center: a city's
-        // region is centered on the city, and its first result need not be.
-        appModel.weatherFocus.focus(
-            on: .place(
-                response.boundingRegion.center,
-                name: response.mapItems.first?.name ?? fallbackName
+            // An empty response still has a `boundingRegion`, which is not a place.
+            guard !response.mapItems.isEmpty else {
+                onSearchFailed(SearchFailure(reason: .noResults))
+                return
+            }
+            mapController.show(response.boundingRegion)
+            // The weather badge moves with the map, to the region's center: a city's
+            // region is centered on the city, and its first result need not be.
+            appModel.weatherFocus.focus(
+                on: .place(
+                    response.boundingRegion.center,
+                    name: response.mapItems.first?.name ?? fallbackName
+                )
             )
-        )
-        // The detent the map framed the result against.
-        presentation.makeRoomForTheMap()
+            // The detent the map framed the result against.
+            presentation.makeRoomForTheMap()
+        }
     }
-}
 
-private func presentImporter() {
-    showImporter = true
-}
+    func presentImporter() {
+        showImporter = true
+    }
 
-/// The recording screen, for a library row that is a recording's draft.
-private func openRecording() {
-    // So its Start is a recording of its own and not the retry of a *Record
-    // Instead* that failed.
-    hikeRecorder.letGoOfUnclaimedWalk()
-    let path = SheetRoute.openRecording(hike: hikeRecorder.currentHike, selectedHike: &selectedHike)
-    highlight.move(to: nil)
-    presentation.makeRoomForTheMap()
-    // The path last: an import can land here from a task. See
-    // ``SheetPresentation/path``.
-    presentation.path = path
-}
+    /// The recording screen, for a library row that is a recording's draft.
+    func openRecording() {
+        // So its Start is a recording of its own and not the retry of a *Record
+        // Instead* that failed.
+        hikeRecorder.letGoOfUnclaimedWalk()
+        let path = SheetRoute.openRecording(hike: hikeRecorder.currentHike, selectedHike: &selectedHike)
+        highlight.move(to: nil)
+        presentation.makeRoomForTheMap()
+        // The path last: an import can land here from a task. See
+        // ``SheetPresentation/path``.
+        presentation.path = path
+    }
 
-/// Leaves the maker. The draft is the maker's to keep or throw away.
-private func closeTrailDraft() {
-    presentation.path.removeAll { $0 == .trailDraft }
-}
+    /// Leaves the maker. The draft is the maker's to keep or throw away.
+    func closeTrailDraft() {
+        presentation.path.removeAll { $0 == .trailDraft }
+    }
 
-/// Where a drawn trail lands once it is saved, as a saved recording does.
-private func showSavedHike(_ hike: Hike) {
-    selectedHike = hike
-    presentation.makeRoomForTheMap()
-    // The path last: a new trail's save finishes on a task, not in a tap.
-    presentation.path = [.hike(hike)]
-}
-
-/// A hike a published preview has just added to the library. Navigated to only
-/// while that preview is in front: the import runs on when the hiker leaves,
-/// and must not replace a newer navigation. The hike is saved either way.
-private func openImported(_ hike: Hike, from listing: CommunityListing) {
-    guard presentation.isShowingCommunityHike(listing) else { return }
-    open(hike)
-}
-
-private func open(_ hike: Hike) {
-    selectedHike = hike
-    if hike.belongsToActiveRecording(currentHikeID: hikeRecorder.currentHike?.id) {
-        openRecording()
-    } else {
+    /// Where a drawn trail lands once it is saved, as a saved recording does.
+    func showSavedHike(_ hike: Hike) {
+        selectedHike = hike
+        presentation.makeRoomForTheMap()
+        // The path last: a new trail's save finishes on a task, not in a tap.
         presentation.path = [.hike(hike)]
     }
-}
+
+    /// A hike a published preview has just added to the library. Navigated to only
+    /// while that preview is in front: the import runs on when the hiker leaves,
+    /// and must not replace a newer navigation. The hike is saved either way.
+    func openImported(_ hike: Hike, from listing: CommunityListing) {
+        guard presentation.isShowingCommunityHike(listing) else { return }
+        open(hike)
+    }
+
+    func open(_ hike: Hike) {
+        selectedHike = hike
+        if hike.belongsToActiveRecording(currentHikeID: hikeRecorder.currentHike?.id) {
+            openRecording()
+        } else {
+            presentation.path = [.hike(hike)]
+        }
+    }
 }
