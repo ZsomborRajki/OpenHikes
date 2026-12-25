@@ -2,10 +2,9 @@
 //  OpenHikeIntent.swift
 //  OpenHikes
 //
-//  Opens a saved hike, by sending a request through ``HikeOpenRequests``. The
-//  view tree does the rest, by the path the widget's own link takes. That path
-//  already opens the recording screen for a hike being recorded, so nothing
-//  here asks about one.
+//  Opens a saved hike, by asking the view tree for it. The view tree does the
+//  rest, by the path the widget's own link takes. That path already opens the
+//  recording screen for a hike being recorded, so nothing here asks about one.
 //
 
 import AppIntents
@@ -14,7 +13,7 @@ import OpenHikesShared
 
 /// Not `nonisolated`, because `@Parameter` and `@Dependency` wrap mutable
 /// stored properties, and it cannot be applied to one.
-struct OpenHikeIntent: AppIntent, HikeOpeningIntent {
+struct OpenHikeIntent: AppIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Open Hike"
     // periphery:ignore - an optional `AppIntent` requirement, read through
     // the AppIntents metadata rather than by any call site.
@@ -26,15 +25,13 @@ struct OpenHikeIntent: AppIntent, HikeOpeningIntent {
 
     @Parameter(title: "Hike") var hike: HikeEntity
 
-    @Dependency var openRequests: HikeOpenRequests
+    @Dependency var appCoordinator: HikeIntentCoordinator
 
     /// `async` with nothing awaited, because the hop onto the main actor, where
-    /// ``HikeOpenRequests`` lives, is the suspension. It reports nothing: a hike
-    /// deleted since the shortcut was built is ignored by `openHike(id:)`, as it
-    /// is from the widget.
+    /// the coordinator lives, is the suspension.
     @MainActor
     func perform() async -> some IntentResult { // swiftlint:disable:this async_without_await
-        requests.open(hikeID: hike.id)
+        coordinator.openHike(withID: hike.id)
         return .result()
     }
 }

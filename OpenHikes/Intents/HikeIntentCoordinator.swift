@@ -36,6 +36,9 @@ final class HikeIntentCoordinator {
     /// the saved hikes and reads without an error: its library is unread, not
     /// empty, and a hike missing from it is not gone.
     private let storageIsDurable: Bool
+    /// How a hike is opened in the view tree. The root view reads the model's
+    /// alone, so the coordinator that intents act through is handed those.
+    private let openRequests: HikeOpenRequests
 
     /// Where a store failure's own words go. They are a developer's, and every
     /// ``HikeIntentFailure`` is read aloud by Siri.
@@ -48,7 +51,8 @@ final class HikeIntentCoordinator {
         clock: @escaping @Sendable () -> Date = { Date() },
         walkUnderWay: @escaping @MainActor () -> String? = { nil },
         libraryReads: LibraryTotalsSweep.Reads = .store,
-        storageIsDurable: Bool = true
+        storageIsDurable: Bool = true,
+        openRequests: HikeOpenRequests = HikeOpenRequests()
     ) {
         self.recorder = recorder
         self.container = container
@@ -57,6 +61,7 @@ final class HikeIntentCoordinator {
         self.walkUnderWay = walkUnderWay
         self.libraryReads = libraryReads
         self.storageIsDurable = storageIsDurable
+        self.openRequests = openRequests
     }
 }
 
@@ -385,6 +390,36 @@ extension HikeIntentCoordinator: HikeRecordingControlHandling {
             throw HikeIntentFailure.recordingUnreadable
         }
         return .completed
+    }
+}
+
+// MARK: - Opening a hike
+
+extension HikeIntentCoordinator {
+    /// Asks for a hike to be opened, as though its widget had been tapped.
+    /// Nothing is checked here, because that path ignores a hike deleted since.
+    func openHike(withID id: UUID) {
+        openRequests.open(hikeID: id)
+    }
+
+    /// Starts a recording, and then asks for the trail it follows to be opened.
+    ///
+    /// In that order, because the start can be refused, and takes the map's
+    /// selection for the recording.
+    ///
+    /// - Returns: no trail where another device deleted it while location's
+    ///   prompt was up. The recording goes on without it.
+    func startRecording(
+        alongTrailWithID id: UUID
+    ) async throws(HikeIntentFailure) -> (recording: LiveRecordingReport, trail: SharedHikeSummary?) {
+        let recording = try await startRecording()
+        let trail = try? finishedHike(withID: id)
+        if let trail {
+            // Kept for a view, it is let go of once that recording has ended:
+            // whoever opens the app then is not following it.
+            openRequests.open(hikeID: trail.id, keptWhile: { self.isUnderWay(recording) })
+        }
+        return (recording, trail)
     }
 }
 

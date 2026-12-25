@@ -18,7 +18,7 @@ import Foundation
 import OpenHikesShared
 
 /// Not `nonisolated`, for the reason ``OpenHikeIntent`` gives.
-struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent, HikeOpeningIntent {
+struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Record Along a Trail"
     static let description = IntentDescription(
         "Starts recording a hike and follows one of your saved trails.",
@@ -32,8 +32,6 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
 
     @Dependency var appCoordinator: HikeIntentCoordinator
 
-    @Dependency var openRequests: HikeOpenRequests
-
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let needsForeground = try await coordinator.startNeedsForeground()
         // Before anybody is asked to open the app for it: a shortcut can outlive
@@ -44,17 +42,7 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
                 IntentDialog("OpenHikes needs your location before it can record a hike.")
             )
         }
-        let recording = try await coordinator.startRecording()
-        // Again, because another device can have deleted it while location's
-        // prompt was up.
-        let trail = try? await coordinator.finishedHike(withID: hike.id)
-        if let trail {
-            // After the start, which can be refused, and which takes the map's
-            // selection for the recording. Kept for a view, it is let go of once
-            // that recording has ended: whoever opens the app then is not
-            // following it.
-            await requests.open(hikeID: trail.id, keptWhile: { [coordinator] in coordinator.isUnderWay(recording) })
-        }
+        let (recording, trail) = try await coordinator.startRecording(alongTrailWithID: hike.id)
         return .result(
             dialog: IntentDialog("\(Self.confirmation(following: trail?.name ?? "", recording: recording))")
         )

@@ -35,12 +35,11 @@ struct RecordAlongTrailIntentTests {
         let coordinator = HikeIntentCoordinator(
             recorder: other ?? recorder,
             container: container,
-            storageIsDurable: storageIsDurable
+            storageIsDurable: storageIsDurable,
+            openRequests: requests
         )
         try await HikeIntentContext.$override.withValue(coordinator) {
-            try await HikeIntentContext.$openRequestsOverride.withValue(requests) {
-                _ = try await intent.perform()
-            }
+            _ = try await intent.perform()
         }
     }
 

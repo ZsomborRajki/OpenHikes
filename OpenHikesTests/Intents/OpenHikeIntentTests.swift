@@ -154,14 +154,27 @@ struct OpenHikeIntentTests {
 
     // MARK: - From an intent
 
-    /// Asking for a dependency nothing registered traps, so both intents that open
-    /// a hike have to read the override first.
-    @Test("an intent a suite performs sends its request to the suite's own feed")
-    func overrideIsReadFirst() {
+    /// No store holds this one: a hike deleted since the shortcut was built is
+    /// the view tree's to ignore.
+    @Test("Open Hike asks for the hike it names, whether or not there still is one")
+    func openHikeAsksForItsHike() async throws {
         let requests = HikeOpenRequests()
-        HikeIntentContext.$openRequestsOverride.withValue(requests) {
-            #expect(OpenHikeIntent().requests === requests)
-            #expect(RecordAlongTrailIntent().requests === requests)
+        let container = try Fixture.modelContainer()
+        let coordinator = HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
+            container: container,
+            openRequests: requests
+        )
+        let id = UUID()
+        let intent = OpenHikeIntent()
+        intent.hike = HikeEntity(
+            SharedHikeSummary(id: id, name: "Rennsteig", date: .now, distanceMeters: 0, durationSeconds: nil)
+        )
+
+        await HikeIntentContext.$override.withValue(coordinator) {
+            _ = await intent.perform()
         }
+
+        #expect(await handedOver(by: requests) == [.hike(id)])
     }
 }

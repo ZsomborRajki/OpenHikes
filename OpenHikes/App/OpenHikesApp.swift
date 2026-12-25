@@ -67,7 +67,8 @@ struct OpenHikesApp: App {
                 recorder: appModel.hikeRecorder,
                 container: appModel.container,
                 walkUnderWay: { [weak walkSession = appModel.walkSession] in walkSession?.walkBesideNewRecording() },
-                storageIsDurable: appModel.storageIsDurable
+                storageIsDurable: appModel.storageIsDurable,
+                openRequests: appModel.hikeOpenRequests
             )
             AppDependencyManager.shared.add(dependency: coordinator)
             // What the Control Center control and the Live Activity's buttons
@@ -103,9 +104,6 @@ struct OpenHikesApp: App {
             // already use — see `WatchRecordingMirror`.
             appModel.watchLink?.register(coordinator)
             appModel.watchLink?.activate()
-            // What an intent opens a hike in the view tree through. The model's
-            // instance, because the root view reads no other.
-            AppDependencyManager.shared.add(dependency: appModel.hikeOpenRequests)
         }
     }
 
