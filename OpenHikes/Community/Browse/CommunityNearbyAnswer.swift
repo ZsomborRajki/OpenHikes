@@ -74,10 +74,8 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
         case .busy:
             return String(localized: "OpenStreetMap is busy · try again")
         case .rateLimited(let retryAfter):
-            guard let wait = Self.wait(retryAfter) else {
-                return String(localized: "OpenStreetMap trails rate-limited")
-            }
-            return String(localized: "OpenStreetMap trails rate-limited · \(wait)")
+            guard let wait = Self.wait(retryAfter) else { return Self.busy.text }
+            return String(localized: "OpenStreetMap is busy · try again in \(wait)")
         case .unavailable:
             return String(localized: "OpenStreetMap trails unavailable")
         }
@@ -85,7 +83,8 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
 
     /// `retryAfter` as "1 min", or `nil` once there is nothing left to wait.
     /// One unit, rounded up, so that a wait is never reported as already over.
-    /// ``TrailPointNotice`` says the same figure.
+    /// Abbreviated, because the Czech sentence would need another case of the
+    /// word in full.
     static func wait(_ retryAfter: TimeInterval) -> String? {
         guard retryAfter > 0 else { return nil }
         // `Int(.infinity)` traps, so the number is bounded before it is a

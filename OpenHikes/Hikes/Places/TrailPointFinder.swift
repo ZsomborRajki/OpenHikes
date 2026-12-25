@@ -54,20 +54,11 @@ nonisolated enum TrailPointNotice: Equatable, Sendable {
         }
     }
 
-    /// One short line about a refusal. The *busy* sentence is word for word
-    /// ``CuratedTrailOutage``'s, so that it is translated once. The others name
-    /// what this pill asks about.
+    /// ``CuratedTrailOutage``'s own line, but for the one that says *trails*.
     private static func text(of outage: CuratedTrailOutage) -> String {
         switch outage {
-        case .busy:
-            return String(localized: "OpenStreetMap is busy · try again")
-        case .rateLimited(let retryAfter):
-            guard let wait = CuratedTrailOutage.wait(retryAfter) else {
-                return String(localized: "OpenStreetMap rate-limited")
-            }
-            return String(localized: "OpenStreetMap rate-limited · \(wait)")
-        case .unavailable:
-            return String(localized: "OpenStreetMap unavailable")
+        case .busy, .rateLimited: outage.text
+        case .unavailable: String(localized: "OpenStreetMap unavailable")
         }
     }
 }

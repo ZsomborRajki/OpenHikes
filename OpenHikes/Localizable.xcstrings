@@ -92959,450 +92959,114 @@
         }
       }
     },
-    "OpenStreetMap rate-limited" : {
+    "OpenStreetMap is busy · try again in %@" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap omezuje dotazy"
+            "value" : "Služba OpenStreetMap je přetížená · zkuste to za %@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap hat Anfragen begrenzt"
+            "value" : "OpenStreetMap ausgelastet · in %@ erneut versuchen"
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Όριο αιτημάτων στο OpenStreetMap"
+            "value" : "OpenStreetMap απασχολημένο · δοκιμάστε ξανά σε %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap limita las solicitudes"
+            "value" : "OpenStreetMap está saturado · vuelve a intentarlo en %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap limite les requêtes"
+            "value" : "OpenStreetMap est surchargé · réessayez dans %@"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap ograničava zahtjeve"
+            "value" : "OpenStreetMap je zauzet · do novog pokušaja %@"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az OpenStreetMap korlátozta a kéréseket"
+            "value" : "Az OpenStreetMap foglalt · próbálja újra %@ múlva"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap limita le richieste"
+            "value" : "OpenStreetMap è sovraccarico · riprova tra %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMapのリクエスト制限中"
+            "value" : "OpenStreetMapが混雑中 · %@後にもう一度お試しください"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap beperkt verzoeken"
+            "value" : "OpenStreetMap is bezet · probeer opnieuw over %@"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap ogranicza zapytania"
+            "value" : "Przeciążenie OpenStreetMap · do ponownej próby %@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap: solicitações limitadas"
+            "value" : "OpenStreetMap ocupado · tente novamente em %@"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap: pedidos limitados"
+            "value" : "OpenStreetMap ocupado · volte a tentar daqui a %@"
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap limitează cererile"
+            "value" : "OpenStreetMap este ocupat · reîncercați peste %@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap ограничивает запросы"
+            "value" : "OpenStreetMap перегружен · до новой попытки %@"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap begränsade förfrågningar"
+            "value" : "OpenStreetMap är upptaget · försök igen om %@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap istekleri sınırladı"
+            "value" : "OpenStreetMap meşgul · %@ sonra yeniden deneyin"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenStreetMap обмежує запити"
-          }
-        }
-      }
-    },
-    "OpenStreetMap rate-limited · %@" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap omezuje dotazy · %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap hat Anfragen begrenzt · %@"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Όριο αιτημάτων στο OpenStreetMap · %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap limita las solicitudes · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap limite les requêtes · %@"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap ograničava zahtjeve · %@"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Az OpenStreetMap korlátozta a kéréseket · %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap limita le richieste · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMapのリクエスト制限中 · %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap beperkt verzoeken · %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap ogranicza zapytania · %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap: solicitações limitadas · %@"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap: pedidos limitados · %@"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap limitează cererile · %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap ограничивает запросы · %@"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap begränsade förfrågningar · %@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap istekleri sınırladı · %@"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap обмежує запити · %@"
-          }
-        }
-      }
-    },
-    "OpenStreetMap trails rate-limited" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trasy OpenStreetMap: omezení dotazů"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap-Wege: Anfragen begrenzt"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Όριο αιτημάτων για τα μονοπάτια του OpenStreetMap"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senderos de OpenStreetMap: solicitudes limitadas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sentiers OpenStreetMap : requêtes limitées"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staze iz OpenStreetMapa: zahtjevi ograničeni"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap-útvonalak: kérések korlátozva"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sentieri OpenStreetMap: richieste limitate"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMapのトレイル: リクエスト制限中"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paden uit OpenStreetMap: verzoeken beperkt"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Szlaki OpenStreetMap: ograniczono zapytania"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trilhas do OpenStreetMap: solicitações limitadas"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trilhos do OpenStreetMap: pedidos limitados"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trasee OpenStreetMap: cereri limitate"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тропы OpenStreetMap: запросы ограничены"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leder från OpenStreetMap: förfrågningar begränsade"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap parkurları: istekler sınırlandı"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Стежки OpenStreetMap: запити обмежено"
-          }
-        }
-      }
-    },
-    "OpenStreetMap trails rate-limited · %@" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trasy OpenStreetMap: omezení dotazů · %@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap-Wege: Anfragen begrenzt · %@"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Όριο αιτημάτων για τα μονοπάτια του OpenStreetMap · %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Senderos de OpenStreetMap: solicitudes limitadas · %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sentiers OpenStreetMap : requêtes limitées · %@"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Staze iz OpenStreetMapa: zahtjevi ograničeni · %@"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap-útvonalak: kérések korlátozva · %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sentieri OpenStreetMap: richieste limitate · %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMapのトレイル: リクエスト制限中 · %@"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paden uit OpenStreetMap: verzoeken beperkt · %@"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Szlaki OpenStreetMap: ograniczono zapytania · %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trilhas do OpenStreetMap: solicitações limitadas · %@"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trilhos do OpenStreetMap: pedidos limitados · %@"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trasee OpenStreetMap: cereri limitate · %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Тропы OpenStreetMap: запросы ограничены · %@"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leder från OpenStreetMap: förfrågningar begränsade · %@"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OpenStreetMap parkurları: istekler sınırlandı · %@"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Стежки OpenStreetMap: запити обмежено · %@"
+            "value" : "OpenStreetMap перевантажено · до нової спроби %@"
           }
         }
       }
