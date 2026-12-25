@@ -42,7 +42,7 @@ extension TemporaryStorageRecordingTests {
 
         switch door {
         case .mapButton: entry.requestRecording()
-        case .recordingScreen: entry.startOnRecordingScreen()
+        case .recordingScreen: entry.requestRecording(fromRecordingScreen: true)
         case .homeScreen: entry.requestFromHomeScreen()
         case .endWalk: entry.endWalkAndRecord()
         case .recordInstead: entry.recordInsteadOfWalk()

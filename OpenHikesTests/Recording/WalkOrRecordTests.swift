@@ -180,7 +180,7 @@ final class WalkOrRecordTests {
 
         hikeRecorder.dismissFailure()
         source.hasFullAccuracy = true
-        entry.startOnRecordingScreen()
+        entry.requestRecording(fromRecordingScreen: true)
         await settleDelegateHop(until: "the screen's Start to be asked for") { sent.received.count == 2 }
 
         #expect(hikeRecorder.isActive)
@@ -390,7 +390,7 @@ extension WalkOrRecordTests {
         session.end()
         #expect(next.walks?.count == 1, "precondition: the next walk is in its trail's History")
 
-        entry.startOnRecordingScreen()
+        entry.requestRecording(fromRecordingScreen: true)
         await settleDelegateHop(until: "the screen's Start to be asked for") { sent.received.count == 2 }
 
         #expect(hikeRecorder.isActive)
@@ -399,10 +399,10 @@ extension WalkOrRecordTests {
     }
 
     /// A row carrying another device's draft opens the recording screen on
-    /// this phone's idle recorder, and `MapSheet.openRecording()` tells the
-    /// entry so as it pushes it: the screen is up for that row, not for the
-    /// handoff. The push itself is the sheet's, a view no suite here reaches,
-    /// so this holds what the row's call does rather than that it is made.
+    /// this phone's idle recorder, and `MapSheet.openRecording()` lets the
+    /// handoff's walk go as it pushes it: the screen is up for that row. The
+    /// push itself is the sheet's, a view no suite here reaches, so this holds
+    /// what the row's call does rather than that it is made.
     @Test("the recording screen a draft's row opens begins afresh, not with a failed handoff's walk")
     func aRowsRecordingScreenBeginsAfresh() async throws {
         let hikeRecorder = makeRecorder()
@@ -412,8 +412,8 @@ extension WalkOrRecordTests {
         let entry = RecordingEntry(recorder: hikeRecorder, walkSession: session, openRequests: requests)
         _ = try await failedHandoff(hikeRecorder, session: session, entry: entry, sent: sent)
 
-        entry.recordingScreenOpenedForRow()
-        entry.startOnRecordingScreen()
+        hikeRecorder.letGoOfUnclaimedWalk()
+        entry.requestRecording(fromRecordingScreen: true)
         await settleDelegateHop(until: "the screen's Start to be asked for") { sent.received.count == 2 }
 
         #expect(hikeRecorder.isActive)

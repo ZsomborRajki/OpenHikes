@@ -576,7 +576,7 @@ private func presentImporter() {
 private func openRecording() {
     // So its Start is a recording of its own and not the retry of a *Record
     // Instead* that failed.
-    appModel.recordingEntry.recordingScreenOpenedForRow()
+    hikeRecorder.letGoOfUnclaimedWalk()
     let path = SheetRoute.openRecording(hike: hikeRecorder.currentHike, selectedHike: &selectedHike)
     highlight.move(to: nil)
     presentation.makeRoomForTheMap()

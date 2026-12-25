@@ -142,7 +142,7 @@ private struct RecordingBarAction: View {
 /// see ``MapScreenAlerts``.
 ///
 /// After a *Record Instead* whose start failed here, it is that handoff tried
-/// again: see ``RecordingEntry/startOnRecordingScreen()``.
+/// again: see ``RecordingEntry/requestRecording(fromRecordingScreen:)``.
 ///
 /// Its own view so that the walk it asks about is read here alone.
 struct RecordingStartButton: View {
@@ -164,7 +164,7 @@ struct RecordingStartButton: View {
                 }
             } else {
                 Button {
-                    entry.startOnRecordingScreen()
+                    entry.requestRecording(fromRecordingScreen: true)
                 } label: {
                     startLabel
                 }

@@ -16,6 +16,15 @@ import Testing
 
 @Suite("Recording entry")
 struct RecordingEntryTests {
+    /// What a walk covered.
+    private let covered = {
+        let startedAt = Date(timeIntervalSince1970: 1_750_000_000)
+        return RecordingSeed(
+            startedAt: startedAt,
+            points: [RecordingPoint(latitude: 47.63, longitude: 12.86, timestamp: startedAt, horizontalAccuracy: 10)]
+        )
+    }()
+
     @Test("with nothing recording, a tap starts one and then asks for its screen")
     func startsThenOpens() async {
         let requests = HikeOpenRequests()
@@ -69,23 +78,80 @@ struct RecordingEntryTests {
         #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
     }
 
+    /// The screen is where the failed start was explained, so its Start is the
+    /// retry. The map's button is a recording of its own.
+    @Test("only the recording screen's Start begins with the walk a failed handoff left")
+    func onlyTheScreensStartRetriesAHandoff() async {
+        let requests = HikeOpenRequests()
+        let sent = FeedReader(requests.links())
+        var started: [RecordingSeed?] = []
+        let entry = RecordingEntry(
+            isLive: { false },
+            start: { started.append($0) },
+            unclaimedSeed: { covered },
+            openRequests: requests
+        )
+
+        entry.requestRecording()
+        await settleDelegateHop(until: "the button's screen to be asked for") { sent.received.count == 1 }
+        #expect(started == [nil])
+
+        entry.requestRecording(fromRecordingScreen: true)
+        await settleDelegateHop(until: "the screen's Start to be answered") { sent.received.count == 2 }
+        #expect(started == [nil, covered])
+    }
+
+    @Test("two taps begin one recording", arguments: [false, true])
+    func twoTapsBeginOneRecording(fromRecordingScreen: Bool) async {
+        let requests = HikeOpenRequests()
+        let sent = FeedReader(requests.links())
+        var isLive = false
+        var starts = 0
+        let entry = RecordingEntry(
+            isLive: { isLive },
+            start: { _ in
+                starts += 1
+                isLive = true
+            },
+            openRequests: requests
+        )
+
+        entry.requestRecording(fromRecordingScreen: fromRecordingScreen)
+        entry.requestRecording(fromRecordingScreen: fromRecordingScreen)
+        await settleDelegateHop(until: "both to ask for the screen") { sent.received.count == 2 }
+
+        #expect(starts == 1)
+    }
+
     /// A hiker walks or records, never both: mid-walk the button asks first,
     /// and a tap that reaches here anyway starts nothing beside the walk.
-    @Test("with a walk under way, a tap starts nothing and the button asks first")
-    func walkUnderWayAsksFirst() {
+    @Test("with a walk under way, a tap starts nothing and the button asks first", arguments: [false, true])
+    func walkUnderWayAsksFirst(fromRecordingScreen: Bool) async {
+        let requests = HikeOpenRequests()
+        let sent = MarkedFeedReader<URL> { requests.links(into: $0) { .message($0) } }
+        var walking: String? = "Ridge Loop"
         var starts = 0
         let entry = RecordingEntry(
             isLive: { false },
             start: { _ in starts += 1 },
-            walkUnderWay: { "Ridge Loop" },
-            endWalk: { true },
-            openRequests: HikeOpenRequests()
+            walkUnderWay: { walking },
+            endWalk: {
+                walking = nil
+                return true
+            },
+            openRequests: requests
         )
         #expect(entry.walkToEnd == "Ridge Loop")
 
-        entry.requestRecording()
+        entry.requestRecording(fromRecordingScreen: fromRecordingScreen)
+        // The answer is let through, and anything the refused tap had begun
+        // would come before it.
+        entry.endWalkAndRecord()
+        await settleDelegateHop(until: "the screen to be asked for") { !sent.received.isEmpty }
+        await sent.drain()
 
-        #expect(starts == 0, "refused before any task is made")
+        #expect(starts == 1)
+        #expect(sent.received.count == 1)
     }
 
     @Test("with a recording live, a walk asks nothing: the tap only reopens it")
@@ -156,11 +222,6 @@ struct RecordingEntryTests {
     func recordInsteadCarriesTheWalk() async {
         let requests = HikeOpenRequests()
         let sent = FeedReader(requests.links())
-        let startedAt = Date(timeIntervalSince1970: 1_750_000_000)
-        let seed = RecordingSeed(
-            startedAt: startedAt,
-            points: [RecordingPoint(latitude: 47.63, longitude: 12.86, timestamp: startedAt, horizontalAccuracy: 10)]
-        )
         var walking: String? = "Ridge Loop"
         var started: [RecordingSeed?] = []
         var startsMidWalk = 0
@@ -173,7 +234,7 @@ struct RecordingEntryTests {
             walkUnderWay: { walking },
             takeOverWalk: {
                 walking = nil
-                return .ended(.discarded, seed: seed)
+                return .ended(.discarded, seed: covered)
             },
             openRequests: requests
         )
@@ -181,7 +242,7 @@ struct RecordingEntryTests {
         entry.recordInsteadOfWalk()
         await settleDelegateHop(until: "the screen to be asked for") { sent.received.count == 1 }
 
-        #expect(started == [seed], "one start, handed the walk")
+        #expect(started == [covered], "one start, handed the walk")
         #expect(startsMidWalk == 0, "the walk ended before the recording began")
         #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
         #expect(!entry.walkEndRefused)
