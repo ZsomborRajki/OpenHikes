@@ -72,7 +72,7 @@ private struct MapScreenAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(isPresented: $importReport.failure.isPresent(), error: importReport.failure) {
+            .failureAlert(isPresented: $importReport.failure.isPresent(), error: importReport.failure) {
                 Button("OK", role: .cancel) { /* dismiss */ }
             }
             // Behind the failure, which one pick of several files can raise
@@ -88,7 +88,7 @@ private struct MapScreenAlerts: ViewModifier {
                 Text(notice.message)
             }
             // A silent search is indistinguishable from a broken one.
-            .alert(isPresented: $searchFailure.isPresent(), error: searchFailure) {
+            .failureAlert(isPresented: $searchFailure.isPresent(), error: searchFailure) {
                 Button("OK", role: .cancel) { /* dismiss */ }
             }
             .alert("Saved Hikes Unavailable", isPresented: $startupIssue) {

@@ -48,9 +48,17 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
         case .lastRecordingUnsaved: nil
         case .locationDenied: String(localized: "Allow location access in Settings, then try again.")
         case .preciseLocationRequired: String(localized: "Turn on Precise Location for OpenHikes in Settings.")
-        case .save(let detail), .storage(let detail): detail
-        case .storageUnavailable: String(localized: "Check that the app has storage available, then try again.")
+        case .save, .storage, .storageUnavailable:
+            String(localized: "Check that the app has storage available, then try again.")
         case .tooShort: String(localized: "A hike needs at least two points to have a route.")
+        }
+    }
+
+    /// What the system says about it, for the log alone: nobody can act on it.
+    var diagnostic: String? {
+        switch self {
+        case .save(let detail), .storage(let detail): detail
+        default: nil
         }
     }
 }

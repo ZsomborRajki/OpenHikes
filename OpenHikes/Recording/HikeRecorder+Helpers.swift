@@ -291,7 +291,7 @@ extension HikeRecorder {
             do {
                 try await operation(journal)
             } catch {
-                await self?.fail(.storage(error.localizedDescription))
+                await self?.fail(.storage(error.publicLogText))
             }
         }
     }
@@ -359,7 +359,7 @@ extension HikeRecorder {
                 fixes.map(RecordingPoint.init(sharedFix:))
             )
         } catch {
-            fail(.storage(error.localizedDescription))
+            fail(.storage(error.publicLogText))
             return
         }
 
@@ -422,7 +422,7 @@ extension HikeRecorder {
                 publishSharedRecordingSnapshot(force: true)
                 return
             } catch {
-                fail(.storage(error.localizedDescription))
+                fail(.storage(error.publicLogText))
                 return
             }
         }
