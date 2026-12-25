@@ -91,9 +91,9 @@ struct HikeLinkRequestTests {
     func leftDuringTransition() async {
         let request = makeRequest()
         await request.share(hike, source: source(), through: sharing(StubHikeLinkPublisher())).value
-        let retry = request.afterTransition {
+        let retry = request.afterTransition { current in
             Issue.record("A departed row tried to present")
-            _ = $0.handOut()
+            _ = current.handOut()
         }
         request.leaveScreen()
         retry()
