@@ -53,7 +53,8 @@ nonisolated final class TestGate: Sendable {
         first?.resume()
     }
 
-    /// Lets everyone held now go on. Whoever comes later is held in turn.
+    /// Lets everyone held now go on. It leaves the gate as it is, so whoever
+    /// comes to a closed one later is held in turn.
     func release() {
         takeHeld(opening: false).forEach { $0.resume() }
     }

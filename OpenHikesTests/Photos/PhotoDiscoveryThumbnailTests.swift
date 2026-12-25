@@ -19,6 +19,7 @@
 
 @testable import OpenHikes
 import OpenHikesData
+import Synchronization
 import Testing
 
 #if canImport(UIKit)
@@ -27,21 +28,27 @@ import UIKit
 
 @Suite("Photo discovery thumbnails after cancellation", .timeLimit(.minutes(1)))
 struct PhotoDiscoveryThumbnailTests {
-    /// A library whose thumbnails answer from memory, with one asset's held,
-    /// once it has been asked for, until its gate opens.
+    /// A library whose thumbnails answer from memory, with the first read of
+    /// one asset held until its gate opens. A second goes through, so that one
+    /// asked for by mistake fails its test instead of hanging it.
     nonisolated final class HeldThumbnails: PhotoLibraryReading {
         let gate = TestGate()
-        private let held: String
+        private let held: Mutex<String?>
         private let pictures: [String: LoadedPhotoImage]
 
         init(pictures: [String: LoadedPhotoImage], holding held: String) {
             self.pictures = pictures
-            self.held = held
+            self.held = Mutex(held)
         }
 
         @concurrent
         func thumbnail(for localIdentifier: String, maxPixelSize: Int) async -> LoadedPhotoImage? {
-            if localIdentifier == held { await gate.wait() }
+            let isHeld = held.withLock { held in
+                guard localIdentifier == held else { return false }
+                held = nil
+                return true
+            }
+            if isHeld { await gate.wait() }
             return pictures[localIdentifier]
         }
 
