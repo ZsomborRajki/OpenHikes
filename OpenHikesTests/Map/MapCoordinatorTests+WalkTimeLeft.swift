@@ -208,23 +208,41 @@ extension MapCoordinatorTests {
         defer {
             NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         }
-        // Made after the notification, so it is still drawing: once its bubble has
-        // moved with the walk, the one held back has had the same chance to.
-        let foreground = MapView.Coordinator()
-        let foregroundMap = makeMap(view, foreground)
-        defer { detach(foregroundMap) }
-        view.update(foregroundMap, foreground)
-        let twin = try #require(foreground.walkTimeLeft.annotation)
         walk.walk(from: 4, through: 6)
-        await settle(until: "the foreground twin to move its time left") {
-            twin.coordinate.latitude != before.latitude || twin.coordinate.longitude != before.longitude
+        await settle(until: "the walk's move to be noted for the return") {
+            coordinator.walkTimeLeft.isPending
         }
         #expect(drawn.coordinate.latitude == before.latitude && drawn.coordinate.longitude == before.longitude)
 
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         let mark = try #require(walk.session.timeLeftMark())
+        #expect(!coordinator.walkTimeLeft.isPending)
         Self.expectSamePlace(drawn, as: mark)
         #expect(drawn.seconds == mark.seconds)
+    }
+
+    /// The figure runs on the clock, and the clock ran while the app was away.
+    @Test("a return to a walk that has not moved leaves its time left as it was")
+    func aReturnToAStillWalkKeepsItsTimeLeft() throws {
+        let walk = try WalkUnderWay(clock: clock)
+        // Far and long enough for the walk's own pace to be in the figure.
+        walk.walk(from: 0, through: 22)
+        let coordinator = MapView.Coordinator()
+        let view = mapView(route: walk.route, base: .system(.standard), walk: walk.session)
+        let map = makeMap(view, coordinator)
+        defer { detach(map) }
+        view.update(map, coordinator)
+        let drawn = try #require(coordinator.walkTimeLeft.annotation)
+        let before = drawn.seconds
+
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        let restSeconds: TimeInterval = 1800
+        clock.advance(by: restSeconds)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+
+        let now = try #require(walk.session.timeLeftMark())
+        #expect(now.seconds > before, "with the same figure after the rest, this test holds nothing")
+        #expect(drawn.seconds == before)
     }
     #endif
 }

@@ -43,7 +43,7 @@ extension MapCoordinatorTests {
         let hike = Fixture.hike(in: try Fixture.modelContext())
         routeStyle.follow(hike)
         let coordinator = MapView.Coordinator()
-        let view = mapView(route: Self.route())
+        let view = mapView(route: Self.route(), base: .system(.standard))
         let map = makeMap(view, coordinator)
         defer { detach(map) }
         view.update(map, coordinator)
