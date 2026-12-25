@@ -58,8 +58,6 @@ nonisolated extension TrailPointStore {
         showing symbols: Set<TrailPlaceSymbol>,
         limit: Int
     ) -> [TrailPlace] {
-        files.values(near: area, limit: limit, at: \.clCoordinate) { place in
-            place.symbol.map(symbols.contains) ?? true
-        }
+        files.values(near: area, limit: limit, at: \.clCoordinate) { $0.drawn(showing: symbols) != nil }
     }
 }
