@@ -17,20 +17,9 @@ extension CommunityBrowser {
         isBrowsing ? areaPhotos.shown : []
     }
 
-    /// Where a tapped photo pin goes. Set by ``OpenHikesView``, which owns the
-    /// sheet's navigation path.
-    func onOpenCommonsPhoto(_ open: @escaping (CommonsPhoto) -> Void) {
-        openCommonsPhoto = open
-    }
-
     /// Opens a photograph's screen. Called from the map's photo pins.
     func open(_ photo: CommonsPhoto) {
         openCommonsPhoto?(photo)
-    }
-
-    /// Where a tapped group of photo pins goes.
-    func onOpenCommonsPhotos(_ open: @escaping ([CommonsPhoto]) -> Void) {
-        openCommonsPhotos = open
     }
 
     /// Opens a group's grid, newest first. Called from the map's grouped photo

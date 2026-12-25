@@ -190,7 +190,7 @@ extension MapCoordinatorTests {
         let accessory = try #require(view.rightCalloutAccessoryView as? UIControl)
 
         var opened: [String] = []
-        browser.onOpenListing { opened.append($0.id) }
+        browser.openListing = { opened.append($0.id) }
         coordinator.mapView(map, annotationView: view, calloutAccessoryControlTapped: accessory)
 
         #expect(opened == ["ridge"])
