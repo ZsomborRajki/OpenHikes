@@ -174,10 +174,10 @@ struct TrailWidgetTemperature: View {
     }
 }
 
-/// The hairline along the bottom edge: how much of the trail is behind the
-/// hiker. Only for a route with no heights, whose progress has no
-/// `TrailWidgetRibbon` to be drawn on, and only while there is a live fix: an
-/// empty track would read as "none of it done".
+/// The hairline that says how much of the trail is behind the hiker
+/// (``SharedTrailSnapshot/progressFraction``). Drawn only where something says
+/// how much: an empty track would read as "none of it done". On the Home Screen
+/// a route with heights has a `TrailWidgetRibbon` to say it on instead.
 struct TrailWidgetProgressBar: View {
     let fraction: Double
     let tint: Color

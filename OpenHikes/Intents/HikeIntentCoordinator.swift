@@ -2,9 +2,9 @@
 //  HikeIntentCoordinator.swift
 //  OpenHikes
 //
-//  Everything an App Intent can do, with none of AppIntents in it: only the
-//  system can run `AppIntent.perform()`, and a suite can hand this class a
-//  stub-sourced recorder.
+//  Everything an App Intent can do, with none of AppIntents in it: a suite
+//  hands this class a stub-sourced recorder and reads the answers, which an
+//  intent's own `perform()` returns in an opaque result.
 //
 //  It keeps no state of its own. The recorder is the one authority on whether a
 //  hike is being recorded. Whatever reads its phase settles the launch's

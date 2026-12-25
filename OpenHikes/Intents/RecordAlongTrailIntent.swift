@@ -2,15 +2,16 @@
 //  RecordAlongTrailIntent.swift
 //  OpenHikes
 //
-//  Starts a recording and selects the trail the hiker named.
+//  Starts a recording, and asks for the trail the hiker named to be opened.
 //
 //  The dialog names that trail, because the screen will not: a live recording
 //  outranks the selected trail on every surface, so the widget shows the
 //  recording from the moment this runs.
 //
-//  It runs in the background, as ``StartHikeRecordingIntent`` does. The trail
-//  goes through ``HikeOpenRequests``, and its route is on the map the next time
-//  the hiker looks.
+//  It runs in the background, as ``StartHikeRecordingIntent`` does, and
+//  ``HikeOpenRequests`` keeps nothing for later. A process the system launched
+//  in the background to run this has no view tree listening: the trail is not
+//  opened there, and the dialog names it all the same.
 //
 
 import AppIntents

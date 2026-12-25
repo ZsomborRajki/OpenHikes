@@ -2,16 +2,12 @@
 //  HikeIntentCoordinatorTests+Permission.swift
 //  OpenHikesTests
 //
-//  A start on an install that has never asked for location. The recorder
-//  puts up the prompt and returns with no session behind it, and the
-//  coordinator used to read that as a recording under way: Siri said
-//  "Recording your hike" over a prompt the hiker then declined. It now waits
-//  for the answer and reports that. A Start whose intent is cancelled at the
-//  prompt goes with it, and a second Start, or a Stop, while the prompt is up
-//  is answered for what it is.
+//  A start on an install that has never asked for location: the recorder puts
+//  up the prompt and returns with no session behind it, and what is reported
+//  has to be the hiker's answer.
 //
-//  Driven through the location seam: the stub source counts the prompt and
-//  the recorder's own authorization callback delivers the answer.
+//  Driven through the location seam: the stub source counts the prompt, and the
+//  recorder's own authorization callback delivers the answer.
 //
 
 import CoreLocation
@@ -66,10 +62,8 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// Allow at approximate location brings the precision sheet, from the
-    /// activation the answer began rather than from inside `start()`. The
-    /// start is still the hiker's question there, and is reported once that
-    /// sheet has its answer too.
+    /// This sheet comes from the activation the answer began, and not from
+    /// inside `start()`.
     @Test(
         "a start allowed at approximate location waits for the precision sheet as well",
         .timeLimit(.minutes(1))
@@ -98,10 +92,6 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// Siri or Shortcuts stopped waiting while the prompt was up: the hiker
-    /// cancelled, or the system gave up on the request. The Start goes with
-    /// it, so an Allow tapped afterwards answers the question and starts
-    /// nothing behind a request that had already ended.
     @Test(
         "a start whose intent is cancelled at the prompt is withdrawn, and a later Allow records nothing",
         .timeLimit(.minutes(1))
@@ -136,9 +126,6 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// "Already recording", said over the prompt, is the sentence #1655 took
-    /// away from the first Start. A second is told what the recording waits
-    /// on, and leaves the first to its answer.
     @Test(
         "a second start while the prompt is up is told it waits on location, not that it is recording",
         .timeLimit(.minutes(1))
@@ -163,10 +150,6 @@ extension HikeIntentCoordinatorTests {
         #expect(recorder?.sessionID != nil)
     }
 
-    /// To the watch and to Siri, a Start waiting on the prompt is the
-    /// recording it is about to be, and their Stop ends it. The Start that
-    /// was waiting is told nothing is recording, rather than that a last
-    /// recording is still being finished.
     @Test(
         "a start ended by a Stop while its prompt is up reports that nothing is recording",
         .timeLimit(.minutes(1))
@@ -188,10 +171,6 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// The precision sheet an approximate-only grant meets is waited for
-    /// inside `start()`, not in the wait for the prompt's answer, and an
-    /// intent cancelled there is withdrawn all the same: a grant arriving
-    /// afterwards makes no session and starts no GPS.
     @Test(
         "a start whose intent is cancelled at the precision sheet is withdrawn, and a later grant records nothing",
         .timeLimit(.minutes(1))
@@ -221,10 +200,6 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 0)
     }
 
-    /// A Pause has nothing to pause until the hiker allows the Start: taken
-    /// here, the Allow would make the session and run it anyway, under a
-    /// Pause the hiker was told had landed. It is told what the recording
-    /// waits on, as a second Start is (#1683).
     @Test(
         "a Pause while the start's prompt is up is refused, and the Allow starts a recording that runs",
         .timeLimit(.minutes(1))

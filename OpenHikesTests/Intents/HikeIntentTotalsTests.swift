@@ -2,14 +2,9 @@
 //  HikeIntentTotalsTests.swift
 //  OpenHikesTests
 //
-//  What "Distance Hiked Today" adds up (#751): the outings *Totals* counts,
-//  placed on the day they were walked — not every `Hike` whose `date` falls
-//  in the day. A trail drawn this morning has not been walked, and a walk
-//  this morning along a trail saved last year has.
-//
-//  Which outings count is `LibraryTotalsTests`' to pin. These pin that the
-//  intent reads through the same rules, and cuts the day at the hiker's own
-//  midnight.
+//  What "Distance Hiked Today" adds up. Which outings count is
+//  `LibraryTotalsTests`' to pin. These pin that the intent reads through the
+//  same rules, and cuts the day at the hiker's own midnight.
 //
 
 import Foundation
@@ -140,8 +135,6 @@ final class HikeIntentTotalsTests {
         #expect(totals.distance.value == 1500)
     }
 
-    /// Asked at noon (#1703): a timed GPX stamped for this evening, and a
-    /// walk set to begin in an hour, have not been walked yet.
     @Test("what begins at the moment asked counts, and what begins later today does not")
     func laterTodayIsNotCountedYet() async throws {
         try insertHike(distanceMeters: 4000, clock: (now.addingTimeInterval(-3600), now.addingTimeInterval(-600)))
@@ -159,10 +152,6 @@ final class HikeIntentTotalsTests {
         #expect(totals.distance.value == 5000)
     }
 
-    /// A lone GPX track was dated by its file's metadata, and a row saved
-    /// that way keeps it (#1709). Asked at noon, the track stamped this
-    /// morning under tonight's time counts, and the one stamped tonight
-    /// under this morning's waits.
     @Test("today is cut by when a track was stamped, not by the date saved with it")
     func todayIsCutByTheFirstStamp() async throws {
         let morning = now.addingTimeInterval(-4 * 3600)

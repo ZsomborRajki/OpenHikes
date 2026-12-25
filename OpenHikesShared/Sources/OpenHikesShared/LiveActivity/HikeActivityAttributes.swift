@@ -108,7 +108,9 @@ public struct HikeActivityAttributes: Codable, Hashable, Sendable {
 
         public var isPaused: Bool { runState == .paused }
 
-        /// Whether the clock runs. A finished walk's elapsed time is a result.
+        /// Whether the panel's clock runs. Not in a pause, although a
+        /// recording's own clock goes on through one, and an update after it
+        /// takes that up. Not once finished, when the time is a result.
         public var isTicking: Bool { runState == .running }
         /// `HikeRecorder.elapsedSeconds()`, or a walk's active time. A duration and
         /// not a start date, so that every update anchors the ticking clock again

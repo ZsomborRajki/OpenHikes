@@ -5,13 +5,15 @@
 //  Keeps the App Group's copy of the library in step with the store, and a
 //  trail snapshot and a map for every hike a placed widget is pinned to.
 //
-//  A full replace once a launch, and not a write for each change: a rename, a
-//  delete and an import all change the list from different places, and one
-//  missed would leave the copy disagreeing with the library. A hike saved this
-//  session is offered by the next launch.
+//  Always a full replace, and not a write for each change: a rename, a delete
+//  and an import all change the list from different places, and one missed
+//  would leave the copy disagreeing with the library. It is made at launch, and
+//  between launches only for the watch
+//  (`WatchSessionCoordinator.republishLibrary()`), so a hike saved this session
+//  may not be offered until the next one.
 //
-//  One reading of the library feeds the catalogue, the watch and Spotlight, so
-//  no two of them can disagree.
+//  One reading of the library feeds the catalogue, the watch and, at launch,
+//  Spotlight, so that what is written together agrees.
 //
 //  Only pinned trails get a snapshot, because each carries its whole route.
 //  The rest are deleted once WidgetKit has said what is pinned, and a pinned

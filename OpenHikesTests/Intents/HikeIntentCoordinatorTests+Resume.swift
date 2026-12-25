@@ -2,12 +2,8 @@
 //  HikeIntentCoordinatorTests+Resume.swift
 //  OpenHikesTests
 //
-//  A Resume from Siri, the panel or the watch that the walk was discarded
-//  under while it waited on the precision prompt (#1608).
-//
-//  The recorder's Resume returns having done nothing then, and leaves no
-//  failure to read. The coordinator read that as success: Siri said "You're
-//  0 meters in", and the panel counted the tap done. The recorder's half is
+//  A Resume from Siri, the panel or the watch that the walk was discarded under
+//  while it waited on the precision prompt. The recorder's half is
 //  `HikeRecorderTests+ResumeOwnership`.
 //
 
@@ -63,8 +59,7 @@ extension HikeIntentCoordinatorTests {
         #expect(source.startCount == 1, "no GPS for the walk thrown away")
     }
 
-    /// The precondition the two above lean on: nothing overtook the Resume,
-    /// and it is reported as recording once precise location is granted.
+    /// What the two above lean on.
     @Test("a Resume nothing overtook is reported as recording once precision is granted")
     func resumeAnsweredByPrecisionIsReported() async throws {
         let (coordinator, _) = try await pausedWalkMeetingPrecisionPrompt()

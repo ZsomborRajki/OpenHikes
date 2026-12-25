@@ -2,15 +2,12 @@
 //  HikeIntentPerformTests.swift
 //  OpenHikesTests
 //
-//  The `AppIntent`s themselves, performed.
+//  The `AppIntent`s themselves, performed: that one resolves a coordinator,
+//  reaches the recorder, and hands a refusal back as the refusal.
 //
-//  What is not covered here is what the hiker *hears*: `perform()` returns an
-//  opaque `some IntentResult & ProvidesDialog`, so the dialog it carries
-//  cannot be read back from a caller. The wording is asserted where it is
-//  built instead — see `HikeIntentPhrasingTests`. What these pin is the half
-//  that only running an intent can show: that it resolves a coordinator at
-//  all, that it reaches the recorder, and that a refusal comes back as the
-//  refusal rather than as a crash inside the property wrapper.
+//  What the hiker *hears* is asserted where it is built, in
+//  `HikeIntentPhrasingTests`: `perform()` returns an opaque `some IntentResult
+//  & ProvidesDialog`, whose dialog a caller cannot read back.
 //
 
 import Foundation
@@ -98,13 +95,9 @@ final class HikeIntentPerformTests {
         }
     }
 
-    /// The prompt is a foreground event, so the intent asks to be continued
-    /// there before it starts anything. What can be pinned from here is the
-    /// half that does not need the system: that the intent reads the
-    /// authorization *before* touching the recorder, and so never starts a
-    /// recording behind a prompt nobody saw. Whether the hand-off succeeds is
-    /// the system's business — outside a real intent execution it does not —
-    /// and either way `start()` must not have been reached first.
+    /// The hand-off to the foreground fails outside a real intent execution, so
+    /// what is pinned is that the authorization is read before the recorder is
+    /// touched.
     @Test("starting before location has ever been asked defers to the foreground")
     func startIntentDefersWhenPermissionWasNeverAsked() async throws {
         source.authorization = .notDetermined
@@ -116,16 +109,9 @@ final class HikeIntentPerformTests {
         }
 
         #expect(source.startCount == 0)
-        // The recorder is untouched: an intent that had already called
-        // `start()` would have left it in `.waitingForFix` behind a prompt
-        // that was never shown.
         #expect(recorder?.phase == .idle)
     }
 
-    /// Reduced accuracy is the *second* prompt location can put up, and the
-    /// recorder meets it inside `start()`. Reporting it as a grant is what
-    /// turned "start a hike" into "turn on Precise Location in Settings" for a
-    /// hiker with the phone in their pocket.
     @Test("starting at reduced accuracy defers to the foreground too")
     func startIntentDefersWhenAccuracyIsReduced() async throws {
         source.hasFullAccuracy = false
@@ -144,8 +130,8 @@ final class HikeIntentPerformTests {
 
     /// Runs `body` with the intents resolving to a coordinator over this
     /// suite's own recorder and store. Nothing is registered with
-    /// `AppDependencyManager`, which is what a real launch does — and an intent
-    /// that reached for one here would trap rather than quietly pass.
+    /// `AppDependencyManager` here, so an intent that asked it for one would
+    /// trap.
     private func withCoordinator(
         _ body: () async throws -> Void
     ) async throws {

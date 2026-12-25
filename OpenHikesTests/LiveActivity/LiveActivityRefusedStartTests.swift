@@ -2,13 +2,8 @@
 //  LiveActivityRefusedStartTests.swift
 //  OpenHikesTests
 //
-//  A start ActivityKit refused. The controller set its panel before asking,
-//  and the presenter only logged the refusal, so the controller went on
-//  believing a panel was up: every later figure for the walk went to an
-//  update with nothing to address, and nothing asked again. One refusal, as
-//  a request from the background gets (a recording started from Siri, the
-//  Action button or Control Center on a locked phone), cost the panel for the
-//  whole walk. The presenter now reports the refusal, and the walk asks again.
+//  A start ActivityKit refused, as it refuses one asked for from the
+//  background: the controller forgets the panel, and the walk asks again.
 //
 
 import Foundation
@@ -57,9 +52,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.presenter.startedStates.last?.distanceMeters == 1100)
     }
 
-    /// A request from the background is refused at every fix until the app
-    /// comes forward, so the walk asks again at the update interval rather
-    /// than at every fix.
     @Test("a walk refused moments ago waits out the update interval")
     func retryWaitsOutTheInterval() async {
         let harness = await refusedFirstStart()
@@ -84,9 +76,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == recording)
     }
 
-    /// A followed trail is offered again only by a matched fix that clears
-    /// the tracker's publication gate, so coming to the front must ask again
-    /// by itself, with what the walk last asked to show.
     @Test("coming to the front asks again for a refused follow with no new update")
     func foregroundReoffersARefusedFollow() async {
         let following = HikeActivityAttributes.Subject.following(hikeID: LiveActivityHarness.hikeID)
@@ -117,8 +106,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == nil)
     }
 
-    /// The end a refused recording gets: the recorder finds no panel of its
-    /// own to end, and sweeps for an unowned one instead.
     @Test("a refused recording is forgotten by the sweep for an unowned panel")
     func foregroundSkipsASweptRecording() async {
         let harness = await refusedFirstStart()
@@ -177,8 +164,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == nil)
     }
 
-    /// The refusal is about one walk. Another walk asks at once, and a
-    /// followed trail is not held back by a recording the system refused.
     @Test("another walk is not held back by the refusal")
     func anotherWalkStartsAtOnce() async {
         let harness = await refusedFirstStart()
@@ -190,8 +175,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject == .following(hikeID: LiveActivityHarness.hikeID))
     }
 
-    /// The refusal arrives after the walk has already been ended: the end
-    /// owns what is there, and the late answer changes nothing.
     @Test("a refusal answered after the walk ended changes nothing")
     func refusalAfterAnEndIsIgnored() async {
         let harness = LiveActivityHarness.harness()
@@ -206,7 +189,6 @@ struct LiveActivityRefusedStartTests {
         #expect(harness.controller.activeSubject != recording)
     }
 
-    /// The same walk again, so only the panel tells the two starts apart.
     @Test("a refusal answered after the walk ended and began again leaves the new panel up")
     func refusalAfterARestartOfTheSameWalkIsIgnored() async {
         let harness = LiveActivityHarness.harness()

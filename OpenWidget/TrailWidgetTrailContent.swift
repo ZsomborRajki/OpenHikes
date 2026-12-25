@@ -164,7 +164,6 @@ struct TrailWidgetContent: View {
                         .frame(height: layout.ribbonHeight)
                 }
             } else if let fraction = snapshot.progressFraction {
-                // Coverage while a walk is under way, and position otherwise.
                 TrailWidgetProgressBar(fraction: fraction, tint: snapshot.tint, onMap: hasMap)
             }
         }

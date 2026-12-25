@@ -4,12 +4,9 @@
 //
 //  A launch can still be building a pinned trail's static snapshot when the
 //  live feed publishes its first fix or a pause. The pinned and selected
-//  widgets must then read the same live progress, not whichever build happened
-//  to finish last (#1160). Hold the actual static builder at its publication
-//  boundary and drive the same SnapshotWriter the live tracker uses.
-//
-//  Every store operation inherits SharedStore's task-local temporary root;
-//  the injected map boundary never reaches MapKit or the renderer singleton.
+//  widgets must then read the same live progress, whichever build finishes
+//  last. The real static builder is held at its publication boundary, beside
+//  the ``BackgroundTrailTracker/SnapshotWriter`` the live tracker uses.
 //
 
 import Dispatch

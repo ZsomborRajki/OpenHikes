@@ -8,9 +8,7 @@ import Foundation
 import OpenHikesShared
 import Testing
 
-/// The other half of the controller's job, split from
-/// ``HikeLiveActivityControllerTests`` for length. Everything either suite
-/// needs lives in ``LiveActivityHarness``.
+/// Split from ``HikeLiveActivityControllerTests`` for length.
 @MainActor
 @Suite("Hike Live Activity teardown")
 struct HikeLiveActivityTeardownTests {
@@ -35,9 +33,6 @@ struct HikeLiveActivityTeardownTests {
         )
     }
 
-    /// A follow ending while a recording holds the screen must not take the
-    /// recording down with it — which is exactly what an unguarded end would
-    /// do, because both callers fire for walks that already lost the screen.
     @Test("ending a subject that is not on screen does nothing")
     func endingAnInactiveSubjectDoesNothing() async {
         let harness = LiveActivityHarness.harness()
@@ -62,10 +57,8 @@ struct HikeLiveActivityTeardownTests {
         #expect(harness.presenter.endCount == 1)
     }
 
-    /// A second end is not a second call. Both recording teardown paths run
-    /// beside a shared-state clear that can itself return early, so an
-    /// idempotent end is what stops a retry from ending an activity that
-    /// belongs to the next walk.
+    /// A failed recording's panel goes with the failure, and the Discard after
+    /// it asks for the end again.
     @Test("ending twice ends once")
     func endingIsIdempotent() async {
         let harness = LiveActivityHarness.harness()
@@ -78,9 +71,6 @@ struct HikeLiveActivityTeardownTests {
         #expect(harness.presenter.endCount == 1)
     }
 
-    /// A restart after an end is a fresh activity, not a resumed one — and it
-    /// must not inherit the previous walk's throttle, or the first thing the
-    /// hiker sees would be up to twenty seconds stale.
     @Test("a new walk after an end starts immediately")
     func restartingIsNotThrottled() async {
         let harness = LiveActivityHarness.harness()
@@ -98,9 +88,6 @@ struct HikeLiveActivityTeardownTests {
 
     // MARK: Staleness
 
-    /// A recording updates once a fix, so silence means the fixes stopped. A
-    /// follow is throttled to significant-change events in the background, so
-    /// the same silence is an ordinary walk in a valley.
     @Test("the two subjects go stale on different terms")
     func staleDatesDifferBySubject() async {
         let harness = LiveActivityHarness.harness()

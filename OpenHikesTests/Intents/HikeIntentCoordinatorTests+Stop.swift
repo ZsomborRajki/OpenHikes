@@ -2,12 +2,9 @@
 //  HikeIntentCoordinatorTests+Stop.swift
 //  OpenHikesTests
 //
-//  Stop from Siri, Control Center and the watch, which asks what the
-//  recording screen's Stop button asks first (#1535). The rule is
-//  ``RecordingStopStep``'s, pinned in `RecordingStopTests.swift`. These hold
-//  the coordinator to acting on it: a recording with a line is saved, one
-//  with nothing in it is ended with no draft left, and one holding a place
-//  is left running for the screen to ask about.
+//  Stop from Siri, Control Center and the watch. The rule is
+//  ``RecordingStopStep``'s, pinned in `RecordingStopTests.swift`; these hold
+//  the coordinator to acting on it.
 //
 
 import Foundation
@@ -34,9 +31,7 @@ extension HikeIntentCoordinatorTests {
         await #expect(throws: HikeIntentFailure.noActiveRecording) {
             try await coordinator.currentRecording()
         }
-        // Saved, not merely stopped: the row has to be in the store and no
-        // longer flagged as a draft, which is what makes it the answer to
-        // "what was my last hike".
+        // Saved, not merely stopped: in the store, and no longer a draft.
         let saved = try await coordinator.lastOuting()
         #expect(saved.id == hike.id)
     }
@@ -62,9 +57,6 @@ extension HikeIntentCoordinatorTests {
         #expect(try container.mainContext.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
-    /// One point is a place, not a line. Going straight to the save failed it
-    /// as too short and left the draft running, where only the recording
-    /// screen could end it.
     @Test("stopping a recording with one point ends it, with no draft left")
     func stoppingAOnePointRecordingEndsIt() async throws {
         let coordinator = makeCoordinator()
@@ -82,8 +74,6 @@ extension HikeIntentCoordinatorTests {
         #expect(try container.mainContext.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
-    /// The issue's own steps: started and stopped from Control Center before
-    /// a second fix arrived.
     @Test("the control ends a recording stopped before its second fix")
     func controlEndsAnEmptyRecording() async throws {
         let coordinator = makeCoordinator()
@@ -97,8 +87,6 @@ extension HikeIntentCoordinatorTests {
         #expect(try container.mainContext.fetch(FetchDescriptor<Hike>()).isEmpty)
     }
 
-    /// The recording screen asks before a place goes with the recording, and
-    /// Siri, the control and the watch cannot ask. So nothing is ended.
     @Test("a recording with a place on it is left running")
     func stoppingKeepsARecordingHoldingAPlace() async throws {
         let coordinator = makeCoordinator()

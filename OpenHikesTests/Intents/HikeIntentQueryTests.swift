@@ -2,19 +2,10 @@
 //  HikeIntentQueryTests.swift
 //  OpenHikesTests
 //
-//  The reading half of the intents: what the last hike was. What a day adds
-//  up to is `HikeIntentTotalsTests`'.
-//
-//  The last hike is the latest outing *Totals* counts (#942), not the newest
-//  row: a trail drawn or saved has not been walked, and a walk along a trail
-//  saved long ago is dated by the trail. So these build libraries out of
-//  recordings with a clock, plans without one and walks along saved trails,
-//  and pin what is said back — whose name, how far, for how long, on which
-//  day — rather than only which row sorts first. Which outings count at all
-//  is `LibraryTotalsTests`' to pin.
-//
-//  These need no recorder at all — only a store with rows in it — so the one
-//  they are handed never records anything.
+//  What the last hike was, and what is said back of it: whose name, how far,
+//  for how long, on which day. Which outings count at all is
+//  `LibraryTotalsTests`' to pin, and what a day adds up to is
+//  `HikeIntentTotalsTests`'.
 //
 
 import Foundation
@@ -61,8 +52,7 @@ final class HikeIntentQueryTests {
             title: "Kalvarienberg", distanceMeters: 4000, clock: (recorded, recorded.addingTimeInterval(3600))
         )
         let walked = daysAgo(1)
-        // A quarter of an hour of it paused: the time said is the walk's
-        // active time, as its History row says it, not its wall clock.
+        // A quarter of an hour of it paused.
         try insertWalk(
             on: trail, from: walked, to: walked.addingTimeInterval(3600), coveredMeters: 3000, activeSeconds: 2700
         )
@@ -124,8 +114,6 @@ final class HikeIntentQueryTests {
         #expect(last.distance.value == 5000)
     }
 
-    /// A timed file can carry stamps that lie ahead (#1703): it has not been
-    /// walked yet, whatever it sorts after.
     @Test("the last hike is the latest begun by now, not one stamped for later today or another day")
     func aHikeDatedAheadIsNotTheLastHike() async throws {
         let walked = daysAgo(1)
@@ -142,8 +130,6 @@ final class HikeIntentQueryTests {
         #expect(last.distance.value == 2500)
     }
 
-    /// A lone GPX track was dated by its file's metadata, and a row saved
-    /// that way keeps it (#1709): its stamps say when it was walked.
     @Test("the last hike is the latest by its first stamp, not by the date saved with it")
     func theLastHikeIsTheLatestByItsFirstStamp() async throws {
         let walked = daysAgo(1)
