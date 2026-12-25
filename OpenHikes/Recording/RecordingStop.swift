@@ -122,6 +122,13 @@ extension HikeRecorder {
         phase == .waitingForFix || phase == .recording || phase == .paused
     }
 
+    /// Whether the recording `session` names goes on. Another one under way is
+    /// not it, nor is one being saved or discarded, whose session is held until
+    /// it has been cleaned up.
+    func isUnderWay(_ session: UUID?) -> Bool {
+        session != nil && session == sessionID && isStoppable && !isDiscarding
+    }
+
     private func stopStep(hasWalkedLeg: Bool) -> RecordingStopStep {
         RecordingStopStep(
             hasWalkedLeg: hasWalkedLeg,

@@ -36,8 +36,8 @@ final class HikeIntentCoordinator {
     /// the saved hikes and reads without an error: its library is unread, not
     /// empty, and a hike missing from it is not gone.
     private let storageIsDurable: Bool
-    /// How a hike is opened in the view tree. The root view reads the model's
-    /// alone, so the coordinator that intents act through is handed those.
+    /// How a hike is opened in the view tree. See
+    /// ``OpenHikesModel/hikeOpenRequests``.
     private let openRequests: HikeOpenRequests
 
     /// Where a store failure's own words go. They are a developer's, and every
@@ -333,14 +333,6 @@ extension HikeIntentCoordinator {
         )
     }
 
-    /// Whether the recording `report` is of goes on. Another one under way is not
-    /// it, nor is one being saved or discarded, whose session the recorder holds
-    /// until it has cleaned up.
-    func isUnderWay(_ report: LiveRecordingReport) -> Bool {
-        report.sessionID != nil && report.sessionID == recorder.sessionID
-            && recorder.isStoppable && !recorder.isDiscarding
-    }
-
     /// Waits out a recovery pass before ``HikeRecorder/phase`` is read.
     ///
     /// A launch that recovers automatically is in `.recovering` from the moment
@@ -416,8 +408,12 @@ extension HikeIntentCoordinator {
         let trail = try? finishedHike(withID: id)
         if let trail {
             // Kept for a view, it is let go of once that recording has ended:
-            // whoever opens the app then is not following it.
-            openRequests.open(hikeID: trail.id, keptWhile: { self.isUnderWay(recording) })
+            // whoever opens the app then is not following it. Asked of the
+            // recorder, because a request that held `self` would be held by it.
+            openRequests.open(
+                hikeID: trail.id,
+                keptWhile: { [recorder] in recorder.isUnderWay(recording.sessionID) }
+            )
         }
         return (recording, trail)
     }
