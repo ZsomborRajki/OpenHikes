@@ -268,10 +268,7 @@ struct TrailPointSourceTests {
     /// five first attempts came back `504` the day this was measured.
     @Test("an answer is written down, and comes back when the next one is refused")
     func anAnswerIsKeptForARefusal() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-point-source-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let (source, _) = Self.makeSource([Self.ok(Self.body)], directory: directory)
+        let (source, _) = Self.makeSource([Self.ok(Self.body)], directory: Scratch.path())
 
         let answered = try await source.places(near: Self.area)
         let kept = await source.cachedPlaces(

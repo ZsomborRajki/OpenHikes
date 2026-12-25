@@ -110,10 +110,6 @@ struct PlaceSquareLibraryTests {
         .found(PlaceSquareFile(places: places).encoded())
     }
 
-    static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("place-squares-\(UUID().uuidString)")
-    }
-
     /// - Parameter directory: Where the library keeps squares. `nil`, the
     ///   default, keeps none, so every search is a request.
     static func makeLibrary(_ server: StubSquareServer, directory: URL? = nil) -> PlaceSquareLibrary {
@@ -227,15 +223,13 @@ struct PlaceSquareLibraryTests {
     /// reading both squares, finds it once.
     @Test("a place filed under two squares is found from either, and offered once")
     func aPlaceAcrossSquaresIsOfferedOnce() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let eastOfTheLine = TrailCellBounds(south: 47.69, west: 13.005, north: 47.72, east: 13.05)
         let acrossTheLine = TrailCellBounds(south: 47.69, west: 12.95, north: 47.72, east: 13.05)
         let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.spring, Self.acrossCampsite]),
             Self.eastSquare: Self.found([Self.acrossCampsite, Self.eastViewpoint]),
         ])
-        let library = Self.makeLibrary(server, directory: directory)
+        let library = Self.makeLibrary(server, directory: Scratch.path())
 
         let east = try await library.places(in: [eastOfTheLine], showing: Self.everything)
         let across = try await library.places(in: [acrossTheLine], showing: Self.everything)
@@ -290,10 +284,8 @@ struct PlaceSquareLibraryTests {
     /// asking Overpass to confirm it would bring the wait back.
     @Test("a square with no record, in squares that are the whole world, is ground with no places")
     func anAbsentSquareIsEmptyGround() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer()
-        let library = Self.makeLibrary(server, directory: directory)
+        let library = Self.makeLibrary(server, directory: Scratch.path())
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
         let second = try await library.places(in: [Self.valley], showing: Self.everything)
@@ -305,10 +297,8 @@ struct PlaceSquareLibraryTests {
 
     @Test("a square kept on the device is read from it, and nothing is asked")
     func aKeptSquareIsNotAskedAgain() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(cells: [Self.valleySquare: Self.found([Self.summit])])
-        let library = Self.makeLibrary(server, directory: directory)
+        let library = Self.makeLibrary(server, directory: Scratch.path())
 
         _ = try await library.places(in: [Self.valley], showing: Self.everything)
         let again = try await library.places(in: [Self.valley], showing: [.summit])
@@ -321,10 +311,8 @@ struct PlaceSquareLibraryTests {
 
     @Test("squares out of no listed archive give no answer, and none is kept")
     func noListedArchiveIsNoAnswer() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(manifest: .absent, cells: [Self.valleySquare: Self.found([Self.summit])])
-        let library = Self.makeLibrary(server, directory: directory)
+        let library = Self.makeLibrary(server, directory: Scratch.path())
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
         _ = try await library.places(in: [Self.valley], showing: Self.everything)
@@ -377,12 +365,10 @@ extension PlaceSquareLibraryTests {
     /// at all: every kind, nearest first, and no request.
     @Test("the places of a kept square are offered nearest first, asking nothing")
     func keptPlacesAreOfferedNearestFirst() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.summit, Self.spring, Self.hut, Self.carPark, Self.farFall]),
         ])
-        let library = Self.makeLibrary(server, directory: directory)
+        let library = Self.makeLibrary(server, directory: Scratch.path())
         let nothingYet = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 10)
         _ = try await library.places(in: [Self.valley], showing: [.summit])
 

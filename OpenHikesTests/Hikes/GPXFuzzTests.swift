@@ -297,10 +297,9 @@ struct GPXFuzzTests {
         _ bytes: Data,
         limits: GPXImport.Limits = .standard
     ) throws(GPXImport.ImportFailure) -> GPXImport.Contents {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("gpx-fuzz-\(UUID().uuidString).gpx")
-        defer { try? FileManager.default.removeItem(at: url) }
+        let url: URL
         do {
+            url = try Scratch.folder().appendingPathComponent("fuzzed.gpx")
             try bytes.write(to: url, options: .atomic)
         } catch {
             throw .unreadable

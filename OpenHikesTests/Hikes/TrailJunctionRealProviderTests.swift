@@ -79,18 +79,12 @@ struct TrailJunctionRealProviderTests {
         )
     }
 
-    static func scratch() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("trail-junction-provider-\(UUID().uuidString)")
-    }
-
     @Test("no signal, only the middle region downloaded: the fork is warned of")
     func noSignalMiddleDownloaded() async throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer()
         server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares([Self.name(0): Self.forkSquare(inRegion: 0)])
-        let provider = Self.provider(in: directory, server: server, downloads: downloads)
+        let provider = Self.provider(in: Scratch.path(), server: server, downloads: downloads)
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 
@@ -105,8 +99,6 @@ struct TrailJunctionRealProviderTests {
 
     @Test("no signal, the whole line downloaded: the fork is warned of and the line is whole")
     func noSignalAllDownloaded() async throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer()
         server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares([
@@ -114,7 +106,7 @@ struct TrailJunctionRealProviderTests {
             Self.name(0): Self.forkSquare(inRegion: 0),
             Self.name(1): Self.trailSquare(inRegion: 1),
         ])
-        let provider = Self.provider(in: directory, server: server, downloads: downloads)
+        let provider = Self.provider(in: Scratch.path(), server: server, downloads: downloads)
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 
@@ -131,14 +123,12 @@ struct TrailJunctionRealProviderTests {
 
     @Test("with signal, the middle region is fetched from the server and the fork is warned of")
     func withSignal() async throws {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(cells: [
             Self.name(-1): .found(Self.trailSquare(inRegion: -1)),
             Self.name(0): .found(Self.forkSquare(inRegion: 0)),
             Self.name(1): .found(Self.trailSquare(inRegion: 1)),
         ])
-        let provider = Self.provider(in: directory, server: server, downloads: StubDownloadedSquares())
+        let provider = Self.provider(in: Scratch.path(), server: server, downloads: StubDownloadedSquares())
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 

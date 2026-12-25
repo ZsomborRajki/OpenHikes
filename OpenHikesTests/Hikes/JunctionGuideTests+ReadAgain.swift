@@ -127,8 +127,7 @@ extension JunctionGuideTests {
     @Test("a fork beside a missing region across the antimeridian is kept")
     func forkBesideAMissingRegionAcrossTheAntimeridianIsKept() async throws {
         let provider = OverpassTrailGraphProvider(
-            directory: FileManager.default.temporaryDirectory
-                .appendingPathComponent("junctions-antimeridian-\(UUID().uuidString)"),
+            directory: Scratch.path(),
             transport: { _ in throw URLError(.notConnectedToInternet) }
         )
         let latitude = -16.8

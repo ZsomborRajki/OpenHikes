@@ -47,10 +47,6 @@ struct ElevationSquareLibraryTests {
         )
     }
 
-    static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("elevation-squares-\(UUID().uuidString)")
-    }
-
     static func library(_ server: StubSquareServer, directory: URL? = nil) -> ElevationSquareLibrary {
         ElevationSquareLibrary(server: server, directory: directory, clock: TestClock().read)
     }
@@ -160,11 +156,9 @@ struct ElevationSquareLibraryTests {
     /// square is refused, and not kept.
     @Test("a square of the wrong size is refused and not kept")
     func wrongSize() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let narrow = ElevationSquareFile(rows: 450, columns: 300, heights: Array(repeating: 700, count: 450 * 300))
         let server = StubSquareServer(cells: [Self.alpsName: .found(narrow.encoded())])
-        let library = Self.library(server, directory: directory)
+        let library = Self.library(server, directory: Scratch.path())
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
             try await library.heights(at: [Self.point(row: 1, column: 1)])
@@ -196,10 +190,8 @@ struct ElevationSquareLibraryTests {
     /// looks at a valley more than once: what arrived is kept, sea included.
     @Test("squares that arrived, sea included, are read from the device next time")
     func keptSquares() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let server = StubSquareServer(cells: [Self.alpsName: .found(Self.plane().encoded())])
-        let library = Self.library(server, directory: directory)
+        let library = Self.library(server, directory: Scratch.path())
         let sea = CLLocationCoordinate2D(latitude: 47.06, longitude: 0.06)
         let points = [Self.point(row: 5.5, column: 5.5), sea]
 

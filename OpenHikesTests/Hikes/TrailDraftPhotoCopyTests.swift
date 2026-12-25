@@ -35,9 +35,7 @@ struct TrailDraftPhotoCopyTests {
     /// A hand-off of `count` photographs along the fixture's line, each with
     /// a real image on disk in a directory of its own.
     static func handOff(of count: Int) throws -> TrailDraftPhotoHandOff {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TrailDraftPhotoCopyTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try Scratch.folder()
         let photos = try (0..<count).map { index in
             let photo = CommonsPhoto(
                 pin: CommunityPhotoPin(

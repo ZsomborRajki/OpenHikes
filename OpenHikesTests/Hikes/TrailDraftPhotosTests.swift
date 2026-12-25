@@ -166,7 +166,7 @@ struct TrailDraftPhotosTests {
 
     @Test("only the photographs the line passes are kept, pinned onto it")
     func onlyThoseOnTheLine() throws {
-        let directory = FileManager.default.temporaryDirectory
+        let directory = Scratch.path()
         let near = Self.photo(0, at: Self.onTheLine, in: directory)
         let far = Self.photo(1, at: Self.offTheLine, in: directory)
 

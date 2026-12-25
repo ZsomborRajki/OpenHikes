@@ -66,7 +66,7 @@ struct HikeTitleBoundTests {
     @Test("a nameless file falls back to a bounded filename")
     func importedFilenameIsBounded() {
         let stem = String(repeating: "n", count: HikeTitle.maximumCharacters * 3)
-        let url = FileManager.default.temporaryDirectory
+        let url = Scratch.path()
             .appendingPathComponent(stem)
             .appendingPathExtension("gpx")
 
