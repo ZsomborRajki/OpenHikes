@@ -75,22 +75,17 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// A route Overpass has nothing to draw for is left out. A route whose line
     /// was refused keeps its row, without the line, and the refusal is reported
     /// beside the rows.
-    ///
-    /// These rows are what ``trails(matching:near:limit:)`` searches
-    /// afterwards.
     @concurrent
     func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing
 
-    /// Curated hikes whose name matches `query`: those the squares hold around
-    /// `area`, then those the last area search offered.
+    /// Curated hikes whose name matches `query`, from the squares around `area`
+    /// alone.
     ///
     /// **Never a request to Overpass**: it cannot search by name without an
     /// area, and this is asked at every pause in the typing.
     ///
     /// `area` is ``CommunityQueryPolicy/titleSearchArea(for:)``, or `nil`
-    /// before the map has reported one, when only the last search's rows are
-    /// looked through. A search that failed leaves none, so another area's rows
-    /// are never offered.
+    /// before the map has reported one, which finds nothing.
     ///
     /// A square that could not be read is said in ``CuratedListing/notice``, so
     /// that the same text can be asked again.
@@ -116,21 +111,6 @@ nonisolated extension CuratedTrailSourcing {
     @concurrent
     func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail] {
         []
-    }
-}
-
-nonisolated extension [CuratedTrail] {
-    /// The trails whose name answers `query` by ``HikeNameMatch``'s rule, the
-    /// one the squares are matched by, in their own order and no more than
-    /// `limit` of them.
-    func named(_ query: String, limit: Int) -> [CuratedTrail] {
-        let locale = Locale.current
-        let queryKey = HikeNameMatch.key(query.trimmingCharacters(in: .whitespacesAndNewlines), locale: locale)
-        guard !queryKey.isEmpty, limit > 0 else { return [] }
-        let matching = filter { trail in
-            HikeNameMatch.rank(nameKey: HikeNameMatch.key(trail.name, locale: locale), queryKey: queryKey) != nil
-        }
-        return Array(matching.prefix(limit))
     }
 }
 
@@ -193,14 +173,6 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// about to answer with.
     private var cachedTrails: OrderedDictionary<Int64, CachedTrail> = [:]
 
-    /// What the last area search answered, for
-    /// ``trails(matching:near:limit:)``.
-    private var lastAnswer: [CuratedTrail] = []
-
-    /// The area ``lastAnswer`` describes, so that a search that fails elsewhere
-    /// does not leave this one's routes to be offered there.
-    private var lastArea: CommunitySearchArea?
-
     /// - Parameters:
     ///   - directory: Where routes are kept between launches. A suite must pass one of
     ///     its own: the default is the app's `Caches`.
@@ -256,26 +228,14 @@ actor CuratedTrailSource: CuratedTrailSourcing {
         }
         store?.save(trails)
     }
-
-    /// Drops the last area search's rows, and leaves the caches alone.
-    private func forgetLastAnswer() {
-        lastAnswer = []
-        lastArea = nil
-    }
 }
 
 // MARK: - Searching
 
 extension CuratedTrailSource {
     func listings(near area: CommunitySearchArea, limit: Int) async throws -> CuratedListing {
-        // Before anything that can fail. The same area asked twice keeps its
-        // rows.
-        if lastArea != area { forgetLastAnswer() }
         let boxes = CuratedTrailQuery.searchBoxes(for: area)
-        guard limit > 0, !boxes.isEmpty else {
-            forgetLastAnswer()
-            return CuratedListing(trails: [])
-        }
+        guard limit > 0, !boxes.isEmpty else { return CuratedListing(trails: []) }
         let page: ListedPage
         var notice: CuratedTrailNotice?
         let center = area.coordinate
@@ -310,7 +270,6 @@ extension CuratedTrailSource {
         // Only the page's. The rest of the box would evict routes somebody was
         // offered.
         remember(nearest.filter { !$0.route.isEmpty })
-        lastArea = area
         return CuratedListing(trails: nearest, notice: notice)
     }
 
@@ -358,7 +317,6 @@ extension CuratedTrailSource {
         for trail in answer where !trail.route.isEmpty {
             cache(.trail(trail), for: trail.relationID)
         }
-        lastAnswer = answer
         return CuratedListing(
             trails: answer,
             notice: gathered.refusal.flatMap(CuratedTrailOutage.init).map(CuratedTrailNotice.outage)
@@ -381,26 +339,17 @@ extension CuratedTrailSource {
     }
 
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing {
-        // Before the squares are read, so a search that lands meanwhile cannot
-        // hand this answer another area's rows.
-        let offered = lastAnswer.named(query, limit: limit)
-        guard let area, let cells, limit > 0 else { return CuratedListing(trails: offered) }
-        let answer: TrailCellNameAnswer
-        do {
-            answer = try await cells.trails(named: query, around: area, limit: limit)
-        } catch {
-            // Only a cancellation: the hiker typed on.
-            return CuratedListing(trails: offered)
-        }
-        let found = answer.trails
+        // The one error is a cancellation: the hiker typed on.
+        guard let area, let cells,
+              let answer = try? await cells.trails(named: query, around: area, limit: limit)
+        else { return CuratedListing(trails: []) }
         // In memory, so opening one asks nothing more. Not on disk: the squares
         // they came out of are kept there already.
-        for trail in found {
+        for trail in answer.trails {
             cache(.trail(trail), for: trail.relationID)
         }
-        let foundIDs = Set(found.map(\.relationID))
         return CuratedListing(
-            trails: Array((found + offered.filter { !foundIDs.contains($0.relationID) }).prefix(limit)),
+            trails: answer.trails,
             notice: answer.isMissingSquares ? .incomplete(.unavailable) : nil
         )
     }

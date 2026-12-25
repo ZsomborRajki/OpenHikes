@@ -51,9 +51,8 @@ nonisolated extension MergedCommunityTransport {
         // half best match first, which is also the order the limit was spent
         // in.
         //
-        // The curated half reads the squares and the rows it already has and
-        // asks Overpass nothing, so the one thing it can report is a square it
-        // could not read
+        // The curated half reads the squares alone, so the one thing it can
+        // report is a square it could not read
         // (``CuratedTrailSourcing/trails(matching:near:limit:)``).
         return CommunityNearbyAnswer(listings: rows, curatedNotice: curatedAnswer.notice)
     }

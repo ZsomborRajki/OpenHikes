@@ -93,21 +93,15 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 0)
     }
 
-    /// The squares' matches are about the map on screen; what the last area
-    /// search offered may be about somewhere the hiker has since left.
-    @Test("the squares' matches lead, and what the last area search offered elsewhere follows")
-    func theSquaresLead() async throws {
-        let server = Named.server
-        let (source, overpass) = Self.makeNamedSource(server)
-        _ = try await Self.search(source, area: Named.around(Named.valleyCenter))
+    @Test("a name is looked for around the map alone, not among what a search somewhere else offered")
+    func onlyAroundTheMap() async throws {
+        let (source, overpass) = Self.makeNamedSource(Named.server)
+        let offered = try await Self.search(source, area: Named.around(Named.valleyCenter))
 
-        let found = await source.trails(
-            matching: "loop",
-            near: Named.around(Named.rangeCenter),
-            limit: 5
-        ).trails
+        let found = await source.trails(matching: "loop", near: Named.around(Named.rangeCenter), limit: 5).trails
 
-        #expect(found.map(\.relationID) == [Named.ridgeLoop.id, Named.nearLoop.id])
+        #expect(offered.map(\.relationID).contains(Named.nearLoop.id), "precondition: the search offered a loop")
+        #expect(found.map(\.relationID) == [Named.ridgeLoop.id])
         #expect(await overpass.requestCount == 0)
     }
 
@@ -130,7 +124,7 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 0)
     }
 
-    @Test("with no map to look around, a name is matched against what was offered, and no square is asked for")
+    @Test("with no map to look around, a name finds nothing, and no square is asked for")
     func noMapNoSquares() async {
         let server = Named.server
         let (source, overpass) = Self.makeNamedSource(server)
