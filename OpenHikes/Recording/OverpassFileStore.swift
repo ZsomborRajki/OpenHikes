@@ -3,16 +3,8 @@
 //  OpenHikes
 //
 //  How a directory of answers kept from Overpass, Wikimedia Commons or the
-//  tile server behaves on disk.
-//
-//  ``CuratedTrailStore`` and ``TrailPointStore`` were the same file twice: a
-//  read that expires, a write that stamps and trims once, a re-stamp on use
-//  that makes eviction least recently *used*, and the read of every file a
-//  refused search falls back to. ``OverpassTrailGraphProvider``'s trim was a
-//  third copy of the last of those, and the thirty days all three trust
-//  OpenStreetMap for was spelled three times. What each cache keeps, and why,
-//  is still in its own file's header; what is here is only the directory.
-//
+//  tile server behaves on disk. What each cache keeps, and why, is in its own
+//  file's header.
 
 import Algorithms
 import CoreLocation
@@ -21,43 +13,25 @@ import OpenHikesData
 
 /// What these on-disk caches share, whatever their files hold.
 nonisolated enum OverpassCache {
-    /// How long anything OpenStreetMap answered is trusted, in seconds.
-    ///
-    /// Thirty days for a walking graph, a waymarked route and a spring alike,
-    /// because the reason is the same for each: OSM's geometry moves when
-    /// somebody maps it differently, not when the hiker walks. A day would
-    /// throw away the point of keeping it at all; forever would draw a trail
-    /// that has been re-routed along a path that is no longer there, and keep
-    /// offering a hut that has been demolished.
+    /// How long anything OpenStreetMap answered is trusted, in seconds: long
+    /// enough to be worth keeping, and short enough that a trail since
+    /// re-routed or a hut since demolished goes.
     static let lifetime: TimeInterval = 30 * 24 * 60 * 60
 
-    /// The extension every file of these caches is named with, and so what
-    /// tells one of their files from anything else in the directory.
-    ///
-    /// Spelled once because the naming and the listing both rest on it: a
-    /// cache that named its files any other way would never find them in a
-    /// listing, and would see the trim delete each one an hour after writing
-    /// it, as the leftover of a write.
+    /// The extension of every file of these caches, and so what tells one from
+    /// a staged write. A file named any other way is in no listing, and the
+    /// trim deletes it an hour after it was written.
     static let fileExtension = "json"
 
-    /// How long after it was last written something in a directory that is
-    /// not one of the cache's files is taken for the leftover of a write that
-    /// never finished, and deleted.
-    ///
-    /// What sits beside a cache's files is the staged half of an `.atomic`
-    /// write — see ``OverpassFileStore``. A write here is a few megabytes at
-    /// most and done in well under a second, so an hour is far past any that
-    /// is still under way. The one that can be is a write the system
-    /// suspended halfway for that long, and losing its file then is a miss
-    /// like any other: the next search asks again.
+    /// How long after it was last written a staged write is taken for the
+    /// leftover of one that never finished, and deleted. A write here is done
+    /// in well under a second. One the system suspended for longer loses its
+    /// file, which is a miss like any other.
     static let stagedWriteLifetime: TimeInterval = 60 * 60
 
-    /// The folder called `name` that an ordinary launch keeps a cache in, or
-    /// `nil` where the system gives none.
-    ///
-    /// `Caches`, not `Application Support`: every byte of these caches can be
-    /// fetched again and none of it is the hiker's, so the system may delete
-    /// the lot when it wants the room, at the cost of a round trip.
+    /// The folder called `name` that a cache is kept in, or `nil` where the
+    /// system gives none. In `Caches`, because everything in it can be fetched
+    /// again, so the system may have the room.
     static func folder(_ name: String) -> URL? {
         FileManager.default
             .urls(for: .cachesDirectory, in: .userDomainMask)
@@ -65,32 +39,22 @@ nonisolated enum OverpassCache {
             .appendingPathComponent(name, isDirectory: true)
     }
 
-    /// Whether `url` is one of the cache's own files, rather than the staged
-    /// half of a write beside one.
+    /// Whether `url` is one of the cache's own files, not a staged write.
     static func isCacheFile(_ url: URL) -> Bool {
         url.pathExtension == fileExtension
     }
 
-    /// Drops the oldest files in `directory` once there are more than
-    /// `maximumFiles`, by `.contentModificationDateKey`, and deletes the
-    /// leftovers of writes that never finished.
+    /// Deletes the oldest files in `directory` past `maximumFiles`, and the
+    /// staged writes that never finished.
     ///
-    /// Oldest by whatever the cache makes that date mean: *last written* for
-    /// the graph tiles, and *last used* for an ``OverpassFileStore``, which
-    /// re-stamps what it hands back. `min(count:)` rather than a full sort,
-    /// because only the handful over the ceiling need finding.
-    ///
-    /// Only the cache's own files count toward the ceiling. A staged write
-    /// counted there would push a stored answer out to make room for a file
-    /// about to be renamed over another one, or for one a killed save left
-    /// that nothing will ever read. Those leftovers go here instead, once
-    /// they are ``stagedWriteLifetime`` old, so a directory that never
-    /// reaches its ceiling does not keep them for ever. `now` is the caller's
-    /// clock, which in a running app is the file system's too.
+    /// Oldest by modification date: when a graph tile was last *written*, and
+    /// when a file of an ``OverpassFileStore``, which re-stamps what it hands
+    /// back, was last *used*. A staged write is not counted, or it would push a
+    /// stored answer out.
     ///
     /// - Parameter oldestUse: Files dated before this go too, however few
-    ///   there are. Left out by a cache that still serves a copy past its
-    ///   lifetime, as the trail graph's does.
+    ///   there are. Left out by the trail graph's cache, which still serves a
+    ///   copy past its lifetime.
     static func trim(
         _ directory: URL,
         keeping maximumFiles: Int,
@@ -166,44 +130,21 @@ nonisolated extension OverpassFileEntry {
 /// ``OverpassCache/lifetime`` and kept to `maximumFiles` by dropping the least
 /// recently used.
 ///
-/// A value rather than an actor, and with no lock, because these operations
-/// tolerate running at the same time as one another, on the same files — and
-/// they do run that way. The caches built on it call it from wherever they
-/// are, off the main actor: one from inside an actor and from a `@concurrent`
-/// fall-back beside it, the others from `@concurrent` work with no isolation
-/// of its own. An actor here would add a hop to every read and order nothing
-/// that needs ordering. What holds without one:
+/// It needs no lock and is no actor, although its calls overlap on the same
+/// files:
 ///
-/// - **A file is replaced whole.** ``save(_:)`` writes `.atomic`: Foundation
-///   stages the bytes in a file beside the target and renames it into place,
-///   so a reader opening the target gets the old file or the new one, never
-///   part of either. Of two saves of the same name, one whole file is left.
-/// - **A file that vanishes is a miss.** The trim, and a read of a file that
-///   has expired or is not this store's entry, delete by name. A read that
-///   comes after fails to open, which `try?` turns into `nil` or a skipped
-///   file, and a re-stamp of a deleted file fails as quietly. Because the
-///   delete is by name, such a read racing a save of the same name can take
-///   the fresh file with it.
-/// - **Only the store's own files are read or counted.** The staged file is
-///   not hidden, so `.skipsHiddenFiles` does not keep it out of a listing,
-///   and whole but not yet renamed it decodes. Both listings keep only names
-///   with ``OverpassCache/fileExtension``, which every file here is given and
-///   no staged file is: ``values(near:limit:at:where:)`` never opens a staged file,
-///   so a value being saved is not in its answer twice, and the trim never
-///   counts one toward the ceiling. A save killed before the rename leaves
-///   its staged file behind, and the trim deletes that once it is
-///   ``OverpassCache/stagedWriteLifetime`` old, sparing a younger one that a
-///   save may still rename into place.
+/// - **A file is replaced whole.** An `.atomic` write stages its bytes in a
+///   file beside the target and renames it into place, so a reader gets the
+///   old file or the new one.
+/// - **A file that is gone counts as not stored.** Files are deleted by name,
+///   so a read that finds one expired can take a fresh save with it, which
+///   costs another request.
+/// - **A staged write is told apart by its extension**
+///   (``OverpassCache/fileExtension``). It is not hidden and it decodes, so a
+///   listing that kept it would offer a value twice.
 ///
-/// So an overlap can cost a value left out of an answer, a fresh file
-/// deleted, or a re-stamp that lands too late to keep a file from the trim —
-/// a round trip later, at worst — and never a torn or mixed value, nor one
-/// listed twice.
-///
-/// Failure is silent throughout, and that is deliberate: this is a cache, a
-/// caller writing to it already has the answer in hand, and a hiker has
-/// nothing to do about a full disk. The next search asks the server again,
-/// which is what would have happened anyway.
+/// Every failure is silent: a caller that saves has its answer already, and
+/// the next search asks the server again.
 nonisolated struct OverpassFileStore<Value: Codable & Sendable>: Sendable {
     private let directory: URL
     private let maximumFiles: Int
@@ -220,25 +161,16 @@ nonisolated struct OverpassFileStore<Value: Codable & Sendable>: Sendable {
 
 nonisolated extension OverpassFileStore {
     /// The value filed under `name`, or `nil` for one that was never stored,
-    /// cannot be read, or has expired.
-    ///
-    /// A hit re-stamps the file's modification date, which is what makes the
-    /// trim *least recently used* rather than least recently written. Without
-    /// it, the routes a hiker keeps coming back to would be the oldest files
-    /// in the directory, and the first trim would take exactly those.
+    /// cannot be read, or has expired. A hit is re-stamped as used.
     func value(named name: String) -> Value? {
         entry(named: name)?.value
     }
 
-    /// The whole entry filed under `name`, when it was fetched included, on
-    /// the terms ``value(named:)`` reads it.
+    /// The entry ``value(named:)`` reads, with when it was fetched.
     func entry(named name: String) -> OverpassFileEntry<Value>? {
         let url = fileURL(named: name)
         guard let stored = read(url) else { return nil }
         guard clock().timeIntervalSince(stored.fetchedAt) <= OverpassCache.lifetime else {
-            // Expired rather than corrupt, and removed because it will never
-            // be read again: left, it costs a slot in the trim that a usable
-            // file could have had.
             try? FileManager.default.removeItem(at: url)
             return nil
         }
@@ -247,13 +179,8 @@ nonisolated extension OverpassFileStore {
     }
 
     /// Writes every entry down, replacing whatever was filed under its name,
-    /// and trims **once**.
-    ///
-    /// The batch is the shape that matters, because the callers are batches: a
-    /// page of routes or a search's worth of places. A trim per file would
-    /// enumerate the whole directory once for every one of them, on the actor
-    /// a hiker is waiting on. The trim only has to be right about the ceiling
-    /// after the batch, not during it.
+    /// and trims once for the batch, because each trim lists the whole
+    /// directory.
     func save(_ entries: [(name: String, value: Value)]) {
         guard !entries.isEmpty,
               (try? FileManager.default.createDirectory(
@@ -267,15 +194,12 @@ nonisolated extension OverpassFileStore {
             guard let data = try? JSONEncoder().encode(entry) else { continue }
             let url = fileURL(named: name)
             try? data.write(to: url, options: .atomic)
-            // Stamped from the same clock a read stamps with, so the eviction
-            // order is one clock's opinion rather than a mixture of this one's
-            // and the file system's.
+            // Stamped from the clock a read stamps with, so that the eviction
+            // order never mixes it with the file system's.
             touch(url)
         }
-        // A file is dated when it was last used, which is never before it was
-        // fetched, so one unused for a lifetime has expired. Nothing may ever
-        // ask for it by name again, and a directory below its ceiling would
-        // keep it for good.
+        // A file unused for a lifetime has expired, and in a directory below
+        // its ceiling nothing else would delete it.
         OverpassCache.trim(
             directory,
             keeping: maximumFiles,
@@ -288,25 +212,12 @@ nonisolated extension OverpassFileStore {
 // MARK: - What is already here, near there
 
 nonisolated extension OverpassFileStore {
-    /// Stored values standing within `area`, nearest its centre first.
+    /// Stored values standing within `area`, nearest its center first
+    /// (``CommunitySearchArea/contains(_:)``). Every file is read, because
+    /// nothing indexes them. Only what is handed back is re-stamped as used.
     ///
-    /// Within the rectangle the hiker could see when the area carries one —
-    /// see ``CommunitySearchArea/contains(_:)`` — and within its radius when
-    /// it does not.
-    ///
-    /// Every file is read, because nothing indexes them. That is the cost
-    /// these caches deliberately do not pay up front — an index is the
-    /// coherence problem each of their headers declines — and it is paid only
-    /// where the alternative is a round trip that is not going to be answered.
-    ///
-    /// What is handed back is re-stamped, for the reason ``value(named:)``
-    /// re-stamps a hit: these are what the hiker is looking at. The files that
-    /// were read and rejected for standing in another valley are left alone —
-    /// a file this opened and did not offer is not one anybody used.
-    ///
-    /// - Parameter isWanted: Which values may be offered at all, asked before
-    ///   the nearest `limit` are taken, so a value the caller would throw
-    ///   away never takes the place of one it wants.
+    /// - Parameter isWanted: Asked before the nearest `limit` are taken, so
+    ///   that a value the caller would throw away takes no wanted one's place.
     func values(
         near area: CommunitySearchArea,
         limit: Int,
@@ -320,15 +231,9 @@ nonisolated extension OverpassFileStore {
                   options: [.skipsHiddenFiles]
               )
         else { return [] }
-        // Only the store's own files, because a staged write decodes as well
-        // as the file it is about to replace — see this type's header.
         let files = listed.filter(OverpassCache.isCacheFile)
 
         let center = area.coordinate
-        // One reading of the clock for the whole pass rather than one per
-        // file: every file answers the same question, and a pass that
-        // straddled a tick would age two of them differently for no reason
-        // anybody could see.
         let now = clock()
         let within = files.compactMap { url -> (url: URL, value: Value, distance: Double)? in
             guard let stored = read(url),
@@ -340,8 +245,6 @@ nonisolated extension OverpassFileStore {
             let distance = RouteGeometry.distanceMeters(from: center, to: point)
             return (url: url, value: stored.value, distance: distance)
         }
-        // `min(count:)` rather than a full sort and a `prefix`: hundreds of
-        // files are read to keep a few dozen.
         let nearest = within.min(count: limit) { $0.distance < $1.distance }
         for entry in nearest { touch(entry.url) }
         return nearest.map(\.value)
@@ -356,8 +259,7 @@ nonisolated private extension OverpassFileStore {
     }
 
     /// The entry in `url`, or `nil` for a file that is not there or cannot be
-    /// read now, and for one that holds something else, which is deleted: no
-    /// read will ever make anything of it.
+    /// read now, and for one that holds something else, which is deleted.
     func read(_ url: URL) -> OverpassFileEntry<Value>? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         guard let stored = try? JSONDecoder().decode(OverpassFileEntry<Value>.self, from: data) else {
@@ -367,7 +269,7 @@ nonisolated private extension OverpassFileStore {
         return stored
     }
 
-    /// Moves `url` to the newest end of the eviction order.
+    /// Stamps `url` as the most recently used.
     func touch(_ url: URL) {
         try? FileManager.default.setAttributes(
             [.modificationDate: clock()],
