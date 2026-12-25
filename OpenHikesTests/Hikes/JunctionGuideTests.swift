@@ -183,9 +183,9 @@ struct JunctionGuideTests {
         await settleDelegateHop(until: "the walk's junctions are found") { guide.isGuiding }
 
         session.end()
-        await settleDelegateHop(until: "the button is withdrawn") { !guide.isOffered }
+        #expect(!guide.isOffered, "the button leaves with the walk")
+        await settleDelegateHop(until: "the feed stops for the end") { !feed.isRunning }
 
-        #expect(!feed.isRunning)
         #expect(!guide.isGuiding)
     }
 
