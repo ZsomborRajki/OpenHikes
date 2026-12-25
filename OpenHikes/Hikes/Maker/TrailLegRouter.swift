@@ -332,6 +332,9 @@ nonisolated private extension OverpassTrailLegRouter {
     /// point stays where it was put, because turning snapping off could not put
     /// it back. That leaves a connector of at most ``snapRadiusMeters`` at
     /// either end.
+    ///
+    /// Two stops on one spot thin to a single point, and are then joined
+    /// straight: a leg has a line.
     static func shape(
         through path: TrailMatcherGraphIndex.NodePath?,
         from start: SnapPoint,
@@ -344,7 +347,8 @@ nonisolated private extension OverpassTrailLegRouter {
             shape.append(contentsOf: path.nodes.compactMap { index.nodes[$0]?.coordinate })
         }
         shape.append(contentsOf: [end.coordinate, ends.endCoordinate])
-        return TrailMatcher.deduplicated(shape)
+        let thinned = TrailMatcher.deduplicated(shape)
+        return thinned.count > 1 ? thinned : [ends.startCoordinate, ends.endCoordinate]
     }
 
     /// A way through the graph, and what it costs with the stretch of snapped

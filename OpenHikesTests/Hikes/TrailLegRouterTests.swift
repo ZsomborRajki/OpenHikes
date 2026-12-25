@@ -126,6 +126,24 @@ struct TrailLegRouterTests {
         #expect(route.distanceMeters.isApproximatelyEqual(to: ends.straightDistanceMeters, absoluteTolerance: 1))
     }
 
+    /// The second pair stands closer than any two points of a leg's line may.
+    @Test("a leg between two stops on one spot of a path is a line all the same", arguments: [0, 0.04])
+    func twoStopsOnOneSpot(metersApart: Double) async throws {
+        let router = Self.router(StubTrailGraphProvider(graph: Self.pathGraph()))
+        let start = Self.onPath(1)
+        let end = CLLocationCoordinate2D(
+            latitude: start.latitude + metersApart / RouteGeometry.metersPerDegreeLatitude,
+            longitude: start.longitude
+        )
+        let ends = Self.ends(from: start, to: end)
+
+        let route = try #require(await router.route(ends))
+
+        #expect(route.snap == .snapped)
+        #expect(route.coordinates == ends.straightCoordinates)
+        #expect(route.distanceMeters.isApproximatelyEqual(to: metersApart, absoluteTolerance: 0.001))
+    }
+
     // MARK: Not following one
 
     /// The claim with no symptom: a leg drawn where nothing is mapped stays

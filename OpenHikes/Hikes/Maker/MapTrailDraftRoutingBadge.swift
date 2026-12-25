@@ -107,12 +107,7 @@ extension MapView.Coordinator {
     /// One bubble for every leg still being routed, halfway along the line it
     /// is drawn as while it waits.
     static func trailDraftRoutingBadges(for legs: [TrailLeg]) -> [TrailDraftRoutingAnnotation] {
-        legs.filter(\.snap.isRouting).map { leg in
-            // The fallback ``trailDraftLine(for:)`` draws a collapsed shape
-            // with.
-            let shape = leg.coordinates.count >= 2 ? leg.coordinates : [leg.ends.start, leg.ends.end]
-            return TrailDraftRoutingAnnotation(coordinate: midpoint(of: shape))
-        }
+        legs.filter(\.snap.isRouting).map { TrailDraftRoutingAnnotation(coordinate: midpoint(of: $0.coordinates)) }
     }
 
     func trailDraftRoutingView(
