@@ -97,18 +97,15 @@ extension MapCoordinatorTests {
         #expect(credit.frame.maxY == pill.frame.maxY)
     }
 
-    /// In a window, the only place a map is given a safe area.
     @Test("a credit wraps inside the safe area while the pill stands in the column")
     func creditStaysInTheSafeAreaBesideTheColumn() throws {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
-        let controller = UIViewController()
-        controller.view = map
-        controller.additionalSafeAreaInsets.right = TrailingBarColumnTests.closedDuo.safeAreaTrailing
-        let window = try HostedWindow(
-            controller: controller,
-            size: CGSize(width: Self.coverWidth, height: Self.coverHeight)
+        let window = try host(
+            map,
+            size: CGSize(width: Self.coverWidth, height: Self.coverHeight),
+            insets: UIEdgeInsets(top: 0, left: 0, bottom: 0, right: TrailingBarColumnTests.closedDuo.safeAreaTrailing)
         )
         defer { window.dismiss() }
         coordinator.trackingPillPlacement?.stand(in: TrailingBarColumnTests.closedDuo.column)

@@ -193,18 +193,43 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// On an iPhone SE, where the longest credit reaches the pill.
+    #if os(iOS)
+    // swiftlint:disable no_magic_numbers
+    /// Phones whose longest credit reaches the pill at the largest text size.
+    nonisolated struct LargestCreditMap: Sendable, CustomTestStringConvertible {
+        let testDescription: String
+        let size: CGSize
+        var insets = UIEdgeInsets.zero
+
+        var isBesideAPanel: Bool { size.width > size.height }
+
+        static let all = [
+            Self(testDescription: "iPhone SE", size: CGSize(width: 375, height: 667)),
+            Self(testDescription: "iPhone SE on its side", size: CGSize(width: 667, height: 375)),
+            Self(testDescription: "the same in Display Zoom", size: CGSize(width: 568, height: 320)),
+            Self(testDescription: "island on the left", size: proOnItsSide, insets: island(left: 62)),
+            Self(testDescription: "island on the right", size: proOnItsSide, insets: island(right: 62)),
+        ]
+        private static let proOnItsSide = CGSize(width: 874, height: 402)
+
+        private static func island(left: CGFloat = 0, right: CGFloat = 0) -> UIEdgeInsets {
+            UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
+        }
+    }
+    // swiftlint:enable no_magic_numbers
+
     @Test(
-        "at the largest text size the whole credit stands beside the tracking pill, which keeps its taps",
-        arguments: [false, true]
+        "at the largest text size the whole credit stands on the map, clear of the pill and under the leading buttons",
+        arguments: LargestCreditMap.all
     )
-    func largestCreditEndsBeforeThePill(besideAPanel: Bool) throws {
-        #if os(iOS)
+    func largestCreditEndsBeforeThePill(shape: LargestCreditMap) throws {
         let coordinator = MapView.Coordinator()
-        let map = besideAPanel
-            ? makeMap(coordinator, size: CGSize(width: 667, height: 375), panel: MapSidePanelLayout.mapInset)
-            : makeMap(coordinator, size: CGSize(width: 375, height: 667))
+        let view = mapView(sidePanelInset: shape.isBesideAPanel ? MapSidePanelLayout.mapInset : 0)
+        let map = makeMap(view, coordinator)
         defer { detach(map) }
+        let window = try host(map, size: shape.size, insets: shape.insets)
+        defer { window.dismiss() }
+        view.update(map, coordinator)
         let credit = try #require(coordinator.attributionView)
         let pill = try #require(coordinator.trackingButton)
         let leadingPill = try #require(coordinator.trailDraftControls)
@@ -229,8 +254,9 @@ extension MapCoordinatorTests {
                 absoluteTolerance: 1
             )
         )
-        #endif
+        #expect(leadingPill.frame.minY >= map.safeAreaInsets.top, "what stands on the credit stays on the map")
     }
+    #endif
 
     /// An iPhone SE on its side, and a phone in Display Zoom.
     @Test(
@@ -264,9 +290,26 @@ extension MapCoordinatorTests {
         return map
     }
 
+    /// Puts the map in a window, the only place it is given a safe area. A map in
+    /// a window draws, so its tiles come from a sandbox and not the app's cache.
+    func host(_ map: MKMapView, size: CGSize, insets: UIEdgeInsets) throws -> HostedWindow {
+        let sandbox = TileSandbox(reachable: false)
+        let tiles = TileOverlay(providerID: Self.osm.id, cache: sandbox.cache, autoSaveStore: sandbox.store)
+        tiles.canReplaceMapContent = true
+        map.removeOverlays(map.overlays)
+        map.addOverlay(tiles, level: .aboveLabels)
+        let controller = UIViewController()
+        controller.view = map
+        controller.additionalSafeAreaInsets = insets
+        return try HostedWindow(controller: controller, size: size)
+    }
+
+    /// Laid out twice: the first pass says how wide the credit's row is, which
+    /// decides how large its text may be.
     private func setTextSize(_ size: UIContentSizeCategory, on map: MKMapView) {
         map.traitOverrides.preferredContentSizeCategory = size
         map.updateTraitsIfNeeded()
+        layOut(map)
         layOut(map)
     }
     #endif
