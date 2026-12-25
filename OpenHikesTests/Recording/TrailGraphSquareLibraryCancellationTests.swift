@@ -4,9 +4,7 @@
 //
 //  What happens to the request for a square when the region asking for it is
 //  given up on: it ends, and the square is not taken for one that failed. The
-//  square's half of `OverpassTrailGraphCancellationTests.swift`, whose gate
-//  this one copies: a request held open on a continuation until the case lets
-//  it go, never on a clock, so a loaded machine cannot finish it first.
+//  square's half of `OverpassTrailGraphCancellationTests.swift`.
 //
 
 import CoreLocation
@@ -14,67 +12,9 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-/// Holds every request open until ``release()``, and counts the ones
-/// cancelled on the way.
-private actor SquareRequestGate {
-    private(set) var startedCount = 0
-    private(set) var cancelledCount = 0
-    private(set) var completedCount = 0
-    private var isReleased = false
-    private var waiters: [UUID: CheckedContinuation<Void, any Error>] = [:]
-    private var cancelledBeforeSuspending: Set<UUID> = []
-
-    /// Lets every request out, and every later one through.
-    func release() {
-        isReleased = true
-        let pending = waiters
-        waiters.removeAll()
-        for continuation in pending.values { continuation.resume() }
-    }
-
-    func pass() async throws {
-        startedCount += 1
-        do {
-            try await waitForRelease()
-        } catch {
-            cancelledCount += 1
-            throw error
-        }
-        completedCount += 1
-    }
-
-    private func waitForRelease() async throws {
-        guard !isReleased else { return }
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                if isReleased {
-                    continuation.resume()
-                } else if cancelledBeforeSuspending.remove(id) != nil || Task.isCancelled {
-                    continuation.resume(throwing: CancellationError())
-                } else {
-                    waiters[id] = continuation
-                }
-            }
-        } onCancel: {
-            Task { await self.cancelWaiter(id) }
-        }
-    }
-
-    /// For the ordering `GatedOverpassTransport.cancelWaiter(_:)` covers: a
-    /// cancellation that lands before the continuation is stored.
-    private func cancelWaiter(_ id: UUID) {
-        guard let continuation = waiters.removeValue(forKey: id) else {
-            cancelledBeforeSuspending.insert(id)
-            return
-        }
-        continuation.resume(throwing: CancellationError())
-    }
-}
-
 /// A tile server holding one square, whose every request waits at the gate.
 nonisolated private final class GatedTrailCellDatabase: TrailCellFetching, Sendable {
-    let gate = SquareRequestGate()
+    let gate = CancellableRequestGate()
     private let name: String
     private let cell: TrailCellFetch.Cell
 

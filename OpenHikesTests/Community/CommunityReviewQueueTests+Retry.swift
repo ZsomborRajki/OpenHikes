@@ -151,7 +151,7 @@ extension CommunityReviewQueueTests {
         let clock = TestClock()
         let transport = StubCommunityTransport()
         transport.pendingResult = .failure(.unreachable)
-        let gate = AsyncGate()
+        let gate = TestGate()
         let returned = Mutex(false)
         transport.beforeQueueReturns = {
             await gate.wait()
@@ -161,7 +161,8 @@ extension CommunityReviewQueueTests {
 
         queue.startBrowsing()
         queue.stopBrowsing()
-        await gate.open()
+        await settleDelegateHop(until: "the abandoned read to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the abandoned read to come back") {
             returned.withLock { $0 }
         }

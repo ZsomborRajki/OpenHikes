@@ -246,17 +246,17 @@ struct WalkShareEditorModelTests {
     func newerChoiceWins() async {
         let (model, _) = WalkShareFixture.model()
         let slowID = UUID()
-        let (gate, open) = AsyncStream<Void>.makeStream()
+        let gate = TestGate()
 
         let slow = Task {
             await model.show(.photo(slowID)) {
-                for await _ in gate { break }
+                await gate.wait()
                 return WalkShareFixture.photo(.systemRed)
             }
         }
         await settleDelegateHop(until: "the slow choice is on its way") { model.loadingSource == .photo(slowID) }
         await model.show(.library) { WalkShareFixture.photo() }
-        open.yield()
+        gate.open()
         await slow.value
 
         #expect(model.pictureSource == .library)
@@ -308,7 +308,7 @@ struct WalkShareEditorModelTests {
     @Test("a map left on the card in another shape is drawn again, and is not sent until it is")
     func aMapOfAnotherShapeIsDrawnAgain() async {
         let held = WalkShareHeldMap()
-        defer { held.release() }
+        defer { held.gate.open() }
         let (model, _) = WalkShareFixture.model(
             mapRenderer: held.renderer
         )
@@ -318,9 +318,9 @@ struct WalkShareEditorModelTests {
         model.setFormat(.square)
         #expect(!model.isReadyToShare, "a story's map is not sent as a square")
         let squareMap = Task { await model.redrawMapIfShown() }
-        await settleDelegateHop(until: "the square map is being drawn") { held.isHolding }
+        await settleDelegateHop(until: "the square map is being drawn") { held.gate.isHolding }
         await model.show(.photo(UUID())) { nil }
-        held.release()
+        held.gate.open()
         await squareMap.value
 
         #expect(model.loadFailed)

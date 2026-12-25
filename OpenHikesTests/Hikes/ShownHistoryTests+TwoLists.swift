@@ -32,7 +32,9 @@ extension ShownHistoryTests {
         try stage.main.save()
         let listings = CountedLibraryListings()
         let outgoing = stage.follow(reading: held.read, listing: listings.list)
-        await settleDelegateHop(until: "the outgoing list's read holds the library as it was") { held.holding == 1 }
+        await settleDelegateHop(until: "the outgoing list's read holds the library as it was") {
+            held.gate.waiting == 1
+        }
 
         _ = Fixture.hike(in: stage.main, title: "Second")
         try stage.main.save()
@@ -49,11 +51,11 @@ extension ShownHistoryTests {
         defer {
             outgoing.cancel()
             stage.stop()
-            held.letGo()
+            held.gate.open()
         }
         let listed = listings.calls
 
-        held.open()
+        held.gate.release()
         await settleDelegateHop(until: "the outgoing list has dealt with its read") { listings.calls > listed }
         #expect(stage.entries.count == 2, "the library as it was is not put back")
         #expect(!stage.shown.couldNotRead)
@@ -67,11 +69,11 @@ extension ShownHistoryTests {
         defer {
             outgoing.cancel()
             stage.stop()
-            held.letGo()
+            held.gate.open()
         }
         let listed = listings.calls
 
-        held.open()
+        held.gate.release()
         await settleDelegateHop(until: "the outgoing list has dealt with its read") { listings.calls > listed }
         #expect(stage.entries.count == 2)
         #expect(!stage.shown.couldNotRead, "the failure was the outgoing list's, and nothing shows it")

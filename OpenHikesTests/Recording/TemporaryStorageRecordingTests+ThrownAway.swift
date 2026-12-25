@@ -46,13 +46,13 @@ extension TemporaryStorageRecordingTests {
     func discardDuringStopTakesNothing(_ launch: Launch) async throws {
         let id = try await interruptedWalk()
         let there = try await open(on: launch)
-        let (held, release) = AsyncStream<Void>.makeStream()
-        there.journalQueue.enqueue { for await _ in held { /* held */ } }
+        let gate = TestGate()
+        there.journalQueue.enqueue { await gate.wait() }
         let stop = Task { try await there.stop(customName: Self.name).id }
         await settleDelegateHop(until: "Stop to begin") { there.phase == .saving }
         let discard = Task { await there.discard() }
         await settleDelegateHop()
-        release.finish()
+        gate.open()
         await discard.value
 
         #expect(try await stop.value == id)
@@ -65,14 +65,14 @@ extension TemporaryStorageRecordingTests {
     func stopDuringDiscardSavesNothing(_ launch: Launch) async throws {
         try await interruptedWalk()
         let there = try await open(on: launch)
-        let (held, release) = AsyncStream<Void>.makeStream()
-        there.journalQueue.enqueue { for await _ in held { /* held */ } }
+        let gate = TestGate()
+        there.journalQueue.enqueue { await gate.wait() }
         let discard = Task { await there.discard() }
         await settleDelegateHop(until: "the discard to begin") { there.isDiscarding }
         let stop = Task { try await there.stop().id }
         await settleDelegateHop()
         #expect(there.phase == .recording)
-        release.finish()
+        gate.open()
 
         await #expect(throws: RecordingFailure.self) { try await stop.value }
         await discard.value

@@ -12,7 +12,6 @@ import CoreGraphics
 import Foundation
 @testable import OpenHikes
 import RealModule
-import Synchronization
 import Testing
 import UIKit
 
@@ -20,23 +19,12 @@ import UIKit
 struct WalkShareOpeningTests {
     /// A photo load held until it is let go, which answers nothing once its
     /// task has been cancelled, as the hike's photo loader does.
-    nonisolated final class HeldLoad: Sendable {
-        private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
-
-        var isHolding: Bool { held.withLock { $0 != nil } }
+    nonisolated private struct HeldLoad {
+        let gate = TestGate()
 
         func load(_ image: PhotoImage) async -> PhotoImage? {
-            await withCheckedContinuation { continuation in
-                held.withLock { $0 = continuation }
-            }
+            await gate.wait()
             return Task.isCancelled ? nil : image
-        }
-
-        func release() {
-            held.withLock { continuation in
-                continuation?.resume()
-                continuation = nil
-            }
         }
     }
 
@@ -45,18 +33,18 @@ struct WalkShareOpeningTests {
         let asked = WalkShareMapAsks()
         let (model, _) = WalkShareFixture.model(mapRenderer: asked.renderer)
         let held = HeldLoad()
-        defer { held.release() }
+        defer { held.gate.open() }
         let photo = WalkShareFixture.photo()
         let id = UUID()
 
         // The first flow asks, and is cancelled by the turn.
         let firstFlow = Task { model.openOnFirstPicture(.photo(id)) { await held.load(photo) } }
         await firstFlow.value
-        await settleDelegateHop(until: "the first photo is loading") { held.isHolding }
+        await settleDelegateHop(until: "the first photo is loading") { held.gate.isHolding }
         firstFlow.cancel()
         // The flow presented again asks too.
         model.openOnFirstPicture(.photo(id)) { nil }
-        held.release()
+        held.gate.open()
         await model.opening?.value
 
         #expect(model.pictureSource == .photo(id))
@@ -83,12 +71,12 @@ struct WalkShareOpeningTests {
         let asked = WalkShareMapAsks()
         let (model, _) = WalkShareFixture.model(mapRenderer: asked.renderer)
         let held = HeldLoad()
-        defer { held.release() }
+        defer { held.gate.open() }
 
         model.openOnFirstPicture(.photo(UUID())) { await held.load(WalkShareFixture.photo()) }
-        await settleDelegateHop(until: "the first photo is loading") { held.isHolding }
+        await settleDelegateHop(until: "the first photo is loading") { held.gate.isHolding }
         await model.show(.library) { WalkShareFixture.photo(.red) }
-        held.release()
+        held.gate.open()
         await model.opening?.value
 
         #expect(model.pictureSource == .library)

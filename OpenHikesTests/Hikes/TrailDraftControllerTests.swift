@@ -257,7 +257,7 @@ struct TrailDraftControllerTests {
     /// next opening restored them over an empty route.
     @Test("a place search still out when the drawing is discarded adds nothing")
     func aSearchOutlivingADiscardAddsNothing() async throws {
-        let (gate, open) = AsyncStream.makeStream(of: Void.self)
+        let gate = TestGate()
         let spring = TrailPlace(coordinate: Self.coordinate(Line.south), name: "Spring", symbol: .water)
         let store = TrailDraftStore(context: try Fixture.modelContext())
         let maker = TrailDraftController(
@@ -279,7 +279,7 @@ struct TrailDraftControllerTests {
         let search = try #require(maker.finder.task)
 
         maker.discard()
-        open.finish()
+        gate.open()
         // The search has run to its end, so its places have been added or
         // dropped by now.
         await search.value
@@ -386,10 +386,10 @@ struct TrailDraftControllerTests {
 /// caught while it is still out.
 nonisolated private struct HeldPlaceSource: TrailPointSourcing {
     let place: TrailPlace
-    let gate: AsyncStream<Void>
+    let gate: TestGate
 
     func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) async -> [TrailPlace] {
-        for await _ in gate { break }
+        await gate.wait()
         return [place]
     }
 }

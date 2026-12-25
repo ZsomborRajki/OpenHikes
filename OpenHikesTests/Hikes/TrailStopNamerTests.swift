@@ -27,9 +27,9 @@ struct TrailStopNamerTests {
     /// A geocoder that answers when it is told to, and remembers everything it
     /// was asked.
     ///
-    /// It holds each question open until `answer()` is called, which is what
-    /// makes "one at a time" assertable at all: a stub that returned at once
-    /// would let the reader empty the stream before anything could look at it.
+    /// It holds each question open, which is what makes "one at a time"
+    /// assertable at all: a stub that returned at once would let the reader
+    /// empty the stream before anything could look at it.
     private final class Stub: TrailStopNaming {
         private(set) var asked: [CLLocationCoordinate2D] = []
         /// How many questions have come back, answered or refused — the one
@@ -39,13 +39,11 @@ struct TrailStopNamerTests {
         /// refusal.
         var answers: [String?] = []
 
-        private var waiting: [CheckedContinuation<Void, Never>] = []
+        let gate = TestGate()
 
         func mapItem(at coordinate: CLLocationCoordinate2D) async -> MKMapItem? {
             asked.append(coordinate)
-            await withCheckedContinuation { continuation in
-                waiting.append(continuation)
-            }
+            await gate.wait()
             returned += 1
             guard !answers.isEmpty, let answer = answers.removeFirst() else { return nil }
             guard #available(iOS 26.0, *) else { return nil }
@@ -54,17 +52,6 @@ struct TrailStopNamerTests {
                 address: MKAddress(fullAddress: answer, shortAddress: answer)
             )
         }
-
-        /// Lets the question currently open return. Answers whether there was
-        /// one.
-        @discardableResult func answer() -> Bool {
-            guard !waiting.isEmpty else { return false }
-            waiting.removeFirst().resume()
-            return true
-        }
-
-        /// How many questions are being held open right now.
-        var open: Int { waiting.count }
     }
 
     private enum Ridge {
@@ -107,7 +94,7 @@ struct TrailStopNamerTests {
             until: "the geocoder to have been asked \(count) time(s) and be holding one open",
             sourceLocation: sourceLocation
         ) {
-            stub.asked.count == count && stub.open == 1
+            stub.asked.count == count && stub.gate.waiting == 1
         }
     }
 
@@ -154,7 +141,7 @@ struct TrailStopNamerTests {
         await settleAsked(stub, 1)
 
         #expect(stub.asked.map(\.latitude) == [Ridge.north], "only the point with no name")
-        stub.answer()
+        stub.gate.releaseOne()
     }
 
     /// The burst this queue exists to prevent.
@@ -171,15 +158,15 @@ struct TrailStopNamerTests {
         await settleAsked(stub, 1)
         #expect(stub.asked.count == 1, "the second must wait for the first")
 
-        stub.answer()
+        stub.gate.releaseOne()
         await settleAsked(stub, 2)
         #expect(stub.asked.count == 2)
 
-        stub.answer()
+        stub.gate.releaseOne()
         await settleAsked(stub, 3)
         #expect(stub.asked.count == 3)
 
-        stub.answer()
+        stub.gate.releaseOne()
         await settleDelegateHop(until: "all three names to have landed") { named.all.count == 3 }
         #expect(named.all == ["One", "Two", "Three"])
     }
@@ -199,9 +186,9 @@ struct TrailStopNamerTests {
         namer.nameUnnamed(in: points)
         namer.nameUnnamed(in: points)
 
-        stub.answer()
+        stub.gate.releaseOne()
         await settleAsked(stub, 2)
-        stub.answer()
+        stub.gate.releaseOne()
         await settleReturned(stub, 2)
         // A duplicate would be the reader's next question, so a third point
         // asked after them is asked only once any duplicate has been.
@@ -212,9 +199,9 @@ struct TrailStopNamerTests {
             stub.asked.map(\.latitude) == [Ridge.south, Ridge.middle, Ridge.north],
             "two points are two questions, however often it is asked"
         )
-        stub.answer()
+        stub.gate.releaseOne()
         await settleReturned(stub, 3)
-        #expect(!stub.answer(), "and nothing is left open")
+        #expect(!stub.gate.isHolding, "and nothing is left open")
     }
 
     /// The same policy a refused leg has, for the same reason: asking again
@@ -230,7 +217,7 @@ struct TrailStopNamerTests {
 
         namer.nameUnnamed(in: points)
         await settleAsked(stub, 1)
-        stub.answer()
+        stub.gate.releaseOne()
         await settleReturned(stub, 1)
 
         // Settled before it was asked, so this call queues nothing at all.
@@ -253,13 +240,13 @@ struct TrailStopNamerTests {
 
         namer.nameUnnamed(in: [point])
         await settleAsked(stub, 1)
-        stub.answer()
+        stub.gate.releaseOne()
         await settleDelegateHop(until: "the first name to have landed") { named.all.count == 1 }
 
         let moved = TrailWaypoint(coordinate: Self.coordinate(Ridge.north), id: point.id)
         namer.nameUnnamed(in: [moved])
         await settleAsked(stub, 2)
-        stub.answer()
+        stub.gate.releaseOne()
         await settleDelegateHop(until: "the moved stop's name to have landed") { named.all.count == 2 }
 
         #expect(stub.asked.map(\.latitude) == [Ridge.south, Ridge.north])
@@ -283,7 +270,7 @@ struct TrailStopNamerTests {
 
         let id = maker.draft.waypoints[0].id
         maker.placeWaypoint(id, at: Self.coordinate(Ridge.north), named: "")
-        stub.answer()
+        stub.gate.releaseOne()
         // The stale answer is applied — or refused — in the same turn that
         // goes on to ask the next question, so by the second ask it has had
         // its chance to name the stop.
@@ -291,7 +278,7 @@ struct TrailStopNamerTests {
         #expect(maker.draft.name(ofWaypointAt: 0).isEmpty, "the address of the spot it left")
         #expect(stub.asked.map(\.latitude) == [Ridge.south, Ridge.north])
 
-        stub.answer()
+        stub.gate.releaseOne()
         await settleDelegateHop(until: "the stop to be named where it now stands") {
             !maker.draft.name(ofWaypointAt: 0).isEmpty
         }
@@ -314,12 +301,12 @@ struct TrailStopNamerTests {
         namer.clear()
         namer.nameUnnamed(in: Self.waypoints([Ridge.middle]))
         await settleDelegateHop(until: "the cleared question to be open beside the new one") {
-            stub.asked.count == 2 && stub.open == 2
+            stub.asked.count == 2 && stub.gate.waiting == 2
         }
         #expect(stub.asked.count == 2, "the cleared question is still open, and the new one has started")
 
         // The cleared reader's request comes back and that reader ends.
-        stub.answer()
+        stub.gate.releaseOne()
         await settleReturned(stub, 1)
         namer.nameUnnamed(in: Self.waypoints([Ridge.north]))
         // The live reader is parked inside the second question, so the only
@@ -330,7 +317,7 @@ struct TrailStopNamerTests {
         await settleDelegateHop()
 
         #expect(stub.asked.count == 2, "the third must wait for the second")
-        stub.answer()
+        stub.gate.releaseOne()
         await settleAsked(stub, 3)
         #expect(stub.asked.map(\.latitude) == [Ridge.south, Ridge.middle, Ridge.north])
     }
@@ -347,7 +334,7 @@ struct TrailStopNamerTests {
 
         namer.nameUnnamed(in: points)
         await settleAsked(stub, 1)
-        stub.answer()
+        stub.gate.releaseOne()
         await settleReturned(stub, 1)
 
         namer.clear()

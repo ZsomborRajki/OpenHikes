@@ -17,26 +17,6 @@ import Testing
 
 @Suite("Commons request gate", .timeLimit(.minutes(1)))
 struct CommonsRequestGateTests {
-    /// A request held mid-flight until ``release()``.
-    nonisolated private final class Hold: Sendable {
-        private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
-
-        var isHolding: Bool { held.withLock { $0 != nil } }
-
-        func wait() async {
-            await withCheckedContinuation { continuation in
-                held.withLock { $0 = continuation }
-            }
-        }
-
-        func release() {
-            held.withLock { continuation in
-                continuation?.resume()
-                continuation = nil
-            }
-        }
-    }
-
     /// What happened, in the order it did.
     nonisolated private final class Events: Sendable {
         private let list = Mutex<[String]>([])
@@ -62,7 +42,7 @@ struct CommonsRequestGateTests {
     @Test("a request waits for the one in flight, and they go in the order they came")
     func requestsGoOneAtATime() async {
         let gate = CommonsRequestGate()
-        let hold = Hold()
+        let hold = TestGate()
         let events = Events()
 
         async let first: Void = gate.run {
@@ -75,7 +55,7 @@ struct CommonsRequestGateTests {
         await Self.waitUntil(gate, holds: 1)
         async let third: Void = gate.run { events.note("third") }
         await Self.waitUntil(gate, holds: 2)
-        hold.release()
+        hold.open()
         _ = await (first, second, third)
 
         #expect(events.all == ["first starts", "first ends", "second", "third"])
@@ -84,8 +64,8 @@ struct CommonsRequestGateTests {
     @Test("a gate of two permits lets two requests through and queues the third, in order")
     func twoPermitsAdmitTwo() async throws {
         let gate = CommonsRequestGate(permits: 2)
-        let firstHold = Hold()
-        let secondHold = Hold()
+        let firstHold = TestGate()
+        let secondHold = TestGate()
         let events = Events()
 
         async let first: Void = gate.run {
@@ -106,10 +86,10 @@ struct CommonsRequestGateTests {
         await Self.waitUntil(gate, holds: 2)
         #expect(!events.all.contains("third"), "the third waits while two are out")
 
-        secondHold.release()
+        secondHold.open()
         _ = await (second, third, fourth)
         #expect(!events.all.contains("first ends"), "the third and fourth went in the freed permit")
-        firstHold.release()
+        firstHold.open()
         _ = await first
 
         let all = events.all

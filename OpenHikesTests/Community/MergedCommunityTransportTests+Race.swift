@@ -111,7 +111,7 @@ extension MergedCommunityTransportTests {
     func cancellationReachesBothHalves(search: Search) async {
         let merged = Self.merged()
         merged.cloudKit.listingsCancelled = true
-        let cancelled = AsyncGate()
+        let cancelled = TestGate()
         let heard = Mutex<[String: Bool]>([:])
         let entered = Mutex(0)
         let hold: @Sendable (String) async -> Void = { half in
@@ -126,7 +126,7 @@ extension MergedCommunityTransportTests {
         let request = Task { try await search.answer(merged) }
         await settleDelegateHop { entered.withLock { $0 } == 2 }
         request.cancel()
-        await cancelled.open()
+        cancelled.open()
 
         await #expect(throws: CancellationError.self) { try await request.value }
         #expect(heard.withLock { $0 } == ["published": true, "curated": true])

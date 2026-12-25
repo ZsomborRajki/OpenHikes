@@ -77,9 +77,9 @@ struct TrailDraftTracingTests {
         maker.trace(Self.first)
         maker.trace(Self.second)
         #expect(Self.held(maker) == [Self.first, Self.second])
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
 
-        tracer.releaseOne()
+        tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
         #expect(Self.held(maker) == [Self.second])
         #expect(maker.draft.legs.map(\.snap) == [.snapped, .routing])
@@ -115,9 +115,9 @@ struct TrailDraftTracingTests {
         maker.trace(Self.first)
         maker.trace(Self.first)
         let ids = maker.draft.heldLines.map(\.id)
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
 
-        tracer.releaseOne()
+        tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
         #expect(maker.draft.heldLines.map(\.id) == Array(ids.dropFirst()))
 
@@ -161,9 +161,9 @@ struct TrailDraftTracingTests {
         let maker = Self.maker(tracer: tracer)
         maker.trace(Self.first)
         maker.trace(Self.second)
-        await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }
+        await settleDelegateHop(until: "the first line to be asked about") { tracer.gate.waiting == 1 }
         #expect(maker.beginDrag(ofWaypointAt: 0))
-        tracer.releaseOne()
+        tracer.gate.releaseOne()
         await settleDelegateHop(until: "the second line to be asked about") { tracer.askedCount == 2 }
 
         if becomingADrive { maker.setTravelMode(.driving) } else { maker.setSnapsToPaths(false) }

@@ -46,25 +46,18 @@ final class StubRecordingLocationSource: RecordingLocationSource {
     /// ``answerFullAccuracyRequests(granted:)`` — the system sheet, left up
     /// while the hiker does something else.
     var holdsFullAccuracyRequests = false
-    private var heldFullAccuracyRequests: [CheckedContinuation<Void, Never>] = []
+    private let fullAccuracyGate = TestGate()
 
     func requestTemporaryFullAccuracy() async {
         fullAccuracyRequests += 1
-        guard holdsFullAccuracyRequests else { return }
-        await withCheckedContinuation { continuation in
-            heldFullAccuracyRequests.append(continuation)
-        }
+        if holdsFullAccuracyRequests { await fullAccuracyGate.wait() }
     }
 
     /// Answers every held precision request at once, as the one system sheet
     /// does for every caller waiting on it.
     func answerFullAccuracyRequests(granted: Bool) {
         hasFullAccuracy = granted
-        let held = heldFullAccuracyRequests
-        heldFullAccuracyRequests = []
-        for continuation in held {
-            continuation.resume()
-        }
+        fullAccuracyGate.release()
     }
 
     func startRecordingUpdates(profile: RecordingEnergyProfile) {
@@ -237,8 +230,7 @@ actor StubRecordingSharedStateStore:
 
 actor BlockingClearRecordingSharedStateStore:
     RecordingSharedStateStoring {
-    private(set) var clearStarted = false
-    private var clearContinuation: CheckedContinuation<Void, Never>?
+    private let gate = TestGate()
 
     func save(
         _ snapshot: SharedRecordingSnapshot,
@@ -246,10 +238,7 @@ actor BlockingClearRecordingSharedStateStore:
     ) { /* no-op stub */ }
 
     func clear(sessionID: UUID?) async {
-        clearStarted = true
-        await withCheckedContinuation { continuation in
-            clearContinuation = continuation
-        }
+        await gate.wait()
     }
 
     func pendingFixes(
@@ -262,14 +251,11 @@ actor BlockingClearRecordingSharedStateStore:
 
     nonisolated func waitForClearToStart(sourceLocation: SourceLocation = #_sourceLocation) async {
         await settleDelegateHop(until: "the shared state to start clearing", sourceLocation: sourceLocation) {
-            await self.clearStarted
+            self.gate.isHolding
         }
     }
 
-    func releaseClear() {
-        clearContinuation?.resume()
-        clearContinuation = nil
-    }
+    func releaseClear() { gate.open() }
 }
 
 @Suite("Hike recorder")

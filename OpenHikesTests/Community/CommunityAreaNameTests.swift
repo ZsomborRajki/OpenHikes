@@ -146,7 +146,7 @@ struct CommunityAreaNameTests {
 
     @Test("leaving the tab before the name lands does not lose it", arguments: [false, true])
     func leavingBeforeTheNameLandsKeepsIt(returnsFirst: Bool) async {
-        let gate = AsyncGate()
+        let gate = TestGate()
         let names = StubAreaNames(answer: "Esztergom")
         names.beforeNameReturns = { await gate.wait() }
         let browser = CommunityBrowser(
@@ -161,7 +161,7 @@ struct CommunityAreaNameTests {
 
         browser.stopBrowsing()
         if returnsFirst { browser.startBrowsing() }
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the name to land") { browser.areaName != nil }
         browser.startBrowsing()
 

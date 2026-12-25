@@ -180,9 +180,9 @@ struct ShownTotalsTests {
         defer {
             earlier.cancel()
             stage.stop()
-            held.letGo()
+            held.gate.open()
         }
-        await settleDelegateHop(until: "the earlier sum holds the library as it was") { held.holding == 1 }
+        await settleDelegateHop(until: "the earlier sum holds the library as it was") { held.gate.waiting == 1 }
 
         _ = Fixture.hike(in: stage.main, title: "Second")
         try stage.main.save()
@@ -192,7 +192,7 @@ struct ShownTotalsTests {
         }
         let listed = listings.calls
 
-        held.open()
+        held.gate.release()
         await settleDelegateHop(until: "the earlier follow has dealt with its sum") { listings.calls > listed }
         #expect(stage.shown.value?.allTime.outings == 2, "the library as it was is not put back")
         #expect(!stage.shown.couldNotRead)

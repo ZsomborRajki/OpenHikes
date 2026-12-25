@@ -252,12 +252,12 @@ struct OfflineCountriesRetryTests {
             setup.countries.download(old)
             setup.downloader.fail(.basemap, resumeData: nil)
             setup.server.serve(OfflineCountryFixture.manifest([new]))
-            setup.server.hold()
+            setup.server.gate.close()
 
             let opening = Task { await setup.countries.refreshList() }
             await settleDelegateHop(until: "the list is being read") { setup.countries.listPhase == .loading }
             let tapped = Task { await setup.countries.retry("SI") }
-            setup.server.release()
+            setup.server.gate.open()
             await opening.value
             await tapped.value
 

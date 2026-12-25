@@ -50,13 +50,13 @@ struct OfflineCountriesScreenOutlinesTests {
                 let harness = await OfflineCountryHarness.make(in: directory, offering: before)
                 let outlines = harness.countries.outlines
                 harness.server.serve(OfflineCountryFixture.manifest(after))
-                harness.server.hold()
+                harness.server.gate.close()
                 let window = try host(harness.countries)
                 defer { window.dismiss() }
                 await window.settle(until: "the screen holds the map") { outlines.isActive }
                 #expect(outlines.countries == before)
 
-                harness.server.release()
+                harness.server.gate.open()
                 await window.settle(until: "the list read is outlined") { outlines.countries == after }
             }
         }

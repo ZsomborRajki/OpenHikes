@@ -76,12 +76,12 @@ extension WatchWalkHealthExportTests {
         let hikeID = hike.id
 
         let exporting = Task { await export.export(walk, after: outcome) }
-        await writer.untilWriting()
+        await settleDelegateHop(until: "Health to be writing") { writer.gate.isHolding }
         try HikeDeletion.delete([hike], workouts: writer)
         await settleDelegateHop(until: "the deletion to ask while the write is held") {
             writer.deleted == [hikeID]
         }
-        writer.finish()
+        writer.gate.open()
         await exporting.value
 
         #expect(writer.deleted == [hikeID, hikeID], "asked as it committed, and again once Health answered")

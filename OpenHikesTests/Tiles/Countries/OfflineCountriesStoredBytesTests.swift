@@ -121,7 +121,7 @@ struct OfflineCountriesStoredBytesTests {
                 await countries.measureStoredBytes { figures.append($0) }
                 return figures
             }
-            await settleDelegateHop(until: "the first measurement is held") { late.isHolding }
+            await settleDelegateHop(until: "the first measurement is held") { late.gate.isHolding }
 
             countries.repair("SI")
             try harness.downloader.land(.basemap, as: basemap)
@@ -130,7 +130,7 @@ struct OfflineCountriesStoredBytesTests {
             await countries.measureStoredBytes { shown = $0 }
             #expect(shown == Int64(basemap.count + extras.count))
 
-            late.release()
+            late.gate.open()
             #expect(await first.value.isEmpty, "the area as it was before the repair is not shown")
         }
     }
@@ -193,39 +193,16 @@ private final class ShownAmounts {
     var amounts: [Int64?] = []
 }
 
-/// Measures as the store does, and holds the first measurement's answer back
-/// until ``release()``: a read that finishes late. Every later one answers at
-/// once.
+/// Measures as the store does, and holds the first measurement's answer back:
+/// a read that finishes late. Every later one answers at once.
 nonisolated private final class LateMeasurement: Sendable {
-    private struct State {
-        var isArmed = true
-        var waiting: CheckedContinuation<Void, Never>?
-    }
-
-    private let state = Mutex(State())
-
-    /// Whether the first measurement has measured and is waiting.
-    var isHolding: Bool { state.withLock { $0.waiting != nil } }
+    let gate = TestGate()
+    private let measured = Mutex(0)
 
     func measure(_ urls: [URL]) async -> Int64? {
         let bytes = await OfflineCountryStore.byteCount(ofFilesAt: urls)
-        await withCheckedContinuation { waiting in
-            let isHeld = state.withLock { state in
-                guard state.isArmed else { return false }
-                state.isArmed = false
-                state.waiting = waiting
-                return true
-            }
-            if !isHeld { waiting.resume() }
-        }
+        let measurement = measured.withLock { $0 += 1; return $0 }
+        if measurement == 1 { await gate.wait() }
         return bytes
-    }
-
-    func release() {
-        let waiting = state.withLock { state in
-            defer { state.waiting = nil }
-            return state.waiting
-        }
-        waiting?.resume()
     }
 }

@@ -152,14 +152,14 @@ struct ProSubscriptionStoreRestoreTests {
     @Test("a second tap while a restore is in flight starts nothing")
     func secondTapWhileWorkingIsCancelled() async {
         let syncs = Mutex(0)
-        let (releases, release) = AsyncStream<Void>.makeStream()
+        let gate = TestGate()
         let store = Self.store(
             entitled: { true },
             sync: {
                 syncs.withLock { $0 += 1 }
                 // Held open until the test lets go, so the second tap lands
                 // while the first restore is genuinely still in flight.
-                for await _ in releases { break }
+                await gate.wait()
             }
         )
 
@@ -173,7 +173,7 @@ struct ProSubscriptionStoreRestoreTests {
         #expect(second == .cancelled)
         #expect(syncs.withLock { $0 } == 1)
 
-        release.finish()
+        gate.open()
         #expect(await first.value == .restored)
         #expect(syncs.withLock { $0 } == 1)
         #expect(!store.isWorking)

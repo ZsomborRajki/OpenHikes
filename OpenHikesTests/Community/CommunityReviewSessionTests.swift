@@ -97,7 +97,7 @@ struct CommunityReviewSessionTests {
             listing: .stub(),
             queue: CommunityReviewQueue(transport: nil)
         )
-        let gate = AsyncGate()
+        let gate = TestGate()
         let requests = RequestCount()
         let arriving = Self.contribution
         let download: @Sendable (URL) async -> CommunityPhotoContribution = { _ in
@@ -109,7 +109,8 @@ struct CommunityReviewSessionTests {
 
         decisions.begin(loading: download) { _ in shown += 1 }
         decisions.begin(loading: download) { _ in shown += 1 }
-        await gate.open()
+        await settleDelegateHop(until: "the first download to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the contribution to arrive") { decisions.hasLoaded }
         #expect(await requests.count == 1, "the second screen waits for the first one's download")
         #expect(shown == 1)
@@ -157,7 +158,7 @@ struct CommunityReviewSessionTests {
         let queue = try await Self.queue(holding: CommunityReviewBatch(hikes: [decided, other], photographs: []))
         let presentation = SheetPresentation()
         presentation.path = [.pendingSubmission(decided)]
-        let gate = AsyncGate()
+        let gate = TestGate()
         Self.decide(
             on: presentation.review(of: decided, in: queue).decisions,
             of: .pendingSubmission(decided),
@@ -170,7 +171,8 @@ struct CommunityReviewSessionTests {
         let next = presentation.review(of: other, in: queue)
         next.titleDraft = Self.correctedTitle
         next.decisions.toggleRemoval(of: 1) { _ in /* nothing has arrived to show */ }
-        await gate.open()
+        await settleDelegateHop(until: "the decision to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.hikes == [other] }
 
         #expect(presentation.path == [.pendingSubmission(other)], "the review opened since stays up")
@@ -184,7 +186,7 @@ struct CommunityReviewSessionTests {
         let queue = try await Self.queue(holding: CommunityReviewBatch(hikes: [], photographs: [decided]))
         let presentation = SheetPresentation()
         presentation.path = [.pendingPhotos(decided)]
-        let gate = AsyncGate()
+        let gate = TestGate()
         Self.decide(
             on: presentation.review(of: decided, in: queue),
             of: .pendingPhotos(decided),
@@ -194,7 +196,8 @@ struct CommunityReviewSessionTests {
 
         presentation.path = []
         presentation.path = [.totals]
-        await gate.open()
+        await settleDelegateHop(until: "the decision to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.photographs.isEmpty }
 
         #expect(presentation.path == [.totals])
@@ -210,7 +213,7 @@ struct CommunityReviewSessionTests {
         let presentation = SheetPresentation()
         presentation.path = [route]
         let review = presentation.review(of: pending, in: queue)
-        let gate = AsyncGate()
+        let gate = TestGate()
         Self.decide(on: review.decisions, of: route, in: presentation, waitingOn: gate) { queue.forget(pending) }
 
         if openedAgain {
@@ -218,7 +221,8 @@ struct CommunityReviewSessionTests {
             presentation.path = [route]
             #expect(presentation.review(of: pending, in: queue) !== review)
         }
-        await gate.open()
+        await settleDelegateHop(until: "the decision to be out") { gate.isHolding }
+        gate.open()
         await settleDelegateHop(until: "the queue to forget the row") { queue.waiting.hikes.isEmpty }
 
         #expect(presentation.path.isEmpty)
@@ -230,7 +234,7 @@ struct CommunityReviewSessionTests {
         on decisions: CommunityReviewDecisions<Subject>,
         of route: SheetRoute,
         in presentation: SheetPresentation,
-        waitingOn gate: AsyncGate,
+        waitingOn gate: TestGate,
         thenForgetting forget: @escaping () -> Void
     ) {
         decisions.decide(

@@ -39,8 +39,8 @@ final class HikeElevationRequestTests {
 
         @concurrent
         func heights(at coordinates: [CLLocationCoordinate2D]) async -> [Double] {
-            asked.withLock { $0 += 1 }
-            await gate.wait()
+            let request = asked.withLock { $0 += 1; return $0 }
+            if request == 1 { await gate.wait() }
             return coordinates.indices.map { 500 + Double($0) }
         }
     }

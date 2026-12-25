@@ -135,11 +135,11 @@ final class RouteTrimDestinationTests {
     /// mirroring import does, and waits until the look at it is held with the
     /// saved row in the hike.
     private func saveElsewhere(_ stage: Stage, _ edit: @escaping @Sendable (Hike) -> Void) async throws {
-        if stage.hold == .check { stage.checks.arm() }
+        if stage.hold == .check { stage.checks.gate.close() }
         try await SelectedLineStoreWatchTests.saveElsewhere(stage.hike.id, in: container, edit)
         switch stage.hold {
         case .check:
-            await settleDelegateHop(until: "the watch's look at the store is held") { stage.checks.arrived == 1 }
+            await settleDelegateHop(until: "the watch's look at the store is held") { stage.checks.gate.waiting == 1 }
             // What the hikes list's query does with every save to the store.
             _ = try SelectedLine.fetchHike(container.mainContext, stage.hike.persistentModelID)
         case .comparison:
@@ -190,7 +190,7 @@ final class RouteTrimDestinationTests {
             return landed
         }
         await settleDelegateHop(until: "the tap waits for the store, or is done") { reached.isReached }
-        stage.checks.open()
+        stage.checks.gate.open()
         stage.fetches.open()
         return await tapped.value
     }

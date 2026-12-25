@@ -23,12 +23,11 @@ import Testing
 nonisolated private final class HeldRequests: TrailCellFetching, Sendable {
     private struct State {
         var asked: [[String]] = []
-        var held: [CheckedContinuation<Void, Never>] = []
-        var isOpen = false
         var out = 0
         var mostAtOnce = 0
     }
 
+    let gate = TestGate()
     private let state = Mutex(State())
     private let manifest: TrailCellFetch.Manifest
 
@@ -39,45 +38,19 @@ nonisolated private final class HeldRequests: TrailCellFetching, Sendable {
 
     /// The names each request asked about, in the order they went out.
     var asked: [[String]] { state.withLock { $0.asked } }
-    /// How many requests are out and held.
-    var held: Int { state.withLock { $0.held.count } }
     /// The most requests that were ever out together.
     var mostAtOnce: Int { state.withLock { $0.mostAtOnce } }
-
-    /// Lets the request that has been out longest answer.
-    func releaseOne() {
-        let first = state.withLock { state in
-            state.held.isEmpty ? nil : state.held.removeFirst()
-        }
-        first?.resume()
-    }
-
-    /// Lets every request answer, now and from now on.
-    func open() {
-        let waiting = state.withLock { state in
-            state.isOpen = true
-            defer { state.held = [] }
-            return state.held
-        }
-        for continuation in waiting {
-            continuation.resume()
-        }
-    }
 
     /// No tile for anything asked about: out of a listed archive, every square
     /// comes back with no routes, which is all a case about requests needs.
     @concurrent
     func fetch(cellsNamed names: [String]) async -> TrailCellFetch {
-        await withCheckedContinuation { continuation in
-            let isOpen = state.withLock { state in
-                state.asked.append(names)
-                state.out += 1
-                state.mostAtOnce = max(state.mostAtOnce, state.out)
-                if !state.isOpen { state.held.append(continuation) }
-                return state.isOpen
-            }
-            if isOpen { continuation.resume() }
+        state.withLock { state in
+            state.asked.append(names)
+            state.out += 1
+            state.mostAtOnce = max(state.mostAtOnce, state.out)
         }
+        await gate.wait()
         state.withLock { $0.out -= 1 }
         return TrailCellFetch(manifest: manifest, cells: Dictionary(uniqueKeysWithValues: names.map { ($0, .absent) }))
     }
@@ -119,9 +92,9 @@ extension HikingRouteSquaresTests {
 
         for _ in 0..<waves where !library.holdsAll(missing) {
             await settleDelegateHop(until: "a request is out, or every square is in") {
-                database.held > 0 || library.holdsAll(missing)
+                database.gate.isHolding || library.holdsAll(missing)
             }
-            database.releaseOne()
+            database.gate.releaseOne()
         }
         await settleDelegateHop(until: "every square is in") { library.holdsAll(missing) }
 
@@ -151,11 +124,11 @@ extension HikingRouteSquaresTests {
         )
         let squares = Self.row(of: 2 * HikingRouteSquares.squaresPerRequest + 1)
         #expect(library.request(squares, for: Self.tile) { /* told after the first request */ })
-        await settleDelegateHop(until: "the first request is out") { database.held == 1 }
+        await settleDelegateHop(until: "the first request is out") { database.gate.waiting == 1 }
 
         isAllowed.withLock { $0 = false }
-        database.releaseOne()
-        await settleDelegateHop(until: "the squares not yet asked for wait out a back-off") { backOff.isWaiting }
+        database.gate.releaseOne()
+        await settleDelegateHop(until: "the squares not yet asked for wait out a back-off") { backOff.gate.isHolding }
 
         #expect(database.asked.count == 1, "no request went out once the network was refused")
         let first = Set(database.asked.first ?? [])
@@ -171,9 +144,9 @@ extension HikingRouteSquaresTests {
 
         isAllowed.withLock { $0 = true }
         clock.advance(by: HikingRouteSquares.failedRetry)
-        backOff.release()
+        backOff.gate.open()
         await settleDelegateHop(until: "the refused tile is told") { told.withLock { $0 } == 1 }
-        database.open()
+        database.gate.open()
         await Self.bringIn(refused, from: library, for: other)
         await settleDelegateHop(until: "the refused squares are in") { library.holdsAll(squares) }
         #expect(database.asked.count == 3, "the rest went out once the network could be asked again")
@@ -202,9 +175,9 @@ extension HikingRouteSquaresTests {
         )
         let squares = Self.row(of: HikingRouteSquares.squaresPerRequest + 1)
         #expect(library.request(squares, for: Self.tile) { /* told after the first request */ })
-        await settleDelegateHop(until: "the first request is out") { database.held == 1 }
+        await settleDelegateHop(until: "the first request is out") { database.gate.waiting == 1 }
 
-        database.releaseOne()
+        database.gate.releaseOne()
         await settleDelegateHop(until: "the square left behind has its turn") { turns.withLock { $0 } == 2 }
         // That turn is decided with the squares' state locked, and asking
         // takes the same lock, so this tile asks once the turn is decided.
@@ -213,8 +186,8 @@ extension HikingRouteSquaresTests {
         #expect(library.request(squares, for: other) { told.withLock { $0 += 1 } })
 
         clock.advance(by: HikingRouteSquares.unavailableRetry)
-        await settleDelegateHop(until: "the wait for squares is being waited out") { backOff.isWaiting }
-        backOff.release()
+        await settleDelegateHop(until: "the wait for squares is being waited out") { backOff.gate.isHolding }
+        backOff.gate.open()
         await settleDelegateHop(until: "the tile is told") { told.withLock { $0 } == 1 }
         #expect(database.asked.count == 1, "nothing queued went out")
         #expect(backOff.waited == [HikingRouteSquares.unavailableRetry])

@@ -52,14 +52,12 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
         var requests: [URLRequest] = []
         /// Continuations waiting for the request count to reach a threshold.
         var requestWaiters: [(threshold: Int, continuation: CheckedContinuation<Void, Never>)] = []
-        /// Set by ``holdResponses()``. While true, a response waits for
-        /// ``releaseResponses()``.
-        var isHeld = false
-        /// Responses parked by the gate above, resumed in order on release.
-        var heldResponses: [CheckedContinuation<Void, Never>] = []
     }
 
     private static let state = Mutex(State())
+    /// Where a response waits between ``holdResponses()`` and
+    /// ``releaseResponses()``.
+    private static let gate = TestGate(isOpen: true)
 
     /// A session configuration that routes every request here.
     static func sessionConfiguration() -> URLSessionConfiguration {
@@ -69,33 +67,20 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
     }
 
     static func reset() {
-        typealias Continuations = [CheckedContinuation<Void, Never>]
-        let (staleWaiters, staleHeld) = state.withLock { s -> (Continuations, Continuations) in
-            let waiters = s.requestWaiters.map(\.continuation)
-            let held = s.heldResponses
-            s = State()
-            return (waiters, held)
+        let staleWaiters = state.withLock { s in
+            defer { s = State() }
+            return s.requestWaiters.map(\.continuation)
         }
         // Resume any leftover waiters so they don't leak after a tearDown.
         for continuation in staleWaiters { continuation.resume() }
-        for continuation in staleHeld { continuation.resume() }
+        gate.open()
     }
 
     /// Parks every response until ``releaseResponses()``, so that what a test
     /// does in between comes before the response on a busy machine too.
-    static func holdResponses() {
-        state.withLock { $0.isHeld = true }
-    }
+    static func holdResponses() { gate.close() }
 
-    static func releaseResponses() {
-        let held = state.withLock { s -> [CheckedContinuation<Void, Never>] in
-            s.isHeld = false
-            let parked = s.heldResponses
-            s.heldResponses = []
-            return parked
-        }
-        for continuation in held { continuation.resume() }
-    }
+    static func releaseResponses() { gate.open() }
 
     /// Answers every request the same way.
     static func alwaysRespond(with response: Response) {
@@ -136,7 +121,7 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let request = request
-        let (response, isHeld) = Self.state.withLock { state -> (Response?, Bool) in
+        let response = Self.state.withLock { state in
             state.requests.append(request)
             let count = state.requests.count
             state.requestWaiters.removeAll { waiter in
@@ -144,10 +129,7 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
                 waiter.continuation.resume()
                 return true
             }
-            return (
-                state.responder.map { $0(request.url ?? URL(string: "https://example.invalid")!) },
-                state.isHeld
-            )
+            return state.responder.map { $0(request.url ?? URL(string: "https://example.invalid")!) }
         }
 
         guard let url = request.url else {
@@ -162,22 +144,8 @@ nonisolated final class StubTileProtocol: URLProtocol, @unchecked Sendable {
         }
 
         Task {
-            if isHeld { await Self.waitForRelease() }
+            await Self.gate.wait()
             self.deliver(response, for: url)
-        }
-    }
-
-    /// Parks this response until ``releaseResponses()``. Re-checks under the
-    /// lock, so a release that arrives between `startLoading` reading the flag
-    /// and this call cannot strand the response forever.
-    private static func waitForRelease() async {
-        await withCheckedContinuation { continuation in
-            let releasedAlready = state.withLock { s -> Bool in
-                guard s.isHeld else { return true }
-                s.heldResponses.append(continuation)
-                return false
-            }
-            if releasedAlready { continuation.resume() }
         }
     }
 

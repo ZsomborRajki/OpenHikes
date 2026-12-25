@@ -19,13 +19,12 @@ struct AsyncOnceTests {
     private actor Builder {
         private(set) var builds = 0
         private var arrived = 0
-        private var waiting: [CheckedContinuation<Void, Never>] = []
-        private var isOpen = false
+        let gate = TestGate()
 
         /// Called by the value's build closure.
         func build() async -> Int {
             builds += 1
-            await gate()
+            await gate.wait()
             return builds
         }
 
@@ -36,17 +35,6 @@ struct AsyncOnceTests {
         }
 
         var arrivedCount: Int { arrived }
-
-        func open() {
-            isOpen = true
-            for continuation in waiting { continuation.resume() }
-            waiting = []
-        }
-
-        private func gate() async {
-            guard !isOpen else { return }
-            await withCheckedContinuation { waiting.append($0) }
-        }
     }
 
     @Test("callers arriving during the first build share it")
@@ -72,7 +60,7 @@ struct AsyncOnceTests {
             // get inside the window and 32 builds run, so eight is enough.
             await settleDelegateHop(until: "every caller to announce itself") { await builder.arrivedCount == 32 }
             for _ in 0..<8 { await Task.yield() }
-            await builder.open()
+            builder.gate.open()
 
             var collected: [Int] = []
             for await value in group { collected.append(value) }
@@ -87,7 +75,7 @@ struct AsyncOnceTests {
     @Test("a caller after the build is finished gets the same value back")
     func reusesTheFinishedBuild() async {
         let builder = Builder()
-        await builder.open()
+        builder.gate.open()
         let once = AsyncOnce { await builder.build() }
 
         let first = await once.value
@@ -109,7 +97,7 @@ struct AsyncOnceTests {
         await settleDelegateHop(until: "the build to begin") { await builder.builds == 1 }
         cancelled.cancel()
 
-        await builder.open()
+        builder.gate.open()
         #expect(await once.value == 1)
         #expect(await builder.builds == 1)
     }

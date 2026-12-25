@@ -261,14 +261,10 @@ nonisolated enum OfflineCountryFixture {
 nonisolated final class StubCountryServer: OfflineCountryServing {
     struct Unreachable: Error {}
 
-    /// Whether it keeps requests waiting, and those it keeps.
-    private struct Hold {
-        var isOn = false
-        var waiting: [CheckedContinuation<Void, Never>] = []
-    }
-
+    /// Closed, a read of the list is still out. It is answered with what the
+    /// server serves by the time it goes through.
+    let gate = TestGate(isOpen: true)
     private let answer: Mutex<OfflineCountryManifest?>
-    private let held = Mutex(Hold())
 
     init(_ manifest: OfflineCountryManifest?) {
         answer = Mutex(manifest)
@@ -278,29 +274,9 @@ nonisolated final class StubCountryServer: OfflineCountryServing {
         answer.withLock { $0 = manifest }
     }
 
-    /// Keeps every request waiting until ``release()``: a read still out.
-    func hold() {
-        held.withLock { $0.isOn = true }
-    }
-
-    /// Answers every request waiting, with what it serves now.
-    func release() {
-        let waiting = held.withLock { hold in
-            defer { hold = Hold() }
-            return hold.waiting
-        }
-        for request in waiting { request.resume() }
-    }
-
     @concurrent
     func manifest() async throws -> OfflineCountryManifest {
-        await withCheckedContinuation { request in
-            let isHeld = held.withLock { hold in
-                if hold.isOn { hold.waiting.append(request) }
-                return hold.isOn
-            }
-            if !isHeld { request.resume() }
-        }
+        await gate.wait()
         guard let manifest = answer.withLock({ $0 }) else { throw Unreachable() }
         return manifest
     }
@@ -336,11 +312,9 @@ final class StubCountryDownloader: OfflineCountryDownloading {
     private(set) var cancelledFiles: [OfflineCountryDownloadKey] = []
     /// What a relaunch finds still coming down.
     var stillRunning: [OfflineCountryDownloadKey: Int64] = [:]
-    /// Whether ``running()`` keeps its caller waiting until
-    /// ``releaseListing()``: a session still listing its tasks.
-    var holdsListing = false
-    /// The callers ``running()`` keeps waiting.
-    private(set) var waitingForListing: [CheckedContinuation<Void, Never>] = []
+    /// Closed, the session is still listing its tasks. ``running()`` answers
+    /// with what is still running by the time it goes through.
+    let listingGate = TestGate(isOpen: true)
 
     init(stagingIn store: OfflineCountryStore? = nil) {
         self.store = store
@@ -361,19 +335,8 @@ final class StubCountryDownloader: OfflineCountryDownloading {
     }
 
     func running() async -> [OfflineCountryDownloadKey: Int64] {
-        if holdsListing {
-            await withCheckedContinuation { waitingForListing.append($0) }
-        }
+        await listingGate.wait()
         return stillRunning
-    }
-
-    /// Answers every caller ``running()`` kept waiting, with what is
-    /// still running now.
-    func releaseListing() {
-        holdsListing = false
-        let waiting = waitingForListing
-        waitingForListing = []
-        for caller in waiting { caller.resume() }
     }
 
     /// The last request for `role`'s file came down as `bytes`.
