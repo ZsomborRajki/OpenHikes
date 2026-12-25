@@ -87,6 +87,36 @@ struct HikeLinkRequestTests {
         #expect(copies.values.isEmpty)
     }
 
+    @Test("leaving the row while a transition runs prevents a copy and presentation")
+    func leftDuringTransition() async {
+        let request = makeRequest()
+        await request.share(hike, source: source(), through: sharing(StubHikeLinkPublisher())).value
+        let retry = request.afterTransition {
+            Issue.record("A departed row tried to present")
+            _ = $0.handOut()
+        }
+        request.leaveScreen()
+        retry()
+
+        #expect(request.stage == .idle)
+        #expect(copies.values.isEmpty)
+    }
+
+    @Test("only the current request can present after a transition, even for the same link")
+    func replacedDuringTransition() async {
+        let request = makeRequest()
+        let sharing = sharing(StubHikeLinkPublisher())
+        await request.share(hike, source: source(), through: sharing).value
+        let first = request.afterTransition { _ = $0.handOut() }
+        await request.share(hike, source: source(), through: sharing).value
+        let latest = request.afterTransition { _ = $0.handOut() }
+
+        first()
+        #expect(copies.values.isEmpty)
+        latest()
+        #expect(copies.values.count == 1)
+    }
+
     // MARK: Stopping
 
     @Test("a stop that fails says so, one that keeps a name says so, and one that lands rests the request")

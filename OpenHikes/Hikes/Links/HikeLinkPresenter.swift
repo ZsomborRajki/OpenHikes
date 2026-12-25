@@ -19,19 +19,29 @@ import UIKit
 enum HikeLinkPresenter {
     /// The request is told when the hiker closes it.
     static func show(_ request: HikeLinkRequest) {
+        let controller: UIViewController
         switch request.stage {
-        case .ready:
-            // Only to a hiker still here: a link that lands in the background
-            // is kept on the hike, and shown nowhere.
-            guard UIApplication.shared.applicationState == .active,
-                  let link = request.handOut(), let url = URL(string: link)
-            else {
+        case .ready, .failed:
+            guard UIApplication.shared.applicationState == .active, let top = topViewController() else {
                 request.close()
                 return
             }
-            present(shareSheet(for: url, titled: request.linkTitle, anchor: request.anchor) { request.close() })
-        case .failed(let failure):
-            present(failureAlert(failure) { request.close() })
+            if let coordinator = top.transitionCoordinator {
+                let retry = request.afterTransition(show)
+                coordinator.animate(alongsideTransition: nil) { _ in retry() }
+                return
+            }
+            if case .failed(let failure) = request.stage {
+                controller = failureAlert(failure) { request.close() }
+            } else {
+                guard let link = request.handOut(), let url = URL(string: link) else {
+                    request.close()
+                    return
+                }
+                controller = shareSheet(for: url, titled: request.linkTitle, anchor: request.anchor) { request.close() }
+            }
+            controller.popoverPresentationController?.sourceView = top.view
+            top.present(controller, animated: true)
         case .idle, .creating, .confirmingStop:
             break
         }
@@ -62,17 +72,6 @@ enum HikeLinkPresenter {
         )
         alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel) { _ in close() })
         return alert
-    }
-
-    /// Over whatever is on top, once nothing is coming or going there.
-    private static func present(_ controller: UIViewController) {
-        guard let top = topViewController() else { return }
-        if let coordinator = top.transitionCoordinator {
-            coordinator.animate(alongsideTransition: nil) { _ in present(controller) }
-            return
-        }
-        controller.popoverPresentationController?.sourceView = top.view
-        top.present(controller, animated: true)
     }
 
     private static func topViewController() -> UIViewController? {
