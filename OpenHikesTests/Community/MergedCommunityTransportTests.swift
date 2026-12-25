@@ -60,7 +60,7 @@ struct MergedCommunityTransportTests {
     }
 
     /// Only passed on: nothing is written.
-    private static let downloads = FileManager.default.temporaryDirectory
+    private static let downloads = Scratch.path()
 }
 // swiftlint:enable convenience_type
 

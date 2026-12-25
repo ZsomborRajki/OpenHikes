@@ -56,15 +56,6 @@ nonisolated enum SeededCommunityFixture {
         ).listings
     }
 
-    /// A directory per case, deleted by the case — the same contract the
-    /// preview screen has with this transport.
-    static func scratch() throws -> URL {
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("seeded-transport-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
-
     /// A short walk near the seeded trailhead. Spelled out here rather than
     /// borrowed from the transport's own route generator, which is file-private
     /// to it — and a draft is the hiker's own route arriving from outside
@@ -106,7 +97,7 @@ nonisolated enum SeededCommunityFixture {
             route: route,
             photoPins: [],
             photoFileURLs: [],
-            stagingDirectory: FileManager.default.temporaryDirectory
+            stagingDirectory: Scratch.path()
         )
     }
 }

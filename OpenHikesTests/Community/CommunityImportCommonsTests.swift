@@ -31,17 +31,12 @@ struct CommunityImportCommonsTests {
     /// The import refused a trail every case here expects it to keep.
     private struct NotImported: Error {}
 
-    /// A directory of real image files, removed when the test leaves — the
-    /// import detects the format from the bytes, so filler would not get in.
-    private final class Staging {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportCommonsTests-\(UUID().uuidString)", isDirectory: true)
+    /// A directory of real image files: the import detects the format from the
+    /// bytes, so filler would not get in.
+    private struct Staging {
+        let directory: URL
 
-        init() {
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
+        init() throws { directory = try Scratch.folder() }
 
         func file(_ name: String, written: Bool = true) -> URL {
             let url = directory.appendingPathComponent("\(name).jpeg", isDirectory: false)
@@ -120,7 +115,7 @@ struct CommunityImportCommonsTests {
 
     @Test("a saved curated route holds the Commons photographs its preview showed, credited")
     func commonsPhotographsAreSavedWithTheirCredit() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let (hike, copy) = try await imported(
             Self.detail([
                 try Self.photo(staging.file("summit"), author: "Anna", step: 2),
@@ -139,7 +134,7 @@ struct CommunityImportCommonsTests {
 
     @Test("each copy stands where its pin stood, on the route")
     func copiesKeepTheirPins() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let (hike, _) = try await imported(
             Self.detail([try Self.photo(staging.file("summit"), author: "Anna", step: 3)]),
             in: PhotoStoreSandbox()
@@ -156,7 +151,7 @@ struct CommunityImportCommonsTests {
     /// added afterwards, and the publishing gate offering exactly the second.
     @Test("only the photographs the hiker adds afterwards are offered for publishing")
     func onlyOwnPhotographsArePublishable() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let (hike, _) = try await imported(
             Self.detail([try Self.photo(staging.file("summit"), author: "Anna", step: 2)]),
             in: PhotoStoreSandbox()
@@ -182,7 +177,7 @@ struct CommunityImportCommonsTests {
 
     @Test("a Commons photograph that did not copy is offered again, and lands on the retry")
     func failedCopyIsRetried() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let missing = staging.file("lake", written: false)
         let detail = Self.detail([
             try Self.photo(staging.file("summit"), author: "Anna", step: 2),
@@ -276,7 +271,7 @@ struct CommunityImportCommonsTests {
 
     @Test("a preview with every kind of photograph gives each copy its own set's stamp, in the strip's order")
     func everySetKeepsItsOwnStamp() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let detail = try Self.mixedDetail(
             own: [staging.file("own-0"), staging.file("own-1")],
             contributed: [staging.file("c1-0"), staging.file("c1-1")],
@@ -291,7 +286,7 @@ struct CommunityImportCommonsTests {
 
     @Test("a photograph of each set that lands on the retry is stamped as it would have been")
     func everySetKeepsItsOwnStampOnRetry() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let missing = ["own-1", "c1-1", "commons-1"].map { staging.file($0, written: false) }
         let detail = try Self.mixedDetail(
             own: [staging.file("own-0"), missing[0]],

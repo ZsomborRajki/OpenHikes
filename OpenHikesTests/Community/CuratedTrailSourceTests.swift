@@ -154,13 +154,6 @@ struct CuratedTrailSourceTests {
         )
     }
 
-    /// A directory per case. The source's own default is the app's `Caches`,
-    /// where one run's routes would answer the next run's assertions.
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("curated-trails-\(UUID().uuidString)")
-    }
-
     /// - Parameter directory: Where routes are kept between launches. `nil`,
     ///   the default, keeps none on disk, so that a memory eviction costs a
     ///   request that can be counted.
@@ -434,8 +427,7 @@ extension CuratedTrailSourceTests {
     /// Two sources over one directory are what a relaunch looks like.
     @Test("a route downloaded once is not downloaded again after a relaunch")
     func aStoredRouteOutlivesTheSource() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let (first, _) = Self.makeSource(
             [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
             directory: directory
@@ -454,8 +446,7 @@ extension CuratedTrailSourceTests {
     /// search in Scotland.
     @Test("routes already on the device answer for the area they are in")
     func storedRoutesAnswerAnAreaWithoutAsking() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let (first, _) = Self.makeSource(
             [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
             directory: directory
@@ -481,8 +472,7 @@ extension CuratedTrailSourceTests {
     /// empty the caches folder whenever it likes.
     @Test("a route drawn from the device still opens once its file is gone")
     func aRouteDrawnFromDiskOutlivesItsFile() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let (first, _) = Self.makeSource(
             [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
             directory: directory

@@ -138,10 +138,7 @@ struct CommunityImportTests {
     @Test("downloaded photos are attached at the coordinates they were pinned to")
     func photosAreAttachedWithTheirPins() async throws {
         let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
         try SamplePhoto.jpeg.write(to: url)
@@ -169,10 +166,7 @@ struct CommunityImportTests {
     @Test("downloaded photos are marked as the listing author's, not the hiker's")
     func photosCarryTheListingTheyCameFrom() async throws {
         let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
         try SamplePhoto.jpeg.write(to: url)
@@ -202,10 +196,7 @@ struct CommunityImportTests {
     @Test("photos whose pins no longer match them are not attached")
     func mismatchedPinsCostThePhotos() async throws {
         let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let first = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
         let second = directory.appendingPathComponent("photo-1.jpeg", isDirectory: false)
@@ -256,10 +247,7 @@ struct CommunityImportTests {
     @Test("a mismatched pairing still keeps the hike")
     func mismatchedPinsKeepTheWalk() async throws {
         let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityImportTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let url = directory.appendingPathComponent("photo-0.jpeg", isDirectory: false)
         try SamplePhoto.jpeg.write(to: url)

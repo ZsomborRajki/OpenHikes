@@ -16,18 +16,14 @@ import Testing
 
 @Suite("Community photo tile", .timeLimit(.minutes(1)))
 struct CommunityPhotoTileTests {
-    /// Two photographs and a file that is not one, in a directory removed when
-    /// the test ends.
-    nonisolated final class Files: Sendable {
-        let root: URL
+    /// Two photographs and a file that is not one.
+    nonisolated struct Files {
         let first: URL
         let second: URL
         let unreadable: URL
 
         init() throws {
-            root = FileManager.default.temporaryDirectory
-                .appendingPathComponent("community-photo-tile-\(UUID().uuidString)", isDirectory: true)
-            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let root = try Scratch.folder()
             first = root.appendingPathComponent("0.png")
             second = root.appendingPathComponent("1.png")
             unreadable = root.appendingPathComponent("2.png")
@@ -35,8 +31,6 @@ struct CommunityPhotoTileTests {
             try SamplePhoto.png.write(to: second)
             try Data("<html>Not found</html>".utf8).write(to: unreadable)
         }
-
-        deinit { try? FileManager.default.removeItem(at: root) }
     }
 
     private static let pixels = 64

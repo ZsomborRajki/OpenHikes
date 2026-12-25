@@ -35,13 +35,6 @@ struct CuratedTrailStoreTests {
     private static let metersPerDegreeLatitude: Double = 111_320
     private static let day: TimeInterval = 24 * 60 * 60
 
-    /// A directory per case. Removed by the case that made it, so a failure
-    /// leaves nothing behind for the next run to read.
-    private static func scratch() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("curated-store-\(UUID().uuidString)")
-    }
-
     /// A route whose box — and so whose pin — stands `metersNorth` of
     /// ``center``.
     private static func trail(_ relationID: Int64, metersNorth: Double) -> CuratedTrail {
@@ -78,9 +71,7 @@ extension CuratedTrailStoreTests {
     /// the line is what makes that worth doing — 420 KB to 1.4 MB a page.
     @Test("a stored route comes back whole")
     func aStoredRouteSurvives() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
         let trail = Self.trail(4_811_001, metersNorth: 0)
 
         store.save([trail])
@@ -92,9 +83,7 @@ extension CuratedTrailStoreTests {
     /// route — it is nothing, and the caller goes to Overpass.
     @Test("a relation that was never stored answers nothing")
     func anUnknownRelationIsNil() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
 
         #expect(store.trail(of: 4_811_001) == nil)
     }
@@ -104,10 +93,8 @@ extension CuratedTrailStoreTests {
     /// horizon would draw the old line for good.
     @Test("a route past its lifetime is not answered with")
     func anExpiredRouteIsDropped() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = CuratedTrailStore(directory: directory, clock: clock.read)
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: clock.read)
         store.save([Self.trail(4_811_001, metersNorth: 0)])
 
         clock.advance(by: OverpassCache.lifetime - Self.day)
@@ -127,8 +114,7 @@ extension CuratedTrailStoreTests {
     /// modification date to the resolution of the file system.
     @Test("the directory is trimmed to its ceiling, oldest first")
     func theDirectoryIsTrimmed() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let store = CuratedTrailStore(directory: directory, clock: clock.read)
         let overflow = 5
@@ -155,10 +141,8 @@ extension CuratedTrailStoreTests {
     /// those.
     @Test("reading a route keeps it out of the eviction window")
     func readingKeepsARouteAlive() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = CuratedTrailStore(directory: directory, clock: clock.read)
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: clock.read)
         let favorite: Int64 = 4_811_001
         store.save([Self.trail(favorite, metersNorth: 0)])
         for index in 1..<CuratedTrailStore.maximumFiles {
@@ -186,9 +170,7 @@ extension CuratedTrailStoreTests {
     /// nearest first — so the rows the limit keeps are the ones worth keeping.
     @Test("stored routes near an area come back nearest first")
     func storedRoutesAnswerByDistance() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
         store.save([Self.trail(4_811_003, metersNorth: 3000)])
         store.save([Self.trail(4_811_001, metersNorth: 1000)])
         store.save([Self.trail(4_811_002, metersNorth: 2000)])
@@ -202,9 +184,7 @@ extension CuratedTrailStoreTests {
     /// not answer a search in Scotland with them.
     @Test("a route outside the area is left out")
     func routesOutsideTheAreaAreLeftOut() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
         store.save([Self.trail(4_811_001, metersNorth: 1000)])
         store.save([Self.trail(4_811_009, metersNorth: 90_000)])
 
@@ -221,9 +201,7 @@ extension CuratedTrailStoreTests {
     /// area exists to end. See ``CommunitySearchArea/contains(_:)``.
     @Test("a refused search of the map on screen draws only the routes pinned in it")
     func aVisibleAreaKeepsToItsRectangle() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
         store.save([Self.trail(4_811_001, metersNorth: 1000)])
         // Inside the ten-kilometre circle, and south of a rectangle about
         // five kilometres tall.
@@ -243,9 +221,7 @@ extension CuratedTrailStoreTests {
     /// already failed — it is not the moment to hand back four hundred rows.
     @Test("the limit is honoured")
     func theLimitIsHonored() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = CuratedTrailStore(directory: directory, clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
         for index in 0..<10 {
             store.save([Self.trail(Int64(4_811_001 + index), metersNorth: Double(index + 1) * 100)])
         }
@@ -259,10 +235,8 @@ extension CuratedTrailStoreTests {
     /// every file rather than one.
     @Test("an expired route is not offered to a refused search")
     func expiredRoutesAreNotOffered() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = CuratedTrailStore(directory: directory, clock: clock.read)
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: clock.read)
         store.save([Self.trail(4_811_001, metersNorth: 1000)])
 
         clock.advance(by: OverpassCache.lifetime + Self.day)
@@ -274,7 +248,7 @@ extension CuratedTrailStoreTests {
     /// failure: this is the state of every launch before the first search.
     @Test("an empty cache answers with nothing")
     func anEmptyCacheAnswersWithNothing() {
-        let store = CuratedTrailStore(directory: Self.scratch(), clock: { .now })
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: { .now })
 
         #expect(store.trails(near: Self.area(radiusMeters: 20_000), limit: 25).isEmpty)
     }
@@ -285,10 +259,8 @@ extension CuratedTrailStoreTests {
     /// made of exactly the files the next trim is most likely to take.
     @Test("a route drawn by a refused search is not the first one evicted")
     func offeringARouteKeepsItAlive() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = CuratedTrailStore(directory: directory, clock: clock.read)
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: clock.read)
         let favorite: Int64 = 4_811_001
         store.save([Self.trail(favorite, metersNorth: 0)])
         for index in 1..<CuratedTrailStore.maximumFiles {
@@ -316,10 +288,8 @@ extension CuratedTrailStoreTests {
     /// and the eviction order would mean nothing at all.
     @Test("a route read and left out keeps the age it had")
     func rejectedRoutesAreNotKeptAlive() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = CuratedTrailStore(directory: directory, clock: clock.read)
+        let store = CuratedTrailStore(directory: Scratch.path(), clock: clock.read)
         let distant: Int64 = 4_811_001
         store.save([Self.trail(distant, metersNorth: 90_000)])
         for index in 1..<CuratedTrailStore.maximumFiles {

@@ -258,8 +258,7 @@ struct SeededCommunityTransportTests {
     /// `photosOnRecord` decides whether a reviewer may rewrite the set at all.
     @Test("a downloaded hike's photographs are real files its pins agree with")
     func detailIsConsistent() async throws {
-        let directory = try Seed.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let listing = try #require(
             SeededCommunityTransport.seededListings
@@ -284,8 +283,7 @@ struct SeededCommunityTransportTests {
     /// So that an import that carries no pictures is covered too.
     @Test("a hike published without photographs downloads without any")
     func detailWithoutPhotographs() async throws {
-        let directory = try Seed.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let listing = try #require(
             SeededCommunityTransport.seededListings
@@ -303,8 +301,7 @@ struct SeededCommunityTransportTests {
     /// written for.
     @Test("opening a hike from an empty database is a hike that is gone")
     func detailFromEmptyScenarioIsGone() async throws {
-        let directory = try Seed.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let listing = try #require(SeededCommunityTransport.seededListings.first)
         await #expect(throws: CommunityFailure.noLongerAvailable) {

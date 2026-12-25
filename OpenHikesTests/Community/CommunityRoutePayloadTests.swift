@@ -239,10 +239,7 @@ struct CommunityRoutePayloadTests {
     /// file in before it could be measured.
     @Test("an oversized asset is refused without being read")
     func anOversizedAssetIsRefused() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityRouteTest-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let file = directory.appendingPathComponent("route.json")
         try encoded(route(64)).write(to: file)
 
@@ -256,8 +253,7 @@ struct CommunityRoutePayloadTests {
     /// have emptied.
     @Test("an asset that cannot be read is refused")
     func anUnreadableAssetIsRefused() {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityRouteTest-\(UUID().uuidString).json")
+        let missing = Scratch.path().appendingPathComponent("route.json")
         #expect(CommunityRoutePayload.contents(atAssetURL: missing).route.isEmpty)
     }
 

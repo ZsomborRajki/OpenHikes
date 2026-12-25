@@ -343,7 +343,7 @@ extension MergedCommunityTransportTests {
 
         let detail = try await merged.transport.detail(
             for: CommunityListing(curated: trail, editedAt: .now),
-            downloadingInto: FileManager.default.temporaryDirectory
+            downloadingInto: Scratch.path()
         )
 
         #expect(detail.route == trail.route, "the line itself is the one Overpass assembled")
@@ -413,7 +413,7 @@ extension MergedCommunityTransportTests {
 
         _ = try? await merged.transport.detail(
             for: listing,
-            downloadingInto: FileManager.default.temporaryDirectory
+            downloadingInto: Scratch.path()
         )
         let route = [
             RouteCoordinate(latitude: 47.6, longitude: 12.9),

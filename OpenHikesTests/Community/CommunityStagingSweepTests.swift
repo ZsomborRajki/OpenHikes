@@ -93,8 +93,7 @@ struct CommunityStagingSweepTests {
 
     @Test("the sweep takes entries older than the cutoff and leaves the rest")
     func purgesOnlyStaleEntries() throws {
-        let parent = try Self.parent()
-        defer { try? FileManager.default.removeItem(at: parent) }
+        let parent = try Scratch.folder()
         let cutoff = Date.now.addingTimeInterval(-60)
         let abandoned = try Self.stage(
             "CommunityShare-abandoned",
@@ -121,8 +120,7 @@ struct CommunityStagingSweepTests {
     /// returning to.
     @Test("a download still writing survives the next preview's sweep")
     func sparesADownloadStillWriting() throws {
-        let parent = try Self.parent()
-        defer { try? FileManager.default.removeItem(at: parent) }
+        let parent = try Scratch.folder()
         let cutoff = Date.now.addingTimeInterval(-60)
         let slow = try Self.stage(
             "CommunityHike-slow",
@@ -145,8 +143,7 @@ struct CommunityStagingSweepTests {
     /// the hiker is waiting on.
     @Test("sweeping a directory that was never created does nothing")
     func purgesMissingParentQuietly() {
-        let missing = FileManager.default.temporaryDirectory
-            .appending(path: "absent-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let missing = Scratch.path()
 
         StagedFiles.purge(in: missing, before: .now)
 
@@ -155,15 +152,6 @@ struct CommunityStagingSweepTests {
 }
 
 private extension CommunityStagingSweepTests {
-    /// A stand-in for ``CommunityStaging/directory``, so a suite sweeping
-    /// never reaches a directory a parallel test is downloading into.
-    static func parent() throws -> URL {
-        let parent = FileManager.default.temporaryDirectory
-            .appending(path: "staging-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        return parent
-    }
-
     static func stage(_ name: String, in parent: URL, modified: Date? = nil) throws -> URL {
         let directory = parent.appending(path: name, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

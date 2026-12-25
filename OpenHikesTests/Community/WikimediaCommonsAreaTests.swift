@@ -91,13 +91,6 @@ struct WikimediaCommonsAreaTests {
         }
     }
 
-    private final class Downloads {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WikimediaCommonsAreaTests-\(UUID().uuidString)", isDirectory: true)
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
-    }
-
     private static let area = CommunitySearchArea(
         coordinate: CLLocationCoordinate2D(latitude: Answers.middle.latitude, longitude: Answers.middle.longitude),
         radiusMeters: 1500
@@ -119,9 +112,8 @@ struct WikimediaCommonsAreaTests {
     @Test("an area is one geosearch over the circle on screen")
     func oneGeosearch() async throws {
         let commons = StubCommons()
-        let downloads = Downloads()
 
-        _ = try await Self.source(commons).photos(in: Self.area, avoiding: [], downloadingInto: downloads.directory)
+        _ = try await Self.source(commons).photos(in: Self.area, avoiding: [], downloadingInto: Scratch.path())
 
         let searches = commons.requests.filter { $0.absoluteString.contains("list=geosearch") }
         #expect(searches.count == 1)
@@ -137,10 +129,9 @@ struct WikimediaCommonsAreaTests {
     @Test("a map on screen is asked about through its corners, and answered with what is on it")
     func theMapOnScreenIsAsked() async throws {
         let commons = StubCommons(cameras: Answers.tallMapCameras)
-        let downloads = Downloads()
 
         let photos = try await Self.source(commons)
-            .photos(in: Self.tallMap, avoiding: [], downloadingInto: downloads.directory)
+            .photos(in: Self.tallMap, avoiding: [], downloadingInto: Scratch.path())
 
         let search = try #require(commons.requests.first { $0.absoluteString.contains("list=geosearch") })
         let items = try #require(URLComponents(url: search, resolvingAgainstBaseURL: false)).queryItems ?? []
@@ -159,10 +150,9 @@ struct WikimediaCommonsAreaTests {
     @Test("each photograph stands where its camera stood, credited")
     func pinnedWhereTheCameraStood() async throws {
         let commons = StubCommons()
-        let downloads = Downloads()
 
         let photos = try await Self.source(commons)
-            .photos(in: Self.area, avoiding: [], downloadingInto: downloads.directory)
+            .photos(in: Self.area, avoiding: [], downloadingInto: Scratch.path())
 
         #expect(Set(photos.map(\.credit.author)) == ["Hiker 1", "Hiker 2", "Hiker 3"])
         for camera in Answers.cameras {
@@ -176,11 +166,10 @@ struct WikimediaCommonsAreaTests {
     @Test("a photograph already on the map is left out")
     func shownPhotographsAreLeftOut() async throws {
         let commons = StubCommons()
-        let downloads = Downloads()
         let shown = try #require(URL(string: Answers.page(2)))
 
         let photos = try await Self.source(commons)
-            .photos(in: Self.area, avoiding: [shown], downloadingInto: downloads.directory)
+            .photos(in: Self.area, avoiding: [shown], downloadingInto: Scratch.path())
 
         #expect(Set(photos.map(\.credit.license.sourceURL)).isDisjoint(with: [shown]))
         #expect(photos.count == 2)
@@ -193,7 +182,7 @@ struct WikimediaCommonsAreaTests {
     @Test("the dormant source answers an area with nothing")
     func dormantAnswersNothing() async {
         let photos = await DormantCommonsPhotoSource()
-            .photos(in: Self.area, avoiding: [], downloadingInto: FileManager.default.temporaryDirectory)
+            .photos(in: Self.area, avoiding: [], downloadingInto: Scratch.path())
 
         #expect(photos.isEmpty)
     }

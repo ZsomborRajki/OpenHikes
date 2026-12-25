@@ -21,8 +21,10 @@ import Testing
 struct CommunityCommonsGalleryTests {
     private static let takenOn = Date(timeIntervalSince1970: 1_700_000_000)
 
+    private static let folder = Scratch.path()
+
     private static func file(_ name: String) -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("\(name).jpeg", isDirectory: false)
+        folder.appendingPathComponent("\(name).jpeg", isDirectory: false)
     }
 
     private static func pin(_ index: Int) -> CommunityPhotoPin {
