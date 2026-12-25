@@ -38,7 +38,7 @@ nonisolated enum TrailStopSearchTarget: Equatable, Sendable {
     /// stop in the middle is shown itself.
     ///
     /// *Add Stop* is an end too: it fills an open field or appends a new
-    /// destination (``TrailDraftController/appendWaypoint(at:named:)``).
+    /// destination.
     var landsOnAnEnd: Bool {
         switch self {
         case .existing(_, .stop): false

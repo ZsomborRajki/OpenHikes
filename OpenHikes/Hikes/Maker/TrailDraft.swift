@@ -593,17 +593,6 @@ extension TrailDraft {
         rebuildLegs()
     }
 
-    /// Fills the first open field, the start before the destination, and
-    /// answers whether there was one.
-    @discardableResult func fillOpenField(
-        with coordinate: CLLocationCoordinate2D,
-        named name: String = ""
-    ) -> Bool {
-        guard case .open(let role) = slots.first(where: { $0.waypointIndex == nil }) else { return false }
-        fill(role, with: coordinate, named: name)
-        return true
-    }
-
     /// Fills the open start or destination. Does nothing when that field is not
     /// open.
     func fill(

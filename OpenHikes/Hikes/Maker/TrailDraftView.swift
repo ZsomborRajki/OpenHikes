@@ -343,7 +343,9 @@ struct TrailDraftView: View {
         case .existing(let id, _):
             maker.placeWaypoint(id, at: pick.clCoordinate, named: pick.name)
         case .newStop:
-            maker.appendWaypoint(at: pick.clCoordinate, named: pick.name)
+            // No leg and no reach: this row adds to the end, by the owner's
+            // decision, even where the place is on the line.
+            maker.addStop(at: pick.clCoordinate, named: pick.name)
         case .open(let role):
             maker.fill(role, at: pick.clCoordinate, named: pick.name)
         case nil:
