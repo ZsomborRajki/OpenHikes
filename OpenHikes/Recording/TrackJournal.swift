@@ -9,6 +9,7 @@
 import Foundation
 import OpenHikesData
 import OpenHikesShared
+import os
 import RealModule
 
 nonisolated enum TrackJournalError: LogOnlyError, Equatable, Sendable {
@@ -99,8 +100,9 @@ actor TrackJournal {
     }
 
     /// - Parameter points: what the recording begins with, for one that takes
-    ///   over from a hike already under way (``RecordingSeed``). Written here,
-    ///   so that no journal of such a recording is ever on disk without them.
+    ///   over from a hike already under way (``RecordingSeed``). In the same
+    ///   write as the header, so that no journal of such a recording is ever on
+    ///   disk without them.
     func start(
         sessionID: UUID,
         startedAt: Date,
@@ -115,10 +117,12 @@ actor TrackJournal {
             )
             try removeFiles()
 
-            try Self.header(sessionID: sessionID, startedAt: startedAt)
-                .write(to: journalURL, options: .atomic)
+            var file = Self.header(sessionID: sessionID, startedAt: startedAt)
+            for point in points { file.append(Self.encode(point)) }
+            try file.write(to: journalURL, options: .atomic)
             let newHandle = try openHandle(journalURL)
             fileHandle = newHandle
+            try newHandle.synchronize()
             committedByteCount = try newHandle.seekToEnd()
             hasTailToCut = false
             owedCutoff = nil
@@ -130,13 +134,14 @@ actor TrackJournal {
                 pausedIntervals: []
             )
             isMetadataOwed = true
-            pending = points
+            pending = []
             lastFlushAt = clock()
             try flush()
-        } catch let error as TrackJournalError {
-            throw error
         } catch {
-            throw TrackJournalError.io(error.publicLogText)
+            // Left on disk, the Start that failed would come back as a
+            // recording at the next launch.
+            try? discard()
+            throw error as? TrackJournalError ?? .io(error.publicLogText)
         }
     }
 
@@ -309,7 +314,7 @@ actor TrackJournal {
             if fileHandle != nil, let metadata {
                 return TrackJournalSession(metadata: metadata, points: try openRecords())
             }
-            guard try Self.isPresent(journalURL), try Self.isPresent(metadataURL) else { return nil }
+            guard try Self.isPresent(journalURL) else { return nil }
             let loadedMetadata = try matchedMetadata()
             let data = try Data(contentsOf: journalURL)
             return TrackJournalSession(
@@ -404,7 +409,8 @@ private extension TrackJournal {
         }
     }
 
-    /// Removes the journal and its metadata, whichever of them exist.
+    /// Removes the journal and its metadata, whichever of them exist. The
+    /// journal first: one left without its metadata comes back as a recording.
     func removeFiles() throws {
         for url in [journalURL, metadataURL] where try Self.isPresent(url) {
             try FileManager.default.removeItem(at: url)
@@ -495,16 +501,25 @@ private extension TrackJournal {
     }
 
     /// The session's metadata, once the journal's header is found to name the
-    /// same session and start time. Only the header is read, never the
-    /// records, because this runs on every Resume.
+    /// same session and start time. Only the header is read, because this runs
+    /// on every Resume, unless the metadata is lost and has to be made again
+    /// from the records.
+    ///
+    /// Nothing writes it for being made again: until the recording changes,
+    /// every read makes the same one.
     func matchedMetadata() throws -> TrackJournalMetadata {
-        let metadata = try JSONDecoder().decode(
-            TrackJournalMetadata.self,
-            from: Data(contentsOf: metadataURL)
-        )
         let reader = try FileHandle(forReadingFrom: journalURL)
         defer { try? reader.close() }
         let header = try Self.decodeHeader(reader.read(upToCount: Self.headerByteCount) ?? Data())
+        guard let metadata = try storedMetadata() else {
+            HikeRecorder.logger.error("A recording's metadata is lost, and was made again from its journal")
+            return try TrackJournalMetadata(
+                recovering: header.sessionID,
+                startedAt: header.startedAt,
+                from: Self.decodeRecords(Data(contentsOf: journalURL)),
+                pausedAt: clock()
+            )
+        }
         guard header.sessionID == metadata.sessionID,
               header.startedAt.timeIntervalSince1970.isApproximatelyEqual(
                 to: metadata.startedAt.timeIntervalSince1970,
@@ -512,6 +527,15 @@ private extension TrackJournal {
               )
         else { throw TrackJournalError.invalidHeader }
         return metadata
+    }
+
+    /// The metadata on disk, or `nil` when it is lost: there is none, or what
+    /// was read does not decode. One that cannot be read right now throws, and
+    /// is left for a later read.
+    func storedMetadata() throws -> TrackJournalMetadata? {
+        guard try Self.isPresent(metadataURL) else { return nil }
+        let data = try Data(contentsOf: metadataURL)
+        return try? JSONDecoder().decode(TrackJournalMetadata.self, from: data)
     }
 
     /// Changes the open session's metadata, for the next ``flush()`` to write.

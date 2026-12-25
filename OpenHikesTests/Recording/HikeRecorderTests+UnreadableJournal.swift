@@ -17,7 +17,7 @@ import Testing
 
 extension HikeRecorderTests {
     /// The walk on disk: its journal, and the owned draft with a photograph.
-    private struct InterruptedWalk {
+    struct InterruptedWalk {
         let sessionID: UUID
         let journal: TrackJournal
         let saved: TrackJournalSession
@@ -29,7 +29,7 @@ extension HikeRecorderTests {
     private static let longitude = 12.86
 
     /// Three fixes with a pause between the first two, the last a minute old.
-    private func interruptedWalk() async throws -> InterruptedWalk {
+    func interruptedWalk() async throws -> InterruptedWalk {
         let sessionID = UUID()
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: sessionID, startedAt: clock.now)
@@ -81,8 +81,15 @@ extension HikeRecorderTests {
         }
     }
 
-    private func setPermissions(_ permissions: Int, at url: URL) throws {
+    func setPermissions(_ permissions: Int, at url: URL) throws {
         try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: url.path)
+    }
+
+    /// Makes the journal one of another version, which no later read takes up.
+    func setJournalVersion(_ version: UInt8, of journal: TrackJournal) throws {
+        var bytes = try Data(contentsOf: journal.journalURL)
+        bytes[4] = version
+        try bytes.write(to: journal.journalURL)
     }
 
     /// Whether the walk is as the restart left it: both files, the draft and
@@ -101,11 +108,11 @@ extension HikeRecorderTests {
         #expect(photoCount(walk) == 1, sourceLocation: sourceLocation)
     }
 
-    private func photoCount(_ walk: InterruptedWalk) -> Int {
+    func photoCount(_ walk: InterruptedWalk) -> Int {
         HikePhotoImportTests.fileCount(in: walk.photos.store.directory)
     }
 
-    private func widgetFix(for walk: InterruptedWalk) -> SharedRecordingFix {
+    func widgetFix(for walk: InterruptedWalk) -> SharedRecordingFix {
         SharedRecordingFix(
             sessionID: walk.sessionID,
             latitude: Self.latitudes.widget,
@@ -259,12 +266,12 @@ extension HikeRecorderTests {
     }
 
     /// No later read helps this one, and only the hiker may end it.
-    @Test("a recording whose metadata does not decode is kept until it is discarded")
-    func damagedMetadataIsKept() async throws {
+    @Test("a recording in a version this build does not read is kept until it is discarded")
+    func anotherVersionIsKept() async throws {
         let walk = try await interruptedWalk()
+        try setJournalVersion(2, of: walk.journal)
         let fixes = try Data(contentsOf: walk.journal.journalURL)
-        let damaged = Data("not a recording".utf8)
-        try damaged.write(to: walk.journal.metadataURL)
+        let metadata = try Data(contentsOf: walk.journal.metadataURL)
         let recorder = makeRecorder(photoStore: walk.photos.store)
 
         await recorder.recoverOpenSession()
@@ -273,7 +280,7 @@ extension HikeRecorderTests {
         #expect(recorder.phase == .unreadableJournal())
         #expect(source.startCount == 0)
         #expect(try Data(contentsOf: walk.journal.journalURL) == fixes)
-        #expect(try Data(contentsOf: walk.journal.metadataURL) == damaged)
+        #expect(try Data(contentsOf: walk.journal.metadataURL) == metadata)
         #expect(photoCount(walk) == 1)
 
         await recorder.discard()

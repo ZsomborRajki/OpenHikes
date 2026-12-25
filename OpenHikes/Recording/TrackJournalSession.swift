@@ -38,6 +38,31 @@ nonisolated struct TrackJournalMetadata: Codable, Equatable, Sendable {
     }
 }
 
+nonisolated extension TrackJournalMetadata {
+    /// What the records of a journal say of its session, for one whose own
+    /// metadata is lost.
+    ///
+    /// - A pause ended somewhere in the gap ahead of a fix marked `.resumed`.
+    ///   The whole gap is taken for it, so no widget fix is merged into one.
+    /// - A pause still open, a Stop and the names it was told left no record.
+    ///   So the walk is paused, for the hiker to go on with or to stop, and
+    ///   only from `pausedAt`, now: what the widget took since the last record
+    ///   is still part of it.
+    init(recovering sessionID: UUID, startedAt: Date, from records: [RecordingPoint], pausedAt: Date) {
+        var pauses: [RecordingPauseInterval] = []
+        var lastFixAt = startedAt
+        // By time, because a widget fix merged late is behind newer ones.
+        for record in records.sorted(by: { $0.timestamp < $1.timestamp }) {
+            if record.flags.contains(.resumed) {
+                pauses.append(RecordingPauseInterval(startedAt: lastFixAt, endedAt: record.timestamp))
+            }
+            lastFixAt = record.timestamp
+        }
+        pauses.append(RecordingPauseInterval(startedAt: pausedAt, endedAt: nil))
+        self.init(sessionID: sessionID, startedAt: startedAt, lastUpdatedAt: lastFixAt, pausedIntervals: pauses)
+    }
+}
+
 nonisolated struct TrackJournalSession: Equatable, Sendable {
     var metadata: TrackJournalMetadata
     var points: [RecordingPoint]

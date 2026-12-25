@@ -48,7 +48,7 @@ extension HikeRecorderTests {
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: UUID(), startedAt: clock.now)
         try await journal.close()
-        try Data("not a recording".utf8).write(to: journal.metadataURL)
+        try setJournalVersion(2, of: journal)
         let recorder = makeRecorder()
         let walk = TrailWalkSession(context: container.mainContext)
         let capsule = MapActivityCapsule(
