@@ -20,9 +20,6 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
     /// A few words about what is unusual, or `nil` for a walk that is simply
     /// under way: a label that is always there is one nobody reads.
     var statusLabel: String?
-    /// Whether ``statusLabel`` is a sentence, which is shown whole, in the title's
-    /// place where there is no room for both.
-    var statusOutranksTitle = false
     var primaryValue: String
     var primaryCaption: String
     /// The second figure, or `nil` for an empty slot.
@@ -110,7 +107,6 @@ nonisolated extension HikeActivityAttributes {
             title: title,
             symbolName: status.symbolName,
             statusLabel: status.label,
-            statusOutranksTitle: isOutdated,
             primaryValue: distance,
             primaryCaption: String(localized: "Distance"),
             secondary: state.isTicking && !isOutdated
@@ -206,7 +202,6 @@ nonisolated extension HikeActivityAttributes {
             title: title,
             symbolName: status.symbolName,
             statusLabel: status.label,
-            statusOutranksTitle: isOutdated,
             primaryValue: percentage ?? total,
             primaryCaption: walk.isWalking
                 ? String(localized: "Hiked")
