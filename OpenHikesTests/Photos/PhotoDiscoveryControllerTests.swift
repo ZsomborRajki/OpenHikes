@@ -150,8 +150,8 @@ struct PhotoDiscoveryControllerTests {
         await controller.search(in: Fixture.hike(in: context, route: PhotoDiscoveryFixture.route))
 
         let match = try #require(controller.matches.last)
-        #expect(await controller.thumbnail(for: match) != nil)
-        #expect(library.calls.withLock(\.thumbnails) == [match.id])
+        let picture = try #require(await controller.thumbnail(for: match))
+        #expect(library.calls.withLock(\.thumbnails)[match.id]?.image === picture.image)
     }
 
     @Test("a library with nothing from this walk reaches the empty state")

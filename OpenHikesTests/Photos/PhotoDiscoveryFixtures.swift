@@ -169,8 +169,8 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         var accessRequests = 0
         var fetches = 0
         var dataReads = 0
-        /// The asset each thumbnail was asked of.
-        var thumbnails: [String] = []
+        /// The picture handed out for each asset.
+        var thumbnails: [String: LoadedPhotoImage] = [:]
         var limitedPickerPresentations = 0
         var lastWindow: ClosedRange<Date>?
     }
@@ -266,8 +266,9 @@ nonisolated final class StubPhotoLibraryFixture: PhotoLibraryReading {
         for localIdentifier: String,
         maxPixelSize: Int
     ) async -> LoadedPhotoImage? {
-        calls.withLock { $0.thumbnails.append(localIdentifier) }
-        return LoadedPhotoImage(image: PhotoImage())
+        let picture = LoadedPhotoImage(image: PhotoImage())
+        calls.withLock { $0.thumbnails[localIdentifier] = picture }
+        return picture
     }
 
     @concurrent
