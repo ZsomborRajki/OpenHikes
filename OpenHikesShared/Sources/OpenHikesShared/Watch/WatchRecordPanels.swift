@@ -17,16 +17,28 @@ import Foundation
 public struct WatchRecordPanels: Equatable, Sendable {
     public let showsPhone: Bool
     public let showsWatch: Bool
-    /// Whether an interrupted walk's Continue is there. It is refused while the
-    /// phone records, as Start is.
-    public let offersContinue: Bool
+    /// Whether the watch's own panel may offer to record, by Continue or in
+    /// words: the watch begins no recording while the phone has one.
+    public let offersRecording: Bool
 
-    /// - Parameter holdsUnkeptWalk: whether the watch has a walk that is not
-    ///   kept yet, and that only this screen can keep. It stays in sight under
-    ///   the phone's recording, which can go on for hours.
-    public init(isPhoneRecording: Bool, isWatchRecording: Bool, holdsUnkeptWalk: Bool) {
-        showsPhone = isPhoneRecording && !isWatchRecording
-        showsWatch = !showsPhone || holdsUnkeptWalk
-        offersContinue = !isPhoneRecording
+    public init(isPhoneRecording: Bool, watch phase: WatchRecordingPhase) {
+        showsPhone = isPhoneRecording && !phase.isActive
+        showsWatch = !showsPhone || phase.holdsEndedWalk
+        offersRecording = !isPhoneRecording
+    }
+}
+
+private extension WatchRecordingPhase {
+    /// Whether there is, or may be, a walk here that is over, and that the
+    /// hiker has still to answer for or to see kept. Only this screen asks, and
+    /// the phone's recording can go on for hours.
+    ///
+    /// While one is written or read as well, or a Try Again that fails would
+    /// take its panel away and bring it back.
+    var holdsEndedWalk: Bool {
+        switch self {
+        case .saving, .checkingJournal, .saved, .unsaved, .interrupted, .unreadableJournal: true
+        case .idle, .preparing, .recording, .paused, .failed: false
+        }
     }
 }

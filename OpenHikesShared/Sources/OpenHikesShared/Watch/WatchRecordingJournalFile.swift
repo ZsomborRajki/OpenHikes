@@ -125,10 +125,10 @@ public struct WatchRecordingJournalWriter: Sendable {
     /// as ``WatchRecoveredRecording/lastRecordedAt``. `nil` before the first.
     private var lastRecordedAt: Date?
 
-    /// Whether no line has come from this process, so that a walk in the journal
-    /// is one it was found with. The last Stop may have queued that walk and
-    /// lost only the journal's removal, and the phone may have it by now.
-    public var isAsFound: Bool { lastRecordedAt == nil }
+    /// Whether a recording in the journal is one this process found there,
+    /// carried on since or not. The last Stop may have queued it and lost only
+    /// the journal's removal, and the phone may have it by now.
+    public private(set) var holdsFoundRecording = true
 
     public init(file: WatchRecordingJournalFile) {
         self.file = file
@@ -138,6 +138,7 @@ public struct WatchRecordingJournalWriter: Sendable {
     public mutating func begin(_ header: WatchRecordingJournalHeader) throws {
         buffer = WatchRecordingJournalBuffer()
         waitingHeader = header
+        holdsFoundRecording = false
         lastRecordedAt = header.startedAt
         try flush()
     }
