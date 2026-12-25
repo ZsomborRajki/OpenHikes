@@ -110,6 +110,8 @@ nonisolated extension VectorTileStyle {
             ("highway/motorway_link", motorwayLink),
             ("path/pedestrian", pedestrian),
             ("other/living_street", livingStreet),
+            // `highway=road`, a road nobody has classed yet.
+            ("minor_road/road", service),
             ("minor_road/unclassified", minorRoad),
             ("minor_road/*", minorRoad),
             ("major_road/*", tertiary),
@@ -149,6 +151,7 @@ nonisolated extension VectorTileStyle {
         "major_road/tertiary_link": Line(color: unimportantRoad, width: ZoomCurve([(10, 0.7)])),
         "minor_road/*": Line(color: unimportantRoad, width: ZoomCurve([(12, 0.5)])),
         "minor_road/unclassified": Line(color: unimportantRoad, width: ZoomCurve([(12, 0.8)])),
+        "minor_road/road": Line(color: unimportantRoad, width: ZoomCurve([(10, 1)])),
     ]
     // swiftlint:enable no_magic_numbers
     private static let unimportantRoad = color("#BBBBBB")
