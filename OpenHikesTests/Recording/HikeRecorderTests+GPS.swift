@@ -2,13 +2,6 @@
 //  HikeRecorderTests+GPS.swift
 //  OpenHikesTests
 //
-//  `source.deliver(…)` needs no settle: the recorder's `nonisolated` delegate
-//  callback reaches main-actor state through `onMainActor`, which runs its
-//  body synchronously when the caller is already on the main actor — and a
-//  main-actor-isolated test always is. Whatever the callback then schedules
-//  for later — a journal flush, an authorization branch that has to suspend —
-//  is waited for by name, at the call site that depends on it.
-//
 
 import CoreLocation
 import Foundation
@@ -333,9 +326,8 @@ extension HikeRecorderTests {
 
     /// The map's record button reaches the recording screen through the
     /// widget's link, whose handler asks ``HikeRecorder/hasScreenToShow``. A
-    /// start refused before any session is not `isActive`, and gated on that
-    /// the tap opened nothing — where the sheet's button used to open the
-    /// screen that explains the refusal and offers Settings.
+    /// start refused before any session is not `isActive`, so a link that asked
+    /// that would open nothing, and the refusal would go unexplained.
     @Test("a start refused before any session still has a screen to show", arguments: [false, true])
     func refusedStartHasAScreen(deniedOutright: Bool) async {
         if deniedOutright {
@@ -360,8 +352,7 @@ extension HikeRecorderTests {
         source.hasFullAccuracy = false
 
         hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
-        // Still a hop, unlike a delivered fix: the authorization callback's
-        // authorized branch awaits, so it stayed a `Task { @MainActor in … }`.
+        // A hop, unlike a delivered fix: the authorized branch awaits.
         await settleDelegateHop(until: "the revoked precision to fail the recording") {
             hikeRecorder.phase == .failed(.preciseLocationRequired)
         }
@@ -378,19 +369,17 @@ extension HikeRecorderTests {
         source.authorization = .denied
 
         hikeRecorder.locationManagerDidChangeAuthorization(CLLocationManager())
-        // `fail(_:endLocationUpdates:endsActivity:)` stops the sensors before
-        // it publishes the phase, so the two counts below are settled once this
-        // holds.
+        // `fail(_:endLocationUpdates:endsActivity:)` stops the sensors before it
+        // publishes the phase, so the counts below are settled once this holds.
         await settleDelegateHop(until: "the denied authorization to fail the recording") {
             hikeRecorder.phase == .failed(.locationDenied)
         }
 
         #expect(hikeRecorder.phase == .failed(.locationDenied))
         #expect(source.stopCount == 1)
-        // Twice, exactly: `startElevationUpdates(anchorElevation:)` stops the
-        // source before it starts it, and
-        // `fail(_:endLocationUpdates:endsActivity:)` stops it again. A third
-        // would mean something restarted the barometer after the failure.
+        // `startElevationUpdates(anchorElevation:)` stops the source before it
+        // starts it, and the failure stops it again. A third would mean that
+        // something restarted the barometer after the failure.
         #expect(elevation.stopCount == 2)
     }
 
@@ -410,12 +399,9 @@ extension HikeRecorderTests {
         #expect(!FileManager.default.fileExists(atPath: journal.journalURL.path))
     }
 
-    /// Whether the hiker is standing still is derived state: a function of
-    /// the points before this one, which the accumulator answers live and
-    /// nothing persists. This says so from both ends — the recorder writes no
-    /// verdict of its own onto the fixes it journals, and a replay of exactly
-    /// those fixes reaches the verdict anyway, which is what every reader of
-    /// it does after a recovery or a save.
+    /// Whether the hiker is standing still is read off the points before a fix,
+    /// and never stored: the journal carries no verdict, and a replay of its
+    /// fixes reaches the same one.
     @Test("a stationary window is recomputed from the journal, not stored in it")
     func stationaryVerdictIsRecomputedFromTheJournal() async throws {
         let hikeRecorder = makeRecorder()

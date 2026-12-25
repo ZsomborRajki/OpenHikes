@@ -65,9 +65,9 @@ extension HikeRecorderTests {
     }
 
     /// Giving up has to leave the recording untouched rather than half-rebuilt:
-    /// the merged points are already durable in the journal, so the fallback is
-    /// simply the live state that was there before — and the next accepted fix
-    /// rebuilds from the merged journal anyway.
+    /// the merged points are already durable in the journal, where the next
+    /// merge or Stop reads them, so the fallback is simply the live state that
+    /// was there before.
     @Test("a merge refresh with no contention rebuilds from the journal")
     func journalMergeRefreshRebuildsLiveState() async throws {
         let recorder = makeRecorder()

@@ -2,25 +2,10 @@
 //  WalkOrRecordTests.swift
 //  OpenHikesTests
 //
-//  A hiker walks a trail or records one, never both, held with a real
-//  recorder and a real walk session rather than with closures standing in for
-//  them: the gaps were where the two met.
-//
-//  The first was the recording screen's own Start (#1310). A row carrying
-//  another device's draft opens that screen on this phone's idle recorder, and
-//  its Start asked the recorder directly, beside a walk the hiker had paused.
-//  It now goes through ``RecordingEntry``, which is what MapSheet hands it;
-//  the card is SwiftUI, so this holds the path it takes rather than the tap.
-//
-//  The second was the walk session asking whether a draft exists, where the
-//  reminder controller asks whether a recording is under way: a recording
-//  waiting on its permission prompt is the second without the first.
-//
-//  And one place the two do meet, on purpose: a hiker who left the trail they
-//  were walking and said to record instead. The walk still ends before the
-//  recording begins, and what it covered goes with it — or, when that start
-//  fails, waits on the recorder for the recording screen's Start, until
-//  anything else starts.
+//  A hiker walks a trail or records one, never both: held with a real recorder
+//  and a real walk session, because what can go wrong is where the two meet.
+//  The recording screen's Start is a SwiftUI card, so what is held here is
+//  ``RecordingEntry``, which it calls, and not the tap.
 //
 
 import Foundation
@@ -52,8 +37,8 @@ final class WalkOrRecordTests {
         return instance
     }
 
-    /// Asking the recorder what `OpenHikesModel.makeWalkSession` has it ask,
-    /// without the widget feed and the weather, which these walks do not need.
+    /// What `OpenHikesModel.makeWalkSession` has a session ask the recorder,
+    /// without the widget feed and the weather.
     private func walkSession(asking authority: HikeRecorder) -> TrailWalkSession {
         let session = TrailWalkSession(context: context, clock: clock.read) { [weak authority] in
             authority?.currentHike?.id
@@ -80,16 +65,14 @@ final class WalkOrRecordTests {
         let draft = Fixture.hike(in: context, title: "Another phone's recording") { $0.isRecording = true }
         try context.save()
 
-        // The row opens the recording screen — `MapSheet.open(_:)` asks this —
-        // on a recorder with nothing to show but the card's idle Start.
+        // `MapSheet.open(_:)` asks this of the row, and opens the screen.
         #expect(draft.belongsToActiveRecording(currentHikeID: hikeRecorder.currentHike?.id))
         #expect(hikeRecorder.phase == .idle)
 
-        // That Start asks before it records, as the map's button does: this
-        // is what has the card draw its menu rather than a button.
+        // What has the card draw its menu and not a plain button.
         #expect(entry.walkToEnd == walked.displayTitle)
 
-        // End Hike and Record: the walk is over before anything records.
+        // *End Hike and Record*.
         entry.endWalkAndRecord()
         #expect(session.walkUnderWayTitle == nil)
         await settleDelegateHop(until: "the recording's screen to be asked for") { sent.received.count == 1 }
@@ -116,7 +99,6 @@ final class WalkOrRecordTests {
             clock.advance(by: 60)
             session.recordForegroundMatch(hike: walked, profile: profile, distance: profile.distances[point])
         }
-        // Off the trail for a while before saying so.
         clock.advance(by: 180)
 
         entry.recordInsteadOfWalk()
@@ -133,9 +115,8 @@ final class WalkOrRecordTests {
         #expect(!entry.walkEndRefused)
     }
 
-    /// A walk too short for its trail's History is in no row once it has
-    /// ended, so a handoff whose start fails keeps it, and the recording
-    /// screen's Start, where the failure was explained, begins with it.
+    /// A walk too short for its trail's History is in no row once it has ended,
+    /// so a failed start would lose it.
     @Test("a short walk handed to a start that fails is kept for the recording screen's Start")
     func aShortWalkSurvivesAFailedStart() async throws {
         let hikeRecorder = makeRecorder()
@@ -170,11 +151,9 @@ final class WalkOrRecordTests {
         #expect(hikeRecorder.stats.pointCount == kept.points.count)
     }
 
-    /// A walk adopted at launch reads its line to be handed over. A read that
-    /// fails ends nothing: the walk is still under way, nothing records
-    /// beside it, and its question is asked again, saying so, for the hiker
-    /// to try again — the map's refused End would advise an End, which
-    /// carries nothing.
+    /// A walk adopted at launch has to read its line to hand it over. Where
+    /// that fails, the walk's own question is asked again and not the map's
+    /// refused End, which would advise an End that carries nothing.
     @Test("a walk whose line cannot be read starts no recording, and asks again")
     func unreadableLineStartsNothing() async {
         let hikeRecorder = makeRecorder()
@@ -203,12 +182,10 @@ final class WalkOrRecordTests {
         #expect(walked.walks?.isEmpty != false)
     }
 
-    /// The walk is in its trail's History and its ground is in the recording,
-    /// and the library's totals count a walk for whatever part of its time
-    /// no clock of a hike on its ground covers. So the recording's clock has
-    /// to cover the walk's to the instant — here with the recording stopped
-    /// before a fix of its own, which leaves the carried points as the whole
-    /// of it — and has to keep doing so once the trail is redrawn.
+    /// The totals count a walk for whatever part of its time no clock of a hike
+    /// on its ground covers, so the recording's clock has to cover the walk's
+    /// to the instant. Stopped before a fix of its own, the recording has only
+    /// the carried points for that.
     @Test("the ground handed to a recording is counted once in the library, not once more as the walk")
     func aHandedOverWalkIsCountedOnce() async throws {
         let hikeRecorder = makeRecorder()
@@ -224,8 +201,7 @@ final class WalkOrRecordTests {
             clock.advance(by: 61.3)
             session.recordForegroundMatch(hike: walked, profile: profile, distance: profile.distances[point])
         }
-        // And a long lunch, which the carried points wait out before they
-        // set off: more to add up, and more to lose in the adding.
+        // And a long lunch, which adds more to lose in the sums.
         #expect(session.pause())
         clock.advance(by: 3 * 3600 + 0.7)
         #expect(session.resume())
@@ -240,20 +216,16 @@ final class WalkOrRecordTests {
         #expect(library.outings.map(\.hikeID) == [recording.id])
         #expect(library.outings.allSatisfy { !$0.isWalk })
 
-        // Edit Route then keeps only the trail's far end, half a kilometre
-        // from anything the walk covered. The walk is along a line the trail
-        // no longer draws, so where it went is not known, and the recording
-        // that holds its ground still takes it out.
+        // Edit Route then keeps only the trail's far end, half a kilometre from
+        // anything the walk covered, so where the walk went is not known.
         walked.replaceRoute(with: Array(walked.route[14...19]))
         try context.save()
         let trimmed = try await LibraryTotalsSweep.outings(from: container, asOf: clock.now)
         #expect(trimmed.outings.map(\.hikeID) == [recording.id])
     }
 
-    /// A recorder that has been asked to start and is waiting on its
-    /// permission prompt, the clearest of the waits a Start has before its
-    /// draft exists; the precision sheet and the journal's first write are the
-    /// others, and a recovery reading its journal back is a fourth.
+    /// A recorder waiting on its permission prompt, the clearest of the waits a
+    /// Start has before its draft exists.
     private func recordingWithoutADraft() async -> HikeRecorder {
         let hikeRecorder = makeRecorder()
         source.authorization = .notDetermined
@@ -273,8 +245,8 @@ final class WalkOrRecordTests {
         #expect(walked.walkInProgress == nil)
     }
 
-    /// The fixes that start a walk with nothing recording — see
-    /// ``PendingWalkStart`` — start none while a recording waits.
+    /// The fixes that would start a walk by themselves: see
+    /// ``PendingWalkStart``.
     @Test("a recording still waiting for its draft holds back a walk matched fixes would start")
     func recordingWithoutADraftRefusesAStartByFixes() async {
         let session = walkSession(asking: await recordingWithoutADraft())
@@ -290,8 +262,8 @@ final class WalkOrRecordTests {
         #expect(walked.walkInProgress == nil)
     }
 
-    /// The suites above hand their session the recorder's answer themselves;
-    /// this holds the composition root to handing over the same one.
+    /// The tests above hand their session the recorder's answer themselves.
+    /// This holds the composition root to handing over the same one.
     @Test("the app's walk session asks the recorder whether a recording is under way")
     func composedSessionAsksTheRecorder() async {
         let hikeRecorder = makeRecorder()
@@ -320,9 +292,8 @@ final class WalkOrRecordTests {
 // MARK: - A handoff whose start failed
 
 extension WalkOrRecordTests {
-    /// What the walk under way covered when the hiker said to record instead
-    /// and the start was refused precise location: the walk over, and the
-    /// recorder keeping what it covered for the recording screen's Start.
+    /// Hands a walk over to a start that is refused precise location. Answers
+    /// with what the recorder keeps of the walk.
     private func failedHandoff(
         _ hikeRecorder: HikeRecorder,
         session: TrailWalkSession,
@@ -342,16 +313,14 @@ extension WalkOrRecordTests {
         entry.recordInsteadOfWalk()
         await settleDelegateHop(until: "the recording's screen to be asked for") { sent.received.count == asked + 1 }
         #expect(hikeRecorder.phase == .failed(.preciseLocationRequired))
-        // The alert answered, as its OK does.
         hikeRecorder.dismissFailure()
         source.hasFullAccuracy = true
         return try #require(hikeRecorder.unclaimedSeed, "precondition: kept for the retry")
     }
 
-    /// A retry is clocked from the first walk's start, so one made after
-    /// another walk would cover that walk too: the library leaves out a walk
-    /// inside a counted hike's clock, and its ground would be in no
-    /// recording. So a walk that starts lets the first one go.
+    /// A retry is clocked from the first walk's start, so one made after another
+    /// walk would cover that walk too. The library leaves out a walk inside a
+    /// counted hike's clock, and its ground would be in no recording.
     @Test("a walk started after a failed handoff lets its walk go, and the screen's Start begins afresh")
     func aLaterWalkLetsAFailedHandoffGo() async throws {
         let hikeRecorder = makeRecorder()
@@ -380,11 +349,9 @@ extension WalkOrRecordTests {
         #expect(hikeRecorder.stats.pointCount == 0)
     }
 
-    /// A row carrying another device's draft opens the recording screen on
-    /// this phone's idle recorder, and `MapSheet.openRecording()` lets the
-    /// handoff's walk go as it pushes it: the screen is up for that row. The
-    /// push itself is the sheet's, a view no suite here reaches, so this holds
-    /// what the row's call does rather than that it is made.
+    /// `MapSheet.openRecording()` lets the handoff's walk go as it pushes the
+    /// screen. No suite here reaches the push, so this holds what the call does
+    /// and not that it is made.
     @Test("the recording screen a draft's row opens begins afresh, not with a failed handoff's walk")
     func aRowsRecordingScreenBeginsAfresh() async throws {
         let hikeRecorder = makeRecorder()
@@ -403,9 +370,8 @@ extension WalkOrRecordTests {
         #expect(hikeRecorder.stats.pointCount == 0)
     }
 
-    /// The suites above hand their session the recorder's hook themselves;
-    /// this holds the model, which joins the two, to handing over the same
-    /// one.
+    /// The tests above hand their session the recorder's hook themselves. This
+    /// holds the model, which joins the two, to handing over the same one.
     @Test("the app's model has a walk that starts let go of a failed handoff's walk")
     func theModelLetsAFailedHandoffGoWhenAWalkStarts() async throws {
         let hikeRecorder = makeRecorder()

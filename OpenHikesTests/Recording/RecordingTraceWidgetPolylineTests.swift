@@ -2,21 +2,12 @@
 //  RecordingTraceWidgetPolylineTests.swift
 //  OpenHikesTests
 //
-//  `RecordingTrace.widgetPolyline(maxPoints:)` is the only producer of the line
-//  in every `SharedRecordingSnapshot` the widget draws, and it is the one place
-//  that has to *account* for the trace's chunk overlap rather than merely
-//  maintain it: a sealed chunk repeats the first coordinate of the one after
-//  it, and the tail repeats the last coordinate of the final chunk, so the walk
-//  skips a point in every chunk but the first and again in the tail. Off by one
-//  there does not crash. It publishes a route of the wrong length, drawn on a
-//  surface — a widget, and a Live Activity after it — that no other test looks
-//  at.
+//  `RecordingTrace.widgetPolyline(maxPoints:)` makes the line in every
+//  `SharedRecordingSnapshot`. A sealed chunk ends on the point the next one, or
+//  the tail, begins with, and the line may have it only once.
 //
-//  The suite is written against the trace's public behaviour rather than
-//  against that arithmetic: a route appended a fix at a time, then read
-//  back as the widget would read it. What that buys is an exact identity to
-//  assert against, because a coordinate the trace kept is bit-for-bit the one
-//  that went in.
+//  Held against the route that went in and not against that arithmetic: the
+//  trace keeps coordinates bit for bit, so the comparison can be exact.
 //
 
 import CoreLocation
@@ -27,9 +18,8 @@ import Testing
 @MainActor
 @Suite("Recording trace widget polyline")
 struct RecordingTraceWidgetPolylineTests {
-    /// Points about 1.1 m apart — comfortably past the 5 cm below which the
-    /// trace treats a fix as noise and drops it, so every appended coordinate
-    /// survives and an output's position in the result is its position here.
+    /// Points about 1.1 m apart, past the 5 cm below which the trace drops a
+    /// fix as noise, so a point's place in the result is its place here.
     static func route(_ count: Int) -> [CLLocationCoordinate2D] {
         (0..<count).map { index in
             CLLocationCoordinate2D(
@@ -47,12 +37,9 @@ struct RecordingTraceWidgetPolylineTests {
         return trace
     }
 
-    /// Where each output coordinate sits in the route it came from.
-    ///
-    /// Latitude alone identifies a point here because `route(_:)` only varies
-    /// latitude, and the comparison is exact on purpose: the trace copies
-    /// coordinates, so anything but the identical `Double` means the polyline
-    /// invented a point rather than sampled one.
+    /// Where each output coordinate sits in the route it came from. Compared
+    /// exactly, because anything but the identical `Double` is a point the
+    /// polyline invented.
     static func routeIndices(
         of polyline: [SharedTrailSnapshot.CodableCoordinate],
         in route: [CLLocationCoordinate2D]
@@ -63,8 +50,8 @@ struct RecordingTraceWidgetPolylineTests {
         return polyline.compactMap { byLatitude[$0.latitude] }
     }
 
-    /// Long enough to seal two chunks and still end mid-chunk, so both the
-    /// chunk seam and the tail seam are on the walk.
+    /// Long enough to seal two chunks and still end mid-chunk, so the line
+    /// crosses both kinds of seam.
     static let multiChunkPointCount = 600
 
     // MARK: Degenerate inputs
@@ -74,8 +61,8 @@ struct RecordingTraceWidgetPolylineTests {
         #expect(RecordingTrace().widgetPolyline().polyline.isEmpty)
     }
 
-    /// The guard exists because the stride below it divides by
-    /// `outputCount - 1`; a caller asking for nothing has to leave before it.
+    /// The sampling keeps a line's two ends whatever it is asked for, so a
+    /// budget below two has to be answered before it.
     @Test("a budget of no points publishes no line")
     func zeroBudgetProducesNothing() {
         let trace = Self.trace(over: Self.route(5))
@@ -87,8 +74,6 @@ struct RecordingTraceWidgetPolylineTests {
         )
     }
 
-    /// One fix is the state a recording spends its first seconds in, and it is
-    /// the case the stride cannot compute: it would divide by zero.
     @Test("a single fix is carried through as a single point")
     func singleFixIsCarriedThrough() throws {
         let route = Self.route(1)
@@ -111,19 +96,15 @@ struct RecordingTraceWidgetPolylineTests {
         #expect(polyline.map(\.longitude) == route.map(\.longitude))
     }
 
-    /// The one that the overlap arithmetic can actually get wrong. A route this
-    /// long has been sealed into chunks, each repeating its predecessor's last
-    /// coordinate, and the tail repeats the last chunk's — so a widget line
-    /// that counted them would be four points longer than the walk, with a
-    /// stutter at each seam.
+    /// Counting the seams' points twice would make this line two points longer
+    /// than the walk.
     @Test("a route spanning several sealed chunks publishes each point once")
     func sealedChunksArePublishedWithoutTheirSeams() {
         let route = Self.route(Self.multiChunkPointCount)
         let trace = Self.trace(over: route)
 
-        // Stated rather than assumed: without these the assertion below would
-        // pass just as happily on a trace that never sealed anything, and it
-        // is the seams that the arithmetic under test exists for.
+        // Without these the assertion below would pass on a trace that never
+        // sealed anything.
         #expect(trace.committedChunks.count == 2)
         #expect(trace.tail.count > 1, "and the walk has to end mid-chunk, so the tail overlaps too")
 
@@ -152,13 +133,9 @@ struct RecordingTraceWidgetPolylineTests {
         )
     }
 
-    /// The property the widget actually depends on, swept rather than sampled:
-    /// whatever the recording's length and whatever the budget, the line is as
-    /// long as the budget allows, starts where the walk started, ends where it
-    /// has got to, and never goes backwards.
-    ///
-    /// Seeded so a shape that breaks it can be generated again — re-run with
-    /// `OPENHIKES_TEST_SEED` set to the seed quoted in the failure.
+    /// Whatever the recording's length and the budget, the line is as long as
+    /// the budget allows, starts where the walk started, ends where it has got
+    /// to, and never goes backwards.
     @Test("any route and any budget downsample to an exact, ordered line")
     func downsamplingHoldsForEveryShape() {
         var generator = SeededGenerator()
@@ -181,8 +158,7 @@ struct RecordingTraceWidgetPolylineTests {
                 zip(indices, indices.dropFirst()).allSatisfy { $0 < $1 },
                 "not strictly forward: \(context)"
             )
-            // A budget of one has only the start to spend itself on; every
-            // other budget owes the widget the hiker's current position.
+            // A budget of one has only the start to spend itself on.
             if expectedCount > 1 {
                 #expect(indices.last == route.count - 1, "\(context)")
             }
