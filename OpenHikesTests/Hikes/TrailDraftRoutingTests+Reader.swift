@@ -36,7 +36,7 @@ extension TrailDraftRoutingTests {
     ) -> TrailDraftController {
         let maker = TrailDraftController(router: router)
         maker.setEditing(true)
-        for spot in spots { maker.appendWaypoint(at: Path.spot(spot)) }
+        for spot in spots { maker.addStop(at: Path.spot(spot)) }
         return maker
     }
 
@@ -110,7 +110,7 @@ extension TrailDraftRoutingTests {
         #expect(maker.routingReader == reader)
         #expect(maker.draft.legs.map(\.snap) == [.routing], "its answer is not taken")
 
-        maker.appendWaypoint(at: Path.spot(2))
+        maker.addStop(at: Path.spot(2))
         await router.release()
         await Self.untilEveryLegIsRouted(on: maker)
         #expect(await router.askedCount() == legsAsked + 1, "and the leg added after it once")

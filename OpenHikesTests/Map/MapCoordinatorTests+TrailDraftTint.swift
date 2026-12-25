@@ -51,7 +51,7 @@ extension MapCoordinatorTests {
         map.overrideUserInterfaceStyle = style
         trailMaker.setEditing(true)
         for latitude in [Slope.south, Slope.north] {
-            trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: latitude, longitude: Slope.longitude))
+            trailMaker.addStop(at: CLLocationCoordinate2D(latitude: latitude, longitude: Slope.longitude))
         }
         await settle(until: "the draft's line to be drawn") {
             !coordinator.trailDraftOverlays.isEmpty
@@ -170,7 +170,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         trailMaker.setEditing(true)
         for latitude in [Slope.south, Slope.north] {
-            trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: latitude, longitude: Slope.longitude))
+            trailMaker.addStop(at: CLLocationCoordinate2D(latitude: latitude, longitude: Slope.longitude))
         }
         await settle(until: "the draft's line to be drawn") {
             !coordinator.trailDraftOverlays.isEmpty

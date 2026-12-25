@@ -44,7 +44,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
 
         for latitude in [Line.first, Line.second, Line.third] {
-            maker.appendWaypoint(at: Line.at(latitude))
+            maker.addStop(at: Line.at(latitude))
         }
         await settle(until: "both legs to land") {
             coordinator.trailDraftLegs.count == 2
@@ -53,7 +53,7 @@ extension MapCoordinatorTests {
         let pins = coordinator.trailDraftAnnotations
         let lines = coordinator.trailDraftOverlays
 
-        maker.appendWaypoint(at: Line.at(Line.fourth))
+        maker.addStop(at: Line.at(Line.fourth))
         await settle(until: "the third leg to land") {
             coordinator.trailDraftLegs.count == 3
                 && coordinator.trailDraftLegs.allSatisfy { $0.snap == .snapped }
@@ -82,8 +82,8 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
 
-        maker.appendWaypoint(at: Line.at(Line.first))
-        maker.appendWaypoint(at: Line.at(Line.second))
+        maker.addStop(at: Line.at(Line.first))
+        maker.addStop(at: Line.at(Line.second))
         await settle(until: "both pins to be drawn") {
             coordinator.trailDraftAnnotations.count == 2
         }
@@ -127,7 +127,7 @@ extension MapCoordinatorTests {
         let osmMap = makeMap(mapView(trailMaker: maker), osmCoordinator)
         defer { detach(osmMap) }
         maker.setEditing(true)
-        maker.appendWaypoint(at: Line.at(Line.first))
+        maker.addStop(at: Line.at(Line.first))
         await settle(until: "the maker's pass to draw on the OpenStreetMap map") {
             osmCoordinator.trailDraftAnnotations.count == 1
         }

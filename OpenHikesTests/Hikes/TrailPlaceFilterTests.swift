@@ -118,7 +118,7 @@ struct TrailPlaceFilterTests {
         let hut = TrailPlace(coordinate: Self.coordinate(Line.north), name: "Hut", symbol: .shelter)
         let spring = TrailPlace(coordinate: Self.coordinate(Line.south), name: "Spring", symbol: .water)
         maker.draft.addPlaces([hut, spring])
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
         #expect(store.load()?.places.count == 2)
 
         maker.setShowsPlaces(false, of: .shelter)
@@ -174,7 +174,7 @@ struct TrailPlaceFilterTests {
         maker.draft.addPlaces([
             TrailPlace(coordinate: Self.coordinate(Line.north), name: "Hut", symbol: .shelter),
         ])
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
 
         maker.setPlacesShown(false)
 

@@ -183,7 +183,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         trailMaker.setEditing(true)
         for latitude in [Ground.south, Ground.north] {
-            trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: latitude, longitude: Ground.longitude))
+            trailMaker.addStop(at: CLLocationCoordinate2D(latitude: latitude, longitude: Ground.longitude))
         }
         await settle(until: "the draft's line to be drawn") {
             !coordinator.trailDraftOverlays.isEmpty
@@ -219,7 +219,7 @@ extension MapCoordinatorTests {
         coordinator.observeTrailDraft(trailMaker, on: map)
         trailMaker.setEditing(true)
         for latitude in [Ground.south, Ground.north] {
-            trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: latitude, longitude: Ground.longitude))
+            trailMaker.addStop(at: CLLocationCoordinate2D(latitude: latitude, longitude: Ground.longitude))
         }
         await settle(until: "the country and the draft's line to be drawn") {
             !coordinator.countryOutlineMap.polygons.isEmpty && !coordinator.trailDraftOverlays.isEmpty

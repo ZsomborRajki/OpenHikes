@@ -47,7 +47,7 @@ struct TrailDraftRoutingTests {
         _ latitudes: [Double],
         on maker: TrailDraftController
     ) {
-        for latitude in latitudes { maker.appendWaypoint(at: coordinate(latitude)) }
+        for latitude in latitudes { maker.addStop(at: coordinate(latitude)) }
     }
 
     /// Puts one more point down at `coordinate` and waits for the leg it ends
@@ -58,7 +58,7 @@ struct TrailDraftRoutingTests {
     /// answered any question asked before it has reached the router, and the
     /// count can be read.
     static func routeAFollowingLeg(to coordinate: CLLocationCoordinate2D, on maker: TrailDraftController) async {
-        maker.appendWaypoint(at: coordinate)
+        maker.addStop(at: coordinate)
         await settleDelegateHop(until: "the following leg to be answered") {
             maker.draft.legs.allSatisfy { $0.snap == .snapped }
         }
@@ -298,11 +298,11 @@ struct TrailDraftRoutingTests {
         let router = StubTrailLegRouter(answering: .snapped)
         let maker = TrailDraftController(router: router)
 
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
-        maker.appendWaypoint(at: Self.coordinate(Line.north))
+        maker.addStop(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.north))
 
         maker.setEditing(true)
-        maker.appendWaypoint(at: Self.coordinate(Line.south))
+        maker.addStop(at: Self.coordinate(Line.south))
         await Self.routeAFollowingLeg(to: Self.coordinate(Line.middle), on: maker)
         #expect(await router.askedCount() == 1, "only the leg drawn once it was open")
     }

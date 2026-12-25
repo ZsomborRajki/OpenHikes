@@ -240,7 +240,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         show(Ground.withinSlovenia, around: Ground.ljubljana, on: map)
         trailMaker.setEditing(true)
-        trailMaker.appendWaypoint(at: Ground.ljubljana)
+        trailMaker.addStop(at: Ground.ljubljana)
         await settle(until: "the stop to reach the map") { coordinator.trailDraftCoordinates.count == 1 }
         let press = PlacedPress()
         coordinator.trailDraftDragRecognizer = press

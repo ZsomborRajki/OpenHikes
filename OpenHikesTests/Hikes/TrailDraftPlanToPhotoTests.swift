@@ -66,8 +66,8 @@ struct TrailDraftPlanToPhotoTests {
         let root = Scratch.path()
         let maker = Self.maker(root)
         maker.setEditing(true)
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.595, longitude: 12.995))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.595, longitude: 12.995))
         maker.setEditing(false)
 
         maker.plan(to: try Self.photo(in: root))
@@ -81,7 +81,7 @@ struct TrailDraftPlanToPhotoTests {
         let root = Scratch.path()
         let maker = Self.maker(root)
         maker.setEditing(true)
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: 47.59, longitude: 12.99))
         maker.setEditing(false)
 
         maker.plan(to: try Self.photo(in: root))

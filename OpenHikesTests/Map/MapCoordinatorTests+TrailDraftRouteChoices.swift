@@ -52,8 +52,8 @@ extension MapCoordinatorTests {
         trailMaker.setEditing(true)
         let south = Self.valley(Valley.south)
         let north = Self.valley(Valley.north)
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: south.latitude, longitude: south.longitude))
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: north.latitude, longitude: north.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: south.latitude, longitude: south.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: north.latitude, longitude: north.longitude))
         let ends = TrailLegEnds(start: south, end: north)
         let detour = [south, Self.valley(Valley.latitude, Valley.eastLongitude), north]
         trailMaker.draft.beginRouting([ends])
@@ -162,7 +162,7 @@ extension MapCoordinatorTests {
         // A second leg, north again, answered with a time of its own.
         let north = Self.valley(Valley.north)
         let further = Self.valley(Valley.north + 0.005)
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: further.latitude, longitude: further.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: further.latitude, longitude: further.longitude))
         let second = TrailLegEnds(start: north, end: further)
         trailMaker.draft.beginRouting([second])
         trailMaker.draft.apply(
@@ -203,8 +203,8 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
         maker.setEditing(true)
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.south, longitude: Valley.longitude))
-        maker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.north, longitude: Valley.longitude))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: Valley.south, longitude: Valley.longitude))
+        maker.addStop(at: CLLocationCoordinate2D(latitude: Valley.north, longitude: Valley.longitude))
 
         await settleTrailDraft(on: clock, until: "the climbing time to reach the route's bubble") {
             maker.elevation.summary != nil
@@ -225,8 +225,8 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         trailMaker.setEditing(true)
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.south, longitude: Valley.longitude))
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: Valley.north, longitude: Valley.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: Valley.south, longitude: Valley.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: Valley.north, longitude: Valley.longitude))
         await settle(until: "the freehand leg's time to be drawn") {
             coordinator.trailDraftRouteChoices.times.count == 1
         }
@@ -248,8 +248,8 @@ extension MapCoordinatorTests {
         trailMaker.setEditing(true)
         let south = Self.valley(Valley.south)
         let north = Self.valley(Valley.north)
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: south.latitude, longitude: south.longitude))
-        trailMaker.appendWaypoint(at: CLLocationCoordinate2D(latitude: north.latitude, longitude: north.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: south.latitude, longitude: south.longitude))
+        trailMaker.addStop(at: CLLocationCoordinate2D(latitude: north.latitude, longitude: north.longitude))
         let ends = TrailLegEnds(start: south, end: north)
         #expect(coordinator.trailDraftRouteChoices.routing.isEmpty, "a freehand leg is not waiting")
 

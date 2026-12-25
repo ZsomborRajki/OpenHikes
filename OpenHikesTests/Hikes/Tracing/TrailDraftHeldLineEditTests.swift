@@ -300,10 +300,10 @@ struct TrailDraftHeldLineEditTests {
         let tracer = StubTrailStrokeTracer(holding: true)
         let router = StubTrailLegRouter(answering: .snapped, holding: true)
         let maker = Self.maker(tracer, router)
-        maker.appendWaypoint(at: HeldLineSpot.hut.coordinate, named: "Hut")
+        maker.addStop(at: HeldLineSpot.hut.coordinate, named: "Hut")
         maker.trace(Self.stroke([.start, .hut]))
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
-        maker.appendWaypoint(at: HeldLineSpot.peak.coordinate, named: "Summit")
+        maker.addStop(at: HeldLineSpot.peak.coordinate, named: "Summit")
         await router.waitUntilAsked()
 
         tracer.release()
@@ -325,9 +325,9 @@ struct TrailDraftHeldLineEditTests {
         let tracer = StubTrailStrokeTracer(holding: true)
         defer { tracer.release() }
         let maker = Self.maker(tracer, StubTrailLegRouter(answering: .snapped), store: store)
-        maker.appendWaypoint(at: HeldLineSpot.hut.coordinate, named: "Hut")
+        maker.addStop(at: HeldLineSpot.hut.coordinate, named: "Hut")
         maker.trace(Self.stroke([.start, .hut]))
-        maker.appendWaypoint(at: HeldLineSpot.peak.coordinate, named: "Summit")
+        maker.addStop(at: HeldLineSpot.peak.coordinate, named: "Summit")
 
         maker.setEditing(false)
 
@@ -340,7 +340,7 @@ struct TrailDraftHeldLineEditTests {
     func pathsSwitchedOffWhileWaiting() async {
         let tracer = StubTrailStrokeTracer(holding: true)
         let maker = Self.maker(tracer, StubTrailLegRouter(answering: .snapped))
-        maker.appendWaypoint(at: HeldLineSpot.start.coordinate, named: "Start")
+        maker.addStop(at: HeldLineSpot.start.coordinate, named: "Start")
         let drawn = Self.stroke([.start, .bend, .peak])
         maker.trace(drawn)
         await settleDelegateHop(until: "the line to be asked about") { tracer.askedCount == 1 }
@@ -358,7 +358,7 @@ struct TrailDraftHeldLineEditTests {
     func changedLineIsNotReadFirst() async {
         let tracer = StubTrailStrokeTracer(holding: true)
         let maker = Self.maker(tracer, StubTrailLegRouter(answering: .snapped))
-        maker.appendWaypoint(at: HeldLineSpot.start.coordinate, named: "Start")
+        maker.addStop(at: HeldLineSpot.start.coordinate, named: "Start")
         let lines = [Self.stroke([.start, .hut]), Self.stroke([.hut, .peak]), Self.stroke([.peak, .lake])]
         for line in lines { maker.trace(line) }
         await settleDelegateHop(until: "the first line to be asked about") { tracer.askedCount == 1 }

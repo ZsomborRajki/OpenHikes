@@ -436,8 +436,8 @@ extension MapCoordinatorTests {
         map.setRegion(Self.ridgeRegion(), animated: false)
         trailMaker.setEditing(true)
 
-        trailMaker.appendWaypoint(at: Self.ridgeCoordinate(Ridge.south))
-        trailMaker.appendWaypoint(at: Self.ridgeCoordinate(Ridge.north))
+        trailMaker.addStop(at: Self.ridgeCoordinate(Ridge.south))
+        trailMaker.addStop(at: Self.ridgeCoordinate(Ridge.north))
         await settle(until: "the draft's line to be drawn") {
             !coordinator.trailDraftOverlays.isEmpty
         }
@@ -463,7 +463,7 @@ extension MapCoordinatorTests {
         defer { detach(map) }
         trailMaker.setEditing(true)
 
-        trailMaker.appendWaypoint(at: Self.ridgeCoordinate(Ridge.south))
+        trailMaker.addStop(at: Self.ridgeCoordinate(Ridge.south))
         await settle(until: "the first pin to be drawn") {
             coordinator.trailDraftAnnotations.count == 1
         }
@@ -480,8 +480,8 @@ extension MapCoordinatorTests {
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         trailMaker.setEditing(true)
-        trailMaker.appendWaypoint(at: Self.ridgeCoordinate(Ridge.south))
-        trailMaker.appendWaypoint(at: Self.ridgeCoordinate(Ridge.north))
+        trailMaker.addStop(at: Self.ridgeCoordinate(Ridge.south))
+        trailMaker.addStop(at: Self.ridgeCoordinate(Ridge.north))
         await settle(until: "the draft's line to be drawn") {
             !coordinator.trailDraftOverlays.isEmpty
         }

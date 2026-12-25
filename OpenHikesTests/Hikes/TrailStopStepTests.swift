@@ -59,7 +59,7 @@ struct TrailStopStepTests {
         let maker = TrailDraftController(store: store)
         maker.setEditing(true)
         for (index, name) in names.enumerated() {
-            maker.appendWaypoint(at: coordinate(index), named: String(name))
+            maker.addStop(at: coordinate(index), named: String(name))
         }
         return maker
     }
