@@ -31,10 +31,10 @@ struct EventFeedTests {
         #expect(reader.received == [1, 1, 2], "a repeat is a message of its own")
     }
 
-    /// A request is an event, not a value left lying about: whatever was sent
-    /// before a reader started is not replayed to it, so a launch cannot act
-    /// on a stale request. Proved by a later message that *is* read, so the
-    /// absence of the first is not simply a read that had not happened yet.
+    /// A message is an event, not a value left lying about: whatever a late
+    /// reader has to have is its sender's to keep, as ``HikeOpenRequests``
+    /// does. Proved by a later message that *is* read, so the absence of the
+    /// first is not simply a read that had not happened yet.
     @Test("a message sent before anyone listened is not replayed")
     func nothingIsReplayedToALateReader() async {
         let feed = EventFeed<Int>()
@@ -81,9 +81,8 @@ struct EventFeedTests {
         #expect(first.received.isEmpty)
     }
 
-    /// ``RecordAlongTrailIntent`` sends before it starts a recording, and may
-    /// run with no view tree at all. A send that waited for a reader, as
-    /// `AsyncChannel`'s does, would never start that recording.
+    /// The map, a sheet or a recording can send with no view reading. A send
+    /// that waited for a reader, as `AsyncChannel`'s does, would hold them up.
     @Test("a send with nobody reading returns at once")
     func sendingToNobodyDoesNotWait() {
         let feed = EventFeed<Int>()

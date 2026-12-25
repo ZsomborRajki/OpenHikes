@@ -103,10 +103,8 @@ struct OpenHikesApp: App {
             // already use — see `WatchRecordingMirror`.
             appModel.watchLink?.register(coordinator)
             appModel.watchLink?.activate()
-            // The one intent that reaches the view tree rather than the store.
-            // Registered from the model's instance rather than a fresh one,
-            // because a request sent on a second object is a request nothing
-            // is listening to — see ``HikeOpenRequests``.
+            // What an intent opens a hike in the view tree through. The model's
+            // instance, because the root view reads no other.
             AppDependencyManager.shared.add(dependency: appModel.hikeOpenRequests)
         }
     }

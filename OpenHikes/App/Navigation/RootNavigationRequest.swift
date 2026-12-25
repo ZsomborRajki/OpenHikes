@@ -29,9 +29,7 @@ nonisolated enum RootNavigationRequest: Equatable, Sendable {
     case maker
     /// Open *Add Place*.
     case place
-    /// Do what was chosen on the app's icon. Read here because the recording's
-    /// screen is then asked for through ``HikeOpenRequests``, which has to have
-    /// its reader by then.
+    /// Do what was chosen on the app's icon.
     case quickAction(HomeScreenQuickAction)
 }
 
