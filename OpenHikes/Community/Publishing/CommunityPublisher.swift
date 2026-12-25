@@ -99,7 +99,7 @@ nonisolated enum CommunityPublisher {
 
         // The sweep is for an attempt that was killed, where no `defer` runs.
         CommunityStaging.sweep()
-        defer { CommunityStaging.discard(workingDirectory) }
+        defer { StagedFiles.remove(workingDirectory) }
 
         let staged = await prepare(details, places: places, photos: photos, store: store)
 
