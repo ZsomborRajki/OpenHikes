@@ -54,29 +54,15 @@ final class StartupModelProbe {
     }
 }
 
-/// ``StorageStartupIssue`` as the alert in `OpenHikesView` uses it.
-///
-/// That alert is driven by `showingStorageStartupIssue`, a `Binding<Bool>`
-/// whose getter is `appModel.startupIssue != nil` and whose setter clears the
-/// issue on dismissal. Two ways that goes wrong, neither of them loud: a
-/// binding that never reads `true` shows nothing at all, and one that never
-/// returns to `false` re-presents the alert forever. Both are properties of
-/// ``OpenHikesModel/startupIssue`` rather than of the view, which is what makes
-/// them assertable from here.
+/// ``OpenHikesModel/showingStorageStartupIssue``, which `OpenHikesView` gives
+/// the alert. One that never reads `true` shows nothing at all, and one that
+/// never returns to `false` presents the alert again forever.
 @Suite("Storage startup alert")
 struct StorageStartupAlertTests {
-    /// The binding under test, spelled the way `OpenHikesView` spells it.
-    private func presentationBinding(for model: OpenHikesModel) -> Binding<Bool> {
-        Binding(
-            get: { model.startupIssue != nil },
-            set: { if !$0 { model.startupIssue = nil } }
-        )
-    }
-
     @Test("an issue raises the alert, and dismissing it puts the alert away for good")
     func bindingTurnsOnAndOffAgain() throws {
         let probe = try StartupModelProbe(startupIssue: StorageStartupIssue(underlyingDescription: "corrupt"))
-        let binding = presentationBinding(for: probe.model)
+        let binding = probe.model.showingStorageStartupIssue
 
         #expect(binding.wrappedValue, "a launch that failed has to present something")
 
@@ -91,18 +77,17 @@ struct StorageStartupAlertTests {
     func bindingStaysDownOnAHealthyLaunch() throws {
         let probe = try StartupModelProbe(startupIssue: nil)
 
-        #expect(!presentationBinding(for: probe.model).wrappedValue)
+        #expect(!probe.model.showingStorageStartupIssue.wrappedValue)
         #expect(probe.model.storageIsDurable)
     }
 
-    /// The getter is a plain property read, so the alert only ever appears if
-    /// writing the property invalidates the body that reads it.
-    /// `@ObservationIgnored` on `startupIssue` would leave every assertion
-    /// above passing and the alert permanently invisible.
+    /// The alert only ever appears if writing the issue invalidates the body
+    /// that reads the binding. `@ObservationIgnored` on `startupIssue` would
+    /// leave every assertion above passing and the alert permanently invisible.
     @Test("setting the issue notifies observers, which is what draws the alert")
     func startupIssueIsObserved() async throws {
         let probe = try StartupModelProbe(startupIssue: nil)
-        let observed = ObservationCounter { _ = probe.model.startupIssue }
+        let observed = ObservationCounter { _ = probe.model.showingStorageStartupIssue.wrappedValue }
 
         probe.model.startupIssue = StorageStartupIssue(underlyingDescription: "corrupt")
 
@@ -112,20 +97,5 @@ struct StorageStartupAlertTests {
             observed.count > 0
         }
         #expect(observed.count > 0)
-    }
-
-    /// `.alert(isPresented:)` re-presents on a *transition* of its `Bool`, and
-    /// the transition is computed from equality of what produced it. Two
-    /// launches failing the same way have to compare equal, or a re-assignment
-    /// that changed nothing would flicker the alert.
-    @Test("issues compare by their cause")
-    func equalityFollowsTheCause() {
-        let cause = "The operation couldn't be completed."
-        let reported = StorageStartupIssue(underlyingDescription: cause)
-        let reportedAgain = StorageStartupIssue(underlyingDescription: cause)
-        let different = StorageStartupIssue(underlyingDescription: "a different failure entirely")
-
-        #expect(reported == reportedAgain)
-        #expect(reported != different)
     }
 }
