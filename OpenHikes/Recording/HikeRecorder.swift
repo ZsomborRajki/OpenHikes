@@ -668,8 +668,10 @@ extension HikeRecorder {
     func discard() async {
         // An answer to a question put up before the journal was asked for
         // again: the recovery has it now. Nor is one left where a Stop from
-        // elsewhere is saving the walk, or has, and its journal is kept.
-        guard phase != .recovering, phase != .saving, keptForNextLaunch == nil else { return }
+        // elsewhere is saving the walk, or has, and its journal is kept. Nor a
+        // second beside the first, whose end would clear `isDiscarding` for
+        // both, and let a save in ahead of the second's removal.
+        guard phase != .recovering, phase != .saving, !isDiscarding, keptForNextLaunch == nil else { return }
         guard !isJournalUnreadable else {
             await discardUnreadableJournal()
             return
