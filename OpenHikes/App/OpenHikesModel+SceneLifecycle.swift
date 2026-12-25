@@ -52,7 +52,14 @@ extension OpenHikesModel {
         if let health = HikeWorkoutAccess(recorder: hikeRecorder, container: container, defaults: defaults) {
             Task { RouteEditWorkout.retryOwed(through: health) }
         }
-        walkSession.settleOwedLaunchRestore()
+        if walkSession.owesLaunchRestore {
+            // After the recovery, because a recording it finds outranks the walk.
+            Task { [hikeRecorder, walkSession] in
+                await hikeRecorder.settleAutomaticRecovery()
+                walkSession.settleOwedLaunchRestore()
+                walkSession.endIfAbandoned()
+            }
+        }
         // A walk left in a pocket through the night, or whose route was edited
         // on another device, has no fix to notice it by.
         walkSession.endIfAbandoned()

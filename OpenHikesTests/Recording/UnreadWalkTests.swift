@@ -99,6 +99,44 @@ final class UnreadWalkTests {
         #expect(walked.walkInProgress == nil)
     }
 
+    @Test("one a fix takes up before the press is acted on is asked about")
+    func aFixBeforeThePressIsActedOn() async {
+        let recorder = recorder()
+        let session = session(asking: recorder)
+        let entry = RecordingEntry(recorder: recorder, walkSession: session, openRequests: requests)
+        let profile = RouteProfile(route: walked.route)
+
+        entry.requestRecording()
+        set(session, readable: true)
+        session.recordForegroundMatch(hike: walked, profile: profile, distance: profile.distances[1])
+
+        await settleDelegateHop(until: "the walk to be asked about") { entry.walkAskedAbout != nil }
+        #expect(!recorder.isActive)
+    }
+
+    /// Read twice, it could be unread for the alert's sake and then asked about
+    /// under the alert.
+    @Test("the Home Screen's request reads it once, whatever alert is up")
+    func theHomeScreenReadsItOnce() async throws {
+        let recorder = recorder()
+        let session = session(asking: recorder)
+        let sent = FeedReader(requests.links())
+        let entry = RecordingEntry(recorder: recorder, walkSession: session, openRequests: requests)
+        var reads = 0
+        session.fetchLocalStates = { context in
+            reads += 1
+            guard reads > 1 else { throw UnreadableSidecar() }
+            return try context.fetch(FetchDescriptor<HikeLocalState>())
+        }
+
+        entry.requestFromHomeScreen(underAlert: true)
+        await settleDelegateHop(until: "the recording's screen to be asked for") { sent.received.count == 1 }
+
+        #expect(reads == 1)
+        #expect(entry.walkAskedAbout == nil)
+        #expect(recorder.isActive)
+    }
+
     @Test("Siri's Start reads it again, and is refused for it")
     func siriIsRefusedForIt() async {
         let recorder = recorder()
@@ -193,8 +231,10 @@ final class UnreadWalkTests {
         #expect(walked.walkInProgress?.phase == (readable ? .following : .paused))
     }
 
-    @Test("coming back to the app takes it up")
-    func comingBackTakesItUp() throws {
+    /// The app can come to the front while the launch still looks for a
+    /// recording.
+    @Test("coming back to the app takes it up", arguments: [false, true])
+    func comingBackTakesItUp(recovering: Bool) async throws {
         // The app's own session reads the machine's clock.
         walked.walkInProgress = TrailWalkRecord(
             hikeID: walked.id,
@@ -203,7 +243,7 @@ final class UnreadWalkTests {
         )
         try context.save()
         let tiles = TileSandbox()
-        let model = Fixture.appModel(in: container, tiles: tiles, recorder: recorder())
+        let model = Fixture.appModel(in: container, tiles: tiles, recorder: recorder(recovering: recovering))
         set(model.walkSession, readable: false)
         model.walkSession.restoreAtLaunch()
         try #require(model.walkSession.owesLaunchRestore)
@@ -211,6 +251,7 @@ final class UnreadWalkTests {
 
         model.sceneDidBecomeActive()
 
+        await settleDelegateHop(until: "the walk to be taken up") { model.walkSession.walkedHikeID != nil }
         #expect(model.walkSession.walkedHikeID == walked.id)
         withExtendedLifetime(tiles) { /* the model's tile store, until here */ }
     }

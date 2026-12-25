@@ -778,8 +778,12 @@ extension BackgroundTrailTracker {
     /// off remembers that nothing is left to remove.
     func clearTrailRegion() {
         regionState = .unknown
+        let revision = selectionGeneration.current
         regionWork.append { [weak self] in
             guard let self else { return }
+            // A trail selected since registers a region of its own, which this
+            // would take down.
+            guard selectionGeneration.matches(revision) || !wantsTrailRegion else { return }
             // Asked here and not at the call site: a launch queues this twice,
             // and the first writes the flag only as it ends.
             guard !defaults.bool(forKey: SettingsKey.trailRegionCleared) else { return }
