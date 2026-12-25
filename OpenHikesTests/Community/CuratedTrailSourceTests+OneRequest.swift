@@ -115,6 +115,23 @@ extension CuratedTrailSourceTests {
         #expect(await stub.requestCount == 1)
     }
 
+    @Test("a row that lost its line from memory while waiting for CloudKit still opens without a request")
+    func completingAPageRestoresItsLines() async throws {
+        let (source, stub) = Self.makeSource(
+            [Self.ok(Self.areaWithLinesBody)] + Self.crowdResponses(of: Self.cacheCapacity)
+        )
+        let listed = try await source.listings(near: Self.visibleArea, limit: 1).trails
+        let first = try #require(listed.first)
+        _ = try await source.completed(Self.listedCrowd(Self.cacheCapacity))
+        let requests = await stub.requestCount
+
+        _ = try await source.completed(listed)
+        let opened = try await source.trail(of: first.relationID)
+
+        #expect(opened == first)
+        #expect(await stub.requestCount == requests)
+    }
+
     /// Only the page is kept: the rest of the box was measured and thrown away,
     /// and a route nobody was offered must not take a cache slot from one
     /// somebody was.

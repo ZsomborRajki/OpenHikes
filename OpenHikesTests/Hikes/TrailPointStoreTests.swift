@@ -12,11 +12,11 @@
 //  file, and nothing else can say so.
 //
 //  Every case runs against a directory of its own under the system's temporary
-//  one and against a clock it holds, for the reason ``CuratedTrailStoreTests``
-//  does: the default directory is the app's own `Caches`, and a suite that used
-//  it would be asserting about whatever the last run left behind. The expiry
-//  and the eviction would otherwise only be observable by waiting thirty days
-//  or by fetching a few thousand elements from a volunteer-run API.
+//  one and against a clock it holds: the default directory is the app's own
+//  `Caches`, and a suite that used it would be asserting about whatever the
+//  last run left behind. The expiry and the eviction would otherwise only be
+//  observable by waiting thirty days or by fetching a few thousand elements
+//  from a volunteer-run API.
 //
 
 import CoreLocation
@@ -152,9 +152,8 @@ extension TrailPointStoreTests {
         #expect(nearest.map(\.name) == ["Summit", "Cairn"])
     }
 
-    /// Thirty days is the trust and the thirty-first is a re-fetch, for the
-    /// reason the curated store gives: a hut that has been demolished should
-    /// not be offered for ever.
+    /// Thirty days is the trust and the thirty-first is a re-fetch: a hut that
+    /// has been demolished should not be offered for ever.
     @Test("a place past its lifetime is not offered")
     func anExpiredPlaceIsDropped() {
         let clock = TestClock()

@@ -8,9 +8,8 @@
 //  - **A published hike never loses its place to a curated one.** The limit is
 //    spent on CloudKit first, and curated routes fill what is left.
 //  - **One source failing is not the answer failing.** A curated failure is
-//    reported beside the rows (``CuratedTrailNotice``), with the trails this
-//    device already holds nearby. Only when neither has rows does CloudKit's
-//    failure throw.
+//    reported beside the rows (``CuratedTrailNotice``). Only when neither has
+//    rows does CloudKit's failure throw.
 //  - **OpenStreetMap is asked only when the question covers it**
 //    (``CommunityNearbyScope``). A refill the app makes for itself does not.
 //  - **Whichever half lands first with rows goes up early**, and the merged
@@ -211,35 +210,28 @@ nonisolated private extension MergedCommunityTransport {
         }
     }
 
-    /// The listing pass; nothing, for a question that did not ask for it; or
-    /// what is already on the device, when there was no answer.
+    /// The listing pass, or nothing for a question that did not ask for it.
     ///
     /// It runs beside CloudKit, before anybody knows which rows will fit, so
     /// for a wide area it brings no lines: a page of them is 420 KB to 1.4 MB
     /// (``CuratedTrailQuery/areaRequest(in:)``).
-    ///
-    /// **The fall-back keeps the outage.** Its rows are what happens to be on
-    /// the device and not the area's trails, so the caption still says that
-    /// half was refused. An answer for part of the area falls back only when
-    /// that part holds no rows, and still says it is a part.
     func listCurated(
         near area: CommunitySearchArea,
         limit: Int,
         for scope: CommunityNearbyScope
     ) async -> CuratedListing {
         guard scope == .withCuratedTrails else { return CuratedListing(trails: []) }
-        let listing = await attemptCurated {
-            try await curated.listings(near: area, limit: limit)
+        do {
+            return try await curated.listings(near: area, limit: limit)
+        } catch {
+            let outage = CuratedTrailOutage(error)
+            if outage != nil {
+                Self.logger.error(
+                    "Curated trails unavailable: \(error.publicLogText, privacy: .public)"
+                )
+            }
+            return CuratedListing(trails: [], notice: outage.map(CuratedTrailNotice.outage))
         }
-        guard listing.notice != nil, listing.trails.isEmpty else { return listing }
-        let stored = await curated.cachedTrails(near: area, limit: limit)
-        Self.logger.notice(
-            """
-            A curated search had no answer; drawing \(stored.count, privacy: .public) \
-            trails already on this device.
-            """
-        )
-        return CuratedListing(trails: stored, notice: listing.notice)
     }
 
     /// The geometry pass, with its refusal reported and not raised. A refused
@@ -270,25 +262,6 @@ nonisolated private extension MergedCommunityTransport {
             )
         }
         return completion
-    }
-
-    /// The curated half, which may fail without ending the request. The reason
-    /// is carried back, so that the caption can tell a refusal from an area
-    /// with no trails. A cancellation is neither logged nor an outage.
-    func attemptCurated(
-        _ work: () async throws -> CuratedListing
-    ) async -> CuratedListing {
-        do {
-            return try await work()
-        } catch {
-            let outage = CuratedTrailOutage(error)
-            if outage != nil {
-                Self.logger.error(
-                    "Curated trails unavailable: \(error.publicLogText, privacy: .public)"
-                )
-            }
-            return CuratedListing(trails: [], notice: outage.map(CuratedTrailNotice.outage))
-        }
     }
 
     /// What to say about the OpenStreetMap half, or `nil` when its trails

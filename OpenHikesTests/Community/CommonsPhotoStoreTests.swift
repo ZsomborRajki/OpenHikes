@@ -3,9 +3,7 @@
 //  OpenHikesTests
 //
 //  What ``CommonsPhotoStore`` keeps of a Commons answer, and for how long.
-//  The directory's behaviour — the trim, the re-stamp on use — is
-//  ``OverpassFileStore``'s and is covered by the curated and place stores'
-//  suites. What is this store's own is the file format: a page with its
+//  ``OverpassFileStoreTests`` covers eviction. This suite checks a page with its
 //  details, a page with none, and the camera's position the fallback finds it
 //  by. A directory and a clock per case, as every cache suite here has.
 //

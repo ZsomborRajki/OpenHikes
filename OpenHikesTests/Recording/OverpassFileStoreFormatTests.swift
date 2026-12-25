@@ -15,9 +15,9 @@ import Testing
 /// How an Overpass cache reads the files another build wrote.
 @Suite("Overpass file store format")
 struct OverpassFileStoreFormatTests {
-    /// The words the values were filed under: a curated route's, a Commons
-    /// page's, a square's and a place's.
-    nonisolated private static let earlierKeys = ["trail", "page", "bytes", "place"]
+    /// The words the values were filed under: a Commons page's, a square's and
+    /// a place's.
+    nonisolated private static let earlierKeys = ["page", "bytes", "place"]
 
     /// The directory and clock of one case.
     private struct Files {
@@ -102,7 +102,6 @@ struct OverpassFileStoreFormatTests {
     @Test("every cache keeps its folder")
     func foldersKeepTheirNames() {
         let folders = [
-            CuratedTrailStore.defaultDirectory(),
             CommonsPhotoStore.defaultDirectory(),
             TrailCellLibrary.defaultDirectory(),
             TrailPointStore.defaultDirectory(),
@@ -111,7 +110,7 @@ struct OverpassFileStoreFormatTests {
             HikingRouteSquares.defaultDirectory(),
         ]
         #expect(folders.map { $0?.lastPathComponent } == [
-            "CuratedTrails", "CommonsPhotos", "TrailCells", "TrailPoints",
+            "CommonsPhotos", "TrailCells", "TrailPoints",
             "PlaceSquares", "ElevationSquares", "HikingRouteSquares",
         ])
         #expect(folders.allSatisfy { $0?.deletingLastPathComponent().path == URL.cachesDirectory.path })
@@ -189,35 +188,6 @@ extension OverpassFileStoreFormatTests {
         coordinate: OverpassFileStoreTests.center,
         radiusMeters: OverpassFileStoreTests.radiusMeters
     )
-
-    @Test("a route 1.8.1 kept is read")
-    func aKeptRouteIsRead() throws {
-        let scratch = try Files(at: Self.fetchedAt)
-        try scratch.lay("relation-4811001", """
-            {"fetchedAt":817494663.424847,"trail":{"relationID":4811001,\
-            "box":{"west":12.988,"north":47.632,"east":12.992,"south":47.628},\
-            "route":[{"latitude":47.628,"longitude":12.988},{"latitude":47.632,"longitude":12.992}],\
-            "tags":{"type":"route","osmc:symbol":"yellow:white:yellow_L","route":"hiking"},"name":"Quellenweg"}}
-            """)
-        let store = CuratedTrailStore(directory: scratch.directory, clock: scratch.clock.read)
-        let trail = CuratedTrail(
-            relationID: 4_811_001,
-            name: "Quellenweg",
-            tags: ["type": "route", "osmc:symbol": "yellow:white:yellow_L", "route": "hiking"],
-            box: TrailCellBounds(south: 47.628, west: 12.988, north: 47.632, east: 12.992),
-            route: [
-                RouteCoordinate(latitude: 47.628, longitude: 12.988),
-                RouteCoordinate(latitude: 47.632, longitude: 12.992),
-            ]
-        )
-
-        scratch.clock.advance(by: OverpassCache.lifetime - Self.day)
-        #expect(store.trail(of: 4_811_001) == trail)
-        #expect(store.trails(near: Self.area, limit: 10) == [trail])
-
-        scratch.clock.advance(by: 2 * Self.day)
-        #expect(store.trail(of: 4_811_001) == nil)
-    }
 
     @Test("a Commons page 1.8.1 kept is read, with its file and without")
     func aKeptPageIsRead() throws {

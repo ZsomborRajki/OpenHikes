@@ -23,12 +23,8 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         /// How many routes each geometry pass was asked to complete.
         var completionSizes: [Int] = []
 
-        /// The areas this device's own routes were read for. Not part of
-        /// ``isQuiet``, because that asks Overpass nothing.
-        var cacheReads: [CommunitySearchArea] = []
-
-        /// Whether this source was asked nothing but its own cache, which a
-        /// published-only path has to leave true.
+        /// Whether this source was asked nothing, which a published-only path
+        /// has to leave true.
         var isQuiet: Bool {
             areaRequests.isEmpty && titleQueries.isEmpty && trailRequests.isEmpty
                 && completionSizes.isEmpty
@@ -128,17 +124,6 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
             trails: trails.named(query, limit: limit),
             notice: titleGap.map(CuratedTrailNotice.incomplete)
         )
-    }
-
-    /// What this device holds already, for a search that is refused. Empty, as
-    /// on a device that has never searched.
-    var storedTrails: [CuratedTrail] = []
-
-    @concurrent
-    func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail] {
-        state.withLock { $0.cacheReads.append(area) }
-        await Task.yield()
-        return Array(storedTrails.prefix(max(0, limit)))
     }
 
     @concurrent

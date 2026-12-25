@@ -38,7 +38,6 @@ struct OverpassSharedDeadlineTests {
         let stub = CuratedTransportStub(responses: responses)
         let source = CuratedTrailSource(
             endpoint: endpoint,
-            directory: nil,
             clock: clock.read,
             pause: { _ in /* nothing waits in a suite */ },
             retryDeadline: deadline,
@@ -123,7 +122,6 @@ struct OverpassSharedDeadlineTests {
         )
         let curated = CuratedTrailSource(
             endpoint: Self.endpoint,
-            directory: nil,
             clock: clock.read,
             pause: { _ in /* nothing waits in a suite */ },
             retryDeadline: deadline,

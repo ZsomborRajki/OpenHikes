@@ -104,11 +104,11 @@ struct CuratedTrailSourceTests {
     /// How many routes ``CuratedTrailSource`` keeps. Spelled again here,
     /// because an eviction test that followed the constant would pass whatever
     /// it became.
-    private static let cacheCapacity = 100
+    static let cacheCapacity = 100
 
     /// The first `count` routes of ``crowd(of:)`` as a listing pass brings them,
     /// without their lines.
-    private static func listedCrowd(_ count: Int) -> [CuratedTrail] {
+    static func listedCrowd(_ count: Int) -> [CuratedTrail] {
         (0..<count).map { listed(crowdFirstID + Int64($0)) }
     }
 
@@ -124,7 +124,7 @@ struct CuratedTrailSourceTests {
 
     /// Enough answers for the lines of `count` routes, which are asked for in
     /// batches of ``CuratedTrailQuery/geometryBatchLimit``.
-    private static func crowdResponses(of count: Int) -> [OverpassHTTPResponse] {
+    static func crowdResponses(of count: Int) -> [OverpassHTTPResponse] {
         let batch = CuratedTrailQuery.geometryBatchLimit
         return Array(repeating: ok(crowd(of: count)), count: (count + batch - 1) / batch)
     }
@@ -154,9 +154,6 @@ struct CuratedTrailSourceTests {
         )
     }
 
-    /// - Parameter directory: Where routes are kept between launches. `nil`,
-    ///   the default, keeps none on disk, so that a memory eviction costs a
-    ///   request that can be counted.
     /// - Parameter pause: What the source does between a busy answer and
     ///   asking once more. Nothing by default, where the app sleeps.
     /// - Parameter cells: The pre-built squares asked before Overpass. None by
@@ -164,7 +161,6 @@ struct CuratedTrailSourceTests {
     static func makeSource(
         _ responses: [OverpassHTTPResponse],
         clock: TestClock = TestClock(),
-        directory: URL? = nil,
         cells: TrailCellLibrary? = nil,
         onRequest: (@Sendable () -> Void)? = nil,
         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in
@@ -174,7 +170,6 @@ struct CuratedTrailSourceTests {
         let stub = CuratedTransportStub(responses: responses, onRequest: onRequest)
         let source = CuratedTrailSource(
             endpoint: URL(string: "https://overpass.invalid/api/interpreter")!,
-            directory: directory,
             cells: cells,
             clock: clock.read,
             pause: pause,
@@ -364,10 +359,7 @@ extension CuratedTrailSourceTests {
     // MARK: - What the cache evicts
 
     /// Both routes are cached, one is read again, and the browse after it
-    /// evicts exactly one of them.
-    ///
-    /// No disk half: an eviction would then cost a file read, and the count of
-    /// requests would not show it.
+    /// evicts exactly one of them, which opening it then asks Overpass for.
     @Test("the route a hiker just looked at is not the first one evicted")
     func readingAnEntryKeepsItOutOfTheEvictionWindow() async throws {
         let flood = Self.cacheCapacity - 1
@@ -420,73 +412,6 @@ extension CuratedTrailSourceTests {
         #expect(completion.trails.count { !$0.route.isEmpty } == batch, "the batch that arrived has its lines")
         #expect(completion.notice == .outage(.rateLimited(retryAfter: 120)))
         #expect(await stub.requestCount == 2, "the second chunk was asked for and refused")
-    }
-
-    // MARK: - What survives a launch
-
-    /// Two sources over one directory are what a relaunch looks like.
-    @Test("a route downloaded once is not downloaded again after a relaunch")
-    func aStoredRouteOutlivesTheSource() async throws {
-        let directory = Scratch.path()
-        let (first, _) = Self.makeSource(
-            [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
-            directory: directory
-        )
-        _ = try await Self.search(first)
-
-        // Nothing in memory and no response left: only the disk can answer.
-        let (second, relaunched) = Self.makeSource([], directory: directory)
-        let trail = try await second.trail(of: 11)
-
-        #expect(trail?.name == "Near Loop")
-        #expect(await relaunched.requestCount == 0, "a relaunch spends no round trip")
-    }
-
-    /// Only those in the area: a cache full of the Alps must not answer a
-    /// search in Scotland.
-    @Test("routes already on the device answer for the area they are in")
-    func storedRoutesAnswerAnAreaWithoutAsking() async throws {
-        let directory = Scratch.path()
-        let (first, _) = Self.makeSource(
-            [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
-            directory: directory
-        )
-        _ = try await Self.search(first)
-
-        let (second, relaunched) = Self.makeSource([], directory: directory)
-        let near = await second.cachedTrails(near: Self.area, limit: 25)
-        let elsewhere = await second.cachedTrails(
-            near: CommunitySearchArea(
-                coordinate: CLLocationCoordinate2D(latitude: 57.0, longitude: -4.0),
-                radiusMeters: 20_000
-            ),
-            limit: 25
-        )
-
-        #expect(!near.isEmpty)
-        #expect(elsewhere.isEmpty, "the Alps are not an answer about the Highlands")
-        #expect(await relaunched.requestCount == 0)
-    }
-
-    /// The row stays on screen for as long as the app does, and the system may
-    /// empty the caches folder whenever it likes.
-    @Test("a route drawn from the device still opens once its file is gone")
-    func aRouteDrawnFromDiskOutlivesItsFile() async throws {
-        let directory = Scratch.path()
-        let (first, _) = Self.makeSource(
-            [Self.ok(Self.listingBody), Self.ok(Self.geometryBody)],
-            directory: directory
-        )
-        _ = try await Self.search(first)
-
-        let (second, relaunched) = Self.makeSource([], directory: directory)
-        let stored = await second.cachedTrails(near: Self.area, limit: 25)
-        let row = try #require(try await second.completed(stored).trails.first)
-        try FileManager.default.removeItem(at: directory)
-        let opened = try await second.trail(of: row.relationID)
-
-        #expect(opened?.route == row.route)
-        #expect(await relaunched.requestCount == 0)
     }
 
     @Test("a rate limit does not discard the lines already in hand")

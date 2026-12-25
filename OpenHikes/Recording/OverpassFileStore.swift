@@ -111,7 +111,6 @@ nonisolated extension OverpassFileEntry {
         case bytes = "bytes"
         case page = "page"
         case place = "place"
-        case trail = "trail"
     }
 
     init(from decoder: any Decoder) throws {

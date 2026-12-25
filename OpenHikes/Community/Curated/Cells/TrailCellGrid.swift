@@ -36,10 +36,7 @@ nonisolated struct TrailCell: Hashable, Sendable {
 
 /// A south/west/north/east box in degrees: a route's extent, or an area
 /// searched.
-///
-/// `Codable` for ``CuratedTrailStore``, whose files on installed phones name
-/// these four fields.
-nonisolated struct TrailCellBounds: Codable, Hashable, Sendable {
+nonisolated struct TrailCellBounds: Hashable, Sendable {
     var south: Double
     var west: Double
     var north: Double

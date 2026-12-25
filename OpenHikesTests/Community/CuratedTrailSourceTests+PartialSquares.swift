@@ -128,7 +128,6 @@ extension CuratedTrailSourceTests {
         ])
         let source = CuratedTrailSource(
             endpoint: URL(string: "https://overpass.invalid/api/interpreter")!,
-            directory: nil,
             cells: TrailCellLibrary(server: server, downloads: downloads, directory: nil),
             clock: TestClock().read,
             pause: { _ in /* no signal is not busy, so nothing waits */ },
@@ -145,7 +144,6 @@ extension CuratedTrailSourceTests {
     func aSupersededPart() async throws {
         let source = CuratedTrailSource(
             endpoint: URL(string: "https://overpass.invalid/api/interpreter")!,
-            directory: nil,
             cells: Self.halfTheValley,
             clock: TestClock().read,
             pause: { _ in /* nothing waits */ },
