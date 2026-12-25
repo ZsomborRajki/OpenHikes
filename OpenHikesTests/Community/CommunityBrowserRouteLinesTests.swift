@@ -113,6 +113,40 @@ struct CommunityBrowserRouteLinesTests {
         #expect(browser.state == .loaded, "the nearby answer succeeded")
     }
 
+    /// Their lines came with their rows. One whose line was refused has none,
+    /// and nobody to ask for it until it is opened.
+    @Test("a page of routes draws the lines it brought, and asks for none")
+    func routesDrawWhatTheyBrought() async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([.curatedStub(id: "waymarked"), .curatedStub(id: "refused")])
+        transport.broughtOutlines = ["waymarked": Self.outline(), "elsewhere": Self.outline()]
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+
+        #expect(browser.nearbyListings.map(\.id) == ["waymarked", "refused"])
+        #expect(browser.routeLines.map(\.id) == ["waymarked"])
+        #expect(browser.rowSketch(of: "waymarked") != nil)
+        #expect(browser.rowSketch(of: "elsewhere") == nil, "a line for no row on the page")
+        #expect(transport.recording.outlineRequests.isEmpty)
+    }
+
+    @Test("a failed request for the published hikes' shapes leaves the routes theirs")
+    func aFailedShapeRequestKeepsTheRoutesLines() async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([.stub(id: "ridge"), .curatedStub(id: "waymarked")])
+        transport.broughtOutlines = ["waymarked": Self.outline()]
+        transport.outlinesResult = .failure(.unreachable)
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+
+        #expect(transport.recording.outlineRequests == [["ridge"]])
+        #expect(browser.routeLines.map(\.id) == ["waymarked"])
+    }
+
     /// The rows are kept over the tab, so a return asks nothing: lines given
     /// up on the way out would stay away until the next search.
     @Test("leaving the tab before the lines land does not lose them", arguments: [false, true])

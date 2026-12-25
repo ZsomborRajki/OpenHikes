@@ -25,11 +25,7 @@ struct CommunityBrowserPublishedFirstTests {
         RouteCoordinate(latitude: 47.64, longitude: 12.87),
     ]
 
-    private static let trail = CommunityListing.stub(
-        id: "trail",
-        submissionID: "submission-2",
-        authorID: "osm"
-    )
+    private static let trail = CommunityListing.curatedStub(id: "trail")
 
     /// A browser that has opened the tab and drawn the published half, with
     /// the curated half held behind the returned gate.
@@ -42,7 +38,8 @@ struct CommunityBrowserPublishedFirstTests {
         let gate = AsyncGate()
         transport.listingsResult = .success(published)
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
-        transport.outlinesResult = .success(["published": Self.outline, "trail": Self.outline])
+        transport.outlinesResult = .success(["published": Self.outline])
+        transport.broughtOutlines = ["trail": Self.outline]
         let browser = CommunityBrowser(transport: transport, blockList: blockList, areaNames: areaNames)
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
@@ -72,9 +69,9 @@ struct CommunityBrowserPublishedFirstTests {
     }
 
     /// The published lines are drawn with their rows, and the whole answer
-    /// asks only about the trails: dropping the lines already on the map and
-    /// asking for them again would blink every one of them off and back.
-    @Test("the whole answer asks only for the lines it does not have")
+    /// brings the trails': dropping the lines already on the map and asking for
+    /// them again would blink every one of them off and back.
+    @Test("the whole answer keeps the published lines, and brings the trails' without asking")
     func wholeAnswerKeepsPublishedLines() async {
         let (browser, transport, gate) = await publishedHalfDrawn()
         await settleDelegateHop(until: "the published half's lines to be drawn") {
@@ -85,8 +82,38 @@ struct CommunityBrowserPublishedFirstTests {
         await gate.open()
         await settleRequests(of: browser)
 
-        #expect(transport.recording.outlineRequests == [["published"], ["trail"]])
+        #expect(transport.recording.outlineRequests == [["published"]])
         #expect(browser.routeLines.map(\.id) == ["published", "trail"])
+    }
+
+    /// The other way round: trails off the device while CloudKit is slow.
+    @Test("trails drawn first keep their lines while the published hikes' are asked for")
+    func wholeAnswerKeepsTrailLines() async {
+        let transport = StubCommunityTransport()
+        let (answerGate, outlineGate) = (AsyncGate(), AsyncGate())
+        transport.listingsResult = .success([Self.trail])
+        transport.curatedHalf = (rows: [.stub(id: "published")], gate: answerGate)
+        transport.broughtOutlines = ["trail": Self.outline]
+        transport.outlinesResult = .success(["published": Self.outline])
+        transport.beforeOutlinesReturn = { await outlineGate.wait() }
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleDelegateHop(until: "the trails to be drawn") { !browser.nearbyListings.isEmpty }
+        #expect(browser.routeLines.map(\.id) == ["trail"], "in the same pass as the row")
+        #expect(browser.rowSketch(of: "trail") != nil)
+
+        await answerGate.open()
+        await settleDelegateHop(until: "the published hikes' lines to be asked for") {
+            !transport.recording.outlineRequests.isEmpty
+        }
+        #expect(browser.nearbyListings.map(\.id) == ["trail", "published"])
+        #expect(browser.routeLines.map(\.id) == ["trail"])
+
+        await outlineGate.open()
+        await settleRequests(of: browser)
+        #expect(transport.recording.outlineRequests == [["published"]])
+        #expect(browser.routeLines.map(\.id) == ["trail", "published"])
     }
 
     /// Kept rows make a return visit free — but these are half an answer, and
@@ -194,6 +221,7 @@ struct CommunityBrowserPublishedFirstTests {
         let gate = AsyncGate()
         transport.listingsResult = .success([.stub(id: "published")])
         transport.curatedHalf = (rows: [Self.trail], gate: gate)
+        transport.broughtOutlines = ["trail": Self.outline]
         transport.outlinesResult = .failure(.unreachable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(communityRegion())
@@ -203,11 +231,11 @@ struct CommunityBrowserPublishedFirstTests {
             !transport.recording.outlineRequests.isEmpty && browser.requestsInFlight <= 1
         }
 
-        transport.outlinesResult = .success(["published": Self.outline, "trail": Self.outline])
+        transport.outlinesResult = .success(["published": Self.outline])
         await gate.open()
         await settleRequests(of: browser)
 
-        #expect(transport.recording.outlineRequests == [["published"], ["published", "trail"]])
+        #expect(transport.recording.outlineRequests == [["published"], ["published"]])
         #expect(browser.routeLines.map(\.id) == ["published", "trail"])
     }
 

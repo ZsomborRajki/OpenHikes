@@ -87,11 +87,8 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         CuratedListing(trails: served.named(query, limit: limit))
     }
 
-    func trails(of relationIDs: [Int64]) -> [Int64: CuratedTrail] {
-        let wanted = Set(relationIDs)
-        return served
-            .filter { wanted.contains($0.relationID) }
-            .keyed(by: \.relationID)
+    func trail(of relationID: Int64) -> CuratedTrail? {
+        served.first { $0.relationID == relationID }
     }
 }
 

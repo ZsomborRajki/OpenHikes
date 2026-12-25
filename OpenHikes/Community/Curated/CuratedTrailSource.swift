@@ -110,11 +110,11 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     @concurrent
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing
 
-    /// Several routes, complete, from the caches or from Overpass. A relation
-    /// that is gone or too fragmented to draw is absent from the answer:
-    /// OpenStreetMap's relation ids are stable but not permanent.
+    /// One route, complete, from the caches or from Overpass. `nil` for a
+    /// relation that is gone or too fragmented to draw: OpenStreetMap's
+    /// relation ids are stable but not permanent.
     @concurrent
-    func trails(of relationIDs: [Int64]) async throws -> [Int64: CuratedTrail]
+    func trail(of relationID: Int64) async throws -> CuratedTrail?
 
     /// Routes already on this device whose pin stands in `area`, nearest first,
     /// with no request made. What a failed search draws, beside the
@@ -129,13 +129,6 @@ nonisolated extension CuratedTrailSourcing {
     @concurrent
     func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail] {
         []
-    }
-
-    /// One route, complete, or `nil` for a relation that is gone or too
-    /// fragmented to draw.
-    @concurrent
-    func trail(of relationID: Int64) async throws -> CuratedTrail? {
-        try await trails(of: [relationID])[relationID]
     }
 }
 
@@ -420,17 +413,15 @@ extension CuratedTrailSource {
         )
     }
 
-    func trails(of relationIDs: [Int64]) async throws -> [Int64: CuratedTrail] {
-        let gathered = await gather(relationIDs)
-        // Partial by contract: a refusal is thrown only when nothing was found.
-        if let refusal = gathered.refusal, gathered.found.isEmpty { throw refusal }
-        return gathered.found
+    func trail(of relationID: Int64) async throws -> CuratedTrail? {
+        let gathered = await gather([relationID])
+        if let refusal = gathered.refusal { throw refusal }
+        return gathered.found[relationID]
     }
 
     /// Every route of `relationIDs` the caches or Overpass can produce, and the
-    /// refusal that stopped the rest, which ``trails(of:)`` can swallow and
-    /// ``completed(_:)`` has to report. Never throws: a cancellation comes back
-    /// as the refusal.
+    /// refusal that stopped the rest, which ``completed(_:)`` reports beside
+    /// the rows. Never throws: a cancellation comes back as the refusal.
     private func gather(
         _ relationIDs: [Int64]
     ) async -> (found: [Int64: CuratedTrail], refusal: (any Error)?) {
@@ -460,7 +451,7 @@ extension CuratedTrailSource {
         }
 
         // ``CuratedTrailQuery/geometryQuery(ids:)`` names one batch at most and
-        // drops the rest, and a map can hold more curated pins than that.
+        // drops the rest.
         for chunk in missing.chunks(ofCount: CuratedTrailQuery.geometryBatchLimit) {
             do {
                 found.merge(try await fetch(Array(chunk))) { _, fetched in fetched }

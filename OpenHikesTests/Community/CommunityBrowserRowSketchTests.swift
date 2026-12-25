@@ -106,6 +106,31 @@ struct CommunityBrowserRowSketchTests {
         #expect(Set(browser.routeLines.map(\.id)) == ["ridge", "lake"])
     }
 
+    @Test("a route still listed in a new answer keeps its line, and one that left loses it")
+    func aRouteStillListedKeepsItsLine() async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([.curatedStub(id: "ridge"), .curatedStub(id: "summit")])
+        transport.broughtOutlines = ["ridge": Self.outline, "summit": Self.outline]
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(Self.region)
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+        let ridge = browser.rowSketch(of: "ridge")
+        #expect(ridge != nil)
+
+        // The second time the ridge's line was refused.
+        transport.listingsResult = .success([.curatedStub(id: "ridge"), .curatedStub(id: "lake")])
+        transport.broughtOutlines = ["lake": Self.outline]
+        browser.searchVisibleArea()
+        await settleRequests(of: browser)
+
+        #expect(transport.recording.nearbyRequests.count == 2, "a second answer landed")
+        #expect(browser.rowSketch(of: "ridge") == ridge)
+        #expect(browser.rowSketch(of: "lake") != nil)
+        #expect(browser.rowSketch(of: "summit") == nil)
+        #expect(Set(browser.routeLines.map(\.id)) == ["ridge", "lake"])
+    }
+
     @Test("an outline with no line in it gives its row nothing to draw")
     func anOutlineWithNoLineHasNoSketch() {
         #expect(CommunityOutline(route: []).sketch == nil)

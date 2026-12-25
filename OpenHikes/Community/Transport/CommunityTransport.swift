@@ -221,14 +221,15 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// draw *No community hikes here* over an area still being asked about.
     /// Trails still waiting for their lines do not go up early, and a
     /// conformance with one source never calls it. After it, only a
-    /// cancellation is thrown.
+    /// cancellation is thrown. How the OpenStreetMap half went is in the whole
+    /// answer alone.
     @concurrent
     func listings(
         near area: CommunitySearchArea,
         limit: Int,
         excluding: Set<String>,
         scope: CommunityNearbyScope,
-        firstHalf: @Sendable ([CommunityListing]) async -> Void
+        firstHalf: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async throws -> CommunityNearbyAnswer
 
     /// Published hikes whose title matches `query`, newest first, then curated
@@ -236,7 +237,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// before the map has reported one. CloudKit is asked by title alone,
     /// wherever the hike is.
     ///
-    /// `firstHalf` is ``listings(near:limit:excluding:scope:firstHalf:)``'s.
+    /// `firstHalf` is ``listings(near:limit:excluding:scope:firstHalf:)``'s, with
+    /// the rows alone: a match brings no line, because the map draws none until
+    /// one is opened.
     /// The curated half is ``CuratedTrailOutcome/partial(_:)`` when a square
     /// could not be read, so the same text may be asked again.
     @concurrent
@@ -248,8 +251,9 @@ nonisolated protocol CommunityTransporting: Sendable {
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer
 
-    /// The coarse shape of each listing's route, by ``CommunityListing/id``, in
-    /// one request for the whole page.
+    /// The coarse shape of each published hike's route, by
+    /// ``CommunityListing/id``, in one request for the whole page. A curated
+    /// route's comes with its row (``CommunityNearbyAnswer/outlines``).
     ///
     /// Partial by contract: a listing is missing when its submission has no
     /// outline or could not be read, and its pin still stands. Only a failure
