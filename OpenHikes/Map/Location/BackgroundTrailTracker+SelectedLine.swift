@@ -60,6 +60,9 @@ extension BackgroundTrailTracker {
         var following = FollowedLine(hike: hike, read: followed.read, write: next.write)
         following.check = Task { [weak self] in
             let differs = await SelectedLine.differ(followed.read, next.read)
+            // The widget keeps its line until the one that is owed has been read,
+            // which the watch just armed hears.
+            guard await !next.read.failed else { return }
             guard let self, followedLine?.write === next.write else { return }
             guard differs else {
                 // The same line, read again. The new read is followed, so that

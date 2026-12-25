@@ -303,8 +303,9 @@ private extension HikeDetailView {
                     session: interaction.community
                 )
             }
-            // A drawn trail is edited here too: see ``TrailDraftSave``.
-            if line.pointCount > 1 {
+            // A drawn trail is edited here too: see ``TrailDraftSave``. Nothing
+            // is saved over a line that is owed.
+            if line.pointCount > 1, !line.isOwed {
                 HikeRouteTrimLink(hike: hike)
             }
             renameButton(scroller)
@@ -501,9 +502,15 @@ private extension HikeDetailView {
     private func prepareLine() async {
         let read = line.show(hike, selection: selectedLine, followedBy: lineStoreWatch)
         let revision = line.revision
-        let content: HikeDetailPreparedContent
+        var content: HikeDetailPreparedContent
+        let hasFailed: Bool
         do throws(CancellationError) {
             content = try await prepareContent(read)
+            hasFailed = await read.failed
+            // Then the line on screen is the one from before it.
+            if hasFailed, let kept = line.current {
+                content = try await HikeDetailPreparation.prepare(kept)
+            }
         } catch {
             return
         }
@@ -511,7 +518,7 @@ private extension HikeDetailView {
         // built here is then of an older one.
         guard !Task.isCancelled, revision == line.revision else { return }
         // With what was built from it, so the card is drawn once for both.
-        line.land(content.line, from: read)
+        line.land(hasFailed ? nil : content.line, from: read)
         prepared = (revision, content)
         tracker.trackerDistance = 0
         tracker.clearLiveMatch()
@@ -534,8 +541,11 @@ private extension HikeDetailView {
             autoSave.reannounceSelection(hike)
         }
         // The hiker may be standing still, with no fix to notice the edit by,
-        // and a walk along the old line must not be shown on the new one.
-        walkSession.endIfRouteChanged(knowing: (hike.id, content.walkRevision))
+        // and a walk along the old line must not be shown on the new one. A
+        // read that failed says nothing of the line the hike has now.
+        if !hasFailed {
+            walkSession.endIfRouteChanged(knowing: (hike.id, content.walkRevision))
+        }
         // Or the first live fix races the widget's first snapshot of this
         // trail.
         await backgroundTracker.waitForSelectionPublish()

@@ -86,8 +86,8 @@ struct HikePlacesAroundView: View {
         .navigationTitle(Text("Places Around Trail"))
         .onChange(of: search.reach) { searchIfNeeded() }
         .onChange(of: filter.hidden) { searchIfNeeded() }
-        // The screen can be opened before its line has been read, and a read
-        // that failed lands as a line with no points.
+        // The screen can be opened before its line has been read, and a first
+        // read that failed lands as a line with no points.
         .onChange(of: HikePlacesAroundSearch.isSearchable(route)) { searchIfNeeded() }
         .accessibilityIdentifier("places-around-screen")
     }

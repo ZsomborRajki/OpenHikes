@@ -713,7 +713,9 @@ is promoted, and stamps the version at build time: the tags, not
   `HikeDetailInteraction` keeps for all of them. A reader with no screen hands
   on a line it read anyway, or makes a `SelectedLine` for one read. A read that
   fails is not a missing row: the readers keep the line they hold, and it stays
-  owed until a refresh reads it (`SelectedLine.Found`). A recording's screens
+  owed until a refresh reads it (`SelectedLine.Found`). Until then nothing is
+  written over it, and what sends a line out takes `ShownLine.lineToHandOn`,
+  because an edit can have cut off where the walk began. A recording's screens
   read the column, because a draft has no line until Stop.
 - **`CloudSyncCoordinator` only reports and toggles; SwiftData owns sync.** That
   gives up four things, deliberately:

@@ -155,7 +155,10 @@ final class DisplayedRouteCoordinateCache {
         let makeRoute = build
         preparation = Task { [weak self] in
             let drawn = await Self.projectOffMain(line, id: id, revision: started, build: makeRoute)
+            let failed = await line.failed
             guard let self, started == generation, !write.isRaised else { return }
+            // The line drawn stays until the one that is owed has been read.
+            if failed, prepared?.id == id { return }
             prepared = drawn
         }
     }

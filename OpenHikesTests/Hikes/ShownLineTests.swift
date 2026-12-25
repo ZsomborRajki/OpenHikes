@@ -137,7 +137,7 @@ final class ShownLineTests {
 
     /// Writes `route` as every writer of a line does: through the hike's own
     /// context, saved at once.
-    private func write(_ route: [RouteCoordinate], to hike: Hike) throws {
+    func write(_ route: [RouteCoordinate], to hike: Hike) throws {
         hike.replaceRoute(with: route)
         hike.distanceMeters = RouteProfile(route: route).totalDistanceMeters
         try container.mainContext.save()
@@ -153,7 +153,7 @@ final class ShownLineTests {
         return window
     }
 
-    private func landed(on route: [RouteCoordinate], _ shown: ShownLine, _ what: Comment) async {
+    func landed(on route: [RouteCoordinate], _ shown: ShownLine, _ what: Comment) async {
         await settleDelegateHop(until: what) { shown.current?.route == route }
         await shown.landing?.value
     }

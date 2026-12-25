@@ -64,32 +64,32 @@ final class SelectedLine {
             self.found = found
         }
 
-        /// The line, once read. Empty for a row that is gone and for a fetch that
+        /// The line and its length, once read: nothing for a row that is gone, and
+        /// `nil` for a fetch that failed.
+        var line: Line? {
+            get async {
+                switch await found.value {
+                case .line(let line): line
+                case .gone: .nothing
+                case .failed: nil
+                }
+            }
+        }
+
+        /// ``line``'s points. Empty for a row that is gone and for a fetch that
         /// failed.
         var route: [RouteCoordinate] {
-            get async { await line.route }
+            get async { await line?.route ?? [] }
         }
 
         /// The length stored beside ``route``, from the same save of the row.
         var distanceMeters: Double {
-            get async { await line.distanceMeters }
+            get async { await line?.distanceMeters ?? 0 }
         }
 
         /// Whether the fetch failed, once the read has landed.
         var failed: Bool {
-            get async {
-                guard case .failed = await found.value else { return false }
-                return true
-            }
-        }
-
-        private var line: Line {
-            get async {
-                switch await found.value {
-                case .line(let line): line
-                case .gone, .failed: .nothing
-                }
-            }
+            get async { await line == nil }
         }
 
         /// Whether the hike's line has been replaced since this read named it.
@@ -150,7 +150,7 @@ final class SelectedLine {
     @ObservationIgnored private var refreshesAgain = false
     /// Whether the last read of the line failed, so what its readers hold says
     /// nothing of the row.
-    @ObservationIgnored private var owesLine = false
+    @ObservationIgnored private(set) var owesLine = false
     /// The look at whether the read started last failed. For the suites.
     @ObservationIgnored private(set) var landing: Task<Void, Never>?
     /// How a saved row is fetched, as a seam so a suite can see which thread it
