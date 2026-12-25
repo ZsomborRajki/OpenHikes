@@ -71,8 +71,7 @@ struct MergedCommunityCommonsTests {
         }
     }
 
-    private static let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("MergedCommunityCommonsTests", isDirectory: true)
+    private static let directory = Scratch.path()
 
     private static let curated = CommunityListing(
         id: CommunityIdentity.curated(relationID: 77),

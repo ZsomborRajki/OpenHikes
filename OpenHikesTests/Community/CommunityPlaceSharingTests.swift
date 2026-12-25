@@ -205,10 +205,7 @@ struct CommunityPlaceSharingTests {
     @Test("saving a shared hike copies its places under new ids and files the author's photos under them")
     func importCopiesPlaces() async throws {
         let context = try Fixture.modelContext()
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityPlaceSharingTests-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
         let url = directory.appendingPathComponent("photo-0.jpeg")
         let store = HikePhotoStore(storageRoot: directory.appendingPathComponent("store"))
         try SamplePhoto.jpeg.write(to: url)
@@ -245,9 +242,7 @@ struct CommunityPlaceSharingTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Self.route)
         hike.replacePlaces(with: [Self.hut], in: context)
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityPlaceSharingTests-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        let root = Scratch.path()
         let store = HikePhotoStore(storageRoot: root.appendingPathComponent("store"))
         _ = await HikePhotoImport.add(
             SamplePhoto.jpeg,

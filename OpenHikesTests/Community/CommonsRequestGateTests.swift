@@ -131,7 +131,7 @@ struct CommonsRequestGateTests {
 
         async let restored = refetch.picture(of: copy)
         await settleDelegateHop(until: "the refetch's question is out") { commons.isHoldingQuestion }
-        async let found = source.photos(in: area, avoiding: [], downloadingInto: FileManager.default.temporaryDirectory)
+        async let found = source.photos(in: area, avoiding: [], downloadingInto: Scratch.path())
         await Self.waitUntil(gate, holds: 1)
         #expect(searches.all.isEmpty, "the area's search waits for the question out before it")
         commons.answerHeldQuestion()

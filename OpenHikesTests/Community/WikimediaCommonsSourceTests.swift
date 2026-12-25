@@ -178,16 +178,13 @@ struct WikimediaCommonsSourceTests {
         }
     }
 
-    /// A directory the source writes into, removed when the test leaves.
-    private final class Downloads {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WikimediaCommonsSourceTests-\(UUID().uuidString)", isDirectory: true)
+    /// A directory the source writes into.
+    private struct Downloads {
+        let directory = Scratch.path()
 
         var files: [String] {
             (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
     }
 
     /// The pauses a busy answer asked for, recorded rather than slept.

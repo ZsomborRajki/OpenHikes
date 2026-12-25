@@ -24,25 +24,12 @@ struct CommunityImportContributionTests {
     private static let listingID = "listing-1"
     private static let takenOn = Date(timeIntervalSince1970: 1_700_000_000)
 
-    /// Real JPEGs, removed when the test leaves. The import reads the format
-    /// out of the file (``ImageDataFormat/detect(in:)``), so it would refuse a
-    /// placeholder.
-    private final class Staging {
+    /// Real JPEGs. The import reads the format out of the file
+    /// (``ImageDataFormat/detect(in:)``), so it would refuse a placeholder.
+    private struct Staging {
         let directory: URL
 
-        init() {
-            directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    "CommunityImportContributionTests-\(UUID().uuidString)",
-                    isDirectory: true
-                )
-            try? FileManager.default.createDirectory(
-                at: directory,
-                withIntermediateDirectories: true
-            )
-        }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
+        init() throws { directory = try Scratch.folder() }
 
         func files(_ names: [String]) -> [URL] {
             names.map { name in
@@ -112,7 +99,7 @@ struct CommunityImportContributionTests {
 
     @Test("a saved hike holds the photographs contributed to the trail as well as its author's")
     func contributedPhotographsAreSaved() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -136,7 +123,7 @@ struct CommunityImportContributionTests {
 
     @Test("a contributed copy carries its contributor's credit, and the author's carries none")
     func contributedCopiesCarryTheirCredit() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -159,7 +146,7 @@ struct CommunityImportContributionTests {
 
     @Test("a contribution published without a name still arrives, uncredited")
     func anUncreditedContributionStillArrives() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -178,7 +165,7 @@ struct CommunityImportContributionTests {
 
     @Test("contributed copies are nobody's to publish, so nothing offers to send them back")
     func contributedCopiesAreNotTheHikersOwn() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -206,7 +193,7 @@ struct CommunityImportContributionTests {
     /// cannot say which photograph was taken where.
     @Test("a contribution whose pins do not describe its files costs only that set")
     func oneBadSetCostsOnlyItself() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -230,7 +217,7 @@ struct CommunityImportContributionTests {
 
     @Test("a submission whose pins do not describe its files still brings the contributions")
     func aMismatchedSubmissionStillBringsTheContributions() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let hike = try await imported(
             Self.detail(
@@ -250,7 +237,7 @@ struct CommunityImportContributionTests {
 
     @Test("a contributed photograph keeps the place it was taken")
     func contributedPhotographsKeepTheirPins() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let pinned = CLLocationCoordinate2D(latitude: 47.6305, longitude: 12.8605)
         let hike = try await imported(

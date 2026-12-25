@@ -113,8 +113,7 @@ struct SeededCommunityReviewingTests {
 
     @Test("a queued hike with photographs downloads them, and one without does not")
     func pendingDetailFollowsTheSubmission() async throws {
-        let directory = try Seed.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = try Scratch.folder()
 
         let transport = Seed.transport(.reviewing)
         let queue = try await transport.reviewQueue().hikes
@@ -159,8 +158,7 @@ struct SeededCommunityReviewingTests {
             case .photos: try await transport.publishPhotos(photos)
             }
         }
-        let staging = try Seed.scratch()
-        defer { try? FileManager.default.removeItem(at: staging) }
+        let staging = try Scratch.folder()
 
         try await transport.keepOnlyPhotos([], of: kind, submissionID: name, staging: staging)
         try await publish(transport)

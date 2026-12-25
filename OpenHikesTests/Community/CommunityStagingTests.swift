@@ -91,6 +91,7 @@ struct CommunityStagingTests {
         )
         #expect(
             staged.draft.stagingDirectory.standardizedFileURL.path
+                // swiftlint:disable:next scratch_folder
                 != FileManager.default.temporaryDirectory.standardizedFileURL.path,
             "the process-wide temporary directory is nobody's to delete"
         )

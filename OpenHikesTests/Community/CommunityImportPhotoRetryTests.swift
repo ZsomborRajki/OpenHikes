@@ -43,22 +43,12 @@ struct CommunityImportPhotoRetryTests {
         note: ""
     )
 
-    /// A directory of real JPEGs, removed when the test leaves. Real bytes
-    /// because the store refuses anything it cannot decode, which is one of
-    /// the failures under test.
-    private final class Staging {
+    /// A directory of real JPEGs. Real bytes because the store refuses
+    /// anything it cannot decode, which is one of the failures under test.
+    private struct Staging {
         let directory: URL
 
-        init() {
-            directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent(
-                    "CommunityImportPhotoRetryTests-\(UUID().uuidString)",
-                    isDirectory: true
-                )
-            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
+        init() throws { directory = try Scratch.folder() }
 
         func files(_ names: [String]) -> [URL] {
             names.map { name in
@@ -172,7 +162,7 @@ struct CommunityImportPhotoRetryTests {
 
     @Test("an import whose photographs all copied says it is complete")
     func cleanImportIsComplete() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let (hike, photos) = try await imported(
             Self.detail(ownFiles: staging.files(["own-0", "own-1"])),
@@ -188,7 +178,7 @@ struct CommunityImportPhotoRetryTests {
     /// refused, and the outcome used to be indistinguishable from a clean one.
     @Test("a refused photograph save keeps the route and reports the photograph missing")
     func refusedPhotoSaveIsReported() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let refusals = Refusals([1])
         let (hike, photos) = try await imported(
@@ -205,7 +195,7 @@ struct CommunityImportPhotoRetryTests {
 
     @Test("bytes that are not an image, and a file that is not there, are reported missing")
     func unreadableAndUndecodableAreReported() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let (hike, photos) = try await imported(
             Self.detail(ownFiles: [
@@ -225,7 +215,7 @@ struct CommunityImportPhotoRetryTests {
     /// be every time — so counting it would offer a retry that cannot work.
     @Test("a set whose pins and files disagree is not counted as a failure")
     func inconsistentSetIsNotAFailure() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let (hike, photos) = try await imported(
             Self.detail(ownFiles: staging.files(["own-0", "own-1"]), ownPins: [Self.pin(0)]),
@@ -240,7 +230,7 @@ struct CommunityImportPhotoRetryTests {
 
     @Test("a retry copies what was missed, and nothing twice")
     func retryCopiesOnlyWhatWasMissed() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let detail = Self.detail(ownFiles: staging.files(["own-0", "own-1", "own-2"]))
         // The route, then the first photograph, then the second is refused.
@@ -259,7 +249,7 @@ struct CommunityImportPhotoRetryTests {
 
     @Test("a retry that fails again still says so")
     func retryThatFailsAgainIsReported() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let detail = Self.detail(ownFiles: [staging.notAnImage("broken")])
         let (hike, first) = try await imported(detail, in: sandbox)
@@ -274,7 +264,7 @@ struct CommunityImportPhotoRetryTests {
     /// attempt is one they chose not to keep, not one the retry should find.
     @Test("a retry does not bring back a copied photograph the hiker has since removed")
     func retryLeavesRemovedPhotographsRemoved() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let detail = Self.detail(ownFiles: staging.files(["own-0", "own-1"]))
         let refusals = Refusals([2])
@@ -290,7 +280,7 @@ struct CommunityImportPhotoRetryTests {
 
     @Test("a contributed photograph copied on retry keeps its contributor's credit")
     func retriedContributionKeepsItsCredit() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let detail = Self.detail(
             ownFiles: staging.files(["own-0"]),
@@ -313,7 +303,7 @@ struct CommunityImportPhotoRetryTests {
     /// has to file the photograph under the same copy the first would have.
     @Test("an author's photograph copied on retry is filed under the saved copy of its place")
     func retriedPhotoKeepsItsPlace() async throws {
-        let staging = Staging()
+        let staging = try Staging()
         let sandbox = PhotoStoreSandbox()
         let detail = Self.detail(
             ownFiles: staging.files(["own-0"]),

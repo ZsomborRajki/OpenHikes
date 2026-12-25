@@ -21,8 +21,7 @@ import Testing
 @Suite("Community preview downloads")
 struct CommunityPreviewDownloadTests {
     private func downloadDirectory() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityHikeTest-\(UUID().uuidString)", isDirectory: true)
+        let directory = Scratch.path()
         try photograph(in: directory)
         return directory
     }
@@ -112,9 +111,6 @@ struct CommunityPreviewDownloadTests {
     /// and that may ask Overpass.
     @Test("a detail that lands after the hiker leaves is refused")
     func aCancelledLoadRefusesTheDetail() async throws {
-        // Never created, because the stub writes nothing.
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CommunityHikeTest-\(UUID().uuidString)", isDirectory: true)
         let transport = StubCommunityTransport()
         transport.detailResult = .success(
             CommunityHikeDetail(
@@ -135,7 +131,7 @@ struct CommunityPreviewDownloadTests {
             try await CommunityHikeView.detail(
                 of: .stub(),
                 from: transport,
-                downloadingInto: directory
+                downloadingInto: Scratch.path()
             )
         }
         await settleDelegateHop(until: "the detail request to reach the transport") {
