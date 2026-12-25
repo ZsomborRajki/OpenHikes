@@ -60,6 +60,10 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     @concurrent
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing
 
+    /// Keep the routes on the final page available for opening.
+    @concurrent
+    func remember(_ trails: ArraySlice<CuratedTrail>) async
+
     /// One route, complete, from memory or from Overpass. `nil` for a
     /// relation that is gone or too fragmented to draw: OpenStreetMap's
     /// relation ids are stable but not permanent.
@@ -137,7 +141,7 @@ actor CuratedTrailSource: CuratedTrailSourcing {
         cachedTrails.move(keys: CollectionOfOne(relationID), to: cachedTrails.count)
     }
 
-    private func remember(_ trails: [CuratedTrail]) {
+    func remember(_ trails: ArraySlice<CuratedTrail>) {
         for trail in trails {
             cache(.trail(trail), for: trail.relationID)
         }
@@ -181,7 +185,7 @@ extension CuratedTrailSource {
             .map(\.trail)
         // Only the page's. The rest of the box would evict routes somebody was
         // offered.
-        remember(nearest)
+        remember(nearest[...])
         return CuratedListing(trails: nearest, notice: notice)
     }
 
@@ -199,7 +203,7 @@ extension CuratedTrailSource {
         guard let area, let cells,
               let answer = try? await cells.trails(named: query, around: area, limit: limit)
         else { return CuratedListing(trails: []) }
-        remember(answer.trails)
+        remember(answer.trails[...])
         return CuratedListing(
             trails: answer.trails,
             notice: answer.isMissingSquares ? .incomplete(.unavailable) : nil

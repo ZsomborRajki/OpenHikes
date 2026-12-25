@@ -83,6 +83,10 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         CuratedListing(trails: served.named(query, limit: limit))
     }
 
+    func remember(_ trails: ArraySlice<CuratedTrail>) {
+        // Every fixture is held for the life of this source.
+    }
+
     func trail(of relationID: Int64) -> CuratedTrail? {
         served.first { $0.relationID == relationID }
     }

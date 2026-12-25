@@ -44,10 +44,10 @@ struct CommunityHikeRow: View {
         isSpoken: Bool = false,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        let distance = isSpoken
-            ? HikeFormat.spokenLength(listing.distanceMeters, locale: locale)
-            : HikeFormat.length(listing.distanceMeters, locale: locale)
-        var parts = [distance]
+        var parts: [String] = []
+        if let distance = listing.formattedDistance(isSpoken: isSpoken, locale: locale) {
+            parts.append(distance)
+        }
         if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))
         }

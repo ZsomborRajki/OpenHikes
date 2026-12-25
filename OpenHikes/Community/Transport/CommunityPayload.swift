@@ -242,6 +242,14 @@ nonisolated struct CommunityListing: CommunityBlockableRow, Identifiable, Hashab
 
     /// What OpenStreetMap says about this route, or `nil` for a published hike.
     var curatedFacts: CuratedTrailFacts? { origin.curatedFacts }
+
+    /// CloudKit records without a distance decode as zero.
+    func formattedDistance(isSpoken: Bool, locale: Locale = .autoupdatingCurrent) -> String? {
+        guard distanceMeters > 0 else { return nil }
+        return isSpoken
+            ? HikeFormat.spokenLength(distanceMeters, locale: locale)
+            : HikeFormat.length(distanceMeters, locale: locale)
+    }
 }
 
 nonisolated extension CommunityListing {

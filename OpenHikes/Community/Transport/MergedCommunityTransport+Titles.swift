@@ -38,7 +38,7 @@ nonisolated extension MergedCommunityTransport {
             },
             firstHalf: { await firstHalf($0.listings) }
         )
-        let (rows, _) = try merge(
+        let (rows, _) = try await merge(
             published: publishedAnswer,
             curated: curatedAnswer.trails,
             limit: limit

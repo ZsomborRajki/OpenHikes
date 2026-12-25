@@ -62,7 +62,7 @@ nonisolated extension MergedCommunityTransport {
                 await firstHalf(half)
             }
         )
-        let (rows, trails) = try merge(published: publishedAnswer, curated: listed.trails, limit: limit)
+        let (rows, trails) = try await merge(published: publishedAnswer, curated: listed.trails, limit: limit)
         return CommunityNearbyAnswer(
             listings: nearestFirst(rows, to: area.coordinate),
             outlines: await outlines(of: trails),
@@ -320,10 +320,15 @@ nonisolated extension MergedCommunityTransport {
         published: PublishedAttempt,
         curated: [CuratedTrail],
         limit: Int
-    ) throws -> (rows: [CommunityListing], trails: ArraySlice<CuratedTrail>) {
+    ) async throws -> (rows: [CommunityListing], trails: ArraySlice<CuratedTrail>) {
         let trails = curated.prefix(max(0, limit - published.rows.count))
         if published.rows.isEmpty, trails.isEmpty, let failure = published.failure {
             throw failure
+        }
+        // While CloudKit was answering, another search may have evicted
+        // the lines that came with this listing.
+        if !trails.isEmpty, !Task.isCancelled {
+            await self.curated.remember(trails)
         }
         let rows = published.rows + trails.map { CommunityListing(curated: $0, editedAt: .now) }
         return (rows, trails)

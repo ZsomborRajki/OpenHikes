@@ -27,7 +27,7 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
     /// The row's line without the photo count, which a callout has no room for.
     @objc let subtitle: String?
     /// ``subtitle`` for VoiceOver, with the length's unit in words.
-    let spokenSubtitle: String
+    let spokenSubtitle: String?
 
     init(listing: CommunityListing) {
         self.listing = listing
@@ -48,8 +48,10 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         return true
     }
 
-    private static func calloutSubtitle(for listing: CommunityListing) -> String {
-        let distance = HikeFormat.length(listing.distanceMeters)
+    private static func calloutSubtitle(for listing: CommunityListing) -> String? {
+        guard let distance = listing.formattedDistance(isSpoken: false) else {
+            return listing.authorName.isEmpty ? nil : String(localized: "by \(listing.authorName)")
+        }
         if let shape = listing.curatedFacts?.shape {
             return String(localized: "\(distance) · \(shape.displayName)")
         }
@@ -57,14 +59,17 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         return String(localized: "\(distance) · by \(listing.authorName)")
     }
 
-    private static func spokenSubtitle(for listing: CommunityListing) -> String {
-        var parts = [HikeFormat.spokenLength(listing.distanceMeters)]
+    private static func spokenSubtitle(for listing: CommunityListing) -> String? {
+        var parts: [String] = []
+        if let distance = listing.formattedDistance(isSpoken: true) {
+            parts.append(distance)
+        }
         if let shape = listing.curatedFacts?.shape {
             parts.append(shape.displayName)
         } else if !listing.authorName.isEmpty {
             parts.append(String(localized: "by \(listing.authorName)"))
         }
-        return parts.joined(separator: ", ")
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 }
 

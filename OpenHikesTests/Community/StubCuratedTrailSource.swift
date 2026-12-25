@@ -86,6 +86,10 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         )
     }
 
+    nonisolated func remember(_ trails: ArraySlice<CuratedTrail>) {
+        // Every fixture is held for the life of this source.
+    }
+
     @concurrent
     func trail(of relationID: Int64) async -> CuratedTrail? {
         state.withLock { $0.trailRequests.append(relationID) }

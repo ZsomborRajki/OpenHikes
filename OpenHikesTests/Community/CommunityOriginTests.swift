@@ -183,6 +183,17 @@ struct CommunityOriginTests {
         #expect(listing.curatedFacts?.maintainer == "Alpenverein Berchtesgaden")
     }
 
+    @Test("a published record with no distance shows only its author in the row and callout")
+    func aMissingDistanceIsNotZero() throws {
+        let listing = try #require(CommunityListing(record: Self.record(recordName: "listing-42")))
+        let pin = CommunityMapAnnotation(listing: listing)
+
+        #expect(CommunityHikeRow.subtitle(of: listing) == "by Anna Kovacs")
+        #expect(CommunityHikeRow.subtitle(of: listing, isSpoken: true) == "by Anna Kovacs")
+        #expect(pin.subtitle == "by Anna Kovacs")
+        #expect(pin.spokenSubtitle == "by Anna Kovacs")
+    }
+
     /// VoiceOver reads "km" and "mi" as letters.
     @Test("a row's distance is drawn short and spoken in words, in the region's unit", arguments: [
         ("de_DE", "8 km · by Anna · 2 photos", "8 Kilometer, by Anna, 2 photos"),
