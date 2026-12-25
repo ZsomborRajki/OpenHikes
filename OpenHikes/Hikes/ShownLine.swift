@@ -45,6 +45,9 @@ final class ShownLine {
     /// How many lines have landed since the first that were not the line before
     /// them. What a screen keys its route-derived work on.
     private(set) var revision = 0
+    /// Whether the read in force failed. ``current`` is then the line from
+    /// before it, or one with no points where there was none.
+    private(set) var isOwed = false
 
     /// The read ``current`` came from, or the one it is waiting for.
     @ObservationIgnored private(set) var read: SelectedLine.Read?
@@ -74,14 +77,19 @@ final class ShownLine {
 
     var pointCount: Int { current?.route.count ?? 0 }
 
-    /// Whether ``current`` is the line the read in force holds, and nothing has
-    /// replaced it.
+    /// ``current`` for what hands the line on, to a file, a link, a picture or
+    /// the community: none while it is owed. An edit can have cut off where the
+    /// walk began, and the line kept on screen still has it.
+    var lineToHandOn: SelectedLine.Line? { isOwed ? nil : current }
+
+    /// Whether ``current`` is the line the read in force holds, nothing has
+    /// replaced it, and no look for a newer one has failed.
     ///
     /// For work about to act on the line, not for a body: nothing observed
     /// moves when it turns true again and the same line landed.
     var isSettled: Bool {
         guard let read else { return false }
-        return landedRead === read && !read.isReplaced
+        return landedRead === read && !read.isReplaced && watchedLines?.owesLine != true
     }
 
     /// Waits until ``isSettled`` answers for every save of the hike's row the
@@ -91,9 +99,10 @@ final class ShownLine {
     /// context saved while ``isSettled`` still says the line on screen is the
     /// hike's, and the hikes list's query can bring one in before the watch has
     /// heard of the save. So the watch is asked to look now, not only waited
-    /// on.
+    /// on, and a line still owed is asked for again.
     func settle() async {
         followingWatch?.checkNow()
+        if let watchedLines, watchedLines.owesLine { watchedLines.refresh() }
         while true {
             if let check = followingWatch?.check {
                 await check.value
@@ -105,12 +114,12 @@ final class ShownLine {
         }
     }
 
-    /// The line on screen once the first read of it has landed, or `nil` when
-    /// the waiting task is cancelled first. For work that can be asked for
-    /// before then, such as the share card of a walk ended from the map.
+    /// ``lineToHandOn`` once there is one, or `nil` when the waiting task is
+    /// cancelled first. For work that can be asked for before the line has been
+    /// read, such as the share card of a walk ended from the map.
     func landedLine() async -> SelectedLine.Line? {
-        for await hasLanded in observedValues({ [self] in current != nil }) where hasLanded {
-            return current
+        for await hasLanded in observedValues({ [self] in lineToHandOn != nil }) where hasLanded {
+            return lineToHandOn
         }
         return nil
     }
@@ -139,6 +148,7 @@ final class ShownLine {
             read = nil
             landedRead = nil
             landing = nil
+            isOwed = false
             if current != nil { current = nil }
             watchSaves(of: hike)
         }
@@ -149,9 +159,18 @@ final class ShownLine {
     /// that both are drawn in one pass. Left to its own landing, which compares
     /// it off the main actor, the line arrives a turn later and the screen is
     /// drawn twice.
-    func land(_ line: SelectedLine.Line, from read: SelectedLine.Read) {
+    ///
+    /// - Parameter line: `nil` for a read that failed, which leaves the line on
+    ///   screen where it is.
+    func land(_ line: SelectedLine.Line?, from read: SelectedLine.Read) {
         guard read === self.read, landedRead !== read else { return }
+        guard let line else {
+            isOwed = true
+            if current == nil { current = .nothing }
+            return
+        }
         landedRead = read
+        isOwed = false
         current = line
     }
 
@@ -224,29 +243,28 @@ final class ShownLine {
     }
 
     /// Makes `next` the read in force, and the line on screen once it lands,
-    /// unless a newer read has replaced it by then. The same line read again
-    /// leaves ``current`` as it is: a new value of it would draw every reader
-    /// again for nothing.
+    /// unless it failed or a newer read has replaced it by then. The same line
+    /// read again leaves ``current`` as it is: a new value of it would draw every
+    /// reader again for nothing.
     private func install(_ next: SelectedLine.Read) {
         guard next !== read else { return }
         let replacing = read != nil
         read = next
         let shown = current
         landing = Task { [weak self] in
-            let line = await Self.line(of: next)
+            guard let line = await next.line else {
+                self?.land(nil, from: next)
+                return
+            }
             let isNew = await Self.isNew(line, replacing: shown)
             guard let self, read === next else { return }
             if landedRead !== next {
                 landedRead = next
+                isOwed = false
                 if isNew { current = line }
             }
             if replacing, isNew { revision &+= 1 }
         }
-    }
-
-    @concurrent
-    nonisolated private static func line(of read: SelectedLine.Read) async -> SelectedLine.Line {
-        SelectedLine.Line(route: await read.route, distanceMeters: await read.distanceMeters)
     }
 
     /// Compared off the main actor: a long route is a long comparison.

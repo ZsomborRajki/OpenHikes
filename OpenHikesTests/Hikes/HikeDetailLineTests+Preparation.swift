@@ -70,13 +70,20 @@ extension HikeDetailLineTests {
     /// graph's position is asked of.
     private func opened(
         preparing held: HeldPreparation,
+        interaction: HikeDetailInteraction = HikeDetailInteraction(),
         configure: (Hike) -> Void
     ) async throws -> (hike: Hike, window: HostedWindow, capture: PhotoCaptureController) {
         let hike = Fixture.hike(in: container.mainContext, route: Self.pausedRoute, configure: configure)
         try await RemoteChangeLog.save(container.mainContext, settling: hike)
         await select(hike)
         let capture = PhotoCaptureController()
-        let window = try host(hike, withHikesList: false, photoCapture: capture, preparing: held.prepare)
+        let window = try host(
+            hike,
+            withHikesList: false,
+            photoCapture: capture,
+            preparing: held.prepare,
+            interaction: interaction
+        )
         await window.settle(until: "the screen has built its profile") { Self.trailhead(of: capture) != nil }
         window.render()
         return (hike, window, capture)
@@ -214,5 +221,67 @@ extension HikeDetailLineTests {
         await window.settle(until: "the refresh has read the new line") {
             Self.isOnMovedRoute(Self.trailhead(of: capture))
         }
+    }
+
+    /// The second window is the screen built again over the state it is kept
+    /// by, as a turn of the phone builds it.
+    @Test("an edit whose line could not be read leaves the screen on the line before it, and a turned one too")
+    func aFailedReadAfterAnEditKeepsTheLine() async throws {
+        let interaction = HikeDetailInteraction()
+        let (hike, window, capture) = try await opened(
+            preparing: HeldPreparation(),
+            interaction: interaction
+        ) { hike in
+            Self.followOff(hike)
+            hike.tintHex = "#FF00FF"
+        }
+        defer { window.dismiss() }
+
+        lineFetches.fail(true)
+        try await replaceLine(of: hike, with: Self.moved(Self.pausedRoute, north: 0.5))
+        await window.settle(until: "the edited line's read has failed") {
+            interaction.line.isOwed && self.model.selectedLine.refreshing == nil
+        }
+        window.render()
+        let trailhead = try #require(Self.trailhead(of: capture), "the profile is still there")
+        #expect(!Self.isOnMovedRoute(trailhead))
+        #expect(try Self.tintedPixels(of: window) > 0, "and the graph")
+
+        let turnedCapture = PhotoCaptureController()
+        let turned = try host(hike, withHikesList: false, photoCapture: turnedCapture, interaction: interaction)
+        defer { turned.dismiss() }
+        await turned.settle(until: "the turned screen has built a profile") {
+            Self.trailhead(of: turnedCapture) != nil
+        }
+        #expect(!Self.isOnMovedRoute(Self.trailhead(of: turnedCapture)))
+        #expect(interaction.line.current?.route == Self.pausedRoute)
+
+        lineFetches.fail(false)
+        model.selectedLine.refresh()
+        await turned.settle(until: "the edited line has been read") {
+            Self.isOnMovedRoute(Self.trailhead(of: turnedCapture))
+        }
+        #expect(!interaction.line.isOwed)
+    }
+
+    @Test("a first read that fails leaves the walk along the hike under way")
+    func aFailedFirstReadEndsNoWalk() async throws {
+        let hike = Fixture.hike(in: container.mainContext, route: Self.pausedRoute, configure: Self.followOff)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        try #require(model.walkSession.start(
+            hike: hike,
+            profile: RouteProfile(route: Self.pausedRoute),
+            revision: TrailWalkRecord.routeRevision(of: Self.pausedRoute)
+        ))
+        lineFetches.fail(true)
+        await select(hike)
+        highlight.move(to: CLLocationCoordinate2D(latitude: 10, longitude: 10))
+
+        let window = try host(hike, withHikesList: false)
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has taken the last hike's pin away") {
+            self.highlight.coordinate == nil
+        }
+        #expect(model.walkSession.isWalking(hike.id))
     }
 }

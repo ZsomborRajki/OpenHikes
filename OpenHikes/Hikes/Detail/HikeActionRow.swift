@@ -81,6 +81,8 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 
     private var hasRoute: Bool { line.pointCount > 1 }
+    /// For everything on the *Share* tile: see ``ShownLine/lineToHandOn``.
+    private var hasRouteToShare: Bool { hasRoute && !line.isOwed }
 
     /// `nil` without a paired watch that has OpenHikes, or on a store that is
     /// not durable: see ``WatchSessionCoordinator/offersSending``.
@@ -143,7 +145,7 @@ struct HikeActionRow<OfflineTile: View>: View {
     /// A menu, each choice named for what it sends, or a button that shares
     /// the file where that is the only choice.
     @ViewBuilder private var shareTile: some View {
-        let route = line.current?.route ?? []
+        let route = line.lineToHandOn?.route ?? []
         let placeAnchors = hike.placeAnchors(along: route, preparedBy: placeRows)
         let sending = sendingWatch
         let walk = latestWalk
@@ -175,7 +177,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             // would say so, is hidden.
             .accessibilityAddTraits(isLinking ? .updatesFrequently : [])
             .accessibilityIdentifier("hike-share-menu")
-            .disabled(!hasRoute || isLinking)
+            .disabled(!hasRouteToShare || isLinking)
             // Where the share sheet points as a popover, on an iPad or a Mac.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 linkRequest.anchor = frame
@@ -187,7 +189,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             .buttonStyle(.plain)
             // The tile alone says only *Share*.
             .accessibilityLabel("Share hike")
-            .disabled(!hasRoute)
+            .disabled(!hasRouteToShare)
         }
     }
 
@@ -235,11 +237,12 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder
     private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
-            let route = line.current?.route ?? []
+            let shared = line.lineToHandOn
+            let route = shared?.route ?? []
             let source = HikeLinkDocument.Source(
                 hike: hike,
                 route: route,
-                distanceMeters: line.current?.distanceMeters ?? hike.distanceMeters,
+                distanceMeters: shared?.distanceMeters ?? hike.distanceMeters,
                 placeAnchors: hike.placeAnchors(along: route, preparedBy: placeRows)
             )
             linkRequest.share(hike, source: source, through: sharing)

@@ -74,11 +74,10 @@ nonisolated enum HikeDetailPreparation {
     }
 
     /// The same, for the line `read` holds, waited for here rather than on
-    /// the main actor.
+    /// the main actor. A read that failed is built as a line with no points.
     @concurrent
     static func prepare(reading read: SelectedLine.Read) async throws(CancellationError) -> HikeDetailPreparedContent {
-        let line = SelectedLine.Line(route: await read.route, distanceMeters: await read.distanceMeters)
-        return try await prepare(line)
+        try await prepare(await read.line ?? .nothing)
     }
 
     /// The same, for a line handed in as its points and its length — a

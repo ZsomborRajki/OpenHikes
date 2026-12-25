@@ -147,6 +147,39 @@ extension WidgetFeedSuites.SelectedLineTests {
         #expect(fetch.count == 4)
     }
 
+    /// The colors are the exception: they go as soon as the line is written.
+    @Test("an edit whose line cannot be read leaves the one before it on the map, the widget and auto-save")
+    func aFailedReadAfterAnEditKeepsTheLine() async throws {
+        let fetch = FailingLineFetch(failing: [2, 3])
+        let selected = try await selection(fetching: fetch)
+        let (hike, lines, readers) = (selected.hike, selected.lines, selected.readers)
+
+        hike.replaceRoute(with: Self.movedRoute)
+        try context.save()
+        await settleDelegateHop(until: "the edit's read and the one it asked for have both failed") {
+            fetch.count == 3 && lines.refreshing == nil
+        }
+        await readers.cache.preparation?.value
+        await readers.tracker.followedLine?.check?.value
+        await readers.tracker.waitForSelectionPublish()
+        await readers.autoSave.waitForActivation()
+
+        #expect(
+            readers.cache.drawnRoute(for: hike)?.coordinates.map(\.latitude) == Fixture.ridgeRoute.map(\.latitude),
+            "the drawn line"
+        )
+        #expect(readers.shading.stretches.isEmpty)
+        let snapshot = try #require(SharedStore.load(), "the widget still has a trail")
+        #expect(snapshot.hikeID == hike.id && !Self.isOnMovedRoute(Self.start(of: snapshot)))
+        #expect(try await claims(Fixture.ridgeRoute[2], for: hike, key: "selected-line/17/kept@2.0"), "the corridor")
+
+        _ = lines.read(of: hike)
+        await settleDelegateHop(until: "the edited line is drawn, coloured and on the widget") {
+            Self.everyReaderDraws(hike, onMovedRoute: true, in: readers)
+        }
+        #expect(fetch.count == 4)
+    }
+
     @Test("a hike the store no longer holds is owed nothing")
     func aDeletedRowIsOwedNothing() async throws {
         let hike = Fixture.hike(in: context)

@@ -138,7 +138,8 @@ final class HikeDetailLineTests {
         withHikesList: Bool,
         trailGraphProvider: (any TrailGraphProviding)? = nil,
         photoCapture: PhotoCaptureController? = nil,
-        preparing: @escaping PrepareContent = HikeDetailPreparation.prepare(reading:)
+        preparing: @escaping PrepareContent = HikeDetailPreparation.prepare(reading:),
+        interaction: HikeDetailInteraction = HikeDetailInteraction()
     ) throws -> HostedWindow {
         let detail = HikeDetailView(
             hike: hike,
@@ -155,7 +156,8 @@ final class HikeDetailLineTests {
             photoCapture: photoCapture,
             photoPins: PhotoMapPinController(),
             placePins: model.placePins,
-            prepareContent: preparing
+            prepareContent: preparing,
+            interaction: interaction
         )
         return try window(hosting: VStack {
             if withHikesList { HikesListStandIn() }

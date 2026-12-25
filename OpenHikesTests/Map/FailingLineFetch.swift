@@ -19,6 +19,7 @@ nonisolated final class FailingLineFetch: Sendable {
     private struct Failure: Error {}
 
     private let calls = Mutex(0)
+    private let failsAll = Mutex(false)
     private let failing: Set<Int>
     private let heldCall: Int?
     private let release = DispatchSemaphore(value: 0)
@@ -36,9 +37,13 @@ nonisolated final class FailingLineFetch: Sendable {
             return count
         }
         if call == heldCall { release.wait() }
-        if failing.contains(call) { throw Failure() }
+        if failing.contains(call) || failsAll.withLock({ $0 }) { throw Failure() }
         return try SelectedLine.fetchHike(context, id)
     }
 
     func open() { release.signal() }
+
+    /// Whether every call from here on fails, for a test that cannot count
+    /// them because a store watch asks as well.
+    func fail(_ isFailing: Bool) { failsAll.withLock { $0 = isFailing } }
 }

@@ -355,8 +355,8 @@ private extension CommunityShareSheet {
             phase: phase,
             confirmIdentifier: "community-share-confirm",
             // The floor ``CommunityPublisher`` refuses below, and no send while
-            // the eligibility is not known.
-            canConfirm: line.pointCount >= 2 && eligibility != nil,
+            // the line is owed or the eligibility is not known.
+            canConfirm: line.pointCount >= 2 && !line.isOwed && eligibility != nil,
             offersConfirmation: eligibility?.reason == nil,
             // Here as well as in `onDisappear`, which does not always run when
             // a sheet is dismissed.
@@ -382,7 +382,7 @@ private extension CommunityShareSheet {
                 transport: transport,
                 excludingPhotos: excludedPhotoIDs,
                 store: store,
-                line: line.current
+                line: line.lineToHandOn
             )
             phase = CommunitySendPhase(outcome)
         }
