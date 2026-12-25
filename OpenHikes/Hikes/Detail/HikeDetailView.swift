@@ -59,7 +59,7 @@ struct HikeDetailView: View {
     var onOpenPlace: (UUID) -> Void = { _ in /* no-op default */ }
     /// From the *Places* section.
     var onFindPlaces: () -> Void = { /* no-op default */ }
-    /// From the history's rows, and from End.
+    /// From the history's rows.
     var onOpenWalk: (HikeWalk) -> Void = { _ in /* no-op default */ }
     /// Collapses the sheet, so the route is in view.
     var onZoomToRoute: () -> Void = { /* no-op default */ }
@@ -487,8 +487,7 @@ private extension HikeDetailView {
                 profile: profile,
                 tracker: tracker,
                 session: walkSession,
-                topSpacing: topSpacing,
-                onOpenWalk: onOpenWalk
+                topSpacing: topSpacing
             )
         }
     }

@@ -13,7 +13,7 @@ import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
-    /// The rating prompt hears of a kept walk here: see ``AppReviewPrompt``.
+    /// Heard by ``WalkEndQuestion/walkWasKept(_:)``.
     @Test("a walk kept by End or by the trail's end is told, and one too short to keep is not")
     func keptWalksAreTold() throws {
         let session = session()
@@ -236,10 +236,11 @@ extension TrailWalkSessionTests {
         walk(session, hike: hike, profile: profile, from: 0, through: 0)
 
         #expect(session.walkedHikeID == nil)
-        let ended = try #require(session.lastEndedWalk, "so the summary has something to push and the panel lingers")
+        let rows = try walks(of: hike)
+        let ended = try #require(rows.first)
+        #expect(rows.count == 1)
         #expect(ended.endReason == .reachedEnd)
         #expect(ended.coveredFraction > 0.99)
-        #expect(try walks(of: hike).count == 1)
     }
 
     @Test("the fix that completes a walk reports it to its caller")

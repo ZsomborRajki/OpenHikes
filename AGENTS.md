@@ -483,7 +483,9 @@ is promoted, and stamps the version at build time: the tags, not
 - **A recording's or a walk's controls are on its own screen's bar, or on the
   map's capsule, never both** (`MapActivityCapsule`), by the owner's decision,
   with Stop or End beside Pause in each. Both Ends ask one `WalkEndQuestion`,
-  and a Stop or an End reaches the sheet's path as an `ActivityEnding`.
+  and a Stop or an End reaches the sheet's path as an `ActivityEnding`. So does
+  a walk that finished its trail by itself, which takes no screen away
+  (`SheetPresentation.hasRoomForFinishedWalk(along:under:browsingCommunity:)`).
 - **The App Store's rating prompt is asked for at two moments only**, by the
   owner's decision (`AppReviewPrompt`): a recording saved from Stop's name
   alert, and a walk that finished its trail. Never from a button or at launch.

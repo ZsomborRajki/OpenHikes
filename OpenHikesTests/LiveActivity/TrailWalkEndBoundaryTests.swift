@@ -160,7 +160,7 @@ final class TrailWalkEndBoundaryTests {
 
         let completed = try await match(hike, profile: profile, at: last)
         #expect(completed, "precondition: the route's end closes the walk on its own")
-        #expect(session.lastEndedWalk?.endReason == .reachedEnd)
+        #expect(try context.fetch(FetchDescriptor<HikeWalk>()).map(\.endReason) == [.reachedEnd])
         let afterEnding = presenter.calls.count
 
         // Still at the finish, two fixes later.

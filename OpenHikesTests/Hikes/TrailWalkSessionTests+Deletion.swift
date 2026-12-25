@@ -140,7 +140,7 @@ extension TrailWalkSessionTests {
             return
         }
         #expect(session.walkedHikeID == nil)
-        #expect(session.lastEndedWalk == nil)
+        #expect(try walks(of: walked).isEmpty)
         #expect(try storedWalkInProgress(of: walked.id) != nil, "the hike can come back")
     }
 
@@ -150,7 +150,7 @@ extension TrailWalkSessionTests {
         _ = try await walkMissingItsHike(session)
         let other = hike(title: "Still in the library")
 
-        let window = try HostedWindow(WalkControls(hike: other, session: session) { _ in /* nowhere to go */ })
+        let window = try HostedWindow(WalkControls(hike: other, session: session))
         defer { window.dismiss() }
         await window.settle(until: "the walk has ended") { session.walkedHikeID == nil }
 

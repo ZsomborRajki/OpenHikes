@@ -14,6 +14,7 @@
 
 import Foundation
 import OpenHikesData
+import OpenHikesShared
 import os
 import SwiftData
 import Synchronization
@@ -640,12 +641,16 @@ extension OpenHikesModel {
         return session
     }
 
-    /// The App Store's rating prompt, told of every walk the session keeps, or
-    /// `nil` under test. Stop's name alert is handed the same one. See
-    /// ``AppReviewPrompt``.
-    static func makeReviewPrompt(walks session: TrailWalkSession) -> AppReviewPrompt? {
-        let prompt = AppReviewPrompt.forThisLaunch()
-        session.walkWasKept = { [weak prompt] in prompt?.walkWasKept($0) }
-        return prompt
+    /// The question a walk's Ends ask, told of every walk the session keeps:
+    /// see ``WalkEndQuestion/walkWasKept(_:)``.
+    static func makeWalkEnd(
+        walks session: TrailWalkSession,
+        endings: EventFeed<ActivityEnding>,
+        review: AppReviewPrompt?,
+        feel: @escaping (HapticMoment) -> Void = { $0.play() }
+    ) -> WalkEndQuestion {
+        let question = WalkEndQuestion(session: session, endings: endings, review: review, feel: feel)
+        session.walkWasKept = { [weak question] in question?.walkWasKept($0) }
+        return question
     }
 }

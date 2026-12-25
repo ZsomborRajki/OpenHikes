@@ -2,8 +2,9 @@
 //  MapSheetCovers.swift
 //  OpenHikes
 //
-//  Closes whatever is presented over the map sheet's contents, for the Home
-//  Screen's quick action: its screen is a push, which lands behind them.
+//  What is presented over the map sheet's contents, where a push lands behind
+//  it: a finished walk's summary stays away, and the Home Screen's quick
+//  action closes it.
 //
 //  Through UIKit, whose one dismissal from the contents takes everything over
 //  them: a screen's own sheet, a place card with *Map Modes* on it, the
@@ -20,6 +21,10 @@ final class MapSheetCovers {
     /// A controller inside the map sheet's contents, in the sheet or in the
     /// side panel, whichever holds them.
     weak var anchor: UIViewController?
+
+    /// Whether anything is presented over the contents. A photograph is not:
+    /// ``PhotoGallery`` has a window of its own.
+    var isUp: Bool { contents?.presentedViewController != nil }
 
     /// Whether the last thing presented is an alert, over the contents or over
     /// a cover that would take it down.

@@ -5,7 +5,8 @@
 //  The one question an End asks, whichever End was tapped, and the alert that
 //  says so when the store would not let the walk go. It is on the model
 //  because End is in two places: the bar of the walked trail's own screen, and
-//  the map's capsule (``MapActivityCapsule``).
+//  the map's capsule (``MapActivityCapsule``). A walk that finishes its trail
+//  with no End tapped goes out from here too, by the same feed.
 //
 //  An alert and not a dialog: the capsule is on the map, and a dialog
 //  presented from the map sheet's contents has nothing on screen to stand
@@ -40,6 +41,7 @@ final class WalkEndQuestion {
     private let endings: EventFeed<ActivityEnding>
     /// `nil` for a launch that asks for no rating: see ``AppReviewPrompt``.
     private let review: AppReviewPrompt?
+    private let feel: (HapticMoment) -> Void
 
     var isAsking = false
     /// Whether the store refused the last End, which leaves the walk under
@@ -52,16 +54,27 @@ final class WalkEndQuestion {
     /// hike's screen, and while the alert is up a matched fix can end that
     /// walk and start one along the trail on screen, which *End* must not end.
     @ObservationIgnored private var askedWalk: WalkIdentity?
+    /// What the walk asked about came to, when it finished its trail while the
+    /// question was up. An End answered then still opens the summary.
+    @ObservationIgnored private var finishedWhileAsking: ActivityEnding?
 
-    init(session: TrailWalkSession, endings: EventFeed<ActivityEnding>, review: AppReviewPrompt? = nil) {
+    /// - Parameter feel: How an end is felt, for a suite to count.
+    init(
+        session: TrailWalkSession,
+        endings: EventFeed<ActivityEnding>,
+        review: AppReviewPrompt? = nil,
+        feel: @escaping (HapticMoment) -> Void = { $0.play() }
+    ) {
         self.session = session
         self.endings = endings
         self.review = review
+        self.feel = feel
     }
 
     func ask() {
         guard session.phase != nil else { return }
         askedWalk = session.walkIdentity
+        finishedWhileAsking = nil
         isAsking = true
     }
 
@@ -74,6 +87,11 @@ final class WalkEndQuestion {
     /// the one that asks for the rating prompt when it covered the trail: see
     /// ``AppReviewPolicy``.
     func end() {
+        if let finishedWhileAsking {
+            self.finishedWhileAsking = nil
+            endings.send(finishedWhileAsking)
+            return
+        }
         guard askedWalk != nil, session.walkIdentity == askedWalk else {
             Self.logger.notice("End's answer came after its walk ended; dropped")
             return
@@ -81,7 +99,7 @@ final class WalkEndQuestion {
         let end = session.end()
         // From the outcome, because the phase goes absent without saying how
         // the walk ended: see `WalkHaptics.swift`.
-        end.hapticMoment.play()
+        feel(end.hapticMoment)
         switch end {
         case let .kept(walk):
             endings.send(.walkKept(hikeID: walk.hikeID, walkID: walk.id))
@@ -100,6 +118,22 @@ final class WalkEndQuestion {
                 .locale(locale)
         )
         return String(localized: "What it covered so far is kept as a record. A hike under \(shortest) is not.")
+    }
+
+    /// Every walk the session keeps comes here: see
+    /// ``TrailWalkSession/walkWasKept``. Only one that reached its trail's end
+    /// is told from here, because every other end has somebody who asked for it
+    /// or happened long ago.
+    func walkWasKept(_ walk: HikeWalk) {
+        if walk.endReason == .reachedEnd {
+            feel(TrailWalkEnd.kept(walk).hapticMoment)
+            if isAsking, askedWalk == WalkIdentity(hikeID: walk.hikeID, startedAt: walk.startedAt) {
+                finishedWhileAsking = .walkKept(hikeID: walk.hikeID, walkID: walk.id)
+            } else {
+                endings.send(.trailFinished(hikeID: walk.hikeID, walkID: walk.id))
+            }
+        }
+        review?.walkWasKept(walk)
     }
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "TrailWalk")

@@ -47,10 +47,11 @@ extension TrailWalkSessionTests {
         try context.save()
         walk(session, hike: hike, profile: extended, from: 5, through: 10)
 
-        let ended = try #require(session.lastEndedWalk)
+        let rows = try walks(of: hike)
+        let ended = try #require(rows.first)
+        #expect(rows.count == 1, "the walk along the old line is kept")
         #expect(ended.endReason == .routeChanged, "the edit ended the walk, not the old end")
         #expect(ended.coveredFraction < TrailWalkPolicy.reachedEndFraction)
-        #expect(try walks(of: hike).count == 1, "the walk along the old line is kept")
         #expect(hike.walkInProgress == nil)
         #expect(session.walkedHikeID == nil, "and no walk carries on mixing the two lines")
         #expect(session.hasEndedWalk(hikeID: hike.id), "the next one waits for what an End waits for")
@@ -93,7 +94,7 @@ extension TrailWalkSessionTests {
     }
 
     @Test("a change that leaves the line where it was keeps the walk")
-    func unchangedLineKeepsTheWalk() {
+    func unchangedLineKeepsTheWalk() throws {
         let session = session()
         let hike = hike()
         let profile = RouteProfile(route: hike.route)
@@ -110,7 +111,7 @@ extension TrailWalkSessionTests {
         walk(session, hike: hike, profile: profile, from: 6, through: 7)
 
         #expect(session.phase == .following)
-        #expect(session.lastEndedWalk == nil)
+        #expect(try walks(of: hike).isEmpty)
     }
 
     /// A hiker who is resting sends no fix to notice the edit by.
@@ -243,7 +244,7 @@ extension TrailWalkSessionTests {
         await session.lineCheck?.value
 
         #expect(session.walkedHikeID == hike.id)
-        #expect(session.lastEndedWalk == nil)
+        #expect(try walks(of: hike).isEmpty)
     }
 
     /// Saved by another context, which is what an edit mirrored in from
