@@ -81,7 +81,7 @@ nonisolated extension TileCache {
     }
 
     /// The durable tile for `key` whatever its age, for a load about to draw it
-    /// stale.
+    /// stale or to leave it as the tile.
     func durableImage(forKey key: String) -> TileImage? {
         decodedTile(at: filePaths(forKey: key).durable)
     }

@@ -32,7 +32,9 @@ nonisolated final class AutoSaveTileStore: Sendable {
 
     private struct ActiveHike {
         let id: UUID
-        var corridor: TileCorridor
+        /// The route's box, padded by ``corridorBufferMeters``. No tile is
+        /// saved while it is `nil`.
+        var corridor: TileBoundingBox?
         var acceptsNewClaims = true
         /// Every key known to belong to this hike, from its manifest and this
         /// session: what dedupes and what the cap counts.
@@ -96,22 +98,16 @@ nonisolated final class AutoSaveTileStore: Sendable {
         self.tileCache = tileCache
     }
 
-    /// Installs the hike while its corridor is prepared off the main actor. The
-    /// empty corridor rejects every tile, so nothing is claimed before its real
-    /// bounds arrive.
+    /// Installs the hike while its corridor is prepared off the main actor.
+    /// Nothing is claimed before that arrives.
     func beginActiveHike(id: UUID, knownKeys: Set<String>) {
         state.withLock { activeLock in
-            activeLock = ActiveHike(
-                id: id,
-                corridor: TileCorridor(route: [], bufferMeters: 0),
-                knownKeys: knownKeys,
-                pendingKeys: []
-            )
+            activeLock = ActiveHike(id: id, knownKeys: knownKeys, pendingKeys: [])
         }
     }
 
     /// Applies a prepared corridor only if the same hike is still active.
-    func updateCorridor(_ corridor: TileCorridor, for hikeID: UUID) {
+    func updateCorridor(_ corridor: TileBoundingBox?, for hikeID: UUID) {
         state.withLock { state in
             Self.mutate(&state, ifID: hikeID) { $0.corridor = corridor }
         }
@@ -152,7 +148,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
                 let isNewKey = !hike.knownKeys.contains(key)
                 guard
                     !isNewKey || hike.knownKeys.count < Self.tileCap,
-                    hike.corridor.overlaps(z: z, x: x, y: y)
+                    hike.corridor?.contains(z: z, x: x, y: y) == true
                 else { return nil }
                 if isNewKey {
                     hike.knownKeys.insert(key)
@@ -194,7 +190,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
             let mayClaim = state.map { hike in
                 hike.acceptsNewClaims
                     && hike.knownKeys.count < Self.tileCap
-                    && hike.corridor.overlaps(z: z, x: x, y: y)
+                    && hike.corridor?.contains(z: z, x: x, y: y) == true
             }
             guard mayClaim == true else { return nil }
             let tileKey = key()
@@ -251,7 +247,7 @@ nonisolated final class AutoSaveTileStore: Sendable {
     /// claim asks again under its own lock, where the answer is acted on.
     private func prospect(forKey key: String, z: Int, x: Int, y: Int) -> Prospect {
         state.withLock { state in
-            guard let hike = state, hike.acceptsNewClaims, hike.corridor.overlaps(z: z, x: x, y: y) else {
+            guard let hike = state, hike.acceptsNewClaims, hike.corridor?.contains(z: z, x: x, y: y) == true else {
                 return .refused
             }
             if hike.knownKeys.contains(key) { return .known }

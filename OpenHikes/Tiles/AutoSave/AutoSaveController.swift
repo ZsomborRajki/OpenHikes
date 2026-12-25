@@ -50,8 +50,8 @@ final class AutoSaveController {
     /// directories.
     @ObservationIgnored private let store: AutoSaveTileStore
     /// Whether the map draws tiles at all. With one of Apple's maps
-    /// selected nothing is fetched, so arming would build a route-sized
-    /// ``TileCorridor`` for a hike that can never claim a tile.
+    /// selected nothing is fetched, so arming would read a whole route for a
+    /// hike that can never claim a tile.
     ///
     /// A closure rather than a `UserDefaults` read, or every auto-save suite
     /// would depend on the map the developer last picked in the test host.
@@ -158,8 +158,8 @@ final class AutoSaveController {
     /// Whether the selected hike should be auto-saving now. That it also needs
     /// a line worth a corridor is asked once the line is read
     /// (``prepareCorridor(for:line:)``): counting the points here would decode
-    /// the whole route on the main actor. Until then the store's empty corridor
-    /// claims nothing.
+    /// the whole route on the main actor. Until then the store has no corridor
+    /// and claims nothing.
     private var isEligible: Bool {
         isSwitchedOn() && mapRendersTiles()
     }
@@ -304,7 +304,7 @@ final class AutoSaveController {
 
     /// What a corridor build came back with.
     nonisolated private enum PreparedCorridor: Sendable {
-        case corridor(TileCorridor)
+        case corridor(TileBoundingBox?)
         /// The line the installed corridor was built from, read again.
         case unchanged
         /// One point or none: no corridor worth the name.
@@ -359,7 +359,7 @@ final class AutoSaveController {
             deactivate()
             return
         }
-        store.updateCorridor(TileCorridor(route: [], bufferMeters: 0), for: hikeID)
+        store.updateCorridor(nil, for: hikeID)
         activeLine = nil
         corridorLine = nil
     }
@@ -382,10 +382,9 @@ final class AutoSaveController {
         guard !Task.isCancelled else { throw CancellationError() }
         let coordinates = try route.clCoordinates()
         guard !Task.isCancelled else { throw CancellationError() }
-        return .corridor(TileCorridor(
-            route: coordinates,
-            bufferMeters: AutoSaveTileStore.corridorBufferMeters
-        ))
+        return .corridor(
+            TileBoundingBox(route: coordinates)?.padded(byMeters: AutoSaveTileStore.corridorBufferMeters)
+        )
     }
 
     /// - Returns: the keys folded into the outgoing hike's manifest.

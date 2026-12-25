@@ -90,6 +90,23 @@ struct TileStoreTests {
         #expect(sandbox.isBrowsed(key), "it is still cache, and still clearable as such")
     }
 
+    /// The corridor is worked out off the main actor while the map goes on
+    /// drawing, from the network and out of memory.
+    @Test("nothing is saved until the route's corridor is there")
+    func savesNothingBeforeTheCorridor() async throws {
+        let tile = tile()
+        let (new, known, drawn) = (key(16, 1, 2), key(16, 1, 3), key(16, 1, 4))
+        store.beginActiveHike(id: hikeID, knownKeys: [known])
+        try await persist(key: new, tile: tile)
+        try await persist(key: known, tile: tile)
+        try sandbox.browse(key: drawn)
+        store.offerTileDrawnFromMemory(z: tile.z, x: tile.x, y: tile.y) { drawn }
+        await store.waitForMemoryOffers()
+
+        #expect(store.drainPendingKeys(for: hikeID).isEmpty)
+        for key in [new, known, drawn] { #expect(!sandbox.isSaved(key)) }
+    }
+
     /// Re-viewing the same tile (every pan back and forth does) must not
     /// move it a second time.
     @Test("a tile already saved isn't saved twice")
