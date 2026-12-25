@@ -82,6 +82,8 @@ struct RouteTrimMapState {
     /// when it was taken, so that it does not jump.
     var held: RouteTrimHandle?
     var dragOffset: CGSize = .zero
+    /// Where along the line the drag has left that handle.
+    var heldMeters = 0.0
     /// Whether this drag is why the map is not scrolling.
     var pausedScrolling = false
 }
@@ -400,11 +402,12 @@ extension MapView.Coordinator {
     /// Takes hold of whichever handle is under `point`. Apart from the
     /// recognizer's handler, so that a suite can call it.
     @discardableResult func beginRouteTrimDrag(at point: CGPoint, in mapView: MKMapView) -> Bool {
-        guard let handle = routeTrimHandle(at: point, in: mapView),
+        guard let session = routeTrimMap.session, let handle = routeTrimHandle(at: point, in: mapView),
               let annotation = handle == .start ? routeTrimMap.startHandle : routeTrimMap.endHandle
         else { return false }
         let center = mapView.convert(annotation.coordinate, toPointTo: mapView)
         routeTrimMap.held = handle
+        routeTrimMap.heldMeters = session.position(of: handle)
         routeTrimMap.dragOffset = CGSize(width: center.x - point.x, height: center.y - point.y)
         routeTrimMap.pausedScrolling = mapView.isScrollEnabled
         mapView.isScrollEnabled = false
@@ -415,11 +418,18 @@ extension MapView.Coordinator {
     /// Slides the held handle along the line towards the finger.
     func moveRouteTrimDrag(to point: CGPoint, in mapView: MKMapView) {
         guard let handle = routeTrimMap.held, let session = routeTrimMap.session else { return }
+        // *Undo* has put it back meanwhile, and this finger would cut there
+        // again.
+        guard session.position(of: handle) == routeTrimMap.heldMeters else {
+            releaseRouteTrimDrag(on: mapView)
+            return
+        }
         let aimed = CGPoint(
             x: point.x + routeTrimMap.dragOffset.width,
             y: point.y + routeTrimMap.dragOffset.height
         )
         session.move(handle, toward: mapView.convert(aimed, toCoordinateFrom: mapView))
+        routeTrimMap.heldMeters = session.position(of: handle)
         // Applied here as well as by the observation, which is a hop behind
         // and would trail the finger.
         applyRouteTrim(session, on: mapView)
