@@ -187,18 +187,22 @@ extension MapCoordinatorTests {
     @Test("the layer brings the credit line back over Apple's map")
     func layerIsCreditedOverTheSystemBaseMap() throws {
         #if os(iOS)
+        trailMaker.setHostScreenPresent(false)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard)), coordinator)
         defer { detach(map) }
         let credit = try #require(coordinator.attributionView)
+        let maker = try #require(coordinator.trailDraftControls)
         #expect(credit.isHidden, "precondition: nothing of ours to credit")
 
         layeredMapView(base: .system(.standard)).update(map, coordinator)
         #expect(!credit.isHidden)
         #expect(spokenCredit(credit)?.contains("OpenStreetMap") == true)
+        try expectColumn([maker], on: map, coordinator)
 
         mapView(base: .system(.standard)).update(map, coordinator)
         #expect(credit.isHidden, "and takes it away again")
+        try expectColumn([maker], on: map, coordinator)
         #endif
     }
 

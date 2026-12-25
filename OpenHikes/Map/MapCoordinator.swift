@@ -152,10 +152,12 @@ extension MapView {
 
         var controlsLeadingConstraint: NSLayoutConstraint?
 
-        // MARK: Camera pill
+        // MARK: Leading column
 
         #if os(iOS)
-        var photoControlsClearance: CreditLineClearance?
+        /// What holds each view of the column up, by the view: see
+        /// ``applyLeadingColumn()``.
+        var leadingColumnFeet: [ObjectIdentifier: NSLayoutConstraint] = [:]
         weak var photoControls: MapPhotoControlsView?
         #endif
 
@@ -173,9 +175,6 @@ extension MapView {
 
         #if os(iOS)
         weak var trailDraftControls: MapTrailDraftControlsView?
-        /// Its own pair, because a constraint belongs to one view: see
-        /// ``CreditLineClearance``.
-        var trailDraftClearance: CreditLineClearance?
         #endif
 
         weak var trailDraftController: TrailDraftController?

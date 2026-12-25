@@ -65,13 +65,7 @@ extension MapCoordinatorTests {
         let container = try Fixture.modelContainer()
         let walk = TrailWalkSession(context: container.mainContext, clock: clock.read)
         var view = mapView()
-        view.junctionGuide = JunctionGuide(
-            walk: walk,
-            graph: nil,
-            defaults: Scratch.defaults(),
-            feed: HeldJunctionFeed(),
-            voice: HeardJunctionVoice()
-        )
+        view.junctionGuide = junctionGuide(for: walk)
         let coordinator = MapView.Coordinator()
         let map = makeMap(view, coordinator)
         defer { detach(map) }
