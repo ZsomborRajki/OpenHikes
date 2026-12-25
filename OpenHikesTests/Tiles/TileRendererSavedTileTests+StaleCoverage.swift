@@ -153,7 +153,10 @@ extension TileRendererSavedTileTests {
         let retryAt = try #require(renderer.refreshRetryTime(at: path))
         let recheckAt = askedAt.advanced(by: .seconds(TileCache.staleCoverageRecheckInterval))
         #expect(retryAt >= recheckAt, "no sooner than a failed refresh was ever asked again")
-        if let serverDeadline = stub.cache.retryDeadline(forKey: key) {
+        let asked = try #require(StubTileProtocol.requests.first?.url)
+        let serverDeadline = stub.cache.retryDeadline(for: asked)
+        #expect((serverDeadline != nil) == (response.statusCode == RetryAfterHeader.tooManyRequests))
+        if let serverDeadline {
             #expect(retryAt >= serverDeadline, "no sooner than a server that named a deadline asked")
         }
         #expect(renderer.skipCounts.failed == 0, "and the tile itself is not skipped")
