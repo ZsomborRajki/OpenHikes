@@ -63,12 +63,17 @@ extension BackgroundTrailTracker {
 
     /// A walk may pause or end, or a screen take up the matching, while a
     /// fix waits behind an earlier one.
-    func canUse(_ source: FixSource, for hikeID: UUID) -> Bool {
+    func canUse(_ source: FixSource, for hikeID: UUID, at timestamp: Date) -> Bool {
         if case let .junction(identity, _) = source {
             guard identity.hikeID == hikeID, walkSession?.walkIdentity == identity,
-                  walkSession?.phase == .following else { return false }
+                  let record = walkSession?.record, record.phase == .following,
+                  timestamp >= record.lastActivityAt else { return false }
         }
-        return source == .significantChange || !screenFeeds.values.contains { $0.hikeID == hikeID && $0.isMatching() }
+        return !leavesToScreen(source, hikeID: hikeID)
+    }
+
+    func leavesToScreen(_ source: FixSource, hikeID: UUID) -> Bool {
+        source != .significantChange && screenFeeds.values.contains { $0.hikeID == hikeID && $0.isMatching() }
     }
 
     /// Whether `location` is good enough to match. Significant-change delivery
@@ -88,7 +93,7 @@ extension BackgroundTrailTracker {
     /// reference, the off-trail dwell and the widget back, and one move
     /// reported twice would count as two steps of a walk setting off.
     func takes(_ location: CLLocation, from source: FixSource, for hikeID: UUID) -> Bool {
-        guard canUse(source, for: hikeID) else { return false }
+        guard canUse(source, for: hikeID, at: location.timestamp) else { return false }
         if let last = lastMatchedFix, last.hikeID == hikeID {
             let elapsed = location.timestamp.timeIntervalSince(last.location.timestamp)
             guard elapsed > 0 else { return false }

@@ -366,7 +366,7 @@ final class BackgroundTrailTracker: NSObject {
             }
             guard let matched, selectionGeneration.matches(revision) else { return }
             // The hike's screen may have opened while this was being matched.
-            guard canUse(source, for: hikeID) else { return }
+            guard canUse(source, for: hikeID, at: timestamp) else { return }
             // An unmatched fix says nothing about where along the route the
             // hiker is.
             if let distance = matched.fix?.distanceAlongRouteMeters {
@@ -505,6 +505,9 @@ final class BackgroundTrailTracker: NSObject {
 
     /// Shows a pause or a resume on the widget and the Lock Screen at once.
     func walkStateDidChange(_ walk: SharedTrailSnapshot.Walk, hikeID: UUID) {
+        // A junction fix waiting to be matched across a pause will be refused.
+        // It must not suppress the first fix after Resume either.
+        if case .junction = lastMatchedFix?.source { lastMatchedFix = nil }
         updateStoredWalk(walk, hikeID: hikeID) { [weak self] snapshot in
             guard let snapshot else { return }
             self?.publishFollowActivity(snapshot)

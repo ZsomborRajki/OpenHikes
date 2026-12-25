@@ -15,7 +15,7 @@ import Testing
 
 extension HikeDetailLineTests {
     private func keepsItsMoves(_ hike: Hike) -> Bool {
-        !model.backgroundTracker.canUse(.mapLocation, for: hike.id)
+        model.backgroundTracker.leavesToScreen(.mapLocation, hikeID: hike.id)
     }
 
     @Test("the screen keeps the map's moves while it follows, and gives them up with Follow off or once closed")
