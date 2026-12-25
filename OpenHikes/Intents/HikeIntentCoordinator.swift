@@ -445,18 +445,6 @@ extension HikeIntentCoordinator {
         return .storage
     }
 
-    /// A context for each query: a long-lived one would go on serving hikes
-    /// deleted since.
-    private func fetch(
-        _ descriptor: FetchDescriptor<Hike>
-    ) throws(HikeIntentFailure) -> [Hike] {
-        do {
-            return try ModelContext(container).fetch(descriptor)
-        } catch {
-            throw Self.storageFailure(error)
-        }
-    }
-
     /// Every finished hike, newest first, as reports, for Spotlight, the App
     /// Group's catalogue and the watch, which all take it for the whole library.
     ///
@@ -488,28 +476,22 @@ extension HikeIntentCoordinator {
             .sorted { $0.date > $1.date }
     }
 
-    /// The named hikes, in the order asked for, skipping any that are gone: an
-    /// identifier can outlive its hike, in a shortcut or a Spotlight result.
-    func finishedHikes(withIDs ids: [UUID]) throws(HikeIntentFailure) -> [FinishedHikeReport] {
-        let descriptor = FetchDescriptor<Hike>(
-            predicate: #Predicate { hike in
-                !hike.isRecording && ids.contains(hike.id)
-            }
-        )
-        let byID = Dictionary(
-            try fetch(descriptor).map { ($0.id, Self.report(for: $0)) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return ids.compactMap { byID[$0] }
-    }
-
     /// One named hike, or the failure that says it is gone, or, where the store
-    /// could not be opened, that the hikes could not be read.
+    /// could not be opened, that the hikes could not be read. An identifier can
+    /// outlive its hike, in a shortcut or a Spotlight result.
     func finishedHike(withID id: UUID) throws(HikeIntentFailure) -> FinishedHikeReport {
-        guard let report = try finishedHikes(withIDs: [id]).first else {
+        let hike: Hike?
+        do {
+            // A context for each question: a long-lived one would go on serving
+            // hikes deleted since.
+            hike = try SharedHikeCatalogPublisher.fetchHike(ModelContext(container), id)
+        } catch {
+            throw Self.storageFailure(error)
+        }
+        guard let hike, !hike.isRecording else {
             throw storageIsDurable ? .hikeNotFound : .storage
         }
-        return report
+        return Self.report(for: hike)
     }
 
     /// Reads the clock the row stores, ``Hike/durationSeconds``, and never the
