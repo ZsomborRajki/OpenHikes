@@ -10,29 +10,6 @@
 import Foundation
 import OpenHikesData
 
-/// What Core Location will do to a recording started right now, which decides
-/// whether "start a hike" can be answered without the app on screen.
-nonisolated enum HikeIntentAuthorization: Equatable, Sendable {
-    case denied
-    case granted
-    /// Authorized at reduced accuracy, which meets a second prompt on both a
-    /// start and a resume, as foreground-only as the first.
-    case reducedAccuracy
-    /// Nobody has been asked, and the prompt can only be shown in front.
-    case undecided
-
-    /// Whether starting or resuming from here would meet a prompt that only
-    /// exists in the foreground.
-    var needsForeground: Bool {
-        switch self {
-        case .reducedAccuracy, .undecided: true
-        // Nothing on screen undoes a refusal, so bringing the app forward would
-        // interrupt for nothing.
-        case .denied, .granted: false
-        }
-    }
-}
-
 nonisolated struct LiveRecordingReport: Equatable, Sendable {
     let distance: Measurement<UnitLength>
     let elapsed: TimeInterval

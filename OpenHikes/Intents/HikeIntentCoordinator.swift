@@ -62,17 +62,16 @@ final class HikeIntentCoordinator {
 // MARK: - Controlling a recording
 
 extension HikeIntentCoordinator {
-    /// What Core Location will do to a recording started right now.
-    ///
-    /// Read by the intents before they start one, because `HikeRecorder.start()`
-    /// answers `.notDetermined` with the system's prompt, which cannot be shown
-    /// from the background. Reduced accuracy is a second such prompt, met by both
-    /// a start and a resume, so it is an answer of its own.
-    var authorization: HikeIntentAuthorization {
+    /// Whether a recording started or resumed right now would meet a prompt of
+    /// Core Location's, which only the foreground can show.
+    var locationNeedsForeground: Bool {
         switch recorder.source.authorization {
-        case .authorized: recorder.source.hasFullAccuracy ? .granted : .reducedAccuracy
-        case .denied: .denied
-        case .notDetermined: .undecided
+        // Reduced accuracy meets a second prompt, on a start and a resume both.
+        case .authorized: !recorder.source.hasFullAccuracy
+        // Nothing on screen undoes a refusal, so bringing the app forward would
+        // interrupt for nothing.
+        case .denied: false
+        case .notDetermined: true
         }
     }
 
@@ -82,7 +81,7 @@ extension HikeIntentCoordinator {
     func startNeedsForeground() async throws(HikeIntentFailure) -> Bool {
         await settleRecorder()
         try throwIfWalkIsKept()
-        return authorization.needsForeground
+        return locationNeedsForeground
     }
 
     /// See ``HikeRecorder/refusesStartOverKeptWalk()``.
@@ -101,7 +100,7 @@ extension HikeIntentCoordinator {
         case .idle, .failed: break
         // Another Start, still waiting on the hiker's answer to a location prompt.
         // Nothing is recording yet, so this one is told what it waits on.
-        case .waitingForFix where recorder.isAwaitingStartAnswer && authorization.needsForeground:
+        case .waitingForFix where recorder.isAwaitingStartAnswer && locationNeedsForeground:
             throw .needsLocationPermission
         case .waitingForFix, .recording, .paused: throw .alreadyRecording
         case .saving, .recovering: throw .busyFinishing
@@ -171,7 +170,7 @@ extension HikeIntentCoordinator {
         // recording. Granted and without a session is only the journal being
         // opened.
         if recorder.isAwaitingStartAnswer {
-            throw authorization.needsForeground ? .needsLocationPermission : .noActiveRecording
+            throw locationNeedsForeground ? .needsLocationPermission : .noActiveRecording
         }
         // The hiker can take over a pause the app made. It is then no longer ended
         // for them (`HikeRecorder+AutoPause.swift`).
@@ -363,7 +362,7 @@ extension HikeIntentCoordinator: HikeRecordingControlHandling {
             try throwIfWalkIsKept()
             // Both prompts, the location one and the precise one, can only be shown in
             // front. Skipped once the intent has brought the app forward.
-            guard canPromptForLocation || !authorization.needsForeground else {
+            guard canPromptForLocation || !locationNeedsForeground else {
                 return .requiresForegroundAuthorization
             }
             _ = try await startRecording()

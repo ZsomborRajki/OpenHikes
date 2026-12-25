@@ -96,23 +96,29 @@ final class HikeIntentCoordinatorTests {
         #expect(source.startCount == 1)
     }
 
-    @Test("an unasked location permission is visible before starting")
-    func undecidedAuthorizationIsReportedUpFront() {
+    @Test("an install never asked for location starts in the foreground")
+    func undecidedAuthorizationNeedsTheForeground() {
         source.authorization = .notDetermined
 
-        #expect(makeCoordinator().authorization == .undecided)
+        #expect(makeCoordinator().locationNeedsForeground)
     }
 
     /// `CLAuthorizationStatus` calls this authorized, and starting on it still
     /// meets a prompt that only the foreground can show.
-    @Test("reduced accuracy is not reported as a grant to record on")
-    func reducedAccuracyIsItsOwnAnswer() {
+    @Test("reduced accuracy starts in the foreground too")
+    func reducedAccuracyNeedsTheForeground() {
         source.hasFullAccuracy = false
 
-        let coordinator = makeCoordinator()
+        #expect(makeCoordinator().locationNeedsForeground)
+    }
 
-        #expect(coordinator.authorization == .reducedAccuracy)
-        #expect(coordinator.authorization.needsForeground)
+    @Test("a grant at full accuracy, and a refusal, are answered without the app on screen", arguments: [
+        RecordingLocationAuthorization.authorized, .denied,
+    ])
+    func decidedAuthorizationStaysInTheBackground(_ authorization: RecordingLocationAuthorization) {
+        source.authorization = authorization
+
+        #expect(!makeCoordinator().locationNeedsForeground)
     }
 
     /// The system can launch the app only to perform an intent, and that launch is

@@ -71,7 +71,7 @@ struct ResumeHikeRecordingIntent: AppIntent, ForegroundContinuableIntent, HikeCo
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         // Resuming meets the same accuracy prompt starting does.
-        if await coordinator.authorization.needsForeground {
+        if await coordinator.locationNeedsForeground {
             try await askToContinueInForeground(
                 IntentDialog("OpenHikes needs your location before it can pick your hike back up.")
             )
