@@ -52,6 +52,8 @@ final class RouteTrimDestinationTests {
         let watch: SelectedLineStoreWatch
         let checks: HeldStoreCheck
         let fetches: FailingLineFetch
+        /// The watch's own, of the row it brings into the hike.
+        let rows: FailingLineFetch
     }
 
     /// Whether a tap's task has got as far as it was meant to.
@@ -104,7 +106,8 @@ final class RouteTrimDestinationTests {
         let checks = HeldStoreCheck()
         let fetches = FailingLineFetch(failing: [], holding: hold == .comparison ? 2 : nil)
         let lines = SelectedLine(fetch: fetches.fetch)
-        let watch = SelectedLineStoreWatch(making: checks.making) { lines.refresh() }
+        let rows = FailingLineFetch(failing: [])
+        let watch = SelectedLineStoreWatch(making: checks.making, bringingIn: rows.fetch) { lines.refresh() }
         _ = lines.read(of: hike)
         watch.follow(hike, since: try #require(lines.readBegan(for: hike)))
         await settleDelegateHop(until: "the watch has caught up with the hike") { watch.isSettled }
@@ -127,7 +130,8 @@ final class RouteTrimDestinationTests {
             lines: lines,
             watch: watch,
             checks: checks,
-            fetches: fetches
+            fetches: fetches,
+            rows: rows
         )
     }
 
@@ -298,6 +302,45 @@ final class RouteTrimDestinationTests {
         stage.fetches.fail(false)
         #expect(await stage.session.confirmChecks(in: destination(of: stage), tappedOn: shown), "the tap asks again")
         #expect(stage.hike.routeEdit?.isOwedALook == false)
+    }
+
+    @Test("Revert is refused while the line cannot be read again, and taken once it can and is the same")
+    func revertIsTakenOnceTheLineIsRead() async throws {
+        let stage = try await stage(holding: nil, edited: true)
+        try await saveUnread(stage) { $0.title = "Renamed" }
+
+        #expect(await !stage.session.revert(in: destination(of: stage)))
+        #expect(stage.session.refusal == .lineChanged)
+
+        stage.fetches.fail(false)
+        #expect(await stage.session.revert(in: destination(of: stage)), "the tap asks again")
+        #expect(stage.hike.route == RouteEditChecksTests.saved)
+    }
+
+    /// The line is read in a context of its own, so the screen has moved on to
+    /// the other device's, and the hike's edit record is still the one before.
+    @Test("Save is refused while the row another device saved cannot be brought into the hike")
+    func saveOverARowThatIsOwedIsRefused() async throws {
+        let stage = try await stage(holding: nil)
+        let replacement = Self.moved
+        stage.rows.fail(true)
+        try await saveElsewhere(stage) { $0.replaceRoute(with: replacement) }
+        await settleDelegateHop(until: "the other device's line is on screen") {
+            stage.line.current?.route == replacement
+        }
+        await stage.session.load(RouteEditSources.reading(stage.hike, drawn: replacement, in: container))
+        stage.session.move(.end, to: RouteEditChecksTests.savedDistances[8])
+
+        #expect(await !stage.session.save(to: destination(of: stage)))
+        #expect(stage.session.refusal == .lineChanged)
+        let stored = try Fixture.hike(stage.hike.id, in: ModelContext(container))
+        #expect(stored.route == replacement)
+        #expect(!stored.hasOriginalRoute)
+
+        stage.rows.fail(false)
+        await stage.line.settle()
+        #expect(stage.line.isSettled, "the next look brings the row in")
+        #expect(stage.hike.route == replacement)
     }
 
     /// ``saveElsewhere(_:_:)`` with a store that fails every look at the line

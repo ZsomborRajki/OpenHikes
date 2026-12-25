@@ -90,6 +90,39 @@ struct WalkSummaryStretchKeyTests {
         #expect(after.trailRevision == before.trailRevision)
     }
 
+    @Test("a line that is owed has nothing to draw, and is a new key once the same line has been read")
+    func anOwedLineIsAKeyOfItsOwn() async throws {
+        let context = try Fixture.modelContext()
+        let walk = walk(in: context)
+        let hike = try #require(walk.hike)
+        try context.save()
+        let fetch = FailingLineFetch(failing: [])
+        let selection = ShownLineTests.selection(fetch: fetch.fetch)
+        _ = selection.lines.read(of: hike)
+        selection.watch.follow(hike, since: .now)
+        let line = ShownLine()
+        line.show(hike, selection: selection.lines, followedBy: selection.watch)
+        await line.landing?.value
+        let trail = try await preparedTrail(of: walk, on: line)
+        let read = WalkSummaryStretchKey(walk: walk, line: line, trail: trail)
+        try #require(read.canDraw)
+
+        fetch.fail(true)
+        selection.lines.refresh()
+        await settleDelegateHop(until: "the look has failed") {
+            line.isOwed && selection.lines.refreshing == nil
+        }
+        let owed = WalkSummaryStretchKey(walk: walk, line: line, trail: trail)
+        #expect(!owed.canDraw)
+        #expect(owed != read)
+        #expect(owed.isAlongTrail, "the trail has not changed since the walk")
+
+        fetch.fail(false)
+        selection.lines.refresh()
+        await settleDelegateHop(until: "the line has been read") { !line.isOwed }
+        #expect(WalkSummaryStretchKey(walk: walk, line: line, trail: trail) == read)
+    }
+
     @Test("a walk whose stretches were rewritten is a new key")
     func rewrittenStretchesAreANewKey() async throws {
         let walk = walk(in: try Fixture.modelContext())

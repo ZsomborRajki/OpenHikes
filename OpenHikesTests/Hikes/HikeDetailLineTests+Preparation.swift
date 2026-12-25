@@ -10,6 +10,7 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import RealModule
 import SwiftData
 import SwiftUI
 import Synchronization
@@ -262,6 +263,59 @@ extension HikeDetailLineTests {
             Self.isOnMovedRoute(Self.trailhead(of: turnedCapture))
         }
         #expect(!interaction.line.isOwed)
+    }
+
+    /// About 44 m up the route, so that a step falls on its second point or well
+    /// past it: just past, the match is held at the point
+    /// (``RouteProfile/tieBreakToleranceMeters``).
+    private static let stepDegrees = 0.0004
+    private static let matchToleranceDegrees = 0.00005
+
+    /// Fixes a step apart up the paused route's first leg, each matched before
+    /// the next comes: five are more than a walk takes to begin.
+    private func walk(_ steps: Range<Int>, in window: HostedWindow, _ capture: PhotoCaptureController) async {
+        let trailhead = Self.pausedRoute[0]
+        for step in steps {
+            let latitude = trailhead.latitude + Double(step) * Self.stepDegrees
+            let fix = CLLocation(
+                coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: trailhead.longitude),
+                altitude: 0,
+                horizontalAccuracy: 5,
+                verticalAccuracy: 5,
+                timestamp: .now
+            )
+            model.locationManager.locationManager(CLLocationManager(), didUpdateLocations: [fix])
+            await window.settle(until: "the fix is matched") {
+                Self.trailhead(of: capture)?.latitude.isApproximatelyEqual(
+                    to: latitude,
+                    absoluteTolerance: Self.matchToleranceDegrees
+                ) == true
+            }
+        }
+    }
+
+    @Test("following a line that could not be read again begins no walk along it, until a refresh reads it")
+    func noWalkBeginsOnAnOwedLine() async throws {
+        let interaction = HikeDetailInteraction()
+        let (hike, window, capture) = try await opened(
+            preparing: HeldPreparation(),
+            interaction: interaction
+        ) { $0.autoFollowEnabled = true }
+        defer { window.dismiss() }
+        lineFetches.fail(true)
+        model.selectedLine.refresh()
+        await window.settle(until: "the look has failed") {
+            interaction.line.isOwed && self.model.selectedLine.refreshing == nil
+        }
+
+        await walk(0..<5, in: window, capture)
+        #expect(model.walkSession.record == nil)
+
+        lineFetches.fail(false)
+        model.selectedLine.refresh()
+        await window.settle(until: "the line has been read") { !interaction.line.isOwed }
+        await walk(5..<10, in: window, capture)
+        await window.settle(until: "the walk has begun") { self.model.walkSession.isWalking(hike.id) }
     }
 
     @Test("a first read that fails leaves the walk along the hike under way")

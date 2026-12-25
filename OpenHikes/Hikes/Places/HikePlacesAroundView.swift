@@ -32,7 +32,9 @@ struct HikePlacesAroundView: View {
     var onAddPlace: (HikePlaceSpot) -> Void = { _ in /* no-op default */ }
 
     private var filter: TrailPlaceFilter { around.finder.filter }
-    private var route: [RouteCoordinate] { line.current?.route ?? [] }
+    /// What is asked about. None while the line is owed, because what was found
+    /// is kept, and the edited line can have left it behind.
+    private var route: [RouteCoordinate] { line.lineToHandOn?.route ?? [] }
 
     var body: some View {
         let held = hike.orderedPlaces(on: line, preparedBy: placePins?.placeRows)
@@ -86,8 +88,8 @@ struct HikePlacesAroundView: View {
         .navigationTitle(Text("Places Around Trail"))
         .onChange(of: search.reach) { searchIfNeeded() }
         .onChange(of: filter.hidden) { searchIfNeeded() }
-        // The screen can be opened before its line has been read, and a first
-        // read that failed lands as a line with no points.
+        // The screen can be opened before its line has been read, or while it
+        // is owed.
         .onChange(of: HikePlacesAroundSearch.isSearchable(route)) { searchIfNeeded() }
         .accessibilityIdentifier("places-around-screen")
     }

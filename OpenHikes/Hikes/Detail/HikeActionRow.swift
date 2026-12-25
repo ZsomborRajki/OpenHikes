@@ -81,7 +81,8 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 
     private var hasRoute: Bool { line.pointCount > 1 }
-    /// For everything on the *Share* tile: see ``ShownLine/lineToHandOn``.
+    /// For what sends the line out: see ``ShownLine/lineToHandOn``. Not for the
+    /// whole menu, where a link can also be taken back.
     private var hasRouteToShare: Bool { hasRoute && !line.isOwed }
 
     /// `nil` without a paired watch that has OpenHikes, or on a store that is
@@ -151,15 +152,18 @@ struct HikeActionRow<OfflineTile: View>: View {
         let walk = latestWalk
         if hike.hasPhotos || hikeLinks != nil || sending != nil || walk != nil {
             Menu {
-                gpxLink(route, placeAnchors: placeAnchors) {
-                    Label("Share GPX File", systemImage: "square.and.arrow.up")
+                Group {
+                    gpxLink(route, placeAnchors: placeAnchors) {
+                        Label("Share GPX File", systemImage: "square.and.arrow.up")
+                    }
+                    if hike.hasPhotos {
+                        archiveLink(route, placeAnchors: placeAnchors)
+                    }
+                    if let walk {
+                        pictureButton(of: walk)
+                    }
                 }
-                if hike.hasPhotos {
-                    archiveLink(route, placeAnchors: placeAnchors)
-                }
-                if let walk {
-                    pictureButton(of: walk)
-                }
+                .disabled(!hasRouteToShare)
                 if let hikeLinks {
                     linkButtons(through: hikeLinks)
                 }
@@ -177,7 +181,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             // would say so, is hidden.
             .accessibilityAddTraits(isLinking ? .updatesFrequently : [])
             .accessibilityIdentifier("hike-share-menu")
-            .disabled(!hasRouteToShare || isLinking)
+            .disabled(!hasRoute || isLinking)
             // Where the share sheet points as a popover, on an iPad or a Mac.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 linkRequest.anchor = frame
@@ -256,6 +260,7 @@ struct HikeActionRow<OfflineTile: View>: View {
                 Image(systemName: "link")
             }
         }
+        .disabled(!hasRouteToShare)
         .accessibilityIdentifier("hike-share-link")
         if !links.isEmpty {
             Button(role: .destructive) {

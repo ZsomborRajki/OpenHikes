@@ -193,6 +193,44 @@ extension HikeDetailLineTests {
         await window.settle(until: "the line has been asked about") { search.phase == .found }
     }
 
+    /// What was found is kept, so the line from before an edit is not asked
+    /// about: places near a stretch the edit took off would stay on the list.
+    @Test("Places Around Trail waits for an edited line that could not be read, and searches along that")
+    func placesAroundWaitsForAnEditedLine() async throws {
+        let hike = Fixture.hike(in: container.mainContext)
+        hike.addPlace(TrailPlace(latitude: 47, longitude: 12, name: "Hut"), in: container.mainContext)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        await select(hike)
+        let line = ShownLine()
+        line.show(hike, selection: model.selectedLine, followedBy: model.selectedLineStoreWatch)
+        await line.landing?.value
+        lineFetches.fail(true)
+        hike.replaceRoute(with: Self.movedRoute)
+        try await RemoteChangeLog.save(container.mainContext, settling: hike)
+        await settleDelegateHop(until: "the edited line's read has failed") {
+            line.isOwed && self.model.selectedLine.refreshing == nil && self.model.selectedLineStoreWatch.isSettled
+        }
+        let search = HikePlacesAroundSearch()
+        let window = try host(pushed: HikePlacesAroundView(
+            hike: hike,
+            line: line,
+            around: TrailPlacesAround(finder: TrailPointFinder(source: EmptyPlaceSource())),
+            mapController: MapController(),
+            placePins: model.placePins,
+            search: search,
+            claimsFirstFraming: { true }
+        ))
+        defer { window.dismiss() }
+        await window.settle(until: "the screen has claimed its pins") { !self.model.placePins.rows.isEmpty }
+        #expect(line.current?.route == Fixture.ridgeRoute, "precondition: the line from before the edit is kept")
+        #expect(search.phase == .idle)
+
+        lineFetches.fail(false)
+        model.selectedLine.refresh()
+
+        await window.settle(until: "the edited line has been asked about") { search.phase == .found }
+    }
+
     @available(iOS 27.0, *)
     @Test("a walk's summary decodes none of the line on the main actor")
     func aWalkSummaryDecodesNothing() async throws {

@@ -103,8 +103,13 @@ nonisolated struct WalkSummaryStretchKey: Equatable, Sendable {
     /// See ``WalkSummaryTrail/matches(_:on:)``. Decided by the line and not its
     /// length: a reversed route is as long as it was.
     let isAlongTrail: Bool
+    /// Nothing is drawn while the line is owed, and the same line read again
+    /// moves nothing else here.
+    let isOwed: Bool
     /// In meters from the start of the route.
     let ranges: [ClosedRange<Double>]
+
+    var canDraw: Bool { isAlongTrail && !isOwed && !ranges.isEmpty }
 
     /// - Parameter trail: may be an earlier line's, for the moment between an
     ///   edit and the next preparation.
@@ -113,6 +118,7 @@ nonisolated struct WalkSummaryStretchKey: Equatable, Sendable {
         let prepared = trail.flatMap { $0.key == WalkSummaryRouteKey(walk: walk, line: line) ? $0 : nil }
         trailRevision = prepared?.revision
         isAlongTrail = prepared?.matches(walk, on: line) ?? false
+        isOwed = prepared != nil && line.isOwed
         ranges = walk.coverage.ranges
     }
 }

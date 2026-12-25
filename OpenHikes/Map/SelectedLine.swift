@@ -142,15 +142,15 @@ final class SelectedLine {
     /// not keep a deleted hike around.
     @ObservationIgnored private var current: Read?
     @ObservationIgnored private weak var currentHike: Hike?
-    /// The one observed property: bumped by a ``refresh()`` that found a new
-    /// line. Read only inside the watches ``watch(_:onChange:)`` arms.
+    /// Bumped by a ``refresh()`` that found a new line. Read only inside the
+    /// watches ``watch(_:onChange:)`` arms.
     private var refreshes = 0
     /// The comparison a ``refresh()`` is making, if any.
     @ObservationIgnored private(set) var refreshing: Task<Void, Never>?
     @ObservationIgnored private var refreshesAgain = false
     /// Whether the last read of the line failed, so what its readers hold says
-    /// nothing of the row.
-    @ObservationIgnored private(set) var owesLine = false
+    /// nothing of the row. Observed, for ``ShownLine/isOwed``.
+    private(set) var owesLine = false
     /// The look at whether the read started last failed. For the suites.
     @ObservationIgnored private(set) var landing: Task<Void, Never>?
     /// How a saved row is fetched, as a seam so a suite can see which thread it
@@ -307,12 +307,13 @@ final class SelectedLine {
     }
 
     /// Whether two reads hold different lines, compared off the main actor: a
-    /// long route is a long comparison.
+    /// long route is a long comparison. A read that failed holds none, which is
+    /// not a line with no points.
     @concurrent
     nonisolated static func differ(_ old: Read, _ new: Read) async -> Bool {
-        let before = await old.route
-        let after = await new.route
-        return before != after
+        let before = await old.line
+        let after = await new.line
+        return before?.route != after?.route
     }
 
     /// The one row, by its persistent identifier, which names the row the

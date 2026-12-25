@@ -99,6 +99,40 @@ extension ShownLineTests {
         #expect(await waiting.value == Fixture.ridgeRoute, "work waiting for the line was not handed the empty one")
     }
 
+    @Test("work that wants a line that is owed asks for it again itself")
+    func waitingForAnOwedLineAsksForIt() async throws {
+        let stage = try await stage("Shared")
+        stage.fetch.fail(true)
+        try write(Self.movedRoute, to: stage.hike)
+        await settleFailure(in: stage.selection, "the edited line's read has failed") { stage.shown.isOwed }
+
+        stage.fetch.fail(false)
+        let waiting = Task { await stage.shown.landedLine()?.route }
+        defer { waiting.cancel() }
+        await landed(on: Self.movedRoute, stage.shown, "the wait's own look has read the line")
+        try #require(stage.shown.lineToHandOn != nil)
+        #expect(await waiting.value == Self.movedRoute)
+    }
+
+    /// Both have no points, and only one of them is an answer.
+    @Test("a line with no points that is read after a read that failed is owed no longer")
+    func anEmptyLineReadAfterAFailureIsSettled() async throws {
+        let hike = try await saved("No Points", route: [])
+        let fetch = FailingLineFetch(failing: [])
+        fetch.fail(true)
+        let selection = Self.selection(fetch: fetch.fetch)
+        try await select(hike, in: selection)
+        let shown = ShownLine()
+        shown.show(hike, selection: selection.lines, followedBy: selection.watch)
+        await settleFailure(in: selection, "the first read has failed") { shown.isOwed }
+
+        fetch.fail(false)
+        _ = selection.lines.read(of: hike)
+        await settleDelegateHop(until: "the line has been read") { shown.isSettled }
+        #expect(!shown.isOwed)
+        #expect(shown.lineToHandOn?.route.isEmpty == true)
+    }
+
     /// ``SelectedLine/refresh()`` drops a read that failed, so nothing lands:
     /// the line on screen can still be older than the store's.
     @Test("a look at another save that fails leaves the line unsettled until settling has read it")
@@ -111,12 +145,14 @@ extension ShownLineTests {
 
         #expect(shown.current?.route == Fixture.ridgeRoute)
         #expect(!shown.isSettled)
+        #expect(shown.isOwed && shown.lineToHandOn == nil, "the save can have cut off where the walk began")
         await shown.settle()
         #expect(!shown.isSettled, "asked again, and still not read")
 
         stage.fetch.fail(false)
         await shown.settle()
         #expect(shown.isSettled, "the same line")
+        #expect(shown.lineToHandOn?.route == Fixture.ridgeRoute)
         #expect(shown.revision == 0)
     }
 

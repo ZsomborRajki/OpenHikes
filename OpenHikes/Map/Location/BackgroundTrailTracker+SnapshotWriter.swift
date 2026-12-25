@@ -95,6 +95,8 @@ extension BackgroundTrailTracker {
         /// from `input` first when the store holds another, as a background
         /// relaunch finds it.
         ///
+        /// - Parameter rebuilding: whether the stored trail can be an older line
+        ///   of the same hike's, along which `fix` was not measured.
         /// - Returns: `nil` when the selection has moved on, and a write would
         ///   bring the replaced trail back.
         func applyLiveFix(
@@ -102,12 +104,13 @@ extension BackgroundTrailTracker {
             input: HikeRouteInput,
             elevation: SnapshotElevation,
             walk: SharedTrailSnapshot.Walk?,
-            ifCurrent revision: UInt64
+            ifCurrent revision: UInt64,
+            rebuilding: Bool = false
         ) -> LiveFixWrite? {
             assertOffMainThread("Widget live-fix writes must stay off the main thread")
             guard generation.matches(revision) else { return nil }
             var stored = SharedStore.load()
-            let isNewTrail = stored?.hikeID != input.hikeID
+            let isNewTrail = rebuilding || stored?.hikeID != input.hikeID
             if isNewTrail {
                 stored = BackgroundTrailTracker.buildSnapshot(
                     from: input,
