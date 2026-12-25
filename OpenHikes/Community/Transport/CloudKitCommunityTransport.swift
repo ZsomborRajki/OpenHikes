@@ -414,9 +414,7 @@ nonisolated extension CommunityListing {
 
 // MARK: - Staging
 
-/// Where a submission's assets are written, and what they are. Apart from
-/// ``CloudKitCommunityTransport/submit(_:)``, so that `CommunityStagingTests`
-/// can hold every file to the directory the draft names.
+/// Where a submission's assets are written, and what they are.
 nonisolated extension CloudKitCommunityTransport {
     /// A submission's JSON assets, on disk and ready to attach.
     struct StagedAssets: Sendable {

@@ -429,9 +429,8 @@ private extension CommunityShareSheet {
 
 // MARK: - What the footer promises
 
-/// The sentence under *What gets shared*, apart from its view so that
-/// `CommunityShareDisclosureTests` can hold it to what ``CommunityPublisher``
-/// uploads. A field added to ``CommunitySubmissionDraft`` has to be said here.
+/// The sentence under *What gets shared*. A field added to
+/// ``CommunitySubmissionDraft`` has to be said here.
 nonisolated enum CommunityShareDisclosure {
     /// The description a share would publish, or `nil` when it is absent or
     /// blank, for the row and the sentence alike.

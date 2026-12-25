@@ -51,8 +51,8 @@ nonisolated struct CommunityPhotoDraft: Sendable {
 /// published record needs, so that **what the reviewer saw is what gets
 /// published**.
 nonisolated struct CommunityPendingPhotos: Identifiable, Hashable, Sendable {
-    /// The *notice* record's name, which is what publishing or declining
-    /// deletes.
+    /// The *notice* record's name, which is what
+    /// ``CommunityPublishing/publishPhotos(_:)`` deletes when it is done.
     var id: String
     /// The `CommunityPhotoSubmission` record the pictures are on.
     var photoSubmissionID: String

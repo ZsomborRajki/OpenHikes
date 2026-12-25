@@ -183,9 +183,9 @@ nonisolated extension CloudKitCommunityTransport {
     /// The contribution half of one look at the queue.
     ///
     /// One that is already published must not be offered again. Declining it
-    /// would delete the submission the published set reads its photographs
-    /// from, and publishing one that an earlier build published under a random
-    /// name would put a second copy on the hike.
+    /// would delete the published photographs, and publishing one that an
+    /// earlier build published under a random name would put a second copy on
+    /// the hike.
     private func pendingPhotos(
         from notices: [CKRecord],
         ids: [CKRecord.ID]
@@ -306,8 +306,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// why the published one is asked.
     ///
     /// A failure is logged and the queue is drawn with what may already be
-    /// published. For photographs, whose screen does not say so, that is the
-    /// hazard ``pendingPhotos(from:ids:)`` names.
+    /// published. Neither review screen says so, which is the hazard
+    /// ``pendingPhotos(from:ids:)`` names.
     private func published(
         _ submissionIDs: [CKRecord.ID],
         of kind: CommunityUploadKind

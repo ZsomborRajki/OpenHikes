@@ -2,8 +2,10 @@
 //  CloudKitReviewQueuePublishedPhotosTests.swift
 //  OpenHikesTests
 //
-//  Contributed photographs whose publication landed and whose queue entry
-//  did not go with it.
+//  Contributed photographs whose publication landed and whose queue entry did
+//  not go with it. ``CloudKitCommunityTransport/reviewQueue()`` must not offer
+//  them again, and `pendingPhotos(from:ids:)` beside it says what that would
+//  cost.
 //
 
 import CloudKit
@@ -11,18 +13,9 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-/// Publishing contributed photographs is two requests: the published
-/// contribution, then the delete of the notice that queued it. The second can
-/// fail after the first has landed, and the publication is reported as the
-/// success it was, because the photographs are live. What that leaves is a
-/// notice for photographs that are already published — and the next look at
-/// the queue used to offer them again. Publishing them twice puts a second set
-/// on the hike; declining them deletes the submission the published set reads
-/// its pictures from.
-///
-/// These run the real queue read and the real publication over
+/// The real queue read and the real publication over
 /// ``ScriptedCommunityDatabase``, because what is under test is the order of
-/// their requests. No suite may reach the public database.
+/// their requests.
 @MainActor
 @Suite("Review queue: published photographs")
 struct CloudKitReviewQueuePublishedPhotosTests {
@@ -50,8 +43,6 @@ struct CloudKitReviewQueuePublishedPhotosTests {
 
         #expect(database.contains(ReviewQueueFixture.noticeName(for: "photos-1")), "the cleanup was refused")
 
-        // The next look, and the one after it: nothing is offered, so nothing
-        // can be published a second time or declined out from under the set.
         for _ in 1...2 {
             let refreshed = try await database.transport.reviewQueue()
             #expect(refreshed.photographs.isEmpty)
@@ -72,9 +63,6 @@ struct CloudKitReviewQueuePublishedPhotosTests {
         #expect(refreshed.photographs.map(\.photoSubmissionID) == ["photos-2"])
     }
 
-    /// Asked of the published type through its queryable back-reference, never
-    /// of a submission type: ``CommunitySchema/photoSubmissionType`` has no
-    /// index, and that absence is what keeps pending uploads from being listed.
     @Test("the check asks the published contributions, never a submission type")
     func checkAsksThePublishedType() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos("photos-1"))
@@ -90,9 +78,8 @@ struct CloudKitReviewQueuePublishedPhotosTests {
         #expect(queried == [CommunitySchema.noticeType, CommunitySchema.contributionType])
     }
 
-    /// Best effort, as the hike half's check is: a check that fails shows a set
-    /// that may be published already, which the review screen lets a reviewer
-    /// see for themselves, rather than refusing to draw the queue at all.
+    /// The set may be published already, and no screen says so. But a queue
+    /// that is not drawn hides everything that waits in it.
     @Test("a check that fails offers the set rather than failing the queue")
     func failedCheckOffersTheSet() async throws {
         let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos("photos-1"))

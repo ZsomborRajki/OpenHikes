@@ -40,8 +40,9 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
     /// ``CloudKitCommunityTransport/takeDown(_:published:submissionID:)`` throws
     /// it for a curated route's id too, which names nothing published.
     case notPermitted
-    /// No Apple Account on the device, or iCloud is off for it. Raised by a
-    /// write, and by the review queue, the one read that needs an account.
+    /// No Apple Account on the device, or one with iCloud off or restricted.
+    /// Raised by a write, and by the review queue, the one read that needs an
+    /// account.
     case notSignedIn
     /// ``noLongerAvailable`` where it is a submission that is not there
     /// (``aboutSubmission``).

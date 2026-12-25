@@ -3,13 +3,9 @@
 //  OpenHikes
 //
 //  The parts of a hike's review that read what the rest of the form does not,
-//  each a view of its own, because only a `View` is a boundary (*Render
-//  isolation, in practice* in `AGENTS.md`).
-//
-//  In one body, every keystroke in the title and every move of the keyboard put
-//  the places in order again, which projects each place onto every leg of the
-//  route: forty places on a day's recording took over 150 ms a pass in a Debug
-//  build.
+//  each a view of its own, or every keystroke in the title and every move of the
+//  keyboard would run the whole form (*Render isolation, in practice* in
+//  `AGENTS.md`).
 //
 
 import Foundation

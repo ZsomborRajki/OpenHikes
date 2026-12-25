@@ -2,9 +2,9 @@
 //  CommunitySharePhotoViews.swift
 //  OpenHikes
 //
-//  The body code both send forms share. Apart from
+//  The body code both send forms share. What it counts with is in
 //  `CommunitySharePhotoTally.swift`, because `Scripts/coverage-exclusions.txt`
-//  leaves this file out of the measured coverage and that one has a suite.
+//  leaves this file out of the measured coverage.
 //
 
 import OpenHikesData
