@@ -1249,6 +1249,8 @@ type it names has the reason. Do not weaken one without a measurement.
 - **Junction warnings spend what a recording spends, and only when asked**
   (`Hikes/Walks/Junctions/JunctionLocationFeed.swift`): a feed of its own,
   only with the switch on and a walk following a line that has junctions.
+  Its fixes also move the walk on while the phone is locked, without asking
+  for Always access or turning on Background Trail Tracking.
 - **The screen stays on only for a recording or a walk, only while the app is
   in front, and only if asked** (`General/ScreenWake.swift`).
   `SettingsSwitch.keepScreenAwake` is off by default, and `ScreenWake`, at the

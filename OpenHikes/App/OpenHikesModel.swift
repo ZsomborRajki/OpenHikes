@@ -243,8 +243,8 @@ final class OpenHikesModel {
         community = Self.makeCommunityBrowser(transport: communityTransport, blocks: communityBlocks, maker: trailMaker)
         communityReview = CommunityReviewQueue(transport: communityTransport?.publishing)
         self.locationManager = locationManager
-        // With the walked hike's screen closed and Background Trail Tracking
-        // off, this is all that moves a walk on.
+        // The map can move a walk on while the hiker reads another screen,
+        // even with junction warnings and Background Trail Tracking both off.
         locationManager.didMove = { [weak backgroundTracker] in backgroundTracker?.hikerMoved(to: $0) }
         self.weatherManager = weatherManager
         // Whatever a manager handed in is already showing. A launch's own
