@@ -19,10 +19,8 @@ import SwiftData
 import Synchronization
 import Testing
 
-extension WidgetFeedSuites {
-/// Beside the other suites that write the App Group's payload.
 @MainActor
-@Suite("Walk moves", .serialized)
+@Suite("Walk moves", .enabled(if: SharedStoreProbe.isAvailable))
 final class WalkMoveTests {
     nonisolated private final class ReloadCount: Sendable {
         private let count = Mutex(0)
@@ -317,5 +315,4 @@ final class WalkMoveTests {
 
         #expect(session.coveredFraction > covered)
     }
-}
 }

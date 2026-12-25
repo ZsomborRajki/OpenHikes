@@ -29,7 +29,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Shown line", .serialized)
+@Suite("Shown line")
 final class ShownLineTests {
     /// Which threads the store's fetch ran on, one entry per call.
     nonisolated final class FetchLog: Sendable {

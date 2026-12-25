@@ -5,7 +5,7 @@
 //  The client between a cache key and a drawn tile, with the tile server
 //  replaced by `StubTileProtocol` and the clock by one the test moves: which
 //  keys it answers, what it asks the server for, and when it gives up on the
-//  server for a while. Serialized because the stub's script is process-wide.
+//  server for a while.
 //
 
 import Foundation
@@ -14,7 +14,7 @@ import Synchronization
 import Testing
 import UIKit
 
-@Suite("Vector tile client", .serialized)
+@Suite("Vector tile client")
 struct VectorTileClientTests {
     private let source = VectorTileSource(archiveURL: URL(string: "https://tiles.example.invalid/planet")!, maximumZ: 15)
     private let clock = SteppingClock()

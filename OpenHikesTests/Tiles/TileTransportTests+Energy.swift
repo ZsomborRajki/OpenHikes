@@ -8,9 +8,6 @@
 //  actually consulting it are two different claims and only the second one
 //  saves a hiker any battery.
 //
-//  An extension of `TileTransportTests` because `StubTileProtocol` is
-//  process-wide and the parent suite is `.serialized` for that.
-//
 
 import Foundation
 import MapKit

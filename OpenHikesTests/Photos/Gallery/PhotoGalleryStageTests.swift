@@ -16,7 +16,7 @@ import Testing
 import UIKit
 
 @MainActor
-@Suite("Photo gallery stage", .serialized, .timeLimit(.minutes(1)))
+@Suite("Photo gallery stage", .timeLimit(.minutes(1)))
 struct PhotoGalleryStageTests {
     private static var windows: [UIWindow] {
         UIApplication.shared.connectedScenes

@@ -4,7 +4,6 @@
 //
 //  `TileCache` from "the renderer wants this tile" to "here is an image", with
 //  the tile server replaced by a script the test writes (`StubTileProtocol`).
-//  Serialized because that script is process-wide.
 //
 
 import Foundation
@@ -13,7 +12,7 @@ import MapKit
 import Synchronization
 import Testing
 
-@Suite("Tile transport", .serialized)
+@Suite("Tile transport")
 struct TileTransportTests {
     let key = "osm/14/2638/6357@2.0"
 

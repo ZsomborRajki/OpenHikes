@@ -28,10 +28,8 @@ struct WeatherWidgetPublisherTests {
     private static let now = Date(timeIntervalSince1970: 1_750_000_000)
     private static let locale = Locale(identifier: "de_DE")
 
-    /// The App Group, in memory. Nothing here needs the container — what is
-    /// being asserted is which of the two writes happened and whether a redraw
-    /// followed, and a real file would only add a shared resource to a suite
-    /// that could then not run beside anything.
+    /// The App Group, in memory: what is asserted is which of the two writes
+    /// happened and whether a redraw followed, and neither needs the container.
     nonisolated private final class MemoryStore: @unchecked Sendable {
         private let lock = NSLock()
         private var stored: SharedWeatherReading?

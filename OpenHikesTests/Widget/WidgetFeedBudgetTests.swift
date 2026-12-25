@@ -14,8 +14,7 @@ import OpenHikesShared
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Feed budget", .serialized)
+@Suite("Feed budget", .enabled(if: SharedStoreProbe.isAvailable))
 final class WidgetFeedBudgetTests {
     private let container: ModelContainer
     private let context: ModelContext
@@ -360,6 +359,5 @@ final class WidgetFeedBudgetTests {
         #expect(snapshot.elevationLowMeters == profile.elevation.lowMeters)
         #expect(snapshot.elevationHighMeters == profile.elevation.highMeters)
         #expect(snapshot.elevationGainMeters == profile.elevation.gainMeters)
-    }
     }
 }

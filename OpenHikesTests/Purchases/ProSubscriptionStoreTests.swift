@@ -28,7 +28,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Pro subscription lifecycle", .serialized)
+@Suite("Pro subscription lifecycle")
 struct ProSubscriptionStoreTests {
     /// Recorded against every past purchase: another string would show every
     /// subscriber as not subscribed.

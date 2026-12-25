@@ -5,15 +5,14 @@
 //  How many archive tiles the vector client keeps for the tiles drawn from
 //  them, and which it lets go first, with the tile server replaced by
 //  `StubTileProtocol`. Out of `VectorTileClientTests.swift`, which is at the
-//  length the linter allows. Serialized because the stub's script is
-//  process-wide.
+//  length the linter allows.
 //
 
 import Foundation
 @testable import OpenHikes
 import Testing
 
-@Suite("Vector tile client keeping", .serialized)
+@Suite("Vector tile client keeping")
 struct VectorTileClientKeepingTests {
     private let archive = URL(string: "https://tiles.example.invalid/planet")!
 

@@ -15,8 +15,8 @@ import OpenHikesShared
 import RealModule
 import SwiftData
 import Testing
-extension WidgetFeedSuites {
-@Suite("Feed behavior", .serialized)
+
+@Suite("Feed behavior", .enabled(if: SharedStoreProbe.isAvailable))
 final class WidgetFeedTests {
     private let container: ModelContainer
     /// Internal, with the tracker, for the suite's other files.
@@ -360,5 +360,4 @@ final class WidgetFeedTests {
 
         #expect(SharedStore.load() == nil)
     }
-}
 }

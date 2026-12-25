@@ -8,13 +8,8 @@ import Foundation
 import OpenHikesShared
 import Testing
 
-extension WidgetFeedSuites {
 /// Monitoring follows the *selection*, not just the settings toggle.
-///
-/// Serialized with the other feed suites: selecting a hike publishes a
-/// snapshot to the App Group file they share, even though nothing here
-/// asserts on it.
-@Suite("Background tracking selection arming", .serialized)
+@Suite("Background tracking selection arming", .enabled(if: SharedStoreProbe.isAvailable))
 final class BackgroundTrackingSelectionTests {
     private let fixture: TrackerFixture
 
@@ -86,5 +81,4 @@ final class BackgroundTrackingSelectionTests {
         #expect(monitor.isMonitoring)
         #expect(monitor.stopCount == 0)
     }
-}
 }

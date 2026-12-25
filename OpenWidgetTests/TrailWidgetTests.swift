@@ -33,10 +33,7 @@ nonisolated enum WidgetStoreProbe {
     }
 }
 
-/// Nested, because every suite here writes the one App Group payload. See
-/// `TrailWidgetStoreSuites`.
-extension TrailWidgetStoreSuites {
-@Suite("Trail widget", .serialized)
+@Suite("Trail widget", .enabled(if: WidgetStoreProbe.isAvailable))
 struct TrailWidgetTests {
 
     static func snapshot(
@@ -383,5 +380,4 @@ struct TrailWidgetTests {
                 == [.ascent, .length, .currentElevation]
         )
     }
-}
 }

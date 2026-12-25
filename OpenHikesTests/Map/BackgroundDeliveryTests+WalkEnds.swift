@@ -17,7 +17,7 @@ import Testing
 
 private struct UnreadableHike: Error {}
 
-extension WidgetFeedSuites.BackgroundDeliveryTests {
+extension BackgroundDeliveryTests {
     /// A launch that finds a walk along `walked` open, after one fix on it: the
     /// widget holds its trail. Background tracking is on, and `region` still
     /// has what an earlier launch registered.

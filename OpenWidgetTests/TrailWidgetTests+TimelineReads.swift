@@ -26,7 +26,7 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites.TrailWidgetTests {
+extension TrailWidgetTests {
     /// The App Group, as far as a timeline sees it: each read answers with the
     /// entry it holds now. A sample answers whether it waited on a location
     /// request, and one that did leaves the store holding what the app wrote

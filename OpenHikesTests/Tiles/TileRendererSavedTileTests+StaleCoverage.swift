@@ -10,10 +10,6 @@
 //  that fails backs off without taking the copy off the screen; and a copy
 //  drawn twice still gets one refresh.
 //
-//  An extension of `TileRendererSavedTileTests` rather than a suite of its
-//  own, because `StubTileProtocol`'s response script is process-wide and the
-//  parent suite is `.serialized` for exactly that reason.
-//
 
 import Foundation
 import MapKit

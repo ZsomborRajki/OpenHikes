@@ -16,7 +16,7 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
-extension WidgetFeedSuites.BackgroundDeliveryTests {
+extension BackgroundDeliveryTests {
     /// A few metres beside where the recording resumed, walking north along
     /// the piece, or with no course and no reference at all.
     @Test(

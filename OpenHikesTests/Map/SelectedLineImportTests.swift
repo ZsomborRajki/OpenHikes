@@ -14,8 +14,7 @@
 //  which no refresh moves.
 //
 //  The import is a sibling context's save, as in
-//  `SelectedLineStoreWatchTests`. One of the widget feeds because selecting a
-//  hike publishes to the App Group file they share.
+//  `SelectedLineStoreWatchTests`.
 //
 
 import CoreLocation
@@ -29,8 +28,7 @@ import SwiftUI
 import Synchronization
 import Testing
 
-extension WidgetFeedSuites {
-@Suite("Selected line import", .serialized)
+@Suite("Selected line import", .enabled(if: SharedStoreProbe.isAvailable))
 final class SelectedLineImportTests {
     /// How many times the selected line was fetched from the store: each one
     /// is a decode of the line.
@@ -334,5 +332,4 @@ final class SelectedLineImportTests {
         #expect(selection.autoSave.isSaving(for: next))
         #expect(try await claims(Self.movedRoute[2], for: next, key: "selected-line-import/17/waiting@2.0"))
     }
-}
 }

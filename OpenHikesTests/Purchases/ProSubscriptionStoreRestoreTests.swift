@@ -27,7 +27,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Pro subscription restore", .serialized)
+@Suite("Pro subscription restore")
 struct ProSubscriptionStoreRestoreTests {
     /// The error a suite throws in place of whatever StoreKit would have.
     ///

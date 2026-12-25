@@ -20,7 +20,7 @@ import RealModule
 import SwiftData
 import Testing
 
-@Suite("Import workload", .serialized)
+@Suite("Import workload")
 struct ImportWorkloadTests {
     /// A real GPX document with `pointCount` track points, so the parser
     /// does the work it would do on a picked file rather than on a fixture

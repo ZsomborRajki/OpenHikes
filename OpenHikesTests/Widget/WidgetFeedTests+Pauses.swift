@@ -16,7 +16,7 @@ import OpenHikesData
 import OpenHikesShared
 import Testing
 
-extension WidgetFeedSuites.WidgetFeedTests {
+extension WidgetFeedTests {
     /// A few meters beside where the recording resumed, matched the way the
     /// hike's screen matches a fix, and published.
     @Test("a live fix where a recording resumed without moving is drawn there", arguments: StationaryResume.allCases)

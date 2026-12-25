@@ -62,7 +62,7 @@ private final class HeldEntitlementReads: Sendable {
 }
 
 @MainActor
-@Suite("Pro subscription read ordering", .serialized, .timeLimit(.minutes(1)))
+@Suite("Pro subscription read ordering", .timeLimit(.minutes(1)))
 struct ProSubscriptionStoreOrderingTests {
     private static func store(reads: HeldEntitlementReads) -> ProSubscriptionStore {
         ProSubscriptionStore(

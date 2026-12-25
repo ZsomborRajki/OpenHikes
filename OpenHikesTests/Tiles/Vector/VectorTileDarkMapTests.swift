@@ -7,8 +7,7 @@
 //  picture in its own colors, filed under its own key. And where the tile
 //  server draws nothing, the dark map asks nobody: the raster server's
 //  tiles are the light map's, and one of them among the dark ones would be
-//  filed for a week. The responses are `StubTileProtocol`'s, which is
-//  process-wide, so the suite is serialized.
+//  filed for a week.
 //
 
 import CoreGraphics
@@ -17,7 +16,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("OpenHikes Dark's tiles", .serialized)
+@Suite("OpenHikes Dark's tiles")
 struct VectorTileDarkMapTests {
     private static let light = TileProvider.openStreetMap.id
     private static let dark = TileProvider.openHikesDark.id

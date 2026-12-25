@@ -14,7 +14,7 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites.SelectedLineTests {
+extension SelectedLineTests {
     @Test("a refresh asked for before a hike is deleted here reads it as gone")
     func aRefreshQueuedBeforeADeletionReadsTheHikeAsGone() async throws {
         let photos = PhotoStoreSandbox()

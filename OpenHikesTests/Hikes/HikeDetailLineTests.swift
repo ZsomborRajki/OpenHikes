@@ -30,7 +30,7 @@ import Synchronization
 import Testing
 
 @MainActor
-@Suite("Hike detail line", .serialized, .timeLimit(.minutes(2)))
+@Suite("Hike detail line", .timeLimit(.minutes(2)))
 final class HikeDetailLineTests {
     /// What keeps every hike in the main context refreshed in the app.
     struct HikesListStandIn: View {

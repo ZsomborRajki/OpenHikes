@@ -16,7 +16,7 @@ import WidgetKit
 
 // swiftlint:disable no_magic_numbers
 
-extension TrailWidgetStoreSuites.TrailWidgetTests {
+extension TrailWidgetTests {
     private static let written = Date(timeIntervalSince1970: 1_750_000_000)
     /// When the payload is too old for the way ahead: `TrailWidgetTests+PositionAge`.
     private static let tooOld = written.addingTimeInterval(30 * 60)

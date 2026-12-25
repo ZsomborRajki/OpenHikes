@@ -7,8 +7,7 @@
 //  the light and shadow of its ground over them. The heights are a fourth
 //  thing a tile is drawn from, and the cases here are what becomes of the
 //  tile when they are there, when they will not come, and when the cache has
-//  nowhere to read them. The responses are `StubTileProtocol`'s, which is
-//  process-wide, so the suite is serialized.
+//  nowhere to read them.
 //
 
 import CoreGraphics
@@ -17,7 +16,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("OpenHikes Terrain's tiles", .serialized)
+@Suite("OpenHikes Terrain's tiles")
 struct VectorTileTerrainMapTests {
     private static let light = TileProvider.openStreetMap.id
     private static let terrain = TileProvider.openHikesTerrain.id

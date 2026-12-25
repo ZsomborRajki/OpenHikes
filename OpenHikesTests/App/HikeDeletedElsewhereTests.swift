@@ -19,7 +19,7 @@ import Testing
 import UIKit
 
 @MainActor
-@Suite("Hike deleted elsewhere", .serialized)
+@Suite("Hike deleted elsewhere")
 struct HikeDeletedElsewhereTests {
     /// What the hiker is in the middle of.
     enum Screen: String, CaseIterable, Sendable {

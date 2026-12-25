@@ -5,7 +5,7 @@
 //  A widget pinned to a trail of its own.
 //
 //  An extension, so that the parent's `init()` resets the App Group before each
-//  test and its trait runs them one at a time, against the one container.
+//  test.
 //
 
 import Foundation
@@ -13,7 +13,7 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites.TrailWidgetTests {
+extension TrailWidgetTests {
     // MARK: Two widgets, two trails
 
     @Test("a pinned widget draws its own trail while another follows the selection")

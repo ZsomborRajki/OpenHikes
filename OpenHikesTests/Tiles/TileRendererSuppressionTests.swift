@@ -15,9 +15,8 @@
 //  Both halves are pinned here: a refused load stays out of the failure log,
 //  and the renderer skips the tile until the policy edge that clears it.
 //
-//  No stub transport, because there is nothing to script — the policy refuses
-//  before the cache reaches the network, and the suite keeps its distance from
-//  the process-wide response script the other tile suites share.
+//  No stub transport, because there is nothing to script: the policy refuses
+//  before the cache reaches the network.
 //
 
 import Foundation

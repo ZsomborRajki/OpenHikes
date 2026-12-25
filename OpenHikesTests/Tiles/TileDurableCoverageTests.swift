@@ -6,15 +6,13 @@
 //  copy is drawn while a refresh is refused or fails, and only bytes that have
 //  arrived replace it.
 //
-//  `.serialized` because `StubTileProtocol`'s script is process-wide.
-//
 
 import Foundation
 @testable import OpenHikes
 import RealModule
 import Testing
 
-@Suite("Durable tile coverage", .serialized)
+@Suite("Durable tile coverage")
 struct TileDurableCoverageTests {
     private static let staleByDays: Double = 8
 

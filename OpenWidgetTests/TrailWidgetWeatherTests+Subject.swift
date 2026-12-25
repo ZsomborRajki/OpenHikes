@@ -7,7 +7,7 @@
 //  asserted of the entry and of what VoiceOver reads for it.
 //
 //  An extension, so that the parent's `init()` resets the App Group before each
-//  test and its trait runs them one at a time, against the one container.
+//  test.
 //
 
 import Foundation
@@ -15,12 +15,12 @@ import OpenHikesShared
 import Testing
 import WidgetKit
 
-extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
-    private static let ridge = TrailWidgetStoreSuites.TrailWidgetTests.snapshot(
+extension TrailWidgetWeatherTests {
+    private static let ridge = TrailWidgetTests.snapshot(
         hikeID: UUID(),
         title: "Watzmann Ridge"
     )
-    private static let cityTrail = TrailWidgetStoreSuites.TrailWidgetTests.snapshot(
+    private static let cityTrail = TrailWidgetTests.snapshot(
         hikeID: UUID(),
         title: "Gellért Hill"
     )
@@ -125,7 +125,7 @@ extension TrailWidgetStoreSuites.TrailWidgetWeatherTests {
     @Test("a recording drops a reading about a trail or a place")
     func aRecordingDropsAReadingAboutSomewhereElse() throws {
         SharedStore.save(Self.ridge)
-        try SharedStore.saveRecording(TrailWidgetStoreSuites.TrailWidgetTests.recordingSnapshot())
+        try SharedStore.saveRecording(TrailWidgetTests.recordingSnapshot())
 
         for subject in [SharedWeatherReading.Subject.trail(hikeID: Self.ridge.hikeID), .place] {
             try Self.publish(about: subject)

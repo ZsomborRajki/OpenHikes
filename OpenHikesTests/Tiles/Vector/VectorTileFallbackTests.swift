@@ -5,8 +5,7 @@
 //  `TileCache` with a provider drawn from vector tiles: the drawn tile is what
 //  the map gets and what is filed, and wherever the tile server cannot answer
 //  the raster server does.
-//  The two servers are told apart by host in `StubTileProtocol`'s script,
-//  which is process-wide, so the suite is serialized.
+//  The two servers are told apart by host in `StubTileProtocol`'s script.
 //
 
 import CoreGraphics
@@ -16,7 +15,7 @@ import Synchronization
 import Testing
 import UIKit
 
-@Suite("Vector tile fallback", .serialized)
+@Suite("Vector tile fallback")
 struct VectorTileFallbackTests {
     private let key = "osm/14/8800/5700"
     private let vectorHost = VectorTileServerFixture.vectorHost

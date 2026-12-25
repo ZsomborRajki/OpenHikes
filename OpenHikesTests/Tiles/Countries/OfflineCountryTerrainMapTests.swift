@@ -6,9 +6,7 @@
 //  the relief is drawn from heights that are a file of their own: there
 //  where the country was downloaded with its elevation, and otherwise to be
 //  fetched. So the cases are what the tile is with the heights on the
-//  device, with them a request away, and with no signal to ask over. The
-//  responses are `StubTileProtocol`'s, which is process-wide, so the suite
-//  is serialized.
+//  device, with them a request away, and with no signal to ask over.
 //
 
 import CoreGraphics
@@ -17,7 +15,7 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("Offline countries: OpenHikes Terrain", .serialized)
+@Suite("Offline countries: OpenHikes Terrain")
 struct OfflineCountryTerrainMapTests {
     /// The zoom 14 tile just south of Ljubljana's, inside the fixture's
     /// Slovenia: one with no mark for a height along one of its lines

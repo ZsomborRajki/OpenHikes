@@ -12,10 +12,7 @@ import RealModule
 import SwiftData
 import Testing
 
-extension WidgetFeedSuites {
-/// Serialized with the other widget feed suites, because all of them write the
-/// one App Group payload.
-@Suite("Background delivery", .serialized)
+@Suite("Background delivery", .enabled(if: SharedStoreProbe.isAvailable))
 final class BackgroundDeliveryTests {
     let fixture: TrackerFixture
 
@@ -391,5 +388,4 @@ final class BackgroundDeliveryTests {
         session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[0])
         #expect(session.walkedHikeID == nil, "so End still stands, and no second walk starts")
     }
-}
 }
