@@ -113,15 +113,16 @@ struct HikeDeletionFailureTests {
         let doomed = try sandboxWithSharedTile().doomed
         try context.save()
         doomed.cachedLocalState = nil
+        let photos = PhotoStoreSandbox().store
 
         #expect(throws: ClaimReadFailure.self) {
             try HikeLocalState.$lookupFault.withValue(.init(ClaimReadFailure())) {
-                try HikeDeletion.delete([doomed])
+                try HikeDeletion.delete([doomed], store: photos)
             }
         }
         #expect(try context.fetchCount(FetchDescriptor<Hike>()) == 2)
 
-        try HikeDeletion.delete([doomed])
+        try HikeDeletion.delete([doomed], store: photos)
         #expect(try context.fetch(FetchDescriptor<HikeLocalState>()).count == 1)
     }
 

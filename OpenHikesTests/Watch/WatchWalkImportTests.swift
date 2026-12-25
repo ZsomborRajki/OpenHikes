@@ -200,22 +200,25 @@ struct WatchWalkImportTests {
 
     /// The first copy was missing when the walk came again, as while signed out
     /// of iCloud, so there are two rows for the one session.
-    @Test("a walk saved twice is known by either copy", arguments: [0, 1])
-    func eitherCopyAnswersForTheWalk(missing: Int) async throws {
+    @Test("a walk saved twice is known by the copy that is here")
+    func theCopyThatIsHereAnswersForTheWalk() async throws {
         let container = try Fixture.modelContainer()
         let walk = Fixture.walk()
         let context = ModelContext(container)
-        let copies = [UUID(), UUID()]
-        for id in copies {
+        let missing = UUID()
+        let kept = Hike(title: "Watch Hike", distanceMeters: 44, route: [])
+        for id in [missing, kept.id] {
             try HikeLocalState.forHike(id, in: context).watchSessionID = walk.sessionID
             try context.save()
         }
-        let kept = Hike(title: "Watch Hike", distanceMeters: 44, route: [])
-        kept.id = copies[1 - missing]
         context.insert(kept)
         try context.save()
+        var ledger = WatchWalkImport.Ledger.store
+        #expect(try Set(ledger.recordedHikeIDs(walk.sessionID, context)) == [missing, kept.id])
+        // A fetch gives them in no order. This is the one that misleads.
+        ledger.recordedHikeIDs = { [keptID = kept.id] _, _ in [missing, keptID] }
 
-        let again = await WatchWalkImport.store(walk, in: container)
+        let again = await WatchWalkImport.store(walk, in: container, ledger: ledger)
 
         #expect(again == .alreadyImported(kept.id))
         #expect(try Fixture.hikeCount(in: container) == 1)
