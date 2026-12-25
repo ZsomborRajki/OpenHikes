@@ -123,15 +123,13 @@ private struct TrailPlaceCardView: View {
     }
 
     private var header: some View {
-        PlaceCardHeader {
-            TrailPlaceBadge(systemImage: card.systemImage, tint: card.tint)
-        } title: {
-            Text(card.title)
-                .accessibilityLabel(card.spokenTitle ?? card.title)
-                .lineLimit(2)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("trail-place-title")
-        } subtitle: {
+        PlaceCardHeader(
+            systemImage: card.systemImage,
+            tint: card.tint,
+            title: card.title,
+            titleIdentifier: "trail-place-title",
+            spokenTitle: card.spokenTitle
+        ) {
             if let subtitle = card.subtitle {
                 Text(subtitle)
                     .accessibilityLabel(card.spokenSubtitle ?? subtitle)

@@ -110,6 +110,41 @@ struct TrailPlaceBadge: View {
     }
 }
 
+/// A place card's name. `spoken` is `nil` where VoiceOver says what is drawn.
+struct PlaceCardTitle: View {
+    let title: String
+    let spoken: String?
+    let identifier: String
+
+    var body: some View {
+        Text(title)
+            .accessibilityLabel(spoken ?? title)
+            .lineLimit(2)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+extension PlaceCardHeader where Leading == TrailPlaceBadge, Title == PlaceCardTitle {
+    /// A place's: its symbol on a badge, then its name.
+    init(
+        systemImage: String,
+        tint: Color,
+        title: String,
+        titleIdentifier: String,
+        spokenTitle: String? = nil,
+        @ViewBuilder subtitle: () -> Subtitle,
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(
+            leading: { TrailPlaceBadge(systemImage: systemImage, tint: tint) },
+            title: { PlaceCardTitle(title: title, spoken: spokenTitle, identifier: titleIdentifier) },
+            subtitle: subtitle,
+            trailing: trailing
+        )
+    }
+}
+
 /// Apple Maps' action buttons: the glyph over one short word. Stacked, because
 /// a narrow side panel has too little room for a glyph beside its caption.
 struct TrailPlaceActionLabelStyle: LabelStyle {
