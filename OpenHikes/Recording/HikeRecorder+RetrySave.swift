@@ -12,7 +12,10 @@ import OpenHikesData
 
 extension HikeRecorder {
     func retrySave() async throws -> Hike {
-        guard case .failed = phase, let journal, let pendingPreparedSave else {
+        // Nor while a Discard is taking the journal, for the reason in
+        // ``stop(customName:offeredTitle:)``. The press needs no answer of its
+        // own: the Discard closes the screen, or fails on the same card.
+        guard case .failed = phase, !isDiscarding, let journal, let pendingPreparedSave else {
             throw RecordingFailure.save(String(localized: "No failed recording save is ready to retry."))
         }
 
