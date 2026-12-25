@@ -140,19 +140,25 @@ extension BackgroundDeliveryTests {
     @Test("a walk passed over again publishes nothing")
     func passedOverAgainPublishesNothing() async throws {
         let selected = try fixture.selectHike(route: Fixture.loopRoute)
-        _ = try await relaunch(walking: try fixture.saveHike())
+        let missing = try fixture.saveHike()
+        _ = try await relaunch(walking: missing)
+        let start = try #require(missing.walkInProgress?.startedAt)
         await launchWithoutTheHike()
+        try #require(missing.walkInProgress?.startedAt == start)
         await deliver(fix(at: Fixture.loopRoute[1].clCoordinate))
         try #require(SharedStore.load()?.hikeID == selected.id)
         try #require(SharedStore.load()?.liveFix != nil)
 
-        await launchWithoutTheHike()
+        let reloads = WidgetReloadSpy()
+        await launchWithoutTheHike(widgetReload: reloads.reload)
 
+        #expect(missing.walkInProgress?.startedAt == start)
+        #expect(reloads.count == 0)
         #expect(SharedStore.load()?.liveFix != nil, "a publication would have dropped it")
     }
 
-    private func launchWithoutTheHike() async {
-        let tracker = fixture.launch()
+    private func launchWithoutTheHike(widgetReload: TrailWidgetReload = .system) async {
+        let tracker = fixture.launch(widgetReload: widgetReload)
         let session = TrailWalkSession(context: fixture.context, tracker: tracker)
         session.fetchWalkedHike = { _, _ in nil }
         session.restoreAtLaunch()
@@ -165,11 +171,13 @@ extension BackgroundDeliveryTests {
         let missingID = try fixture.saveHike().id
         _ = try await relaunch(walking: try Fixture.hike(missingID, in: fixture.context))
         try #require(SharedStore.load()?.walk != nil)
-        older.walkInProgress = TrailWalkRecord(
+        var paused = TrailWalkRecord(
             hikeID: older.id,
             routeDistanceMeters: older.distanceMeters,
             startedAt: Date(timeIntervalSinceNow: -3600)
         )
+        paused.pause(at: .now)
+        older.walkInProgress = paused
         try fixture.context.save()
 
         let tracker = fixture.launch()
@@ -182,7 +190,8 @@ extension BackgroundDeliveryTests {
 
         #expect(session.walkedHikeID == older.id)
         #expect(tracker.trackedHikeID == older.id)
-        #expect(SharedStore.load()?.walk == nil)
+        #expect(SharedStore.load()?.hikeID == older.id)
+        #expect(SharedStore.load()?.walk?.state == .paused)
     }
 
     /// A fix on the selected trail can be what has the walk read again.

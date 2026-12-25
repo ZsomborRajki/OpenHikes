@@ -428,6 +428,22 @@ final class BackgroundTrailTracker: NSObject {
         track(hikeID)
     }
 
+    /// The walk a launch passed over may own the selected snapshot. Its
+    /// replacement can be paused, with no live fix coming to publish it.
+    func publishRestoredWalk(on hike: Hike) {
+        let columns = HikeRouteInput(columnsOf: hike)
+        let line = lines.read(of: hike)
+        queueFixWrite { tracker, revision in
+            guard let input = await Self.selectionInput(columns, reading: line),
+                  var snapshot = await Self.buildSnapshotOffMain(from: input, liveFix: nil),
+                  let walk = tracker.walkSession?.payload(for: columns.hikeID) else { return }
+            snapshot.walk = walk
+            guard await tracker.snapshotWriter.save(snapshot, ifCurrent: revision) else { return }
+            await tracker.snapshotWriter.reloadWidget()
+            tracker.refreshBasemaps(for: snapshot)
+        }
+    }
+
     /// Releases the pin, clears the walk from the widget, ends the Lock Screen
     /// panel and applies the selection held back.
     ///
@@ -439,8 +455,7 @@ final class BackgroundTrailTracker: NSObject {
             // The launch closed a walk it never took up. The panel is one an
             // earlier launch left, and so is the trail on the widget.
             liveActivityController?.endUnowned(.following)
-            deferredSelection = DeferredSelection(hikeID: trackedHikeID)
-            applyDeferredSelection()
+            restoreSelectionAfterLaunch()
             return
         }
         walkedHikeID = nil
@@ -463,6 +478,14 @@ final class BackgroundTrailTracker: NSObject {
             // figures.
             applyDeferredSelection()
         }
+    }
+
+    /// A missing hike's panel was already handled by ID. Refreshing the
+    /// widget must leave another hike's panel alone.
+    func restoreSelectionAfterLaunch() {
+        guard walkedHikeID == nil else { return }
+        deferredSelection = DeferredSelection(hikeID: trackedHikeID)
+        applyDeferredSelection()
     }
 
     /// With another walk under way by now, the selection waits for that one.

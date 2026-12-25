@@ -214,6 +214,10 @@ struct OrphanedActivityTests {
 
     @Test("a kind matches nothing when there is no subject")
     func kindMatchesNoSubject() {
+        let specific = HikeActivityKind.followingHike(LiveActivityHarness.hikeID)
+        #expect(!specific.matches(nil))
+        #expect(!specific.matches(.following(hikeID: UUID())))
+        #expect(specific.matches(.following(hikeID: LiveActivityHarness.hikeID)))
         #expect(HikeActivityKind.recording.matches(nil) == false)
         #expect(HikeActivityKind.following.matches(nil) == false)
         #expect(HikeActivityKind.followingOther(than: LiveActivityHarness.hikeID).matches(nil) == false)

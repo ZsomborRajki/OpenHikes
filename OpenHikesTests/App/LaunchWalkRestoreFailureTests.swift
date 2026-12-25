@@ -186,7 +186,12 @@ struct LaunchWalkRestoreFailureTests {
         session.fetchWalkedHike = { _, _ in nil }
         session.restoreAtLaunch()
         #expect(session.walkedHikeID == nil)
-        #expect(hike.walkInProgress == before, "kept for as long as its sidecar is")
+        #expect(hike.walkInProgress?.startedAt == before?.startedAt)
+        if stale {
+            #expect(hike.walkInProgress == before)
+        } else {
+            #expect(hike.walkInProgress?.phase == .paused)
+        }
         #expect(!session.owesLaunchRestore, "so it holds back no other start")
     }
 

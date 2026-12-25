@@ -46,11 +46,12 @@ extension TrailWalkSession {
     func checkWalkedLine(at now: Date? = nil) {
         guard lineLooks.inFlight == nil, let started = record?.startedAt, let walkedHike, walkedHike.isAttached
         else { return }
+        let current = adoption
         let read = SelectedLine(fetch: lineLooks.fetch).read(of: walkedHike)
         let lookedAt = now ?? clock()
         lineLooks.inFlight = Task { [weak self] in
             let revision = await Self.revision(of: read)
-            guard let self else { return }
+            guard let self, current == adoption else { return }
             lineLooks.inFlight = nil
             guard record?.startedAt == started, let walkedHikeID else { return }
             if read.isReplaced {

@@ -5,9 +5,8 @@
 //  What the launch-time restore does with the walked hike's fetch: see
 //  ``TrailWalkSession/restoreAtLaunch(now:passingOver:)``.
 //
-//  A hike that cannot be read is not a hike that is gone. The restore runs on
-//  every launch, the system's background ones included, so a store error read
-//  as "no hike" would end the hiker's walk for good.
+//  A failed read leaves the restore owed. A confirmed absence lets the
+//  search go on to the next walk.
 //
 //  Nor may a new walk be written over one this launch could not read. So a
 //  restore whose read threw stays owed, and every way a walk starts settles
@@ -39,8 +38,10 @@ extension TrailWalkSession {
     }
 
     /// Adopts an open walk, or closes a stale one as abandoned.
-    func takeUp(_ open: TrailWalkRecord, along hike: Hike, at now: Date) {
+    func takeUp(_ saved: TrailWalkRecord, from state: HikeLocalState, along hike: Hike, at now: Date) {
+        var open = saved
         guard !open.isStale(at: now) else {
+            adoptedState = state
             restore(open, hike: hike)
             finish(reason: .abandoned, at: now)
             return
@@ -49,6 +50,17 @@ extension TrailWalkSession {
             owesLaunchRestore = true
             return
         }
+        if open.setAsideAt != nil {
+            open.resume(at: now)
+            open.setAsideAt = nil
+            state.walkInProgress = open
+            guard save(reason: "resuming a walk after its hike returned") else {
+                state.walkInProgress = saved
+                owesLaunchRestore = true
+                return
+            }
+        }
+        adoptedState = state
         adopt(open, hike: hike)
         tracker?.walkDidStart(hikeID: hike.id)
         // The line may have been edited on another device meanwhile. After the
@@ -65,14 +77,15 @@ extension TrailWalkSession {
     /// - Returns: whether no other walk may start: this one is under way now, or
     ///   there was no reading whether the hike has one.
     func takeUpWalkLeftOpen(on hike: Hike, along revision: String) -> Bool {
-        let left: TrailWalkRecord?
-        do { left = try hike.resolveLocalState()?.walkInProgress } catch { return true }
-        guard let open = left else { return false }
+        let left: HikeLocalState?
+        do { left = try HikeLocalState.openWalkState(for: hike.id, in: context) } catch { return true }
+        guard let left, var open = left.walkInProgress else { return false }
+        if open.routeRevision == nil { open.routeRevision = revision }
         let now = clock()
-        takeUp(open, along: hike, at: now)
+        takeUp(open, from: left, along: hike, at: now)
         endIfAbandoned(at: now)
         endIfRouteChanged(knowing: (hike.id, revision))
-        return record != nil
+        return record != nil || owesLaunchRestore
     }
 
     /// Takes a walk passed over off the Lock Screen and the widget, where the
@@ -80,10 +93,14 @@ extension TrailWalkSession {
     /// if the widget has its trail, or every launch until the hike is back would
     /// spend a reload.
     func takeDownWalk(ofMissingHike hikeID: UUID) {
-        tracker?.endFollowActivity(hikeID: hikeID)
-        tracker?.updateStoredWalk(nil, hikeID: hikeID) { [weak tracker] cleared in
-            guard cleared != nil, let tracker, tracker.walkedHikeID == nil else { return }
-            tracker.walkDidEnd(final: nil)
+        tracker?.endFollowActivity(hikeID: hikeID, onlyThisHike: true)
+        tracker?.updateStoredWalk(nil, hikeID: hikeID) { [weak self] cleared in
+            guard cleared != nil, let self, let tracker else { return }
+            if let walkedHike, walkedHike.isAttached {
+                tracker.publishRestoredWalk(on: walkedHike)
+            } else {
+                tracker.restoreSelectionAfterLaunch()
+            }
         }
     }
 

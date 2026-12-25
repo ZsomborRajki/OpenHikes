@@ -37,12 +37,16 @@ final class TrackerFixture {
 
     /// A tracker as a launch builds one: from the defaults and the monitor's
     /// authorization as they stand, with no selection call.
-    @discardableResult func launch(regionMonitor: (any TrailRegionMonitor)? = nil) -> BackgroundTrailTracker {
+    @discardableResult func launch(
+        regionMonitor: (any TrailRegionMonitor)? = nil,
+        widgetReload: TrailWidgetReload = .system
+    ) -> BackgroundTrailTracker {
         let launched = BackgroundTrailTracker(
             container: context.container,
             monitor: monitor,
             regionMonitor: regionMonitor,
-            defaults: defaults
+            defaults: defaults,
+            widgetReload: widgetReload
         )
         tracker = launched
         return launched

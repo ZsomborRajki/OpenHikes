@@ -12,6 +12,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import RealModule
 import SwiftData
 import SwiftUI
 import Testing
@@ -205,7 +206,10 @@ extension TrailWalkSessionTests {
             relaunched.restoreAtLaunch()
 
             #expect(relaunched.walkedHikeID == stillWalked.id)
-            #expect(try storedWalkInProgress(of: missingID) == left)
+            let kept = try #require(try storedWalkInProgress(of: missingID))
+            #expect(kept.startedAt == left.startedAt)
+            #expect(kept.coveredFraction.isApproximatelyEqual(to: left.coveredFraction, absoluteTolerance: 1e-8))
+            #expect(kept.phase == .paused)
         }
     }
 
@@ -219,6 +223,8 @@ extension TrailWalkSessionTests {
         begin(session, on: hike, byHand: byHand)
 
         #expect(session.walkedHikeID == hike.id)
+        let previous = left.activeSeconds(at: left.lastActivityAt)
+        #expect(session.activeSeconds().isApproximatelyEqual(to: previous, absoluteTolerance: 0.01))
         #expect(session.record?.startedAt == left.startedAt, "not a new walk")
         #expect(try #require(session.record).coveredFraction >= left.coveredFraction)
         #expect(try storedWalkInProgress(of: hike.id)?.startedAt == left.startedAt, "nor one written over it")
@@ -266,7 +272,10 @@ extension TrailWalkSessionTests {
 
         session.start(hike: back, profile: profile)
 
-        #expect(session.record == left)
+        #expect(session.record?.startedAt == left.startedAt)
+        let resumed = try #require(session.record)
+        #expect(resumed.coveredFraction.isApproximatelyEqual(to: left.coveredFraction, absoluteTolerance: 1e-8))
+        #expect(session.phase == .following)
         #expect(!session.hasEndedWalk(hikeID: id), "its fixes are the walk's again")
     }
 
@@ -276,16 +285,66 @@ extension TrailWalkSessionTests {
         let left = try leaveOpenWalk(on: hike)
         clock.advance(by: 3600)
         let session = launchWithoutTheHike()
+        let kept = try #require(hike.walkInProgress)
+        #expect(kept.startedAt == left.startedAt)
         let other = self.hike(title: "Other")
 
         #expect(session.start(hike: other, profile: RouteProfile(route: other.route)))
 
         #expect(session.walkedHikeID == other.id)
-        #expect(hike.walkInProgress == left)
+        #expect(hike.walkInProgress == kept)
         let relaunched = self.session()
         relaunched.restoreAtLaunch()
         #expect(relaunched.walkedHikeID == other.id, "the newer of the two, with both hikes here")
-        #expect(hike.walkInProgress == left)
+        #expect(hike.walkInProgress == kept)
+    }
+
+    @Test("setting aside a walk keeps the last match and retries a refused save")
+    func refusedLastMatch() throws {
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        var refusing = false
+        let session = TrailWalkSession(context: context, clock: clock.read, save: { context in
+            if refusing { throw CocoaError(.fileWriteUnknown) }
+            try context.save()
+        })
+        try #require(session.start(hike: hike, profile: profile))
+        for distance in [0.0, 95, 105] {
+            clock.advance(by: 1)
+            session.recordForegroundMatch(hike: hike, profile: profile, distance: distance)
+        }
+        let latest = try #require(session.record)
+        try #require(hike.walkInProgress?.lastMatchedAt != latest.lastMatchedAt)
+        refusing = true
+        session.discardWalk(forDeletedHike: hike.id)
+        #expect(session.record == latest)
+        refusing = false
+        session.discardWalk(forDeletedHike: hike.id)
+        #expect(session.record == nil)
+        let saved = try #require(try storedWalkInProgress(of: hike.id))
+        #expect(saved.lastMatchedAt == latest.lastMatchedAt)
+        #expect(saved.coverage.meetsMinimum)
+    }
+
+    @Test("a second local row holds the walk through pause and end")
+    func duplicateRows() throws {
+        let hike = hike()
+        let first = try HikeLocalState.forHike(hike.id, in: context)
+        let second = HikeLocalState(hikeID: hike.id)
+        context.insert(second)
+        let start = clock.now.addingTimeInterval(-60)
+        second.walkInProgress = TrailWalkRecord(
+            hikeID: hike.id, routeDistanceMeters: hike.distanceMeters, startedAt: start
+        )
+        try context.save()
+        let session = session()
+        begin(session, on: hike, byHand: true)
+        #expect(session.record?.startedAt == start)
+        #expect(session.pause())
+        #expect(first.walkInProgress == nil)
+        #expect(second.walkInProgress?.phase == .paused)
+        session.end()
+        #expect(second.walkInProgress == nil)
     }
 
     @Test("a start is refused while there is no reading whether a walk was left open")
