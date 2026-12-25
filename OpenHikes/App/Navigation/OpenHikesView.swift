@@ -329,7 +329,7 @@ extension OpenHikesView {
             .mapScreenAlerts(
                 importReport: $importReport,
                 searchFailure: $searchFailure,
-                startupIssue: showingStorageStartupIssue,
+                startupIssue: appModel.showingStorageStartupIssue,
                 photoCapture: $photoPresentation,
                 refusals: MapScreenRefusals(
                     walkEnd: Bindable(appModel.recordingEntry).walkEndRefused,
@@ -541,11 +541,12 @@ private struct SelectedHikeState: Equatable {
     let isRecorderOwned: Bool
 }
 
-private extension OpenHikesView {
+extension OpenHikesModel {
     /// Dismissing the alert clears the model's own issue: a second flag could
-    /// disagree with it.
+    /// disagree with it. On the model, where a suite can reach the binding the
+    /// alert has.
     var showingStorageStartupIssue: Binding<Bool> {
-        Bindable(appModel).startupIssue.isPresent()
+        Bindable(self).startupIssue.isPresent()
     }
 }
 

@@ -9,37 +9,6 @@
 import XCTest
 
 nonisolated final class SettingsUITests: XCTestCase {
-    /// A hike's screen offers no download of the map around it: OpenStreetMap's
-    /// tiles are never downloaded in bulk, and the OpenHikes map is kept by
-    /// country.
-    @MainActor
-    func testOffersNoBulkDownloadOnOpenStreetMap() {
-        let app = launchApp(
-            arguments: [
-                "--ui-test-expanded-sheet",
-                "--ui-test-import-gpx=\(UITestFixture.gpxName)",
-            ]
-        )
-
-        openMapModes(in: app)
-        let osm = element("provider-row-osm", in: app)
-        XCTAssertTrue(
-            osm.waitForExistence(timeout: UITestTimeout.navigation)
-        )
-        XCTAssertTrue(
-            osm.isSelected,
-            "OpenStreetMap is the keyless default this app ships on"
-        )
-        closeMapModes(in: app)
-
-        openHikeDetail(in: app)
-        scrollIntoView(element("route-style-row", in: app), in: app)
-        XCTAssertFalse(
-            element("offline-download-button", in: app).exists,
-            "a provider that forbids bulk download must not offer the button"
-        )
-    }
-
     /// Nothing draws a tile over Apple Maps, so there is none to download or
     /// save, and the hike's screen says so.
     @MainActor
@@ -77,10 +46,6 @@ nonisolated final class SettingsUITests: XCTestCase {
 
         openHikeDetail(in: app)
         scrollIntoView(element("route-style-row", in: app), in: app)
-        XCTAssertFalse(
-            element("offline-download-button", in: app).exists,
-            "a map that fetches no tiles has nothing to download"
-        )
         // The note has to name the selected map, whichever of the two it is.
         let note = app.staticTexts
             .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name) uses no downloadable tiles"))

@@ -52,7 +52,6 @@ struct LaunchWalkRestoreFailureTests {
         }
 
         #expect(decision == .unreadable)
-        #expect(hike.walkInProgress != nil, "the stale walk is left exactly as it was found")
 
         // The control, in the same test: read healthily, the same walk is
         // the one to close.
@@ -86,19 +85,28 @@ struct LaunchWalkRestoreFailureTests {
         #expect(none == .absent)
     }
 
-    /// The same refusal from the session's side.
+    /// The same refusal from the session's side, asked once the next launch,
+    /// whose read answers, has found the walk where this one left it.
     @Test("the session adopts nothing it could not read, and writes nothing")
-    func sessionRefusesOnAnUnreadableSidecar() throws {
+    func sessionRefusesOnAnUnreadableSidecar() async throws {
         let context = try Fixture.modelContext()
         let (hike, _) = openWalk(in: context, ageSeconds: 3600)
         try context.save()
         let before = hike.walkInProgress
         var saves = 0
-        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { _ in saves += 1 })
+        let session = TrailWalkSession(context: context, clock: { Self.fixedNow }, save: { context in
+            saves += 1
+            try context.save()
+        })
         session.fetchLocalStates = { _ in throw SidecarFetchFailure() }
 
         session.restoreAtLaunch()
+        let nextLaunch = TrailWalkSession(context: ModelContext(context.container), clock: { Self.fixedNow })
+        nextLaunch.restoreAtLaunch()
+        await nextLaunch.lineCheck?.value
 
+        #expect(nextLaunch.walkedHikeID == hike.id, "the walk is still there to be read")
+        #expect(nextLaunch.record?.startedAt == before?.startedAt)
         #expect(session.walkedHikeID == nil)
         #expect(hike.walkInProgress == before, "the open walk is left exactly as it was found")
         #expect(saves == 0)

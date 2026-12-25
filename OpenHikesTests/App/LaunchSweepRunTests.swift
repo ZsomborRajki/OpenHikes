@@ -60,7 +60,7 @@ struct LaunchSweepRunTests {
         let fallback = try StartupModelProbe(startupIssue: StorageStartupIssue(underlyingDescription: "corrupt"))
 
         #expect(await !appear(fallback.model, over: files))
-        Bindable(fallback.model).startupIssue.isPresent().wrappedValue = false
+        fallback.model.showingStorageStartupIssue.wrappedValue = false
         try #require(fallback.model.startupIssue == nil, "the hiker has tapped OK")
         #expect(await !appear(fallback.model, over: files))
 
