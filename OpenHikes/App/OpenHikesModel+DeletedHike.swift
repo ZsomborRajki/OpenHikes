@@ -11,6 +11,14 @@ import OpenHikesData
 import SwiftUI
 
 extension OpenHikesModel {
+    /// What is done with a hike the store was found without.
+    static func clearingWidgets(thenTelling feed: EventFeed<UUID>) -> (UUID) -> Void {
+        { hikeID in
+            HikeDeletion.clearWidgets(of: hikeID)
+            feed.send(hikeID)
+        }
+    }
+
     /// Takes the hike off the map, the sheet and the watch, and forgets a walk
     /// along it. Nothing of it can be there any more, so every step answers for
     /// a hike it does not hold.

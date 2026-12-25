@@ -232,7 +232,7 @@ private extension CommunityShareSheet {
                 CommunityShareDisclosure.text(
                     hasNotes: sharedDescription != nil,
                     photoCount: photos.count,
-                    placeCount: hike.trailPoints?.count ?? 0
+                    placeCount: hike.isAttached ? hike.trailPoints?.count ?? 0 : 0
                 )
             )
         }

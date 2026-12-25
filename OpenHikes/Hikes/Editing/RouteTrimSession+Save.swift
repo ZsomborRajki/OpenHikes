@@ -40,7 +40,7 @@ extension RouteTrimSession {
         isSaving = true
         defer { isSaving = false }
         let edited = await editedLine()
-        await destination.settle()
+        guard await isStillThere(destination) else { return false }
         guard let sources, isUnchanged(since: shown, in: destination) else {
             refuse(.lineChanged)
             return false
@@ -71,7 +71,7 @@ extension RouteTrimSession {
         isSaving = true
         defer { isSaving = false }
         let shown = destination.settledLine()
-        await destination.settle()
+        guard await isStillThere(destination) else { return false }
         let base = destination.settledLine()
         guard base.count > 1, base == shown else {
             refuse(.lineChanged)
@@ -93,7 +93,7 @@ extension RouteTrimSession {
         isSaving = true
         defer { isSaving = false }
         await settled()
-        await destination.settle()
+        guard await isStillThere(destination) else { return false }
         guard let sources, !hasChanges else { return false }
         guard sources.recordData != nil, isUnchanged(since: shown, in: destination) else {
             refuse(.lineChanged)
@@ -111,6 +111,14 @@ extension RouteTrimSession {
         )
         adopt(looked)
         return true
+    }
+
+    /// Settles the hike's line, and answers whether the hike is still there to
+    /// write to. One deleted on another device closes the screen, so there is
+    /// nobody to tell.
+    private func isStillThere(_ destination: Destination) async -> Bool {
+        await destination.settle()
+        return destination.hike.isAttached
     }
 
     /// Whether the hike still holds the line and the record the screen

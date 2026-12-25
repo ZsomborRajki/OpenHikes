@@ -12,6 +12,7 @@ import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import SwiftUI
 import Testing
@@ -68,6 +69,8 @@ struct HikeDeletedElsewhereTests {
             ),
             locationManager: LocationManager(manager: DormantLocationSource()),
             weatherManager: WeatherManager(widgetPublisher: .inert),
+            // With no tracker: a walk's end would clear the host app's widget.
+            walkSession: TrailWalkSession(context: container.mainContext),
             defaults: defaults
         )
     }
@@ -192,6 +195,54 @@ struct HikeDeletedElsewhereTests {
         }
         #expect(!model.walkSession.canStartByHand(hike))
         #expect(try HikeLocalState.fetchExisting(for: hike.id, in: ModelContext(container))?.walkInProgress == nil)
+    }
+
+    @Test("a widget pinned to it has nothing left to draw", .enabled(if: SharedStoreProbe.isAvailable))
+    func itsWidgetIsCleared() async throws {
+        let hike = try await selectedHike()
+        let hikeID = hike.id
+        SharedStore.saveTrailSnapshot(
+            SharedTrailSnapshot(
+                hikeID: hikeID,
+                title: "Pinned",
+                tintHex: "#34C759",
+                totalDistanceMeters: 1000,
+                polyline: [.init(latitude: 47.5, longitude: 11), .init(latitude: 47.51, longitude: 11)]
+            )
+        )
+        defer { SharedStore.clearTrailSnapshot(for: hikeID) }
+        try #require(SharedStore.hasTrailSnapshot(for: hikeID))
+
+        try await deleteElsewhere(hikeID)
+
+        await settleDelegateHop(until: "the hike is found gone") { !hike.isAttached }
+        #expect(!SharedStore.hasTrailSnapshot(for: hikeID))
+    }
+
+    @Test("a Save in Edit Route that is under way as the hike goes writes nothing")
+    func aSaveUnderWayWritesNothing() async throws {
+        let hike = try await selectedHike()
+        let hikeID = hike.id
+        let window = try host()
+        defer { window.dismiss() }
+        try await open(.routeEdit, of: hike, in: window)
+        let session = try #require(model.routeTrim.session)
+        let line = ShownLine()
+        line.show(hike, selection: model.selectedLine, followedBy: model.selectedLineStoreWatch)
+        _ = await line.landedLine()
+        var target = RouteTrimSession.Destination(hike: hike, context: context, health: nil, line: line)
+        target.settle = {
+            await #expect(throws: Never.self) { try await deleteElsewhere(hikeID) }
+            await line.settle()
+        }
+
+        #expect(await !session.save(to: target, tappedOn: session.sourcesRevision))
+
+        #expect(session.refusal == nil)
+        #expect(hike.routeEditData == nil)
+        await window.settle(until: "the library is all that is left") {
+            presentation.path.isEmpty && window.isAtTheRoot
+        }
     }
 
     @Test("a hike that is only shown, with another one selected, closes and leaves the selection")
