@@ -419,11 +419,20 @@ private extension OpenHikesView {
         // The path last: see ``SheetPresentation/path``.
         sheet.path = [.trailDraft]
     }
-}
 
-// MARK: - Inbound URLs
+    /// The spot is read at the tap: see
+    /// ``PhotoTrailAnchor/placeCoordinate(profile:live:scrubbed:)``. The map
+    /// moves onto it once the form's pin appears (`MapPlacePlacement.swift`),
+    /// framed for the middle detent.
+    func openPlaceAdder() {
+        guard let spot = photoCapture.placeSpot() else { return }
+        sheet.makeRoomForTheMap()
+        // The path last: see ``SheetPresentation/path``.
+        sheet.path.append(.newPlace(spot.hike, HikePlaceSpot(spot.coordinate)))
+    }
 
-private extension OpenHikesView {
+    // MARK: - Inbound URLs
+
     /// Takes a file opened from Files, AirDrop or a share sheet, or a widget's
     /// link. A file URL is never a widget's.
     private func openInboundURL(_ url: URL) {
@@ -656,19 +665,4 @@ struct ImportSelectionGate {
     return OpenHikesView()
         .environment(model)
         .modelContainer(container)
-}
-
-// MARK: - Add Place
-
-private extension OpenHikesView {
-    /// The spot is read at the tap: see
-    /// ``PhotoTrailAnchor/placeCoordinate(profile:live:scrubbed:)``. The map
-    /// moves onto it once the form's pin appears (`MapPlacePlacement.swift`),
-    /// framed for the middle detent.
-    func openPlaceAdder() {
-        guard let spot = photoCapture.placeSpot() else { return }
-        sheet.makeRoomForTheMap()
-        // The path last: see ``SheetPresentation/path``.
-        sheet.path.append(.newPlace(spot.hike, HikePlaceSpot(spot.coordinate)))
-    }
 }
