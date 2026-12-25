@@ -106,7 +106,7 @@ extension TrailPoint {
     }
 }
 
-extension Hike {
+public extension Hike {
     /// This hike's marked places, in the order they are met along its route.
     /// Sorted when read and never by a stored rank, because an edited line
     /// moves a place without anything having been written.
@@ -114,7 +114,7 @@ extension Hike {
     /// Empty for a hike that has been deleted or detached: a screen can draw
     /// once more after the delete, and ``Hike/route`` traps when it is faulted
     /// in off a deleted row. See ``Hike/isAttached``.
-    public var orderedPlaces: [TrailPlaceRow] {
+    var orderedPlaces: [TrailPlaceRow] {
         guard isAttached else { return [] }
         return TrailPlaceOrder.ordered(places, along: route)
     }
@@ -123,7 +123,7 @@ extension Hike {
     /// moment marked several, as an import does: the relationship has no order.
     /// Sorted on every read. Empty for a hike that has been deleted or
     /// detached.
-    public var places: [TrailPlace] {
+    var places: [TrailPlace] {
         guard isAttached else { return [] }
         return (trailPoints ?? [])
             .map { (createdAt: $0.createdAt, place: $0.place) }
@@ -138,7 +138,7 @@ extension Hike {
     /// An unchanged place keeps its row. Inserting it again would be a CloudKit
     /// delete and insert for every place at every edit, and would restamp its
     /// ``TrailPoint/createdAt``.
-    public func replacePlaces(with places: [TrailPlace], in context: ModelContext, now: Date = .now) {
+    func replacePlaces(with places: [TrailPlace], in context: ModelContext, now: Date = .now) {
         let wanted = Set(places)
         var kept: [TrailPoint] = []
         for existing in trailPoints ?? [] {
@@ -161,19 +161,19 @@ extension Hike {
     /// Adds one place a hiker chose, answering whether it went in. A place near
     /// one already held goes in too, because the hiker meant both. Only the
     /// same OpenStreetMap element twice is refused.
-    @discardableResult public func addPlace(_ place: TrailPlace, in context: ModelContext, now: Date = .now) -> Bool {
-        if Self.isSameElement(place, asAnyOf: places) { return false }
+    @discardableResult func addPlace(_ place: TrailPlace, in context: ModelContext, now: Date = .now) -> Bool {
+        guard self.place(sameElementAs: place) == nil else { return false }
         let row = TrailPoint(hikeID: id, place: place, createdAt: now)
         context.insert(row)
         trailPoints = (trailPoints ?? []) + [row]
         return true
     }
 
-    /// Whether `place` is an OpenStreetMap element one of `others` already is.
-    /// Never true of a place the hiker made.
-    private static func isSameElement(_ place: TrailPlace, asAnyOf others: [TrailPlace]) -> Bool {
-        guard let osm = place.osm else { return false }
-        return others.contains { $0.osm.map(osm.isSameElement(as:)) == true }
+    /// The place this hike already has for the OpenStreetMap element `place`
+    /// is. Always `nil` for a place the hiker made.
+    func place(sameElementAs place: TrailPlace) -> TrailPlace? {
+        guard let osm = place.osm else { return nil }
+        return places.first { $0.osm.map(osm.isSameElement(as:)) == true }
     }
 
     /// Renames, re-kinds and re-describes one of the hiker's own places, as far
@@ -182,7 +182,7 @@ extension Hike {
     ///
     /// - Parameter symbolID: As ``TrailPoint/symbolID`` has it, so empty takes
     ///   the kind off.
-    @discardableResult public func editPlace(
+    @discardableResult func editPlace(
         id: UUID,
         name: String?,
         symbolID: String?,
@@ -199,7 +199,7 @@ extension Hike {
 
     /// Takes one place off this hike. The photographs filed under it go back
     /// into the hike's gallery and are never deleted.
-    public func removePlace(id: UUID, in context: ModelContext) {
+    func removePlace(id: UUID, in context: ModelContext) {
         guard let row = trailPoints?.first(where: { $0.id == id }) else { return }
         trailPoints?.removeAll { $0.id == id }
         context.delete(row)

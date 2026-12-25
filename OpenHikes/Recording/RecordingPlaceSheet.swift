@@ -211,15 +211,7 @@ struct RecordingPlaceSheet: View {
             refusal = error
             return
         }
-        guard added else {
-            let held = hike.places.first { held in
-                guard let osm = place.osm, let other = held.osm else { return false }
-                return osm.isSameElement(as: other)
-            }
-            exit = .opened(held?.id)
-            return
-        }
-        exit = .opened(place.id)
+        exit = .opened(added ? place.id : hike.place(sameElementAs: place)?.id)
     }
 }
 
