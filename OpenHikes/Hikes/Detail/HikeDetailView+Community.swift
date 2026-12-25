@@ -4,7 +4,8 @@
 //
 //  The community share control on the hike detail screen: one button, whose
 //  look and whose tap both follow from the hike's ``CommunityShareState``,
-//  with the forms and alerts a tap leads to.
+//  with the forms and alerts a tap leads to. Whether a form comes in a menu is
+//  ``CommunityFormControl``'s to say.
 //
 //  A hike already sent leads to a removal request, because the two record
 //  names such a request needs live only on the `Hike` row: deleting the hike
@@ -46,7 +47,9 @@ extension HikeDetailView {
                 // control gives itself: one written here would replace it.
                 .accessibilityLabel(appearance.label)
                 .accessibilityIdentifier("community-share-button")
-                .disabled(state.needsLine && line.pointCount < 2)
+                // The share form is disabled on its own, because a menu round
+                // it holds what needs no line.
+                .disabled(state.needsLine && state.tap != .shareForm && line.pointCount < 2)
                 // Asks only for a hike that was sent and not yet seen live.
                 // Here, because this control alone reads the answer.
                 .task(id: hike.id) {
@@ -121,13 +124,15 @@ extension HikeDetailView {
     ) -> some View {
         switch tap {
         case .shareForm:
-            communityButton(appearance, menuHint: "") { isSharingToCommunity = true }
+            communityButton(appearance, menuHint: "", isFormDisabled: line.pointCount < 2) {
+                isSharingToCommunity = true
+            }
         case .waitingMenu:
             communityMenu(appearance) { waitingMenuItems(transport) }
         case .photoForm(let target):
             // The menu of a trail with this hiker's photographs on it.
             let menuHint = CommunityShareButtonAppearance(.photographs(target, .published)).hint
-            communityButton(appearance, menuHint: menuHint) { contributionTarget = target }
+            communityButton(appearance, menuHint: menuHint, isFormDisabled: false) { contributionTarget = target }
         case .waitingPhotosMenu:
             communityMenu(appearance) { waitingPhotosMenuItems(transport) }
         case .publishedMenu(let contribution):
@@ -144,9 +149,16 @@ extension HikeDetailView {
     private func communityButton(
         _ appearance: CommunityShareButtonAppearance,
         menuHint: String,
+        isFormDisabled: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        CommunityFormControl(hike: hike, appearance: appearance, menuHint: menuHint, openForm: action) {
+        CommunityFormControl(
+            hike: hike,
+            appearance: appearance,
+            menuHint: menuHint,
+            isFormDisabled: isFormDisabled,
+            openForm: action
+        ) {
             isWithdrawingPhotosFromCommunity = true
         }
     }
@@ -425,6 +437,7 @@ struct CommunityFormControl: View {
     let appearance: CommunityShareButtonAppearance
     /// What a tap does while there is a menu, in place of the appearance's.
     let menuHint: String
+    let isFormDisabled: Bool
     let openForm: () -> Void
     let askForPhotoRemoval: () -> Void
 
@@ -432,10 +445,13 @@ struct CommunityFormControl: View {
         Group {
             if CommunityWithdrawal(contributedPhotosOf: hike) == nil {
                 Button(action: openForm) { row }
+                    .disabled(isFormDisabled)
                     .accessibilityHint(appearance.hint)
             } else {
                 Menu {
                     Button(appearance.label, systemImage: appearance.symbol, action: openForm)
+                        .disabled(isFormDisabled)
+                        .accessibilityHint(appearance.hint)
                         .accessibilityIdentifier("community-form-button")
                     PhotoRemovalMenuButton(hike: hike, action: askForPhotoRemoval)
                 } label: {

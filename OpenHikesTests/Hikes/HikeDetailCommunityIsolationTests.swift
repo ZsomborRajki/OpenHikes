@@ -20,6 +20,9 @@ struct HikeDetailCommunityIsolationTests {
     enum Stage: CaseIterable {
         case neverSent, published, savedFromTheCommunity, unfinished, waiting
 
+        /// Whether the button opens a form while no photographs were sent.
+        var opensForm: Bool { self == .neverSent || self == .savedFromTheCommunity }
+
         @MainActor
         func configure(_ hike: Hike) {
             hike.photos = [HikePhoto()]
@@ -43,15 +46,13 @@ struct HikeDetailCommunityIsolationTests {
         let hike = Fixture.hike(in: dependencies.container.mainContext, configure: stage.configure)
         var detail = dependencies.screen(of: hike, interaction: HikeDetailInteraction())
         detail.communityTransport = StubCommunityTransport()
-        let form = CommunityFormControl(
-            hike: hike,
-            appearance: CommunityShareButtonAppearance(.shareable),
-            menuHint: "",
-            openForm: { /* never tapped */ },
-            askForPhotoRemoval: { /* never tapped */ }
-        )
+        let form = formControl(in: detail.communityShareButton)
+        #expect((form != nil) == stage.opensForm)
         let screen = ObservationCounter { [detail] in _ = detail.communityShareButton }
-        let button = ObservationCounter { _ = form.body }
+        // In a menu the entry is a view of its own, which asks this.
+        let button = ObservationCounter {
+            if let form { _ = form.body } else { _ = CommunityWithdrawal(contributedPhotosOf: hike) }
+        }
 
         CommunityPublisher.markSent(hike.photos.map(\.id), by: "set-1", as: .photos, on: hike, at: .now)
         await settleDelegateHop(until: "the button has heard of the set") { button.count > 0 }
@@ -61,5 +62,18 @@ struct HikeDetailCommunityIsolationTests {
         // Which the screen does read, so the count above could have risen.
         hike.communityPhotoSubmissionID = "set-1"
         await settleDelegateHop(until: "the screen has heard of the last set") { screen.count > 0 }
+    }
+
+    /// The control the screen itself draws, and not one made here, so that a
+    /// hike given a plain button is found out.
+    private func formControl(in view: Any) -> CommunityFormControl? {
+        if let control = view as? CommunityFormControl { return control }
+        let parts = Mirror(reflecting: view)
+        // Views are values. A model or a service leads round in circles.
+        guard parts.displayStyle != .class else { return nil }
+        for part in parts.children {
+            if let control = formControl(in: part.value) { return control }
+        }
+        return nil
     }
 }

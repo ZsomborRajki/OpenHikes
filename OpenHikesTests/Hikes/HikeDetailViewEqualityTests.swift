@@ -29,7 +29,7 @@ struct HikeDetailViewEqualityTests {
         let mapController = MapController()
         let autoSave: AutoSaveController
         let settings: StoredSettings
-        let locationManager = LocationManager()
+        let locationManager = LocationManager(manager: DormantLocationSource())
         let backgroundTracker: BackgroundTrailTracker
         let selectedLine = SelectedLine()
         let lineStoreWatch = SelectedLineStoreWatch { /* nothing saved here */ }
