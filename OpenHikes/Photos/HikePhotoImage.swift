@@ -70,7 +70,7 @@ nonisolated extension HikePhotoStore: HikePhotoReading {}
 /// ImageIO's cannot be interrupted, so a finished decode is dropped instead. It
 /// is dropped twice, because a cancellation can arrive during the decode, which
 /// the reads ask about once the store is done, or during the hop back, which
-/// the `show:` forms ask about on the main actor.
+/// ``showUnlessCancelled(_:show:)`` asks about.
 nonisolated enum HikePhotoLoader {
     /// The strip's read, and the map callout's.
     @concurrent
@@ -78,56 +78,16 @@ nonisolated enum HikePhotoLoader {
         for photo: HikePhoto,
         in store: some HikePhotoReading
     ) async -> PhotoDisplay {
-        guard !Task.isCancelled else { return .loading }
-        guard let image = store.thumbnail(for: photo) else {
-            return settled(await missing(photo, in: store) { store.thumbnail(for: photo) })
-        }
-        return settled(.ready(LoadedPhotoImage(image: image)))
+        await load(photo, in: store) { store.thumbnail(for: photo) }
     }
 
-    /// The viewer's read: the full picture. A cancelled task reports
-    /// ``PhotoDisplay/loading``, because nothing was observed about the file.
+    /// The viewer's read: the full picture.
     @concurrent
     static func display(
         for photo: HikePhoto,
         in store: some HikePhotoReading
     ) async -> PhotoDisplay {
-        guard !Task.isCancelled else { return .loading }
-        guard let image = store.displayImage(for: photo) else {
-            return settled(await missing(photo, in: store) { store.displayImage(for: photo) })
-        }
-        return settled(.ready(LoadedPhotoImage(image: image)))
-    }
-
-    /// The strip's read, handed to `show` only while the task that asked still
-    /// owns what it shows.
-    ///
-    /// SwiftUI starts the next task without waiting for the one it cancelled,
-    /// so an older answer can come back after the newer one has been drawn, and
-    /// would stay. The check and the write are both on the main actor, where
-    /// SwiftUI cancels, so no cancellation comes between them.
-    @MainActor
-    static func thumbnail(
-        for photo: HikePhoto,
-        in store: some HikePhotoReading,
-        show: (PhotoDisplay) -> Void
-    ) async {
-        let answer = await thumbnail(for: photo, in: store)
-        guard !Task.isCancelled else { return }
-        show(answer)
-    }
-
-    /// The viewer's read, handed to `show` in the same way. See
-    /// ``thumbnail(for:in:show:)``.
-    @MainActor
-    static func display(
-        for photo: HikePhoto,
-        in store: some HikePhotoReading,
-        show: (PhotoDisplay) -> Void
-    ) async {
-        let answer = await display(for: photo, in: store)
-        guard !Task.isCancelled else { return }
-        show(answer)
+        await load(photo, in: store) { store.displayImage(for: photo) }
     }
 
     /// The strip's picture if its file is on this device, and `nil` if not:
@@ -140,10 +100,21 @@ nonisolated enum HikePhotoLoader {
         store.thumbnail(for: photo).map { LoadedPhotoImage(image: $0) }
     }
 
-    /// `answer`, unless the task that asked was cancelled while the store
-    /// worked on it.
-    private static func settled(_ answer: PhotoDisplay) -> PhotoDisplay {
-        Task.isCancelled ? .loading : answer
+    /// What `read` finds of `photo`, or why it finds nothing. A cancelled task
+    /// reports ``PhotoDisplay/loading``, because nothing was observed about the
+    /// file.
+    private static func load(
+        _ photo: HikePhoto,
+        in store: some HikePhotoReading,
+        reading read: () -> PhotoImage?
+    ) async -> PhotoDisplay {
+        guard !Task.isCancelled else { return .loading }
+        let answer: PhotoDisplay = if let image = read() {
+            .ready(LoadedPhotoImage(image: image))
+        } else {
+            await missing(photo, in: store, reading: read)
+        }
+        return Task.isCancelled ? .loading : answer
     }
 
     /// What a read that came back empty shows: why, or for a copy of a

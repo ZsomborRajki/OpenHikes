@@ -54,15 +54,6 @@ final class WikidataPlaceLookup {
         return Image(decorative: cgImage, scale: 1)
     }
 
-    /// The same picture, handed to `show` only while the task that asked still
-    /// owns the card's photograph: a decode cannot be cut short, and a card
-    /// handed another place starts the next without waiting.
-    static func image(from data: Data, show: (Image?) -> Void) async {
-        let image = await image(from: data)
-        guard !Task.isCancelled else { return }
-        show(image)
-    }
-
     /// What there is to show about `item`, asked once per launch, and again
     /// while its photograph has failed. `nil` too for a question that failed or
     /// was cut short, which is not kept.

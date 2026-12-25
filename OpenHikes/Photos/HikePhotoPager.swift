@@ -94,7 +94,7 @@ struct HikePhotoPage: View {
             //
             // The picture and the word about the file go through one hand-off,
             // so a load this page has moved on from writes neither.
-            await HikePhotoLoader.display(for: photo, in: store) { answer in
+            showUnlessCancelled(await HikePhotoLoader.display(for: photo, in: store)) { answer in
                 display = answer
                 onFileFound(Self.hasFile(answer))
             }

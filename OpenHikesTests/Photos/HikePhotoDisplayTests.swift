@@ -26,6 +26,7 @@ import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import Testing
+import UIKit
 
 @Suite("Hike photo display")
 struct HikePhotoDisplayTests {
@@ -36,9 +37,13 @@ struct HikePhotoDisplayTests {
         return reason
     }
 
+    private static func picture(_ display: PhotoDisplay) -> PhotoImage? {
+        guard case .ready(let loaded) = display else { return nil }
+        return loaded.image
+    }
+
     private static func isReady(_ display: PhotoDisplay) -> Bool {
-        if case .ready = display { return true }
-        return false
+        picture(display) != nil
     }
 
     private static func isLoading(_ display: PhotoDisplay) -> Bool {
@@ -161,6 +166,27 @@ struct HikePhotoDisplayTests {
     }
 
     // MARK: - The strip's read
+
+    /// The two pictures a store has of a photo.
+    nonisolated private struct TwoPictures: HikePhotoReading {
+        let small = PhotoImage()
+        let full = PhotoImage()
+
+        func thumbnail(for photo: HikePhoto) -> PhotoImage? { small }
+        func displayImage(for photo: HikePhoto) -> PhotoImage? { full }
+        func hasImage(for photo: HikePhoto) -> Bool { true }
+    }
+
+    @Test("the strip draws the thumbnail, and the page the full picture")
+    func eachReadHasItsOwnPicture() async {
+        let store = TwoPictures()
+
+        let tile = await HikePhotoLoader.thumbnail(for: HikePhoto(), in: store)
+        let page = await HikePhotoLoader.display(for: HikePhoto(), in: store)
+
+        #expect(Self.picture(tile) === store.small)
+        #expect(Self.picture(page) === store.full)
+    }
 
     /// The tile answers the same three ways the page does, because it draws a
     /// different placeholder for each: a photo whose file is on another device

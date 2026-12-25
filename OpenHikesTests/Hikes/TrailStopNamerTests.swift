@@ -285,6 +285,18 @@ struct TrailStopNamerTests {
         #expect(maker.draft.name(ofWaypointAt: 0) == "After")
     }
 
+    @available(iOS 26.0, *)
+    @Test("the place card is given the address of the spot it is about")
+    func thePlaceCardIsGivenItsSpotsAddress() async {
+        let stub = Stub()
+        stub.answers = ["Esplanade 1, 4810 Gmunden"]
+        stub.gate.open()
+        let maker = TrailDraftController(naming: stub)
+
+        #expect(await maker.address(at: Self.coordinate(Ridge.north)) == "Esplanade 1, 4810 Gmunden")
+        #expect(stub.asked.map(\.latitude) == [Ridge.north])
+    }
+
     /// A reader cancelled by closing the maker can still be finishing its last
     /// request when the next one starts. It must neither answer for the new
     /// drawing nor leave the next call starting a second reader beside the

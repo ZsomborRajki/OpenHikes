@@ -81,7 +81,7 @@ struct CommonsPhotoView: View {
             }
             // Asked again only if the screen going cancelled the last ask.
             guard address == nil else { return }
-            address = await maker.address(at: camera)
+            showUnlessCancelled(await maker.address(at: camera)) { address = $0 }
         }
     }
 

@@ -260,7 +260,9 @@ private struct CommunityPhotoPage: View {
         .task(id: photo.fileURL) {
             // Both halves of the answer through the hand-off, so that a decode
             // this page has moved on from writes neither.
-            await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: maxPixelSize) { decoded in
+            showUnlessCancelled(
+                await CommunityPhotoTile.decode(photo.fileURL, maxPixelSize: maxPixelSize)
+            ) { decoded in
                 image = decoded
                 didFinishDecoding = true
             }

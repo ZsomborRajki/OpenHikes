@@ -152,9 +152,9 @@ private struct MapStyleCard: View {
         let style: UIUserInterfaceStyle = colorScheme == .dark ? .dark : .light
         // Shown at once, because drawing it again can wait on the network.
         if let last = renderer.lastImage(for: source, in: frame, style: style, side: side) { preview = last }
-        let image = await renderer.image(for: source, in: frame, style: style, side: side)
-        guard !Task.isCancelled else { return }
-        preview = image
-        hasAnswered = true
+        showUnlessCancelled(await renderer.image(for: source, in: frame, style: style, side: side)) { image in
+            preview = image
+            hasAnswered = true
+        }
     }
 }

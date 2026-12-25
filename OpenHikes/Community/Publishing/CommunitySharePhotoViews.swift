@@ -29,11 +29,9 @@ extension View {
         into files: Binding<CommunityPhotoFiles>
     ) -> some View {
         task(id: offered.map(\.id)) {
-            let here = await CommunityPublisher.photosOnThisDevice(among: offered, store: store)
-            // A newer list replaced this one while the disk was being asked,
-            // and its own answer is the one to keep.
-            guard !Task.isCancelled else { return }
-            files.wrappedValue = .answered(here)
+            showUnlessCancelled(await CommunityPublisher.photosOnThisDevice(among: offered, store: store)) { here in
+                files.wrappedValue = .answered(here)
+            }
         }
     }
 }

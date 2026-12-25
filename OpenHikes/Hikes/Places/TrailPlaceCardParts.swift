@@ -70,11 +70,9 @@ struct TrailPlaceFactsAndLocation: View {
 
     private func describe() async {
         guard let wikidataItem, let wikidata else { return }
-        let answer = await wikidata.place(wikidataItem)
-        // A card handed another place meanwhile has a task of its own, which
-        // this answer must not overwrite.
-        guard !Task.isCancelled else { return }
-        withAnimation { described = answer }
+        showUnlessCancelled(await wikidata.place(wikidataItem)) { answer in
+            withAnimation { described = answer }
+        }
     }
 }
 
