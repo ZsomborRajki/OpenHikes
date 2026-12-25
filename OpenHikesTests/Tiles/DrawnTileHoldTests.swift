@@ -31,11 +31,11 @@ struct DrawnTileHoldTests {
     @Test("a tile stays for the measure it was drawn in and the one after")
     func staysForTwoMeasures() {
         var hold = hold()
-        _ = hold.noteDrawn(tiles("a"), at: start)
-        _ = hold.noteDrawn(tiles("b"), at: start + Self.measure)
+        _ = hold.hold(tiles("a"), at: start)
+        _ = hold.hold(tiles("b"), at: start + Self.measure)
         #expect(hold["a"] != nil)
 
-        let released = hold.noteDrawn(tiles("c"), at: start + Self.measure * 2)
+        let released = hold.hold(tiles("c"), at: start + Self.measure * 2)
 
         #expect(released.count == 1)
         #expect(hold["a"] == nil)
@@ -47,38 +47,64 @@ struct DrawnTileHoldTests {
     func drawnAgainStays() {
         var hold = hold()
         for minute in 0..<5 {
-            _ = hold.noteDrawn(tiles("a"), at: start + .seconds(60 * minute))
+            _ = hold.hold(tiles("a"), at: start + .seconds(60 * minute))
             #expect(hold["a"] != nil)
         }
         #expect(hold.byteCount == tile.byteCost, "and is counted once")
     }
 
-    @Test("no more is held than the ceiling, and the view before goes first")
-    func staysUnderTheCeiling() {
-        var hold = hold(ofTiles: 2)
-        _ = hold.noteDrawn(tiles("a"), at: start)
-        _ = hold.noteDrawn(tiles(), at: start + Self.measure)
+    @Test("a tile that is read stays, though no draw call names it")
+    func readStays() {
+        var hold = hold()
+        _ = hold.hold(tiles("a", "b"), at: start)
 
-        _ = hold.noteDrawn(tiles("b", "c", "d"), at: start + Self.measure)
+        for turn in 1...4 {
+            _ = hold.read("a")
+            _ = hold.hold(tiles("c"), at: start + Self.measure * turn)
+        }
 
-        #expect(hold["a"] == nil)
-        #expect(hold["b"] != nil && hold["c"] != nil)
-        #expect(hold["d"] == nil)
+        #expect(hold["a"] != nil)
+        #expect(hold["b"] == nil)
         #expect(hold.byteCount == 2 * tile.byteCost)
     }
 
-    @Test("once let go, a tile that lands is held only when the map draws again")
-    func releasedHoldsNothingUntilTheNextDraw() {
+    @Test("no more is held than the ceiling, and the view before goes first")
+    func staysUnderTheCeiling() {
+        var hold = hold(ofTiles: 2)
+        _ = hold.hold(tiles("a"), at: start)
+
+        _ = hold.hold(tiles("b", "c"), at: start + Self.measure)
+
+        #expect(hold["a"] == nil)
+        #expect(hold["b"] != nil && hold["c"] != nil)
+        #expect(hold.byteCount == 2 * tile.byteCost)
+    }
+
+    /// Kept out, it would be loaded again by its own redraw until the measure
+    /// was over.
+    @Test("a view that does not fit beside the one just left is held in its place")
+    func newViewIsHeldWithinAMeasure() {
+        var hold = hold(ofTiles: 2)
+        _ = hold.hold(tiles("a", "b"), at: start)
+
+        _ = hold.hold(tiles("c"), at: start)
+        _ = hold.hold(tiles("d"), at: start)
+
+        #expect(hold["a"] == nil && hold["b"] == nil)
+        #expect(hold["c"] != nil && hold["d"] != nil)
+        #expect(hold.byteCount == 2 * tile.byteCost)
+    }
+
+    @Test("letting go of every tile starts a round")
+    func releaseAllStartsARound() {
         var hold = hold()
-        _ = hold.noteDrawn(tiles("a"), at: start)
+        _ = hold.hold(tiles("a"), at: start)
+        let round = hold.round
 
         hold.releaseAll()
-        _ = hold.noteLoaded(tile, forKey: "b", at: start)
-        #expect(hold["a"] == nil && hold["b"] == nil)
-        #expect(hold.byteCount == 0)
 
-        _ = hold.noteDrawn(tiles(), at: start)
-        _ = hold.noteLoaded(tile, forKey: "b", at: start)
-        #expect(hold["b"] != nil)
+        #expect(hold["a"] == nil)
+        #expect(hold.byteCount == 0)
+        #expect(hold.round != round)
     }
 }

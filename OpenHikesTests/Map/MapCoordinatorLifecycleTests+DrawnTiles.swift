@@ -42,7 +42,8 @@ extension MapCoordinatorLifecycleTests {
             overlay.noteDrawn([Self.shown, Self.elsewhere])
             let tile = try #require(Fixture.tileImage())
             for path in [Self.shown, Self.elsewhere] {
-                sandbox.cache.cacheInMemory(tile, storedAt: Date(), forKey: overlay.cacheKey(for: path), isForMap: true)
+                let key = overlay.cacheKey(for: path)
+                sandbox.cache.cacheInMemory(tile, storedAt: Date(), forKey: key, mapRound: sandbox.cache.mapRound)
             }
         }
 

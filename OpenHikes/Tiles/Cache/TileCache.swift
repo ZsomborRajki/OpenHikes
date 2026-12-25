@@ -167,9 +167,9 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// after a deletion does not renew the right of one from before it.
     struct MutationToken: Hashable {
         let key: String
-        /// Whether the map is to draw the tile, which is then held as it is
-        /// filed (``DrawnTileHold``).
-        let isForMap: Bool
+        /// For a tile the map is to draw, the ``DrawnTileHold/round`` it is
+        /// held in as it is filed.
+        let mapRound: Int?
         let id = UUID()
     }
 
@@ -187,7 +187,7 @@ nonisolated final class TileCache: @unchecked Sendable {
     /// For a load of `key`, which hands it back as it ends
     /// (``returnToken(_:)``).
     func takeToken(forKey key: String, isForMap: Bool = false) -> MutationToken {
-        let token = MutationToken(key: key, isForMap: isForMap)
+        let token = MutationToken(key: key, mapRound: isForMap ? drawnTiles.withLock { $0.round } : nil)
         mutationTokens.withLock { _ = $0.insert(token) }
         return token
     }
@@ -326,7 +326,8 @@ nonisolated extension TileCache {
     ///
     /// Asks ``TileNetworkPolicy`` as `.interactive`.
     ///
-    /// - Parameter isForMap: See ``MutationToken/isForMap``.
+    /// - Parameter isForMap: Whether the map is to draw the tile, which is then
+    ///   held for it (``DrawnTileHold``).
     @concurrent
     func loadTileResult(forKey key: String, isForMap: Bool = false) async -> TileLoadResult {
         assertOffMainThread(
@@ -522,7 +523,7 @@ nonisolated extension TileCache {
             }
             // Auto-save may have made the tile durable meanwhile.
             discardRedundantCachedCopy(forKey: key)
-            cacheInMemory(fetched.image, storedAt: Date(), forKey: key, isForMap: token.isForMap)
+            cacheInMemory(fetched.image, storedAt: Date(), forKey: key, mapRound: token.mapRound)
             return true
         }
     }
