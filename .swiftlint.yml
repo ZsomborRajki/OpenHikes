@@ -408,3 +408,17 @@ custom_rules:
     excluded: '(^|/)(OpenHikes(Tests|UITests|Shared|Data|Watch|WatchWidgets)|OpenWidget(Tests)?|OpenHikes/Tiles/Countries)/'
     message: "Log `error.publicLogText`: an error printed whole names the address or the file it failed on."
     severity: error
+
+  # A test's files go where `Scratch` puts them, one folder that the next run
+  # empties. A folder of a test's own beside it is one that nothing deletes, or
+  # that a clean-up deletes from under a store still open.
+  scratch_folder:
+    name: "Test Files Outside Scratch"
+    regex: '\b(?:temporaryDirectory|NSTemporaryDirectory)\b'
+    included: '(^|/)OpenHikesTests/'
+    excluded: '(^|/)OpenHikesTests/General/Scratch\.swift$'
+    excluded_match_kinds:
+      - comment
+      - doccomment
+    message: "Take the test's path from `Scratch.path()`, or `Scratch.folder()` where it has to exist already."
+    severity: error
