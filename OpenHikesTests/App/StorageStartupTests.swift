@@ -20,25 +20,14 @@ import Testing
 
 /// A directory holding a `Hikes`/`HikeLocalState` pair, either of which can be
 /// corrupted before the container is opened.
-///
-/// A class rather than a value type so `deinit` does the cleanup: Swift Testing
-/// gives a suite instance per test, so the sandbox's lifetime is already
-/// exactly the test's. Same arrangement, and same reason, as ``TileSandbox``.
-nonisolated final class StartupStoreSandbox: Sendable {
-    let root: URL
+nonisolated struct StartupStoreSandbox {
     let hikesURL: URL
     let localURL: URL
 
-    init() {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("store-sandbox-\(UUID().uuidString)", isDirectory: true)
+    init() throws {
+        let root = try Scratch.folder()
         hikesURL = root.appendingPathComponent("Hikes.store")
         localURL = root.appendingPathComponent("HikeLocalState.store")
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root)
     }
 
     /// Makes `url` something SwiftData cannot open, the way a truncated write
@@ -69,7 +58,7 @@ struct StoreOpenFailureTests {
     /// the one outcome worse than the alert.
     @Test("an unreadable store file makes the container throw rather than open empty")
     func corruptStoreThrows() throws {
-        let sandbox = StartupStoreSandbox()
+        let sandbox = try StartupStoreSandbox()
         try sandbox.corrupt(sandbox.hikesURL)
 
         #expect(throws: (any Error).self) {
@@ -82,7 +71,7 @@ struct StoreOpenFailureTests {
     /// rather than ending in a crash.
     @Test("an unreadable store falls back to temporary storage and reports it")
     func corruptStoreFallsBackAndReports() throws {
-        let sandbox = StartupStoreSandbox()
+        let sandbox = try StartupStoreSandbox()
         try sandbox.corrupt(sandbox.hikesURL)
 
         let load = try OpenHikesModel.loadContainer(
@@ -99,7 +88,7 @@ struct StoreOpenFailureTests {
     /// pair, would turn the failed launch into a crash one screen later.
     @Test("the fallback container still holds both stores")
     func fallbackContainerIsUsable() throws {
-        let sandbox = StartupStoreSandbox()
+        let sandbox = try StartupStoreSandbox()
         try sandbox.corrupt(sandbox.hikesURL)
 
         let load = try OpenHikesModel.loadContainer(
@@ -122,7 +111,7 @@ struct StoreOpenFailureTests {
     /// that had never opened successfully in the first place.
     @Test("a store written once reopens with its hike intact")
     func writtenStoreReopens() throws {
-        let sandbox = StartupStoreSandbox()
+        let sandbox = try StartupStoreSandbox()
         let written = ModelContext(try sandbox.openContainer())
         let identifier = Fixture.hike(in: written, title: "Survives a reopen").id
         try written.save()

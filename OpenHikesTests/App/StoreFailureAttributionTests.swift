@@ -25,7 +25,7 @@ import Testing
 @Suite("Store failure attribution")
 struct StoreFailureAttributionTests {
     private func issue(corrupting store: KeyPath<StartupStoreSandbox, URL>) throws -> StorageStartupIssue {
-        let sandbox = StartupStoreSandbox()
+        let sandbox = try StartupStoreSandbox()
         try sandbox.corrupt(sandbox[keyPath: store])
         let load = try OpenHikesModel.loadContainer(
             persistent: { try sandbox.openContainer() },

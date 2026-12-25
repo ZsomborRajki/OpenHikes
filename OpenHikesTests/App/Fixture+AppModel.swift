@@ -8,7 +8,7 @@ import Foundation
 import SwiftData
 
 extension Fixture {
-    /// Has no live location, weather or settings of the app's. The caller holds `tiles`, whose folder goes with it.
+    /// Has no live location, weather or settings of the app's.
     static func appModel(
         in container: ModelContainer,
         tiles: TileSandbox,
