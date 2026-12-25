@@ -54,9 +54,20 @@ extension HikeRecorderTests {
         case .running:
             try await journal.close()
         }
-        let onDisk = try await TrackJournal(directory: directory).loadSession()
+        // The metadata from its own file: a read of the session makes lost metadata up again, as a pause.
+        let metadata = try JSONDecoder().decode(
+            TrackJournalMetadata.self,
+            from: Data(contentsOf: journal.metadataURL)
+        )
+        let isAsLeft = switch state {
+        case .finished: metadata.endedAt == clock.now
+        case .paused: metadata.pausedIntervals == [RecordingPauseInterval(startedAt: clock.now, endedAt: nil)]
+        case .running: metadata.endedAt == nil && metadata.pausedIntervals.isEmpty
+        }
+        try #require(isAsLeft, "the earlier launch's journal is not \(state) on disk", sourceLocation: sourceLocation)
+        let session = try await TrackJournal(directory: directory, clock: clock.read).loadSession()
         try #require(
-            onDisk?.points.count == fixes.count,
+            session?.points.count == fixes.count,
             "the earlier launch's journal is not on disk with every fix",
             sourceLocation: sourceLocation
         )
