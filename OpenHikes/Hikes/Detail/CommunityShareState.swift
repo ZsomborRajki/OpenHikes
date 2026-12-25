@@ -55,15 +55,6 @@ enum CommunityShareState: Equatable {
         }
     }
 
-    /// A hike with no line can still carry photographs, and an upload that
-    /// already left stays within reach, to be finished or asked back.
-    var needsLine: Bool {
-        switch self {
-        case .photographs, .unfinished: false
-        case .published, .refused, .shareable, .waiting: true
-        }
-    }
-
     var tap: CommunityShareTap {
         switch self {
         // A refused hike opens the same form, which says why it cannot go.
@@ -99,4 +90,11 @@ enum CommunityShareTap: Equatable {
     case waitingMenu
     /// ``waitingMenu`` about the photographs.
     case waitingPhotosMenu
+
+    /// Whether the form waits for the hike's line, which the share form alone
+    /// sends. A menu never does: an upload that already left can be asked back
+    /// while the line is not read, or cannot be.
+    func isFormDisabled(by line: ShownLine) -> Bool {
+        self == .shareForm && line.pointCount < 2
+    }
 }

@@ -3,13 +3,16 @@
 //  OpenHikesTests
 //
 //  The community button on a hike's screen offers *Ask for Photo Removal* by
-//  what the photographs say, and the screen itself reads none of them.
+//  what the photographs say, and the screen itself reads none of them. While
+//  the hike's line is not read, the button holds back nothing but the form
+//  that sends it.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
+import SwiftUI
 import Testing
 
 @MainActor
@@ -64,16 +67,42 @@ struct HikeDetailCommunityIsolationTests {
         await settleDelegateHop(until: "the screen has heard of the last set") { screen.count > 0 }
     }
 
+    @Test("a hike whose line is not read yet keeps its menu", arguments: Stage.allCases)
+    func aMenuNeedsNoLine(stage: Stage) throws {
+        let dependencies = try HikeDetailViewEqualityTests.Dependencies()
+        let hike = Fixture.hike(in: dependencies.container.mainContext, configure: stage.configure)
+        var detail = dependencies.screen(of: hike, interaction: HikeDetailInteraction())
+        detail.communityTransport = StubCommunityTransport()
+        try #require(detail.line.current == nil)
+
+        let button = detail.communityShareButton
+        #expect(isEnabled(button))
+        #expect(!isEnabled(button.disabled(true)), "or the line above holds nothing")
+        let isFormDisabled = formControl(in: button)?.isFormDisabled ?? false
+        #expect(isFormDisabled == (stage == .neverSent))
+    }
+
     /// The control the screen itself draws, and not one made here, so that a
     /// hike given a plain button is found out.
     private func formControl(in view: Any) -> CommunityFormControl? {
-        if let control = view as? CommunityFormControl { return control }
-        let parts = Mirror(reflecting: view)
-        // Views are values. A model or a service leads round in circles.
-        guard parts.displayStyle != .class else { return nil }
-        for part in parts.children {
-            if let control = formControl(in: part.value) { return control }
+        parts(CommunityFormControl.self, of: view).first
+    }
+
+    /// What every `disabled(_:)` on `view`, and inside it, comes to.
+    private func isEnabled(_ view: some View) -> Bool {
+        var isEnabled = true
+        for modifier in parts(_EnvironmentKeyTransformModifier<Bool>.self, of: view)
+        where modifier.keyPath == \.isEnabled {
+            modifier.transform(&isEnabled)
         }
-        return nil
+        return isEnabled
+    }
+
+    private func parts<Part>(_ type: Part.Type, of view: Any) -> [Part] {
+        if let part = view as? Part { return [part] }
+        let mirror = Mirror(reflecting: view)
+        // Views are values. A model or a service leads round in circles.
+        guard mirror.displayStyle != .class else { return [] }
+        return mirror.children.flatMap { parts(type, of: $0.value) }
     }
 }

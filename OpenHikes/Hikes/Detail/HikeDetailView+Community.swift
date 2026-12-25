@@ -47,9 +47,6 @@ extension HikeDetailView {
                 // control gives itself: one written here would replace it.
                 .accessibilityLabel(appearance.label)
                 .accessibilityIdentifier("community-share-button")
-                // The share form is disabled on its own, because a menu round
-                // it holds what needs no line.
-                .disabled(state.needsLine && state.tap != .shareForm && line.pointCount < 2)
                 // Asks only for a hike that was sent and not yet seen live.
                 // Here, because this control alone reads the answer.
                 .task(id: hike.id) {
@@ -124,7 +121,7 @@ extension HikeDetailView {
     ) -> some View {
         switch tap {
         case .shareForm:
-            communityButton(appearance, menuHint: "", isFormDisabled: line.pointCount < 2) {
+            communityButton(appearance, menuHint: "", isFormDisabled: tap.isFormDisabled(by: line)) {
                 isSharingToCommunity = true
             }
         case .waitingMenu:
@@ -132,7 +129,9 @@ extension HikeDetailView {
         case .photoForm(let target):
             // The menu of a trail with this hiker's photographs on it.
             let menuHint = CommunityShareButtonAppearance(.photographs(target, .published)).hint
-            communityButton(appearance, menuHint: menuHint, isFormDisabled: false) { contributionTarget = target }
+            communityButton(appearance, menuHint: menuHint, isFormDisabled: tap.isFormDisabled(by: line)) {
+                contributionTarget = target
+            }
         case .waitingPhotosMenu:
             communityMenu(appearance) { waitingPhotosMenuItems(transport) }
         case .publishedMenu(let contribution):
