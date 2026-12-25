@@ -230,8 +230,7 @@ extension CuratedTrailSourceTests {
     }
 
     /// The box the old ceiling was drawn to keep away from Overpass. The
-    /// search fails as one, for ``MergedCommunityTransport`` to report and
-    /// to draw what the device holds beside.
+    /// search fails as one, for ``MergedCommunityTransport`` to report.
     @Test(
         "a wide search the squares cannot answer fails, and Overpass is asked nothing",
         arguments: [TrailCellFetch.Manifest.absent, .unread]
@@ -311,20 +310,29 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 1)
     }
 
-    /// Both out of reach is the old outage, raised the old way, for
-    /// ``MergedCommunityTransport`` to report and fall back from.
-    @Test("with the squares and Overpass both out of reach, the search fails as an Overpass search does")
+    /// The routes an earlier search found are no answer for the area, because
+    /// nothing records which areas were listed. One of them still opens.
+    @Test("with the squares and Overpass both out of reach, the search fails, also where an earlier one found routes")
     func bothOutOfReach() async throws {
         let server = Self.squaresOfTheValley
         server.fail(with: URLError(.timedOut))
-        let (source, _) = Self.makeSource(
+        let (source, overpass) = Self.makeSource(
             squares: server,
-            overpass: [OverpassHTTPResponse(data: Data(), statusCode: Self.httpRateLimited, headers: [:])]
+            overpass: [
+                Self.ok(Self.areaWithLinesBody),
+                OverpassHTTPResponse(data: Data(), statusCode: Self.httpRateLimited, headers: [:]),
+            ]
         )
+        let found = try await Self.search(source, area: Self.visibleArea)
 
         await #expect(throws: TrailGraphProviderError.self) {
             try await source.listings(near: Self.visibleArea, limit: 25)
         }
+        let opened = try await source.trail(of: 11)
+
+        #expect(found.map(\.relationID) == [11, 22], "precondition: Overpass answered the first search")
+        #expect(opened == found.first)
+        #expect(await overpass.requestCount == 2, "opening it asked nothing")
     }
 
     // MARK: - One answer, from either

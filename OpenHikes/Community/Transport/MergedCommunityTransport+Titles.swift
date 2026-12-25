@@ -4,9 +4,7 @@
 //
 //  A name typed in the map's search field, asked of both sources: CloudKit's
 //  published hikes by title, and OpenStreetMap's routes by name around the map.
-//  The rules in `MergedCommunityTransport.swift`'s header hold here too, but
-//  for one: no route kept on this device stands in for a square that could not
-//  be read.
+//  The rules in `MergedCommunityTransport.swift`'s header hold here too.
 //
 
 import Foundation

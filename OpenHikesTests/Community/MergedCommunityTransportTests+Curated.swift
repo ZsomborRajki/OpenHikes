@@ -208,64 +208,19 @@ extension MergedCommunityTransportTests {
         #expect(answer.curatedNotice == .outage(.unavailable))
     }
 
-    /// What a refused search draws instead of nothing: the routes this device
-    /// downloaded the last time it was asked about somewhere near here.
-    @Test("a refused search falls back to the routes already on the device")
-    func aRefusedSearchDrawsWhatIsAlreadyHere() async throws {
-        let merged = Self.merged(
-            published: [Self.published("listing-a", metersNorth: Offset.far)]
-        )
-        merged.overpass.nearbyResult = .failure(.rateLimited(retryAfter: 60))
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
-
-        let answer = try await Self.answer(merged)
-
-        #expect(answer.listings.count == 2, "the stored route stands beside the published hike")
-        #expect(
-            merged.overpass.recording.cacheReads.count == 1,
-            "the device's own routes are read once, for the area that was refused"
-        )
-    }
-
-    /// And it is still an outage. The rows are whatever happens to be on the
-    /// device — there is no record of whether that is the area's trails or
-    /// four of them — so the caption under the button stays up.
-    @Test("falling back does not clear the outage")
-    func fallingBackKeepsTheOutage() async throws {
+    @Test("a refused search with no published hikes beside it is an outage, and no failure")
+    func aRefusedSearchAloneIsAnOutage() async throws {
         let merged = Self.merged()
         merged.overpass.nearbyResult = .failure(.rateLimited(retryAfter: 60))
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
 
         let answer = try await Self.answer(merged)
 
+        #expect(answer.listings.isEmpty)
         #expect(answer.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
-        #expect(!answer.listings.isEmpty)
-    }
-
-    /// A search that was never refused does not read the device's own routes,
-    /// because Overpass answered — and the answer is the answer.
-    @Test("a search that worked never falls back")
-    func aGoodSearchDoesNotFallBack() async throws {
-        let merged = Self.merged(
-            curated: [Self.trail(Relation.almbach, named: "Almbachklamm", metersNorth: Offset.near)]
-        )
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
-
-        let answer = try await Self.answer(merged)
-
-        #expect(answer.listings.count == 1)
-        #expect(merged.overpass.recording.cacheReads.isEmpty)
     }
 
     /// A search over ground the hiker downloaded that reaches past the
-    /// download, with no signal: the download's routes are the part, and
-    /// the routes kept from earlier searches are not drawn in their place.
+    /// download, with no signal: the download's routes are the part.
     @Test("a listing that answered for part of the area draws that part, and says some may be missing")
     func aPartialListingIsDrawnWithItsGap() async throws {
         let merged = Self.merged(
@@ -273,35 +228,24 @@ extension MergedCommunityTransportTests {
             curated: [Self.trail(Relation.almbach, named: "Almbachklamm", metersNorth: Offset.near)]
         )
         merged.overpass.listingGap = .unavailable
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
 
         let answer = try await Self.answer(merged)
 
         #expect(answer.listings.count == 2, "the part stands beside the published hike")
-        #expect(answer.listings.compactMap(\.relationID) == [Relation.almbach], "and not what an earlier search kept")
+        #expect(answer.listings.compactMap(\.relationID) == [Relation.almbach])
         #expect(answer.curatedNotice == .incomplete(.unavailable))
-        #expect(merged.overpass.recording.cacheReads.isEmpty)
     }
 
-    /// The squares that were read hold no routes, and the one that was not
-    /// holds a route an earlier search kept. With CloudKit out too, an
-    /// empty part would leave nothing to draw, and the answer would fail.
-    @Test("a part with no routes in it draws the routes already on the device, and stays a part")
-    func anEmptyPartFallsBack() async throws {
+    /// The squares that were read hold no routes, so there is nothing to draw.
+    @Test("a part with no routes in it, and CloudKit out too, is CloudKit's failure")
+    func anEmptyPartWithoutCloudKitFails() async {
         let merged = Self.merged()
         merged.cloudKit.listingsResult = .failure(.unreachable)
         merged.overpass.listingGap = .unavailable
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
 
-        let answer = try await Self.answer(merged)
-
-        #expect(answer.listings.compactMap(\.relationID) == [Relation.wimbach])
-        #expect(answer.curatedNotice == .incomplete(.unavailable), "the stored rows are no whole answer either")
-        #expect(merged.overpass.recording.cacheReads.count == 1)
+        await #expect(throws: CommunityFailure.unreachable) {
+            try await Self.answer(merged)
+        }
     }
 
     /// The square that was not read can hold the area's trails.
@@ -312,7 +256,7 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.listings.isEmpty, "precondition: nothing was listed, and nothing is on the device")
+        #expect(answer.listings.isEmpty, "precondition: nothing was listed")
         #expect(answer.curatedNotice == .incomplete(.rateLimited(retryAfter: 60)), "with the reason it came with")
     }
 
@@ -423,23 +367,6 @@ extension MergedCommunityTransportTests {
 
         #expect(filled == route)
         #expect(source.requestCount == 0)
-    }
-
-    /// A published-only question has nothing to fall back *from*: nothing was
-    /// asked of Overpass, so nothing was refused.
-    @Test("a published-only question never reads the device's routes either")
-    func publishedOnlyDoesNotFallBack() async throws {
-        let merged = Self.merged(
-            published: [Self.published("listing-a", metersNorth: Offset.near)]
-        )
-        merged.overpass.storedTrails = [
-            Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest),
-        ]
-
-        let answer = try await Self.answer(merged, scope: .publishedOnly)
-
-        #expect(answer.listings.map(\.id) == ["listing-a"])
-        #expect(merged.overpass.recording.cacheReads.isEmpty)
     }
 }
 

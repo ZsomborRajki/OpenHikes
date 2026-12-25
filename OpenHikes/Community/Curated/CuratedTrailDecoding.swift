@@ -25,8 +25,7 @@ import OpenHikesData
 import OpenHikesShared
 
 /// One hiking route as OpenStreetMap holds it, before it is a listing.
-/// `Codable` for ``CuratedTrailStore``, which writes it to disk.
-nonisolated struct CuratedTrail: Codable, Hashable, Sendable {
+nonisolated struct CuratedTrail: Hashable, Sendable {
     var relationID: Int64
     var name: String
     var tags: [String: String]

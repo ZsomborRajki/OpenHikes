@@ -11,11 +11,8 @@
 //  alone, and fails with ``CuratedTrailSearchRefusal`` where they have no
 //  answer for it.
 //
-//  Cached by relation, never by map tile as ``OverpassTrailGraphProvider``
-//  caches: a community search can cover well over a hundred z12 tiles. Reads go
-//  memory, then ``CuratedTrailStore``, then Overpass. Routes with a line are
-//  kept in both; a relation with nothing to draw is remembered for the launch
-//  only.
+//  The squares keep files of their own. Individual routes stay in memory
+//  by relation so opening a row can reuse the line from the search.
 //
 
 import Algorithms
@@ -92,26 +89,11 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     @concurrent
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing
 
-    /// One route, complete, from the caches or from Overpass. `nil` for a
+    /// One route, complete, from memory or from Overpass. `nil` for a
     /// relation that is gone or too fragmented to draw: OpenStreetMap's
     /// relation ids are stable but not permanent.
     @concurrent
     func trail(of relationID: Int64) async throws -> CuratedTrail?
-
-    /// Routes already on this device whose pin stands in `area`, nearest first,
-    /// with no request made. What a failed search draws, beside the
-    /// ``CuratedTrailOutage`` that says so: nothing records which areas were
-    /// listed, so this is never an area's answer.
-    @concurrent
-    func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail]
-}
-
-nonisolated extension CuratedTrailSourcing {
-    /// Nothing, for a source that keeps nothing.
-    @concurrent
-    func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail] {
-        []
-    }
 }
 
 /// Curated hikes from the pre-built squares, and from the public Overpass API
@@ -158,9 +140,6 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// Overpass's rate-limit gate and its one busy retry, shared with every
     /// other feature that asks it anything.
     private let conversation: OverpassConversation
-    /// `nil` for a launch with nowhere to keep routes, which costs requests and
-    /// breaks nothing.
-    private let store: CuratedTrailStore?
     /// The squares an area search asks before Overpass. `nil` for every suite's
     /// source unless it passes some, and then every search is Overpass's.
     private let cells: TrailCellLibrary?
@@ -173,14 +152,10 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     /// about to answer with.
     private var cachedTrails: OrderedDictionary<Int64, CachedTrail> = [:]
 
-    /// - Parameters:
-    ///   - directory: Where routes are kept between launches. A suite must pass one of
-    ///     its own: the default is the app's `Caches`.
-    ///   - retryDeadline: The launch's one Overpass deadline, which a `429` any caller
-    ///     earns sets for all of them.
+    /// - Parameter retryDeadline: The launch's one Overpass deadline, which a
+    ///   `429` any caller earns sets for all of them.
     init(
         endpoint: URL = OverpassRequest.defaultEndpoint,
-        directory: URL? = CuratedTrailStore.defaultDirectory(),
         cells: TrailCellLibrary? = nil,
         clock: @escaping @Sendable () -> Date = { Date() },
         pause: @escaping @Sendable (TimeInterval) async throws -> Void = { seconds in
@@ -197,7 +172,6 @@ actor CuratedTrailSource: CuratedTrailSourcing {
             retryDeadline: retryDeadline,
             transport: transport
         )
-        store = directory.map { CuratedTrailStore(directory: $0, clock: clock) }
         self.cells = cells
     }
 
@@ -219,14 +193,10 @@ actor CuratedTrailSource: CuratedTrailSourcing {
         cachedTrails.move(keys: CollectionOfOne(relationID), to: cachedTrails.count)
     }
 
-    /// Keeps routes that arrived with their lines in both caches. Saved in one
-    /// call, because each ``CuratedTrailStore/save(_:)`` lists the whole
-    /// directory.
     private func remember(_ trails: [CuratedTrail]) {
-        for trail in trails {
+        for trail in trails where !trail.route.isEmpty {
             cache(.trail(trail), for: trail.relationID)
         }
-        store?.save(trails)
     }
 }
 
@@ -269,7 +239,7 @@ extension CuratedTrailSource {
             .map(\.trail)
         // Only the page's. The rest of the box would evict routes somebody was
         // offered.
-        remember(nearest.filter { !$0.route.isEmpty })
+        remember(nearest)
         return CuratedListing(trails: nearest, notice: notice)
     }
 
@@ -312,11 +282,9 @@ extension CuratedTrailSource {
             guard gathered.refusal != nil, !isKnownAbsent(trail.relationID) else { return nil }
             return trail
         }
-        // A route read from disk for a refused search is not in memory yet, and
-        // its file can expire under the row it is drawn from.
-        for trail in answer where !trail.route.isEmpty {
-            cache(.trail(trail), for: trail.relationID)
-        }
+        // While CloudKit was answering, another search may have evicted
+        // the lines that came with this listing.
+        remember(answer)
         return CuratedListing(
             trails: answer,
             notice: gathered.refusal.flatMap(CuratedTrailOutage.init).map(CuratedTrailNotice.outage)
@@ -330,24 +298,12 @@ extension CuratedTrailSource {
         return false
     }
 
-    /// `@concurrent`, because it reads every file in the cache directory, and
-    /// because an actor-isolated version would not witness the requirement: the
-    /// extension's `[]` would answer instead. It touches no mutable state.
-    @concurrent
-    func cachedTrails(near area: CommunitySearchArea, limit: Int) async -> [CuratedTrail] {
-        store?.trails(near: area, limit: limit) ?? []
-    }
-
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing {
         // The one error is a cancellation: the hiker typed on.
         guard let area, let cells,
               let answer = try? await cells.trails(named: query, around: area, limit: limit)
         else { return CuratedListing(trails: []) }
-        // In memory, so opening one asks nothing more. Not on disk: the squares
-        // they came out of are kept there already.
-        for trail in answer.trails {
-            cache(.trail(trail), for: trail.relationID)
-        }
+        remember(answer.trails)
         return CuratedListing(
             trails: answer.trails,
             notice: answer.isMissingSquares ? .incomplete(.unavailable) : nil
@@ -360,7 +316,7 @@ extension CuratedTrailSource {
         return gathered.found[relationID]
     }
 
-    /// Every route of `relationIDs` the caches or Overpass can produce, and the
+    /// Every route of `relationIDs` memory or Overpass can produce, and the
     /// refusal that stopped the rest, which ``completed(_:)`` reports beside
     /// the rows. Never throws: a cancellation comes back as the refusal.
     private func gather(
@@ -376,12 +332,7 @@ extension CuratedTrailSource {
             case .absent:
                 touch(relationID)
             case nil:
-                guard let stored = store?.trail(of: relationID) else {
-                    missing.append(relationID)
-                    continue
-                }
-                found[relationID] = stored
-                cache(.trail(stored), for: relationID)
+                missing.append(relationID)
             }
         }
         guard !missing.isEmpty else { return (found, nil) }
@@ -405,8 +356,7 @@ extension CuratedTrailSource {
         return (found, nil)
     }
 
-    /// One geometry pass over `ids`, kept in both caches. Answers only what
-    /// Overpass drew.
+    /// One geometry pass over `ids`. Answers only what Overpass drew.
     private func fetch(_ ids: [Int64]) async throws -> [Int64: CuratedTrail] {
         guard let query = CuratedTrailQuery.geometryQuery(ids: ids) else { return [:] }
         let decoded = try await conversation.fetch(
@@ -416,20 +366,15 @@ extension CuratedTrailSource {
             try CuratedTrailDecoding.trails(fromGeometry: body)
         }
         var found: [Int64: CuratedTrail] = [:]
-        // One save for all of them, as in ``remember(_:)``.
-        var fetched: [CuratedTrail] = []
         for relationID in ids {
             // Not in the response: deleted, or too fragmented to assemble.
             guard let trail = decoded[relationID] else {
-                // In memory only: see ``CuratedTrailStore``.
                 cache(.absent, for: relationID)
                 continue
             }
             found[relationID] = trail
             cache(.trail(trail), for: relationID)
-            fetched.append(trail)
         }
-        store?.save(fetched)
         return found
     }
 }
