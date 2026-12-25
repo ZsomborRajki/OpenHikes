@@ -23,6 +23,11 @@ nonisolated extension CloudKitCommunityTransport {
 
     /// Saves a publication, or finds the one an earlier attempt made.
     ///
+    /// The submission is asked for first, because a publication without one
+    /// opens for nobody. Nothing is saved when another reviewer has deleted it,
+    /// or when the question fails. A delete between the question and the save
+    /// goes unseen, and leaves a publication to take down.
+    ///
     /// That CloudKit answers `serverRecordChanged` for a taken name is assumed
     /// (``isAlreadySaved(_:recordID:)``). Any other answer is thrown, a
     /// permission failure included, so the worst a different one costs is a
@@ -39,6 +44,7 @@ nonisolated extension CloudKitCommunityTransport {
         submissionID: String,
         corrections: [CKRecord.FieldKey]
     ) async throws -> CKRecord {
+        _ = try await fetch(CKRecord.ID(recordName: submissionID), reading: [kind.smallField])
         do {
             return try await database.save(record)
         } catch where Self.isAlreadySaved(error, recordID: record.recordID) {
@@ -140,8 +146,7 @@ nonisolated extension CloudKitCommunityTransport {
     ) async throws -> CKRecord? {
         let record: CKRecord
         do {
-            guard let result = try await database.records(for: [id], desiredKeys: keys)[id] else { return nil }
-            record = try result.get()
+            record = try await fetch(id, reading: keys)
         } catch where Self.isAlreadyGone(error) {
             return nil
         }
@@ -150,6 +155,15 @@ nonisolated extension CloudKitCommunityTransport {
               reference.recordID.recordName == submissionID
         else { return nil }
         return record
+    }
+
+    /// One record by its name, with `keys` alone. Left out of CloudKit's
+    /// answer, it is not known to be gone, so that is a failure of its own.
+    private func fetch(_ id: CKRecord.ID, reading keys: [CKRecord.FieldKey]) async throws -> CKRecord {
+        guard let result = try await database.records(for: [id], desiredKeys: keys)[id] else {
+            throw CKError(.internalError)
+        }
+        return try result.get()
     }
 
     /// By record name and never a query, which can lag behind a save. The two

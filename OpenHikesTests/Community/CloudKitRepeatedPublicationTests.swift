@@ -223,6 +223,21 @@ struct CloudKitRepeatedPublicationTests {
         #expect(database.contains("hike-1"), "the listing still has its route")
     }
 
+    @Test(
+        "a decline that is told nothing about a publication keeps the submission",
+        arguments: [CommunityUploadKind.route, .photos]
+    )
+    func declineToldNothing(of kind: CommunityUploadKind) async {
+        let database = Self.database(queueing: kind)
+        database.leaveOut(kind.publishedName(forSubmission: Self.upload))
+
+        await #expect(throws: CommunityFailure.unavailable(CKError(.internalError).localizedDescription)) {
+            try await database.transport.decline(kind, submissionID: Self.upload)
+        }
+
+        #expect(database.contains(Self.upload))
+    }
+
     // MARK: - Declining what is already gone
 
     @Test("a submission that is already gone counts as declined", arguments: [CommunityUploadKind.route, .photos])

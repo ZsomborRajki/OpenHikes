@@ -328,8 +328,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// the queue.
     ///
     /// It writes what is on `pending`, a reviewer's corrections included, and
-    /// reads nothing back off the submission: what was reviewed is what is
-    /// published.
+    /// nothing off the submission: what was reviewed is what is published. The
+    /// submission only has to be there: one another reviewer has deleted throws
+    /// ``CommunityFailure/noLongerAvailable``, and nothing is saved.
     ///
     /// The listing is saved before the notice is deleted, so a failure between
     /// the two leaves the hike in the queue and not lost from both places.
@@ -411,8 +412,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     ) async throws -> CommunityPhotoContribution
 
     /// Publishes `pending`, putting its photographs on the hike it names, and
-    /// takes it out of the queue. As repeatable as ``publish(_:)``, and it too
-    /// reads nothing back off the submission.
+    /// takes it out of the queue, on ``publish(_:)``'s terms.
     ///
     /// The listing is not touched: ``CommunitySchema/Listing/photoCount``
     /// counts the author's own photographs.
