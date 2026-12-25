@@ -28,12 +28,9 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 // What a recognizer's subclass needs to set its own state.
 import UIKit.UIGestureRecognizerSubclass
-#endif
 
-#if os(iOS)
 /// What the coordinator keeps of drawing with a finger.
 struct TrailTraceMapParts {
     weak var glass: UIView?
@@ -345,7 +342,6 @@ extension MapView.Coordinator {
             to: mapView.convert(beside, toCoordinateFrom: mapView)
         )
     }
-
 }
 
 extension MapView {
@@ -379,4 +375,3 @@ extension MapView {
         addToLeadingColumn(parts.glass, on: mapView, alignedTo: guide)
     }
 }
-#endif

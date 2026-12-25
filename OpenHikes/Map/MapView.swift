@@ -11,13 +11,7 @@ import MapKit
 import os
 import SwiftUI
 
-#if os(macOS)
-typealias MapViewRepresentable = NSViewRepresentable
-#else
-typealias MapViewRepresentable = UIViewRepresentable
-#endif
-
-struct MapView: MapViewRepresentable, Equatable {
+struct MapView: UIViewRepresentable, Equatable {
     private static let logger = Logger(subsystem: "OpenHikes", category: "MapView")
 
     // The reference types below are observed by the coordinator and never read
@@ -168,13 +162,11 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.observeCommunityRoutes(community, on: mapView)
         coordinator.observeLibraryLines(libraryLines, recording: recordingEntry, on: mapView)
         if let walk { coordinator.observeWalkTimeLeft(walk, on: mapView) }
-        #if canImport(UIKit)
         coordinator.installRouteTap(on: mapView)
         // The press that moves a waypoint begins only over the maker's own
         // pins, and the one that drops a pin everywhere else.
         coordinator.installTrailDraftDrag(on: mapView)
         coordinator.installTrailDraftPinDrop(on: mapView)
-        #endif
 
         applyTileSource(to: mapView, coordinator)
         applyHikingRoutes(to: mapView, coordinator)
@@ -188,20 +180,14 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.observeTrailDraftControls(trailMaker, recording: recordingEntry)
         if let activityCapsule { coordinator.observeActivityCapsule(activityCapsule) }
         coordinator.observeTrailDraft(trailMaker, on: mapView)
-        #if os(iOS)
         coordinator.observeTrailDraftTracing(trailMaker, on: mapView)
-        #endif
         coordinator.observeTrailDraftShading(trailMaker, coloring: routeShading, on: mapView)
-        #if canImport(UIKit)
         coordinator.observeLocationAccess(locationManager, on: mapView)
-        #endif
         coordinator.observeAreaSearch(community)
         coordinator.observeTrailPointSearch(trailMaker)
         coordinator.observePlacesAround(placePins.around, on: mapView)
-        #if os(iOS)
         if let junctionGuide { coordinator.observeJunctionGuide(junctionGuide) }
         if let countryOutlines { coordinator.observeCountryOutlines(countryOutlines, on: mapView) }
-        #endif
         if let routeTrim { coordinator.observeRouteTrim(routeTrim, on: mapView) }
 
         return mapView
@@ -216,20 +202,16 @@ struct MapView: MapViewRepresentable, Equatable {
         // Apple's labels are only tappable where they are drawn.
         defer { coordinator.refreshTrailDraftFeatureSelection(on: mapView) }
 
-        #if os(iOS)
         // The chrome follows the map, not the phone: tiles are light or dark by
         // the map they draw, and in dark mode the tracking button's white arrow
         // came to 2.25:1 over light ones, against 17.5:1 with the light
         // appearance forced. ``MapChrome`` says which map takes which.
         mapView.overrideUserInterfaceStyle = base.chrome.interfaceStyle
-        #endif
 
         // Before the early return below: MapKit credits its own maps, so the
         // line has to go, and the pill above it has to close the gap.
-        #if os(iOS)
         coordinator.attributionView?.update(with: drawnAttribution)
         coordinator.applyLeadingColumn()
-        #endif
 
         if let existing = coordinator.tileOverlay {
             mapView.removeOverlay(existing)
@@ -273,10 +255,6 @@ struct MapView: MapViewRepresentable, Equatable {
         mapView.showsCompass = true
         mapView.showsScale = true
 
-        #if os(macOS)
-        mapView.showsZoomControls = true
-        mapView.showsPitchControl = true
-        #elseif os(iOS)
         let glass = makeTrackingPill(for: mapView, coordinator)
         mapView.addSubview(glass)
         coordinator.trackingButton = glass
@@ -308,10 +286,7 @@ struct MapView: MapViewRepresentable, Equatable {
         // height, and again whenever that height changes.
         coordinator.applySheetTop(on: mapView)
         addLayoutObserver(to: mapView, coordinator)
-        #endif
     }
-
-    #if os(iOS)
 
     /// The credit line, at the foot of the leading column, just above the
     /// sheet. It stays on the map rather than in the sheet, as the providers'
@@ -343,9 +318,7 @@ struct MapView: MapViewRepresentable, Equatable {
         addCreditLineRoom(for: attribution, to: mapView, alignedTo: guide, beside: trackingPill)
         attribution.update(with: drawnAttribution)
     }
-    #endif
 
-    #if os(iOS)
     private func addPhotoControls(
         to mapView: MKMapView,
         _ coordinator: Coordinator,
@@ -359,7 +332,6 @@ struct MapView: MapViewRepresentable, Equatable {
         addToLeadingColumn(controls, on: mapView, alignedTo: guide)
         coordinator.photoControls = controls
     }
-    #endif
 
     /// How far the map's floating controls sit in from its safe area, MapKit's
     /// own compass and scale included.
@@ -424,7 +396,6 @@ struct MapView: MapViewRepresentable, Equatable {
     /// Pulls the guide the controls hang off in by the side panel's width, and
     /// leaves the map full-bleed underneath.
     private func applySidePanelInset(_ coordinator: Coordinator) {
-        #if canImport(UIKit)
         coordinator.sidePanelInset = sidePanelInset
         // The anchor is directional already: mirroring the inset for a
         // right-to-left layout would move the wrong edge. Written only when it
@@ -432,16 +403,13 @@ struct MapView: MapViewRepresentable, Equatable {
         if coordinator.controlsLeadingConstraint?.constant != sidePanelInset {
             coordinator.controlsLeadingConstraint?.constant = sidePanelInset
         }
-        #endif
     }
 
     func update(_ mapView: MKMapView, _ coordinator: Coordinator) {
         // Runs on every SwiftUI-driven pass, so each step has to be free when
         // nothing it reads has moved.
         applySidePanelInset(coordinator)
-        #if os(iOS)
         applyBuiltInControlMargins(to: mapView)
-        #endif
         applyTileSource(to: mapView, coordinator)
         applyHikingRoutes(to: mapView, coordinator)
         updateRoute(mapView, coordinator)
@@ -454,16 +422,11 @@ struct MapView: MapViewRepresentable, Equatable {
         coordinator.applySheetTopIfGeometryChanged(on: mapView)
     }
 
-    #if os(macOS)
-    func makeNSView(context: Context) -> MKMapView { makeMapView(context.coordinator) }
-    func updateNSView(_ mapView: MKMapView, context: Context) { update(mapView, context.coordinator) }
-    #else
     func makeUIView(context: Context) -> MKMapView {
         makeMapView(context.coordinator, drawingTips: context.environment.appTips)
     }
-    func updateUIView(_ mapView: MKMapView, context: Context) { update(mapView, context.coordinator) }
-    #endif
 
+    func updateUIView(_ mapView: MKMapView, context: Context) { update(mapView, context.coordinator) }
 }
 
 // MARK: - The hiking-route layer
@@ -473,11 +436,9 @@ extension MapView {
     /// way. No-op while nothing about it changed.
     private func applyHikingRoutes(to mapView: MKMapView, _ coordinator: Coordinator) {
         guard coordinator.applyHikingRoutes(showsHikingRoutes, squares: hikingRouteSquares, on: mapView) else { return }
-        #if os(iOS)
         // Over Apple's map the line comes back for the layer's credits alone.
         coordinator.attributionView?.update(with: drawnAttribution)
         coordinator.applyLeadingColumn()
-        #endif
     }
 
     /// Everything the line on the map has to credit: the selected map's
@@ -549,7 +510,6 @@ extension MapView {
     }
 }
 
-#if os(iOS)
 private extension MapView {
     /// Where MapKit's own compass and scale may sit. They cannot be constrained:
     /// MapKit lays them out against the map's layout margins, whose default of 8
@@ -591,4 +551,3 @@ private extension MapView {
         return controls
     }
 }
-#endif

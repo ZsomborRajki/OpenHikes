@@ -45,9 +45,7 @@ struct SettingsProRow: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("manage-subscription-row")
         .accessibilityHint("Opens the App Store subscription settings.")
-        #if os(iOS)
         .manageSubscriptionsSheet(isPresented: $showManageSubscription)
-        #endif
     }
 
     /// Drawn as the rows beside it are, chevron included, though it opens a

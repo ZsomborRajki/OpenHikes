@@ -89,7 +89,6 @@ extension MapCoordinatorTests {
 
     @Test("a finger held on the line takes hold of a stretch, and lifting it elsewhere redraws it through there")
     func pullingTheLine() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await editing(coordinator)
         defer { detach(map) }
@@ -128,13 +127,11 @@ extension MapCoordinatorTests {
         await settle(until: "the pull to leave the map") { coordinator.routeTrimMap.stretch.pullCover == nil }
         #expect(!map.overlays.contains { $0 === cover || $0 === moved })
         #expect(coordinator.routeTrimMap.stretch.pulled == nil)
-        #endif
     }
 
     /// Wherever the finger had got to: only one that lifts asks for a path.
     @Test("a pull the hiker did not end asks for no path")
     func aPullTakenAwayAsksForNothing() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await editing(coordinator)
         defer { detach(map) }
@@ -158,12 +155,10 @@ extension MapCoordinatorTests {
         #expect(coordinator.routeTrimMap.stretch.pullBand == nil)
         #expect(!session.isMakingStep)
         #expect(session.steps.isEmpty)
-        #endif
     }
 
     @Test("a finger lifted where it came down, off the line or on a handle asks for nothing")
     func pullsThatAreNone() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await editing(coordinator)
         defer { detach(map) }
@@ -188,6 +183,5 @@ extension MapCoordinatorTests {
             coordinator.routePullStretch(at: held, in: map) == nil,
             "while the handles pick a stretch out, the line is not pulled"
         )
-        #endif
     }
 }

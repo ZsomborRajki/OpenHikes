@@ -8,8 +8,6 @@
 //
 
 import Foundation
-
-#if os(iOS)
 import UIKit
 
 /// Widens `rect` to a finger's size in both directions, around its center. Used
@@ -351,4 +349,3 @@ final class MapAreaSearchView: UIView {
         return glass
     }
 }
-#endif

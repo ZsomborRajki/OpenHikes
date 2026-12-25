@@ -13,9 +13,7 @@
 
 import Foundation
 import OpenHikesData
-#if canImport(UIKit)
 import UIKit
-#endif
 
 @Observable
 final class HikeLinkRequest {
@@ -125,9 +123,7 @@ final class HikeLinkRequest {
 
     /// As text, which every app pastes.
     static func copyToPasteboard(_ url: String) {
-        #if canImport(UIKit)
         UIPasteboard.general.string = url
-        #endif
     }
 }
 

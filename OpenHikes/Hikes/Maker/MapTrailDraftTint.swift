@@ -14,12 +14,9 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
-    #if canImport(UIKit)
     /// The accent color as this map is showing it: deep green over a map drawn
     /// light, bright green over one drawn dark.
     ///
@@ -82,5 +79,4 @@ extension MapView.Coordinator {
             renderer.setNeedsDisplay()
         }
     }
-    #endif
 }

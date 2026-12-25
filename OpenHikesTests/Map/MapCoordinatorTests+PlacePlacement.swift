@@ -19,9 +19,7 @@ import MapKit
 import OpenHikesData
 import RealModule
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
     /// How close, in points, a coordinate has to land to the pin to count
@@ -63,7 +61,6 @@ extension MapCoordinatorTests {
 
     @Test("the pin being placed stands in the middle of the visible map, with its spot under it")
     func placementPinStandsInTheMiddle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -81,12 +78,10 @@ extension MapCoordinatorTests {
         // The dot at the foot of the pin is the spot.
         #expect(distance(CGPoint(x: pin.frame.midX, y: pin.frame.maxY - 4), focus) < Self.pinTolerance)
         #expect(map.userTrackingMode == .none, "a map following the hiker would carry the place with them")
-        #endif
     }
 
     @Test("wherever the map comes to rest under the pin is where the place goes")
     func aSettledMapMovesThePlace() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -114,14 +109,12 @@ extension MapCoordinatorTests {
         #expect(placed.longitude.isApproximatelyEqual(to: underPin.longitude, absoluteTolerance: 1e-6))
         #expect(placed.latitude < spot.latitude, "further south than where the form opened")
         #expect(placed.longitude > spot.longitude, "and further east")
-        #endif
     }
 
     /// The middle moving — rotation, or the sheet's rest measured for the
     /// first time — is not the hiker moving the place.
     @Test("a moved middle puts the place back under the pin rather than moving it")
     func aMovedMiddleKeepsThePlace() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -147,7 +140,6 @@ extension MapCoordinatorTests {
         #expect(distance(map.convert(held.coordinate, toPointTo: map), after) < Self.pinTolerance)
         let pin = try #require(coordinator.placePlacement.pin)
         #expect(distance(CGPoint(x: pin.frame.midX, y: pin.frame.maxY - 4), after) < Self.pinTolerance)
-        #endif
     }
 
     /// Where the foot of the pin is, in the map's points.
@@ -161,7 +153,6 @@ extension MapCoordinatorTests {
     /// placeholder, a name typed, must not move the pin off the place.
     @Test("a redraw after the middle moved leaves the pin on the place")
     func aRedrawKeepsThePinOnThePlace() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -183,12 +174,10 @@ extension MapCoordinatorTests {
         }
         let placed = placePins.placement(of: spot)
         #expect(distance(map.convert(placed.coordinate, toPointTo: map), try pinDot(coordinator)) < Self.pinTolerance)
-        #endif
     }
 
     @Test("a pan after the middle moved is read, not undone")
     func aPanAfterTheMiddleMovedIsRead() async {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -215,12 +204,10 @@ extension MapCoordinatorTests {
         #expect(placed.latitude.isApproximatelyEqual(to: underPin.latitude, absoluteTolerance: 1e-6))
         #expect(placed.longitude.isApproximatelyEqual(to: underPin.longitude, absoluteTolerance: 1e-6))
         #expect(placed.latitude < spot.latitude, "the pan moved the place")
-        #endif
     }
 
     @Test("the pin goes with the form, and the place it added is an ordinary pin")
     func thePinGoesWithTheForm() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -236,6 +223,5 @@ extension MapCoordinatorTests {
         #expect(pin.superview == nil)
         #expect(coordinator.hikePlaceAnnotations.map(\.place.id) == [spot.id])
         placePins.detach(token: token)
-        #endif
     }
 }

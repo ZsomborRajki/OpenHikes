@@ -12,16 +12,12 @@
 //
 
 import SwiftUI
-
-#if os(iOS)
 import UIKit
-#endif
 
 /// With no anchor it presents nothing, so a suite can drive the flow with no
 /// screen.
 @MainActor
 final class LimitedLibraryPresenter {
-    #if os(iOS)
     /// Set by the anchor while it is on screen. Weak, or a dismissed screen's
     /// controller would live for as long as this does.
     weak var anchor: UIViewController?
@@ -40,10 +36,8 @@ final class LimitedLibraryPresenter {
         guard controller.view.window != nil else { return nil }
         return controller
     }
-    #endif
 }
 
-#if os(iOS)
 private struct LimitedLibraryAnchor: UIViewControllerRepresentable {
     let presenter: LimitedLibraryPresenter
 
@@ -63,7 +57,6 @@ private struct LimitedLibraryAnchor: UIViewControllerRepresentable {
         presenter.anchor = controller
     }
 }
-#endif
 
 extension View {
     /// Gives `presenter` a controller inside this screen to present from. In a
@@ -72,14 +65,10 @@ extension View {
     func limitedLibraryAnchor(
         _ presenter: LimitedLibraryPresenter
     ) -> some View {
-        #if os(iOS)
         background {
             LimitedLibraryAnchor(presenter: presenter)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-        #else
-        self
-        #endif
     }
 }

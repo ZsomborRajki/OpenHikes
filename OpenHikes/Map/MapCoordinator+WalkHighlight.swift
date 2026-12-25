@@ -8,9 +8,7 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     /// Wider than the route, so a covered stretch reads as sitting on the line.
@@ -58,11 +56,7 @@ extension MapView.Coordinator {
     func walkHighlightRenderer(for polyline: MKPolyline) -> MKPolylineRenderer? {
         if walkHighlightCasingOverlays.contains(where: { $0 === polyline }) {
             let renderer = MKPolylineRenderer(polyline: polyline)
-            #if os(macOS)
-            renderer.strokeColor = NSColor.white.withAlphaComponent(Self.walkCasingAlpha)
-            #else
             renderer.strokeColor = UIColor.white.withAlphaComponent(Self.walkCasingAlpha)
-            #endif
             renderer.lineWidth = CGFloat(drawnStyle.width) * Self.walkCasingWidthFactor
             renderer.lineJoin = .round
             renderer.lineCap = .round
@@ -71,11 +65,7 @@ extension MapView.Coordinator {
         if walkHighlightOverlays.contains(where: { $0 === polyline }) {
             let renderer = MKPolylineRenderer(polyline: polyline)
             // At full strength whatever alpha the hiker gave the line.
-            #if os(macOS)
-            renderer.strokeColor = NSColor(drawnStyle.tint).withAlphaComponent(1)
-            #else
             renderer.strokeColor = UIColor(drawnStyle.tint).withAlphaComponent(1)
-            #endif
             renderer.lineWidth = CGFloat(drawnStyle.width) * Self.walkLineWidthFactor
             renderer.lineJoin = .round
             renderer.lineCap = .round

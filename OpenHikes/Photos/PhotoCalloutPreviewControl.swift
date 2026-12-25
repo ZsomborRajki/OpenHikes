@@ -10,7 +10,6 @@
 
 import UIKit
 
-#if os(iOS)
 class PhotoCalloutPreviewControl: UIControl {
     /// A phone camera's 4:3, at a width MapKit's callout does not have to
     /// stretch around.
@@ -103,4 +102,3 @@ class PhotoCalloutPreviewControl: UIControl {
         self.accessibilityIdentifier = accessibilityIdentifier
     }
 }
-#endif

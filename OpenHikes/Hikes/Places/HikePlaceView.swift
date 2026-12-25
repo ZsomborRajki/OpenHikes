@@ -52,9 +52,7 @@ struct HikePlaceView: View {
             }
         }
         .navigationTitle(Text("Place"))
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // Every place of the trail stays on the map while one of them is open.
         .trailPlacePins(
             placePins,

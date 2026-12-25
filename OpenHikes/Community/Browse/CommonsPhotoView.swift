@@ -44,9 +44,7 @@ struct CommonsPhotoView: View {
             }
         }
         .navigationTitle(Text("Photo"))
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private func content(at camera: CLLocationCoordinate2D) -> some View {

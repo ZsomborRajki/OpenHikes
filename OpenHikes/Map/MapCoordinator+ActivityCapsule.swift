@@ -11,11 +11,8 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 struct ActivityCapsuleParts {
     weak var host: MapActivityCapsuleControlsView?
     var isUp = false
@@ -74,4 +71,3 @@ extension MapView.Coordinator {
         host.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
     }
 }
-#endif

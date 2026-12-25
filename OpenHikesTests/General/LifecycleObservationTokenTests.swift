@@ -15,7 +15,6 @@
 //  all, having no way to background a test host.
 //
 
-#if os(iOS)
 import Foundation
 import Testing
 import UIKit
@@ -121,4 +120,3 @@ struct LifecycleObservationTokenTests {
         withExtendedLifetime(token) { /* the token is the registration */ }
     }
 }
-#endif

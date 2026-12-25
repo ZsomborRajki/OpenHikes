@@ -18,11 +18,8 @@ import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// A feed whose authorization the test sets, and which does nothing else.
     private final class StubAccessSource: ForegroundLocationSource {
@@ -157,4 +154,3 @@ extension MapCoordinatorTests {
         #expect(refused.configuration?.baseForegroundColor == .secondaryLabel)
     }
 }
-#endif

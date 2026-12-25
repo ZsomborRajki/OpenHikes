@@ -18,9 +18,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 struct TrailDraftShadeLayer {
     var line: MKPolyline?
@@ -114,16 +112,10 @@ extension MapView.Coordinator {
             controller.shading.stretches(for: drawn.coloring).map { stretch in
                 DirectionalPolylineRenderer.Shade(
                     polyline: MKPolyline(coordinates: stretch.coordinates, count: stretch.coordinates.count),
-                    color: Self.trailDraftShadeColor(stretch.shade)
+                    color: UIColor(stretch.shade.color).cgColor
                 )
             }
         )
         return renderer
     }
-
-    #if canImport(UIKit)
-    private static func trailDraftShadeColor(_ shade: RouteShade) -> CGColor { UIColor(shade.color).cgColor }
-    #else
-    private static func trailDraftShadeColor(_ shade: RouteShade) -> CGColor { NSColor(shade.color).cgColor }
-    #endif
 }

@@ -25,10 +25,6 @@ import SwiftData
 /// The slice of `CLLocationManager` this tracker uses: authorization, and
 /// significant-change delivery. Injected so a suite can drive a background
 /// relaunch, which has no state in memory.
-///
-/// The names are its own because neither `.authorizedAlways` nor the
-/// significant-change API exists on every platform the sources guard for. The
-/// guards are in `SignificantLocationMonitor+CoreLocation.swift`.
 protocol SignificantLocationMonitor: AnyObject {
     var isAlwaysAuthorized: Bool { get }
     /// Whether asking could still get Always access: it is neither granted nor

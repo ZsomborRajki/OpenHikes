@@ -20,9 +20,7 @@ import Algorithms
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// Which leg an alternative line belongs to, and which of its alternatives it
 /// is.
@@ -65,7 +63,6 @@ final class TrailDraftTravelTimeAnnotation: NSObject, MKAnnotation {
     }
 }
 
-#if os(iOS)
 /// Filled for the route drawn and plain for one on offer.
 final class TrailDraftTravelTimeView: TravelTimeBubbleView {
     func show(_ annotation: TrailDraftTravelTimeAnnotation) {
@@ -84,7 +81,6 @@ final class TrailDraftTravelTimeView: TravelTimeBubbleView {
         accessibilityIdentifier = isChosen ? "trail-draft-route-time" : "trail-draft-alternative-time"
     }
 }
-#endif
 
 extension MapView.Coordinator {
     private static let alternativeLineWidth: CGFloat = 6
@@ -167,11 +163,7 @@ extension MapView.Coordinator {
     func trailDraftAlternativeRenderer(for polyline: MKPolyline, on mapView: MKMapView) -> MKPolylineRenderer? {
         guard trailDraftRouteChoices.choices[ObjectIdentifier(polyline)] != nil else { return nil }
         let renderer = MKPolylineRenderer(polyline: polyline)
-        #if os(macOS)
-        renderer.strokeColor = NSColor(Color.accentColor).withAlphaComponent(Self.alternativeLineAlpha)
-        #else
         renderer.strokeColor = Self.trailDraftTint(on: mapView).withAlphaComponent(Self.alternativeLineAlpha)
-        #endif
         renderer.lineWidth = Self.alternativeLineWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round
@@ -182,7 +174,6 @@ extension MapView.Coordinator {
         for annotation: TrailDraftTravelTimeAnnotation,
         on mapView: MKMapView
     ) -> MKAnnotationView {
-        #if os(iOS)
         let view = mapView.reusableView(
             TrailDraftTravelTimeView.self,
             for: annotation,
@@ -190,9 +181,6 @@ extension MapView.Coordinator {
         )
         view.show(annotation)
         return view
-        #else
-        MKAnnotationView(annotation: annotation, reuseIdentifier: nil)
-        #endif
     }
 
     /// Where the route's own bubble sits: halfway along its longest leg.

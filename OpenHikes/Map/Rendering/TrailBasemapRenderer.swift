@@ -18,12 +18,7 @@
 import Foundation
 import MapKit
 import OpenHikesShared
-
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 actor TrailBasemapRenderer {
     static let shared = TrailBasemapRenderer(
@@ -384,12 +379,7 @@ extension TrailBasemapRenderer {
         configuration.pointOfInterestFilter = .excludingAll
         options.preferredConfiguration = configuration
 
-        #if canImport(UIKit)
         options.traitCollection = await snapshotTraits(for: input.appearance)
-        #elseif canImport(AppKit)
-        // No scale here: AppKit renders at the screen's backing scale.
-        options.appearance = NSAppearance(named: input.appearance == .dark ? .darkAqua : .aqua)
-        #endif
 
         let northWest = Corner(
             latitude: Mercator.latitude(unitY: input.unitRect.originY),
@@ -413,7 +403,6 @@ extension TrailBasemapRenderer {
 
     /// On the main actor because UIKit's mutable traits are isolated to it. The
     /// snapshotter ignores `displayScale`: see ``renderScale``.
-    #if canImport(UIKit)
     @MainActor
     private static func snapshotTraits(
         for appearance: TrailBasemapAppearance
@@ -423,7 +412,6 @@ extension TrailBasemapRenderer {
             traits.displayScale = renderScale
         }
     }
-    #endif
 
     /// Works out what the snapshot covers, because the snapshotter may adjust the
     /// region it was given, and a few points of drift put the trail beside its
@@ -474,34 +462,20 @@ extension TrailBasemapRenderer {
 
     /// JPEG at ``renderScale``: a map the widget decodes within a hard memory
     /// budget. The trail line is drawn on top, never baked in.
-    static func encode(_ image: PlatformImage) -> Encoded? {
+    static func encode(_ image: UIImage) -> Encoded? {
         let scaled = resampled(image)
-        #if canImport(UIKit)
         guard let data = scaled.jpegData(compressionQuality: jpegCompressionQuality) else { return nil }
         return Encoded(
             data: data,
             pixelWidth: Int((scaled.size.width * scaled.scale).rounded()),
             pixelHeight: Int((scaled.size.height * scaled.scale).rounded())
         )
-        #elseif canImport(AppKit)
-        guard let tiff = image.tiffRepresentation,
-              let representation = NSBitmapImageRep(data: tiff),
-              let data = representation.representation(
-                  using: .jpeg,
-                  properties: [.compressionFactor: jpegCompressionQuality]
-              )
-        else { return nil }
-        return Encoded(data: data, pixelWidth: representation.pixelsWide, pixelHeight: representation.pixelsHigh)
-        #else
-        return nil
-        #endif
     }
 
     /// Redraws `image` at ``renderScale``. The only way: every scale knob the
     /// snapshotter has is ignored, `options.scale` included. About 2 ms an image
     /// here, for a decode 2.25× smaller in the extension.
-    private static func resampled(_ image: PlatformImage) -> PlatformImage {
-        #if canImport(UIKit)
+    private static func resampled(_ image: UIImage) -> UIImage {
         guard image.scale > renderScale else { return image }
         let format = UIGraphicsImageRendererFormat()
         format.scale = renderScale
@@ -511,10 +485,6 @@ extension TrailBasemapRenderer {
         return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: image.size))
         }
-        #else
-        // AppKit renders at the screen's backing scale. Unbuilt.
-        return image
-        #endif
     }
 
     /// The pixel size an image of `variant` is meant to reach disk at.
@@ -550,10 +520,3 @@ extension TrailBasemapRenderer {
         }
     }
 }
-
-/// Internal only because ``TrailBasemapRenderer/encode(_:)`` is.
-#if canImport(UIKit)
-typealias PlatformImage = UIImage
-#elseif canImport(AppKit)
-typealias PlatformImage = NSImage
-#endif

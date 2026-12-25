@@ -61,14 +61,10 @@ struct MapSidePanel<Content: View>: View {
             .frame(maxHeight: fit.height ?? .infinity)
             // An overlay has no system sheet material of its own.
             .background {
-                #if os(visionOS)
-                Color.clear
-                #else
                 Color.clear.glassSurface(
                     .regular,
                     in: .rect(cornerRadius: MapSidePanelLayout.cornerRadius)
                 )
-                #endif
             }
             .clipShape(.rect(cornerRadius: MapSidePanelLayout.cornerRadius))
             .padding(MapSidePanelLayout.margin)

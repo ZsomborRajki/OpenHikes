@@ -9,9 +9,7 @@
 //
 
 import MapKit
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class TrailDraftPhotoAnnotation: CommonsPhotoAnnotation {
     static let reuseIdentifier = "trailDraftPhoto"
@@ -27,7 +25,6 @@ extension MapView.Coordinator {
     }
 
     func trailDraftPhotoView(for annotation: TrailDraftPhotoAnnotation, on mapView: MKMapView) -> MKAnnotationView {
-        #if os(iOS)
         let view = mapView.reusableView(
             CommonsPhotoPinView.self,
             for: annotation,
@@ -36,12 +33,5 @@ extension MapView.Coordinator {
         view.show(annotation.photo)
         view.accessibilityIdentifier = "trail-draft-photo-pin"
         return view
-        #else
-        return mapView.reusableView(
-            MKAnnotationView.self,
-            for: annotation,
-            reuseIdentifier: TrailDraftPhotoAnnotation.reuseIdentifier
-        )
-        #endif
     }
 }

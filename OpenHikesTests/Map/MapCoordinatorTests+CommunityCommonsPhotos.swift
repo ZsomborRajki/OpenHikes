@@ -56,7 +56,6 @@ extension MapCoordinatorTests {
 
     @Test("the tab's photographs are drawn apart from the maker's, and a tap opens one")
     func communityCommonsPhotosAreDrawn() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         // After the map, which points the coordinator at the view's own; and
@@ -90,12 +89,10 @@ extension MapCoordinatorTests {
 
         coordinator.applyCommunityCommonsPhotos([], on: map)
         #expect(!map.annotations.contains { $0 is CommunityCommonsPhotoAnnotation })
-        #endif
     }
 
     @Test("a group of the tab's photographs is one thumbnail with its count, and a tap opens it newest first")
     func communityCommonsPhotoGroupsAreDrawn() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
@@ -124,6 +121,5 @@ extension MapCoordinatorTests {
             #expect(coordinator.selectOwnedAnnotation(view, on: map))
         }
         #expect(opened == [[photos[1], photos[0], photos[2]]])
-        #endif
     }
 }

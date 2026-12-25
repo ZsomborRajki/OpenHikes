@@ -23,7 +23,6 @@ extension MapCoordinatorTests {
     /// controls, not up at the top of the map with the compass.
     @Test("the credit line rides the sheet beside the tracking button")
     func attributionSitsOnTheControlRow() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -41,7 +40,6 @@ extension MapCoordinatorTests {
             credit.frame.maxY.isApproximatelyEqual(to: button.frame.maxY, absoluteTolerance: 1),
             "the line and the tracking button are one row"
         )
-        #endif
     }
 
     /// Left-aligned with the camera pill above it, and at the control inset
@@ -50,7 +48,6 @@ extension MapCoordinatorTests {
     /// is not a credit.
     @Test("the credit line lines up with the camera pill")
     func attributionAlignsWithTheCameraPill() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -60,7 +57,6 @@ extension MapCoordinatorTests {
 
         #expect(credit.frame.minX == pill.frame.minX)
         #expect(credit.frame.minX > map.safeAreaInsets.left)
-        #endif
     }
 
     /// The pill is above the line, close enough to read as one stack. Both
@@ -68,7 +64,6 @@ extension MapCoordinatorTests {
     /// keeps it from reading as two unrelated pieces of chrome.
     @Test("the camera pill sits just above the credit line")
     func cameraPillSitsAboveTheCreditLine() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -83,7 +78,6 @@ extension MapCoordinatorTests {
             ),
             "the pill is not sitting on the credit line"
         )
-        #endif
     }
 
     /// A credit that wraps has to push the pill up rather than draw underneath
@@ -96,7 +90,6 @@ extension MapCoordinatorTests {
     /// phone width. What is being tested is the height changing at all.
     @Test("a credit that wraps takes the camera pill up with it")
     func cameraPillFollowsAWrappedCreditLine() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -118,7 +111,6 @@ extension MapCoordinatorTests {
                 absoluteTolerance: 1
             )
         )
-        #endif
     }
 
     /// The system base map draws no line of ours, and the pill must not be
@@ -126,7 +118,6 @@ extension MapCoordinatorTests {
     /// still laid out.
     @Test("with nothing to credit the camera pill takes the line's place")
     func cameraPillClosesTheGapWithoutACreditLine() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard)), coordinator)
         defer { detach(map) }
@@ -142,14 +133,12 @@ extension MapCoordinatorTests {
             pill.frame.maxY.isApproximatelyEqual(to: button.frame.maxY, absoluteTolerance: 1),
             "without a line to clear, the pill is level with the tracking button"
         )
-        #endif
     }
 
     /// A map is chosen while the map screen is up, so the line arrives over
     /// controls already in place.
     @Test("selecting a credited source makes room for the line again")
     func cameraPillMakesRoomWhenACreditArrives() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(base: .system(.standard))
         let map = makeMap(view, coordinator)
@@ -173,7 +162,6 @@ extension MapCoordinatorTests {
                 absoluteTolerance: 1
             )
         )
-        #endif
     }
 
     /// A credit is as wide as the parties it names, and one provider names
@@ -181,7 +169,6 @@ extension MapCoordinatorTests {
     /// than run off its trailing edge.
     @Test("a long credit wraps inside the map rather than overflowing it")
     func aLongCreditStaysInsideTheMap() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -190,10 +177,8 @@ extension MapCoordinatorTests {
         layOut(map)
 
         #expect(credit.frame.maxX <= map.bounds.width - map.safeAreaInsets.right)
-        #endif
     }
 
-    #if os(iOS)
     // swiftlint:disable no_magic_numbers
     /// Phones whose longest credit reaches the pill at the largest text size.
     nonisolated struct LargestCreditMap: Sendable, CustomTestStringConvertible {
@@ -257,7 +242,6 @@ extension MapCoordinatorTests {
         )
         #expect(leadingPill.frame.minY >= map.safeAreaInsets.top, "what stands on the credit stays on the map")
     }
-    #endif
 
     /// An iPhone SE on its side, and a phone in Display Zoom.
     @Test(
@@ -265,7 +249,6 @@ extension MapCoordinatorTests {
         arguments: [false, true]
     )
     func usualCreditTakesOneRow(besideAPanel: Bool) throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = besideAPanel
             ? makeMap(coordinator, size: CGSize(width: 667, height: 375), panel: MapSidePanelLayout.mapInset)
@@ -278,10 +261,8 @@ extension MapCoordinatorTests {
         layOut(map)
 
         #expect(credit.frame.height.isApproximatelyEqual(to: oneRow, absoluteTolerance: 1))
-        #endif
     }
 
-    #if os(iOS)
     private func makeMap(_ coordinator: MapView.Coordinator, size: CGSize, panel: CGFloat = 0) -> MKMapView {
         let view = mapView(sidePanelInset: panel)
         let map = makeMap(view, coordinator)
@@ -320,7 +301,6 @@ extension MapCoordinatorTests {
         layOut(map)
         layOut(map)
     }
-    #endif
 
     /// Lays the map out from scratch.
     ///

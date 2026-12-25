@@ -79,12 +79,12 @@ nonisolated extension TileCache {
         let readAt = Date()
         switch countryTiles?.answer(forKey: key, mayFetch: mayFetch) {
         case let .png(drawn):
-            guard let image = TileImage(data: drawn) else { return nil }
+            guard let image = UIImage(data: drawn) else { return nil }
             let fetched = FetchedTile(data: drawn, image: image)
             let tier: StorageTier = wasDurable ? .durable : .browsing
             return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
         case let .provisional(drawn):
-            guard let image = TileImage(data: drawn) else { return nil }
+            guard let image = UIImage(data: drawn) else { return nil }
             return publishStaleCoverage(image, forKey: key, token: token, readAt: readAt) ? .loaded(image) : .failed
         case .awaitsHeights, nil:
             return nil
@@ -104,7 +104,7 @@ nonisolated extension TileCache {
     func countryTileAheadOfItsHeights(forKey key: String, token: MutationToken) -> TileLoadResult? {
         guard networkDecision(for: .interactive).isAllowed,
               let drawn = countryTiles?.aheadOfItsHeights(forKey: key),
-              let image = TileImage(data: drawn),
+              let image = UIImage(data: drawn),
               publishStaleCoverage(image, forKey: key, token: token)
         else { return nil }
         return .stale(image)
@@ -118,9 +118,9 @@ nonisolated extension TileCache {
         let readAt = Date()
         return switch await countryTiles?.fetched(forKey: key) {
         case let .png(drawn):
-            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0) }
+            UIImage(data: drawn).map { FetchedTile(data: drawn, image: $0) }
         case let .provisional(drawn):
-            TileImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true, readAt: readAt) }
+            UIImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true, readAt: readAt) }
         case .awaitsHeights, nil:
             nil
         }

@@ -8,7 +8,6 @@
 //  arrivals are in the files about them.
 //
 
-#if os(iOS)
 import Foundation
 import MapKit
 @testable import OpenHikes
@@ -128,4 +127,3 @@ extension MapCoordinatorTests {
         }
     }
 }
-#endif

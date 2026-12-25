@@ -16,9 +16,7 @@
 
 import Foundation
 import OpenHikesShared
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One walk's activity, as the recorder or the trail tracker asks for it.
 struct HikeActivityRequest {

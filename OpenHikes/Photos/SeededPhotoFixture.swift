@@ -12,10 +12,8 @@ import CoreLocation
 import Foundation
 
 #if DEBUG
-#if os(iOS)
 import OpenHikesData
 import UIKit
-#endif
 
 nonisolated enum SeededPhotoFixture {
     /// A phone still's shape at a sixteenth of its pixels, because every launch
@@ -99,7 +97,6 @@ nonisolated enum SeededPhotoFixture {
 
     @concurrent
     static func encodedImage(index: Int, size: CGSize = frameSize) async -> Data? {
-        #if os(iOS)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -108,12 +105,8 @@ nonisolated enum SeededPhotoFixture {
             draw(index: index, in: context.cgContext, size: size)
         }
         return image.jpegData(compressionQuality: quality)
-        #else
-        return nil
-        #endif
     }
 
-    #if os(iOS)
     private static func draw(index: Int, in context: CGContext, size: CGSize) {
         let bounds = CGRect(origin: .zero, size: size)
         let hue = Double(index % hueCount) / Double(hueCount)
@@ -152,6 +145,5 @@ nonisolated enum SeededPhotoFixture {
             context.fillEllipse(in: rect)
         }
     }
-    #endif
 }
 #endif

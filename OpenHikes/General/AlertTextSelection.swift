@@ -18,9 +18,7 @@
 //
 
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension View {
     /// Selects all of `text` in a field that begins editing holding it while
@@ -43,7 +41,6 @@ struct AlertTextSelection: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        #if canImport(UIKit)
         content.onReceive(
             NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)
         ) { notification in
@@ -51,8 +48,5 @@ struct AlertTextSelection: ViewModifier {
                   Self.selects(field.text, opening: text, isPresented: isPresented) else { return }
             field.selectAll(nil)
         }
-        #else
-        content
-        #endif
     }
 }

@@ -28,11 +28,9 @@ nonisolated enum PhotoLibrarySource {
 }
 
 #if DEBUG
-import Synchronization
-#if os(iOS)
 import OpenHikesData
+import Synchronization
 import UIKit
-#endif
 
 nonisolated final class StubPhotoLibrary: PhotoLibraryReading {
     private let assetCount: Int
@@ -89,13 +87,9 @@ nonisolated final class StubPhotoLibrary: PhotoLibraryReading {
     func thumbnail(
         for localIdentifier: String,
         maxPixelSize: Int
-    ) async -> LoadedPhotoImage? {
+    ) async -> UIImage? {
         await Self.render(localIdentifier).flatMap { data in
-            #if os(iOS)
-            UIImage(data: data).map(LoadedPhotoImage.init)
-            #else
-            nil
-            #endif
+            UIImage(data: data)
         }
     }
 
@@ -108,7 +102,6 @@ nonisolated final class StubPhotoLibrary: PhotoLibraryReading {
     /// tile keeps its color between the thumbnail and the import.
     @concurrent
     private static func render(_ localIdentifier: String) async -> Data? {
-        #if os(iOS)
         let hue = Double(abs(localIdentifier.hashValue) % Int(hueCount)) / hueCount
         let size = CGSize(width: pixelSide, height: pixelSide)
         let format = UIGraphicsImageRendererFormat()
@@ -126,9 +119,6 @@ nonisolated final class StubPhotoLibrary: PhotoLibraryReading {
             )
         }
         return image.jpegData(compressionQuality: quality)
-        #else
-        return nil
-        #endif
     }
 }
 #endif

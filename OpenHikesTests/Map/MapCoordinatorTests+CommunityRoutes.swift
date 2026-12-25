@@ -14,9 +14,7 @@ import MapKit
 import OpenHikesData
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
     private enum Area {
@@ -131,15 +129,14 @@ extension MapCoordinatorTests {
         let renderer = try #require(
             stage.coordinator.mapView(stage.map, rendererFor: polyline) as? MKPolylineRenderer
         )
-        #if os(iOS)
         let alpha = try #require(renderer.strokeColor?.cgColor.alpha)
         #expect(alpha < 1, "a stranger's trail must not read as the hiker's own")
         // The outline fades with the line, or it would be the one part of it
         // that has not.
         let border = try #require((renderer as? BorderedPolylineRenderer)?.borderColor)
-        #expect(border.copy(alpha: 1) == MapView.Coordinator.defaultBorderColor)
+        let lightBorder = MapView.Coordinator.borderColor(RouteStyle.defaultBorder(onDarkMap: false))
+        #expect(border.copy(alpha: 1) == lightBorder)
         #expect(border.alpha == alpha)
-        #endif
     }
 
     @Test("the open preview's line is drawn at full strength")
@@ -164,13 +161,11 @@ extension MapCoordinatorTests {
         let renderer = try #require(
             coordinator.mapView(map, rendererFor: polyline) as? MKPolylineRenderer
         )
-        #if os(iOS)
         #expect(renderer.strokeColor?.cgColor.alpha == 1)
-        #expect((renderer as? BorderedPolylineRenderer)?.borderColor == MapView.Coordinator.defaultBorderColor)
-        #endif
+        let lightBorder = MapView.Coordinator.borderColor(RouteStyle.defaultBorder(onDarkMap: false))
+        #expect((renderer as? BorderedPolylineRenderer)?.borderColor == lightBorder)
     }
 
-    #if os(iOS)
     /// `MapCoordinatorTests+LineOutlines.swift` says how the map is turned.
     @Test(
         "a shared line is outlined in black on a light map and in white on a dark one",
@@ -230,13 +225,11 @@ extension MapCoordinatorTests {
         }
         #expect(renderer.borderColor?.alpha == MapView.Coordinator.communityRouteAlpha, "still faded")
     }
-    #endif
 
     /// The camera starts wide enough to hold the whole line, because on the
     /// map is not the same as in view: the sheet can cover it.
     @Test("opening a preview frames a route that was already fully on screen")
     func aPreviewFramesARouteThatWasAlreadyVisible() async throws {
-        #if os(iOS)
         let listing = CommunityListing.stub(id: "ridge")
         let browser = await browserWithLines([listing], outlines: ["ridge": Self.line()])
         let coordinator = MapView.Coordinator()
@@ -273,7 +266,6 @@ extension MapCoordinatorTests {
             * (1 - MapView.Coordinator.assumedMiddleDetentShare)
         #expect(max(north.y, south.y) <= sheetTop, "and frames it into the map the sheet is not over")
         #expect(min(north.y, south.y) >= 0)
-        #endif
     }
 
     @Test("shared lines are drawn beneath the hiker's own route")

@@ -16,10 +16,8 @@
 //  retake affordances that a custom viewfinder would have to reimplement badly.
 //
 
-import SwiftUI
-
-#if os(iOS)
 import AVFoundation
+import SwiftUI
 import UIKit
 
 /// Whether the app may use the camera, asked for on demand.
@@ -125,4 +123,3 @@ struct CameraPicker: UIViewControllerRepresentable {
         }
     }
 }
-#endif

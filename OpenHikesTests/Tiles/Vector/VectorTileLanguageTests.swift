@@ -62,8 +62,8 @@ struct VectorTileLanguageTests {
     }
 
     /// Whether `image` is the tile drawn in `language`, pixel for pixel.
-    private func isDrawn(_ image: TileImage?, in language: String) throws -> Bool {
-        let expected = try #require(TileImage(data: try drawn(in: language))?.cgImage)
+    private func isDrawn(_ image: UIImage?, in language: String) throws -> Bool {
+        let expected = try #require(UIImage(data: try drawn(in: language))?.cgImage)
         guard let image else { return false }
         return try VectorTileFixture.rgba(of: try #require(image.cgImage)) == VectorTileFixture.rgba(of: expected)
     }
@@ -119,8 +119,8 @@ struct VectorTileLanguageTests {
     /// Otherwise a renderer that drew every tile in German would pass.
     @Test("the city is drawn differently in German and in French")
     func languagesDiffer() throws {
-        #expect(try !isDrawn(TileImage(data: try drawn(in: "de")), in: "fr"))
-        #expect(try isDrawn(TileImage(data: try drawn(in: "fr")), in: "fr"))
+        #expect(try !isDrawn(UIImage(data: try drawn(in: "de")), in: "fr"))
+        #expect(try isDrawn(UIImage(data: try drawn(in: "fr")), in: "fr"))
     }
 
     @Test(

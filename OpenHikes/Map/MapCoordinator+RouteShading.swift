@@ -9,9 +9,7 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     func observeRouteShading(_ shading: RouteShading, on mapView: MKMapView) {
@@ -40,12 +38,12 @@ extension MapView.Coordinator {
     func applyRouteShades() {
         guard let renderer = routeRenderer else { return }
         let belongs = shadedHikeID != nil && shadedHikeID == routeID
-        let alpha = Self.alpha(of: drawnStyle.tint)
+        let alpha = UIColor(drawnStyle.tint).cgColor.alpha
         let shades = belongs
             ? shadedStretches.map { stretch in
                 DirectionalPolylineRenderer.Shade(
                     polyline: stretch.polyline,
-                    color: Self.platformColor(stretch.shade.color)
+                    color: UIColor(stretch.shade.color)
                         .withAlphaComponent(alpha)
                         .cgColor
                 )
@@ -54,14 +52,4 @@ extension MapView.Coordinator {
         renderer.setShades(shades)
         renderer.setNeedsDisplay()
     }
-
-    private static func alpha(of color: Color) -> CGFloat {
-        platformColor(color).cgColor.alpha
-    }
-
-    #if canImport(UIKit)
-    private static func platformColor(_ color: Color) -> UIColor { UIColor(color) }
-    #else
-    private static func platformColor(_ color: Color) -> NSColor { NSColor(color) }
-    #endif
 }

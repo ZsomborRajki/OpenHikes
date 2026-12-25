@@ -79,9 +79,7 @@ struct RouteTrimView: View {
         // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .navigationTitle("Edit Route")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 RouteTrimSaveButton(session: session, save: save)

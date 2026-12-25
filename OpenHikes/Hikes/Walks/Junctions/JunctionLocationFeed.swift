@@ -32,7 +32,6 @@ final class DormantJunctionLocationFeed: JunctionLocationFeeding {
     func stop() { /* nothing running */ }
 }
 
-#if os(iOS)
 @MainActor
 final class SystemJunctionLocationFeed: NSObject, JunctionLocationFeeding {
     /// What a recording accepts too: a warning needs to know which trail the
@@ -127,4 +126,3 @@ extension SystemJunctionLocationFeed: CLLocationManagerDelegate {
         // A failed fix is a missed warning, never a reason to stop.
     }
 }
-#endif

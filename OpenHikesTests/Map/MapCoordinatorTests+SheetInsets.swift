@@ -21,7 +21,6 @@ import Testing
 extension MapCoordinatorTests {
     @Test("the tracking button follows the sheet's top edge")
     func trackingButtonFollowsTheSheet() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -50,7 +49,6 @@ extension MapCoordinatorTests {
         #expect(
             constraint.constant == map.safeAreaInsets.top + buttonHeight + spacing
         )
-        #endif
     }
 
     /// The clamp that keeps the button out of the status bar must not assume
@@ -59,7 +57,6 @@ extension MapCoordinatorTests {
     /// sheet's edge.
     @Test("the tracking button is never pushed down into the sheet")
     func trackingButtonStaysClearOfTheSheet() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -73,12 +70,10 @@ extension MapCoordinatorTests {
                 "the button's bottom is inside the sheet at a top of \(topY)"
             )
         }
-        #endif
     }
 
     @Test("an out-of-bounds sheet report falls back rather than being followed")
     func trackingButtonIgnoresImpossibleSheetTops() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -99,7 +94,6 @@ extension MapCoordinatorTests {
         let fallback = constraint.constant
         #expect(fallback < map.bounds.height)
         #expect(fallback != followed)
-        #endif
     }
 
     /// The last portrait reading has to be dropped, because it is plausible:
@@ -107,7 +101,6 @@ extension MapCoordinatorTests {
     /// would follow it.
     @Test("a withdrawn sheet is forgotten rather than followed")
     func withdrawnSheetIsForgotten() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -123,12 +116,10 @@ extension MapCoordinatorTests {
 
         #expect(constraint.constant != followed, "the button stops riding a sheet that is gone")
         #expect(sheetMetrics.middleRestY == nil, "and the resting place is measured again on the way back")
-        #endif
     }
 
     @Test("a side panel moves the map's controls off the leading edge")
     func sidePanelInsetsTheControls() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -141,12 +132,10 @@ extension MapCoordinatorTests {
 
         mapView().update(map, coordinator)
         #expect(leading.constant == 0, "and rotating back gives the edge up again")
-        #endif
     }
 
     @Test("a sheet drag moves the button without an update pass")
     func sheetDragIsObserved() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -160,7 +149,6 @@ extension MapCoordinatorTests {
             constraint.constant == 640 - spacing,
             "no `update` call in between"
         )
-        #endif
     }
 
     @Test("the button fades out across exactly the travel it gives up")
@@ -178,7 +166,6 @@ extension MapCoordinatorTests {
 
     @Test("expanding past the middle detent hides the button instead of moving it")
     func trackingButtonStopsAtTheMiddleDetent() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -206,14 +193,12 @@ extension MapCoordinatorTests {
         coordinator.applySheetTop(on: map)
         #expect(constraint.constant == resting)
         #expect(button.alpha == 1)
-        #endif
     }
 
     /// Compared by the views' own frames, because only the tracking button is
     /// placed by a constant: the line stands on it, and the pill on the line.
     @Test("the credit line rides the sheet with the tracking button")
     func attributionRidesTheSheetWithTheButton() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -248,13 +233,11 @@ extension MapCoordinatorTests {
         }
         #expect(button.alpha == 0, "the button did fade, so the drag was real")
         #expect(credit.alpha == 0)
-        #endif
     }
 
     /// MapKit's own **Legal** link credits the system's map.
     @Test("a source with no credit of ours draws nothing over the map")
     func noCreditLineWithoutASourceOfOurs() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(base: .system(.standard)), coordinator)
         defer { detach(map) }
@@ -267,12 +250,10 @@ extension MapCoordinatorTests {
 
         #expect(credit.isHidden)
         #expect(constraint.constant == 700 - spacing)
-        #endif
     }
 
     @Test("an unmeasured sheet leaves the button following it")
     func trackingButtonFollowsAnUnmeasuredSheet() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -282,7 +263,6 @@ extension MapCoordinatorTests {
         sheetMetrics.topY = map.bounds.height * 0.45
         coordinator.applySheetTop(on: map)
         #expect(constraint.constant == map.bounds.height * 0.45 - 16)
-        #endif
     }
 
     /// A drag reports at display rate, so only a rest leaves a gap between

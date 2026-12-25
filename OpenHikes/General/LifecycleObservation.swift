@@ -17,7 +17,6 @@
 //  reaches it, which is how a suite drives a lifecycle gate.
 //
 
-#if canImport(UIKit)
 import UIKit
 
 final class LifecycleObservation {
@@ -94,6 +93,4 @@ extension LifecycleObservation.Moment {
         case .didReceiveMemoryWarning: UIApplication.didReceiveMemoryWarningNotification
         }
     }
-
 }
-#endif

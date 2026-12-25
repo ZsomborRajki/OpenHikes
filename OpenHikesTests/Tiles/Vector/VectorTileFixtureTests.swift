@@ -33,7 +33,7 @@ struct VectorTileFixtureTests {
 
     @Test("a tile with no bitmap behind it fails the test, and no tile at all has no color")
     func tileWithNoBitmap() throws {
-        let blank = TileImage(ciImage: CIImage(color: .red))
+        let blank = UIImage(ciImage: CIImage(color: .red))
         var gaveAnswer = false
 
         withKnownIssue {
@@ -42,6 +42,6 @@ struct VectorTileFixtureTests {
         }
 
         #expect(!gaveAnswer)
-        #expect(try !VectorTileFixture.image(nil as TileImage?, has: "#FF0000"))
+        #expect(try !VectorTileFixture.image(nil as UIImage?, has: "#FF0000"))
     }
 }

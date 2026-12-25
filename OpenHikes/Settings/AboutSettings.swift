@@ -29,9 +29,7 @@ struct AboutSettings: View {
             projectSection
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private var legalSection: some View {

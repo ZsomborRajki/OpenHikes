@@ -47,9 +47,7 @@ struct MapSearchField: View {
                 .task(id: CommunityTitleSearch.normalized(query)) {
                     await titleSearch.searchAfterQuietPeriod(matching: presentation.searchText)
                 }
-                #if os(iOS)
                 .textInputAutocapitalization(.words)
-                #endif
 
             if !query.isEmpty {
                 ClearFieldButton(identifier: "clear-search-button", action: onClear)

@@ -13,12 +13,7 @@ import OpenHikesShared
 import SwiftData
 import Synchronization
 import Testing
-
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 enum Fixture {
     nonisolated private enum RidgeRoute {
@@ -184,65 +179,24 @@ enum Fixture {
         ModelContext(try modelContainer())
     }
 
-    private enum TileImageConstants {
-        static let tilePoints: Double = 256.0
-        // periphery:ignore - read only from the `canImport(AppKit)` branch
-        // below, which this iOS-only build never compiles.
-        static let bitsPerSample: Int = 8
-        // periphery:ignore - as above.
-        static let samplesPerPixel: Int = 4
-    }
-
     /// A tile at the size providers serve, for a question 1×1 answers wrongly,
     /// such as what a decoded tile costs in memory.
-    static func fullSizeTileImage(scale: CGFloat = 2) -> TileImage? {
-        let points = TileImageConstants.tilePoints
-        #if canImport(UIKit)
+    static func fullSizeTileImage(scale: CGFloat = 2) -> UIImage? {
+        let points: CGFloat = 256
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         return UIGraphicsImageRenderer(size: CGSize(width: points, height: points), format: format).image { context in
             UIColor.green.setFill()
             context.fill(CGRect(x: 0, y: 0, width: points, height: points))
         }
-        #elseif canImport(AppKit)
-        let pixels = Int(points * scale)
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: pixels,
-            pixelsHigh: pixels,
-            bitsPerSample: TileImageConstants.bitsPerSample,
-            samplesPerPixel: TileImageConstants.samplesPerPixel,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else { return nil }
-        let image = NSImage(size: CGSize(width: points, height: points))
-        image.addRepresentation(rep)
-        return image
-        #else
-        return nil
-        #endif
     }
 
-    nonisolated static func tileImage() -> TileImage? {
+    nonisolated static func tileImage() -> UIImage? {
         let size = CGSize(width: 1, height: 1)
-        #if canImport(UIKit)
         return UIGraphicsImageRenderer(size: size).image { context in
             UIColor.green.setFill()
             context.fill(CGRect(origin: .zero, size: size))
         }
-        #elseif canImport(AppKit)
-        let image = NSImage(size: size)
-        image.lockFocus()
-        NSColor.green.setFill()
-        NSRect(origin: .zero, size: size).fill()
-        image.unlockFocus()
-        return image
-        #else
-        return nil
-        #endif
     }
 }
 
@@ -252,14 +206,7 @@ nonisolated enum TileStore {
     /// Decodable, because tests read tiles back through `TileCache`.
     static let tileData: Data = {
         guard let image = Fixture.tileImage() else { return Data() }
-        #if canImport(UIKit)
         return image.pngData() ?? Data()
-        #elseif canImport(AppKit)
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return Data() }
-        return NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) ?? Data()
-        #else
-        return Data()
-        #endif
     }()
 
     static var tileByteCount: Int64 { Int64(tileData.count) }

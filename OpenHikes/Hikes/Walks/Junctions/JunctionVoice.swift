@@ -34,7 +34,6 @@ final class SilentJunctionVoice: JunctionSpeaking {
     func stopSpeaking() { /* nothing said */ }
 }
 
-#if os(iOS)
 @MainActor
 final class SystemJunctionVoice: NSObject, JunctionSpeaking {
     private static let logger = Logger(subsystem: "OpenHikes", category: "JunctionVoice")
@@ -92,4 +91,3 @@ extension SystemJunctionVoice: AVSpeechSynthesizerDelegate {
         onMainActor { [weak self] in self?.finishedSentence() }
     }
 }
-#endif

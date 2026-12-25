@@ -24,9 +24,7 @@
 import Algorithms
 import CoreLocation
 import Foundation
-#if canImport(UIKit)
 import UIKit
-#endif
 
 nonisolated struct OfflineCountryDirectory: Sendable {
     typealias Country = OfflineCountryManifest.Country
@@ -248,19 +246,12 @@ nonisolated struct OfflineCountryLetter: Sendable {
     /// starts with no letter under `#`, last.
     @MainActor
     static func ofTheAppLanguage() -> (String) -> Self {
-        #if canImport(UIKit)
         let collation = UILocalizedIndexedCollation.current()
         let titles = collation.sectionTitles
         return { name in
             let section = collation.section(for: name, collationStringSelector: #selector(NSObject.description))
             return Self(order: section, title: titles.indices.contains(section) ? titles[section] : "#")
         }
-        #else
-        return { name in
-            let initial = name.prefix(1).uppercased()
-            return Self(order: Int(initial.unicodeScalars.first?.value ?? 0), title: initial)
-        }
-        #endif
     }
 }
 

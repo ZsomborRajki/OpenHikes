@@ -11,12 +11,7 @@
 import Foundation
 @testable import OpenHikes
 import Testing
-
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 @Suite("Tile cache tiers")
 struct TileCacheTierTests {
@@ -272,11 +267,7 @@ struct TileCacheTierTests {
     /// A cost of zero is free to `NSCache`, and exempt from the limit.
     @Test("an image with no bitmap to measure still costs something")
     func unmeasurableImagesAreStillCharged() {
-        #if canImport(UIKit)
         let blank = UIImage()
-        #elseif canImport(AppKit)
-        let blank = NSImage(size: .zero)
-        #endif
         #expect(TileCache.decodedByteCost(of: blank) >= 1)
     }
 

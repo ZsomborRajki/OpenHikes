@@ -62,7 +62,6 @@ extension MapCoordinatorTests {
     private static let middleDetentShare: CGFloat = 0.45
     private static let loweredSheetHeight: CGFloat = 100
 
-    #if os(iOS)
     /// One place pill on a map, up and able to search, with the source its
     /// finder asks.
     private struct PlacePillMap {
@@ -129,7 +128,6 @@ extension MapCoordinatorTests {
             coordinator.areaSearchRegion(of: map, sheet: .atMiddleDetent)
         )
     }
-    #endif
 
     /// That `area` is `region` as the finder takes it: its middle, its
     /// rectangle, and half its longer side as the radius.
@@ -173,7 +171,6 @@ extension MapCoordinatorTests {
     /// as the community's is.
     @Test("a settle hands both place finders the map above the sheet, rectangle and all")
     func theSettledRegionReachesThePlaceFinders() throws {
-        #if os(iOS)
         let maker = TrailDraftController(placeSource: AreaRecordingSource())
         let around = TrailPlacesAround(finder: TrailPointFinder(source: AreaRecordingSource()))
         let coordinator = MapView.Coordinator()
@@ -193,7 +190,6 @@ extension MapCoordinatorTests {
                 "the middle of what is visible is north of the middle of the window, which the sheet covers"
             )
         }
-        #endif
     }
 
     /// The pill is at the top of the map in every detent, so a hiker can ask
@@ -203,7 +199,6 @@ extension MapCoordinatorTests {
         arguments: PlaceSearchScreen.allCases
     )
     func aPlacePillSearchesTheLoweredMap(_ pill: PlaceSearchScreen) async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let pillMap = try await placePillMap(pill, showing: Self.searchedRegion, coordinator)
         defer {
@@ -221,7 +216,6 @@ extension MapCoordinatorTests {
 
         await settle(until: "the tap's search to be asked") { !pillMap.source.areas.isEmpty }
         Self.expectArea(try #require(pillMap.source.areas.last), isOf: readings.lowered)
-        #endif
     }
 
     /// The hole the ceiling closes, for the places' own ceiling: lowering the
@@ -232,7 +226,6 @@ extension MapCoordinatorTests {
         arguments: PlaceSearchScreen.allCases
     )
     func aPlacePillPastTheCeilingSearchesTheMiddleDetent(_ pill: PlaceSearchScreen) async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let pillMap = try await placePillMap(pill, showing: Self.nearThePlaceCeiling, coordinator)
         defer {
@@ -249,6 +242,5 @@ extension MapCoordinatorTests {
         await settle(until: "the pill to answer again") {
             pillMap.control.isEnabled && !pillMap.control.isSearching
         }
-        #endif
     }
 }

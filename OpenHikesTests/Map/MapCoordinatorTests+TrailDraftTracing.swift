@@ -20,9 +20,7 @@ import MapKit
 import OpenHikesData
 import RealModule
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 // Points on a test map and the degrees it shows are numbers with no better
 // name than themselves.
@@ -34,7 +32,6 @@ extension MapCoordinatorTests {
         static let span: Double = 0.02
     }
 
-    #if os(iOS)
     /// A map with the maker open over the sketch's ground.
     private func makerMap(
         _ coordinator: MapView.Coordinator,
@@ -61,13 +58,11 @@ extension MapCoordinatorTests {
         }
         coordinator.endTraceStroke(on: map)
     }
-    #endif
 
     // MARK: The button
 
     @Test("the draw button is offered in the maker and nowhere else")
     func drawButtonFollowsTheMaker() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -82,12 +77,10 @@ extension MapCoordinatorTests {
 
         trailMaker.setEditing(false)
         await settle(until: "the button to step aside") { !glass.isUserInteractionEnabled }
-        #endif
     }
 
     @Test("the draw button stands where the record button does, on the credit line")
     func drawButtonTakesTheRecordButtonsPlace() throws {
-        #if os(iOS)
         trailMaker.setHostScreenPresent(false)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
@@ -110,12 +103,10 @@ extension MapCoordinatorTests {
                 absoluteTolerance: 1
             )
         )
-        #endif
     }
 
     @Test("a tap on the draw button turns drawing on, and says so")
     func drawButtonTogglesDrawing() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -129,14 +120,12 @@ extension MapCoordinatorTests {
         button.sendActions(for: .primaryActionTriggered)
         #expect(!trailMaker.tracing.isOn)
         await settle(until: "the button to read as off") { !button.accessibilityTraits.contains(.selected) }
-        #endif
     }
 
     // MARK: The mode
 
     @Test("the finger draws only while drawing is on, and the map keeps its own gestures")
     func drawingIsTheSwitchs() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -156,12 +145,10 @@ extension MapCoordinatorTests {
         trailMaker.tracing.isOn.toggle()
         await settle(until: "the finger to pan again") { !draw.isEnabled }
         #expect(!coordinator.mayBeginTraceStroke(at: spot, in: map))
-        #endif
     }
 
     @Test("closing the maker with drawing on gives the finger back to the map")
     func closingTheMakerEndsDrawing() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -175,7 +162,6 @@ extension MapCoordinatorTests {
         await settle(until: "the finger to pan again") { !draw.isEnabled }
         #expect(!trailMaker.tracing.isOn)
         #expect(coordinator.traceMap.points.isEmpty, "a stroke under the finger went with the mode")
-        #endif
     }
 
     /// What makes one finger a stroke and never also a pan: MapKit's
@@ -183,7 +169,6 @@ extension MapCoordinatorTests {
     /// or the press that drops a pin could never begin.
     @Test("the map's own gestures wait for the stroke, and the maker's presses do not")
     func mapGesturesWaitForTheStroke() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -209,7 +194,6 @@ extension MapCoordinatorTests {
         // It asks where it may begin itself, as the finger comes down, so
         // the delegate's answer is never the one that stops it.
         #expect(coordinator.gestureRecognizerShouldBegin(draw))
-        #endif
     }
 
     /// A second finger, or a call arriving mid-stroke: the line under the
@@ -217,7 +201,6 @@ extension MapCoordinatorTests {
     /// undo to take it back with.
     @Test("a stroke that was given up leaves nothing on the map or the route")
     func givenUpStrokeLeavesNothing() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -235,12 +218,10 @@ extension MapCoordinatorTests {
         #expect(coordinator.traceMap.points.isEmpty)
         #expect(trailMaker.draft.heldLines.isEmpty)
         #expect(trailMaker.draft.waypoints.isEmpty)
-        #endif
     }
 
     @Test("a stroke the finger lifted from is on the route")
     func liftedStrokeIsOnTheRoute() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -255,12 +236,10 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.traceMap.points.isEmpty)
         #expect(trailMaker.draft.waypoints.count == 2)
-        #endif
     }
 
     @Test("a finger that is drawing drops no pin and takes hold of no stop")
     func strokeKeepsThePressesOut() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -277,12 +256,10 @@ extension MapCoordinatorTests {
         #expect(!coordinator.gestureRecognizerShouldBegin(press))
         coordinator.clearTraceStroke()
         #expect(!coordinator.isTracingStroke)
-        #endif
     }
 
     @Test("a stroke does not begin on the draw button")
     func strokeDoesNotBeginOnTheButton() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -294,14 +271,12 @@ extension MapCoordinatorTests {
         let frame = glass.convert(glass.bounds, to: map)
 
         #expect(!coordinator.mayBeginTraceStroke(at: CGPoint(x: frame.midX, y: frame.midY), in: map))
-        #endif
     }
 
     // MARK: The stroke
 
     @Test("a line drawn on an empty map fills the start and the destination")
     func strokeFillsTheRoute() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -320,12 +295,10 @@ extension MapCoordinatorTests {
         #expect(end.latitude.isApproximatelyEqual(to: to.latitude, absoluteTolerance: 0.0001))
         #expect(trailMaker.draft.canBeSaved)
         await settle(until: "the route's pins to reach the map") { coordinator.trailDraftAnnotations.count == 2 }
-        #endif
     }
 
     @Test("a finger that barely moved draws nothing")
     func slipDrawsNothing() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -337,12 +310,10 @@ extension MapCoordinatorTests {
 
         #expect(trailMaker.draft.heldLines.isEmpty)
         #expect(trailMaker.draft.waypoints.isEmpty)
-        #endif
     }
 
     @Test("a line whose paths are not found yet is the route's own leg, dashed until they are")
     func heldLineIsDrawnDashed() async throws {
-        #if os(iOS)
         let tracer = StubTrailStrokeTracer(holding: true)
         let maker = TrailDraftController(tracing: TrailDraftTracing(tracer: tracer))
         let coordinator = MapView.Coordinator()
@@ -367,12 +338,10 @@ extension MapCoordinatorTests {
         }
         #expect(maker.draft.waypoints.count == 2)
         #expect(!map.overlays.contains { $0 === held })
-        #endif
     }
 
     @Test("a finger reaches further across the ground the further out the map is")
     func reachFollowsTheZoom() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makerMap(coordinator)
         defer { detach(map) }
@@ -394,7 +363,6 @@ extension MapCoordinatorTests {
         )
         let expected = across * MapView.Coordinator.traceReachPoints / map.bounds.width
         #expect(far.isApproximatelyEqual(to: expected, relativeTolerance: 0.02))
-        #endif
     }
 }
 

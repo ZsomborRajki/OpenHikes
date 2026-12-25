@@ -13,9 +13,7 @@
 
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// What became of the handoff. Both answers leave the hiker holding the
 /// message.
@@ -83,14 +81,12 @@ struct CommunityMailOutcomeSections: View {
                 .font(.footnote.monospaced())
                 .textSelection(.enabled)
                 .accessibilityIdentifier(identifiers.fallbackText)
-            #if canImport(UIKit)
             Button {
                 UIPasteboard.general.string = plainText
             } label: {
                 Label("Copy \(noun)", systemImage: "doc.on.doc")
             }
             .accessibilityIdentifier(identifiers.copy)
-            #endif
         } header: {
             Text("Send this to \(CommunityReport.recipient)")
         } footer: {

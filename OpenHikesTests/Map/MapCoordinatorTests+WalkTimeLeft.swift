@@ -15,9 +15,7 @@ import OpenHikesData
 import RealModule
 import SwiftData
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
     /// A walk on `Fixture.outAndBackRoute` in a store of its own, held for as
@@ -91,19 +89,16 @@ extension MapCoordinatorTests {
         #expect(drawn.seconds == mark.seconds)
         #expect(drawn.title == String(localized: "\(HikeFormat.travelTime(mark.seconds)) left"))
 
-        #if os(iOS)
         let bubble = try #require(coordinator.mapView(map, viewFor: drawn))
         #expect(bubble is WalkTimeLeftView)
         #expect(bubble.accessibilityIdentifier == "walk-time-left")
         #expect(bubble.accessibilityLabel == drawn.spokenDescription)
-        #endif
     }
 
     /// The bubble stands on the walked line and takes the tap from it, so it
     /// opens what the line opens rather than nothing.
     @Test("a tap on the time left opens the walked hike, as a tap on its line does")
     func aTapOnTheTimeLeftOpensTheWalkedHike() throws {
-        #if os(iOS)
         let walk = try WalkUnderWay(clock: clock)
         walk.walk(from: 0, through: 3)
         let coordinator = MapView.Coordinator()
@@ -121,7 +116,6 @@ extension MapCoordinatorTests {
 
         #expect(opened == 1)
         #expect(!map.selectedAnnotations.contains { $0 === drawn }, "let go of, so a second tap is heard")
-        #endif
     }
 
     /// The walk outlives its screen; a time left over a line the map is not
@@ -189,7 +183,6 @@ extension MapCoordinatorTests {
         #expect(!map.annotations.contains { $0 is WalkTimeLeftAnnotation })
     }
 
-    #if os(iOS)
     /// A walk is matched in a pocket all afternoon; the bubble is owed one
     /// pass on return, not one per fix to nobody.
     @Test("a walk that moves in the background moves its time left on return")
@@ -244,5 +237,4 @@ extension MapCoordinatorTests {
         #expect(now.seconds > before, "with the same figure after the rest, this test holds nothing")
         #expect(drawn.seconds == before)
     }
-    #endif
 }

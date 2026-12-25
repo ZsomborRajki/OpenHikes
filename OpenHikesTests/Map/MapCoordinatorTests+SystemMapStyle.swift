@@ -29,10 +29,8 @@ extension MapCoordinatorTests {
         #expect(hybrid.pointOfInterestFilter == .includingAll)
         #expect(coordinator.tileOverlay == nil)
         #expect(map.overlays.isEmpty)
-        #if os(iOS)
         #expect(map.overrideUserInterfaceStyle == .unspecified, "the chrome follows the phone over imagery")
         #expect(try #require(coordinator.attributionView).isHidden, "MapKit draws its own credit")
-        #endif
     }
 
     @Test("Apple Maps is drawn as MapKit's standard map with realistic elevation")
@@ -60,9 +58,7 @@ extension MapCoordinatorTests {
         #expect(standard.elevationStyle == .flat)
         #expect(standard.pointOfInterestFilter == .includingAll)
         #expect(coordinator.tileOverlay != nil)
-        #if os(iOS)
         #expect(map.overrideUserInterfaceStyle == .light, "the chrome stays light over tiles in either appearance")
-        #endif
     }
 
     /// The choice is made while the map is up, so every step has to land on the

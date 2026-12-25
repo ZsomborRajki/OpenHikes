@@ -22,9 +22,7 @@ import Algorithms
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class TrailDraftWaypointAnnotation: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftWaypoint"
@@ -412,11 +410,7 @@ extension MapView.Coordinator {
         // In the color that stands off this map
         // (`MapCoordinator+LineOutlines.swift`).
         outlineByTheMap(renderer, on: mapView)
-        #if os(macOS)
-        renderer.strokeColor = NSColor(Color.accentColor)
-        #else
         renderer.strokeColor = Self.trailDraftTint(on: mapView)
-        #endif
         renderer.lineWidth = Self.trailDraftLineWidth
         renderer.lineJoin = .round
         renderer.lineCap = .round
@@ -451,7 +445,6 @@ extension MapView.Coordinator {
         let diameter = Self.trailDraftPinDiameter
         view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
 
-        #if canImport(UIKit)
         let layer = view.layer
         layer.backgroundColor = Self.trailDraftTint(on: mapView).cgColor
         layer.borderColor = UIColor.white.cgColor
@@ -463,20 +456,16 @@ extension MapView.Coordinator {
         layer.shadowOffset = .zero
         furnishTrailDraftPin(view, for: annotation, on: mapView)
         view.transform = trailDraftPinTransform(for: annotation)
-        #endif
         return view
     }
 
     /// Redraws a pin already on the map whose number or ring changed. One off
     /// screen has no view, and is drawn right when MapKit next asks for one.
     private func redrawTrailDraftPin(_ pin: TrailDraftWaypointAnnotation, on mapView: MKMapView) {
-        #if canImport(UIKit)
         guard let view = mapView.view(for: pin) else { return }
         furnishTrailDraftPin(view, for: pin, on: mapView)
-        #endif
     }
 
-    #if canImport(UIKit)
     func furnishTrailDraftPin(
         _ view: MKAnnotationView,
         for annotation: TrailDraftWaypointAnnotation,
@@ -528,5 +517,4 @@ extension MapView.Coordinator {
         view.addSubview(label)
         return label
     }
-    #endif
 }

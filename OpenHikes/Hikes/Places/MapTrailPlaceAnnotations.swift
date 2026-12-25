@@ -14,9 +14,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class TrailPlaceAnnotation: NSObject, MKAnnotation {
     /// Whose pin it is, which says how it is drawn and what a tap on it opens.
@@ -116,7 +114,6 @@ extension MapView.Coordinator {
             reuseIdentifier: TrailPlaceAnnotation.reuseIdentifier
         )
         let isCandidate = annotation.role == .candidate
-        #if os(iOS)
         view.glyphImage = UIImage(systemName: annotation.place.systemImageName)
         // A place that could be added is pale, and gives way when the map is
         // crowded, where the hike's own never do.
@@ -131,7 +128,6 @@ extension MapView.Coordinator {
         case .candidate: "hike-place-candidate"
         }
         view.accessibilityLabel = annotation.spokenLabel()
-        #endif
         view.zPriority = isCandidate ? .min : TrailPlaceAnnotation.heldPinZPriority
         view.canShowCallout = false
         return view

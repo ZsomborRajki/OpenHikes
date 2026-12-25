@@ -124,7 +124,6 @@ extension MapCoordinatorTests {
 
     @Test("a shared hike is a marker with a callout that opens it")
     func aCommunityPinUsesMapKitsMarkerAndCallout() async throws {
-        #if os(iOS)
         let (browser, _) = await loadedBrowser([.stub()])
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -147,13 +146,11 @@ extension MapCoordinatorTests {
         #expect(view.accessibilityLabel?.isEmpty == false)
         #expect(annotation.title == "Pilis Ridge")
         #expect(annotation.subtitle?.isEmpty == false)
-        #endif
     }
 
     /// The look is MapKit's own for a subtitle, which this line stands in for.
     @Test("a callout's second line is drawn as a subtitle and spoken with its unit in words")
     func theCalloutLineIsSpokenInWords() throws {
-        #if os(iOS)
         let meters = 5200.0
         let pin = CommunityMapAnnotation(listing: .stub(distanceMeters: meters))
 
@@ -166,13 +163,11 @@ extension MapCoordinatorTests {
         #expect(line.textColor == .secondaryLabel)
         #expect(line.numberOfLines == 1)
         #expect(line.adjustsFontForContentSizeCategory)
-        #endif
     }
 
     /// MapKit hands a marker on from one hike to the next.
     @Test("a reused marker takes on the new hike’s distance and drops the previous author")
     func aReusedMarkerUpdatesTheCalloutLine() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = ReusingMapView()
         let spare = try #require(
@@ -187,7 +182,6 @@ extension MapCoordinatorTests {
         let line = try #require(spare.detailCalloutAccessoryView as? UILabel)
         #expect(line.text == HikeFormat.length(listing.distanceMeters))
         #expect(line.accessibilityLabel == HikeFormat.spokenLength(listing.distanceMeters))
-        #endif
     }
 
     /// One delegate callback serves every kind of annotation, and a shared hike
@@ -216,7 +210,6 @@ extension MapCoordinatorTests {
     /// the root view sets.
     @Test("tapping a pin's callout opens that hike")
     func tappingTheCalloutOpensTheListing() async throws {
-        #if os(iOS)
         let (browser, _) = await loadedBrowser([.stub(id: "ridge")])
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
@@ -235,11 +228,9 @@ extension MapCoordinatorTests {
         coordinator.mapView(map, annotationView: view, calloutAccessoryControlTapped: accessory)
 
         #expect(opened == ["ridge"])
-        #endif
     }
 }
 
-#if os(iOS)
 /// Hands out ``spare``, because only MapKit can put a view in its own queue.
 private final class ReusingMapView: MKMapView {
     var spare: MKAnnotationView?
@@ -248,4 +239,3 @@ private final class ReusingMapView: MKMapView {
         spare
     }
 }
-#endif

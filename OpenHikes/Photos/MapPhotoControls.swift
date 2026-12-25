@@ -15,8 +15,6 @@
 //
 
 import Foundation
-
-#if os(iOS)
 import OpenHikesData
 import UIKit
 
@@ -84,7 +82,6 @@ final class MapPhotoControlsView: UIView {
         )
     }
 }
-#endif
 
 extension MapView.Coordinator {
     /// Shows or hides the pill imperatively, so that navigating between screens
@@ -106,7 +103,6 @@ extension MapView.Coordinator {
     }
 
     private func applyPhotoControlsVisibility(animated: Bool) {
-        #if os(iOS)
         guard let photoControls else { return }
         let visible = photoCaptureController?.isAvailable == true
         // Only while the pill is showing: one on its way out keeps the buttons
@@ -116,6 +112,5 @@ extension MapView.Coordinator {
         }
         applyLeadingColumn()
         photoControls.fadeMapControl(visible: visible, restingAlpha: sheetAlpha, animated: animated)
-        #endif
     }
 }

@@ -18,7 +18,6 @@ import Testing
 extension MapCoordinatorTests {
     @Test("revealing a spot already in view moves nothing")
     func revealInViewMovesNothing() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -31,12 +30,10 @@ extension MapCoordinatorTests {
 
         #expect(map.centerCoordinate.latitude.isApproximatelyEqual(to: before.latitude, absoluteTolerance: 1e-9))
         #expect(map.centerCoordinate.longitude.isApproximatelyEqual(to: before.longitude, absoluteTolerance: 1e-9))
-        #endif
     }
 
     @Test("revealing a spot under the sheet slides it into view at the same zoom")
     func revealUnderSheetSlides() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -63,7 +60,6 @@ extension MapCoordinatorTests {
             map.visibleMapRect.size.width.isApproximatelyEqual(to: width, relativeTolerance: 0.01),
             "at the zoom it was at: \(map.visibleMapRect.size.width) against \(width)"
         )
-        #endif
     }
 
     @Test("a reveal and a region replace each other as the last request")

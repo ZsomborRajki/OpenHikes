@@ -8,7 +8,6 @@
 //  back at with the sheet part of the way over it.
 //
 
-#if os(iOS)
 import MapKit
 @testable import OpenHikes
 import OpenHikesData
@@ -166,4 +165,3 @@ extension MapCoordinatorTests {
         #expect(host.alpha == covered)
     }
 }
-#endif

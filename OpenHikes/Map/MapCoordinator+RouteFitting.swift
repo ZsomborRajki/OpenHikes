@@ -18,6 +18,7 @@
 
 import MapKit
 import OpenHikesData
+import UIKit
 
 extension MapView.Coordinator {
     func fitToCurrentRoute(_ mapView: MKMapView, animated: Bool) {
@@ -49,9 +50,8 @@ extension MapView.Coordinator {
 
     /// How much of the map is covered, per physical edge: by the panel or by the
     /// sheet, never both.
-    func obstructionInsets(in mapView: MKMapView) -> MapEdgeInsets {
-        var insets = MapEdgeInsets()
-        #if canImport(UIKit)
+    func obstructionInsets(in mapView: MKMapView) -> UIEdgeInsets {
+        var insets = UIEdgeInsets()
         if sidePanelInset > 0 {
             // MapKit's padding is in physical edges and the panel's is leading,
             // inside the safe area.
@@ -63,7 +63,6 @@ extension MapView.Coordinator {
         } else {
             insets.bottom += sheetOccupiedHeight(in: mapView)
         }
-        #endif
         return insets
     }
 
@@ -89,18 +88,18 @@ extension MapView.Coordinator {
     private func setVisible(
         _ rect: MKMapRect,
         on mapView: MKMapView,
-        edgePadding: MapEdgeInsets,
+        edgePadding: UIEdgeInsets,
         animated: Bool
     ) {
         let padding = Self.residualPadding(edgePadding, on: mapView)
-        mapView.setVisibleMapRect(rect, edgePadding: padding.platformInsets, animated: animated)
+        mapView.setVisibleMapRect(rect, edgePadding: padding, animated: animated)
     }
 
     /// What ``setVisible`` hands MapKit: the padding less the margins, clamped to
     /// the box MapKit frames into.
-    private static func residualPadding(_ edgePadding: MapEdgeInsets, on mapView: MKMapView) -> MapEdgeInsets {
+    private static func residualPadding(_ edgePadding: UIEdgeInsets, on mapView: MKMapView) -> UIEdgeInsets {
         let margins = layoutMargins(of: mapView)
-        let residual = MapEdgeInsets(
+        let residual = UIEdgeInsets(
             top: max(0, edgePadding.top - margins.top),
             left: max(0, edgePadding.left - margins.left),
             bottom: max(0, edgePadding.bottom - margins.bottom),
@@ -176,25 +175,20 @@ extension MapView.Coordinator {
     /// The map's own layout margins, per physical edge. Read rather than worked
     /// out from ``sidePanelInset``, because the getter adds the safe area, and
     /// that is what MapKit frames into.
-    private static func layoutMargins(of mapView: MKMapView) -> MapEdgeInsets {
-        #if canImport(UIKit)
+    private static func layoutMargins(of mapView: MKMapView) -> UIEdgeInsets {
         let margins = mapView.directionalLayoutMargins
         let rightToLeft = mapView.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        return MapEdgeInsets(
+        return UIEdgeInsets(
             top: margins.top,
             left: rightToLeft ? margins.trailing : margins.leading,
             bottom: margins.bottom,
             right: rightToLeft ? margins.leading : margins.trailing
         )
-        #else
-        // `NSView` has no layout margins, so there is nothing to take off.
-        return MapEdgeInsets()
-        #endif
     }
 
     /// Scales `insets` down, per axis, until they leave at least
     /// ``minimumViewport`` points of map between them.
-    static func clamped(_ insets: MapEdgeInsets, toFit size: CGSize) -> MapEdgeInsets {
+    static func clamped(_ insets: UIEdgeInsets, toFit size: CGSize) -> UIEdgeInsets {
         var result = insets
         let horizontal = insets.left + insets.right
         if horizontal > 0, horizontal > size.width - minimumViewport {
@@ -219,25 +213,6 @@ extension MapView.Coordinator {
     /// detent before one has been measured. The larger of the two measured, so a
     /// route is whole on screen rather than behind the sheet.
     static let assumedMiddleDetentShare: CGFloat = 0.57
-}
-
-/// Edge padding for a camera move, in points, per physical edge. A type of the
-/// app's own so the arithmetic above compiles on macOS too.
-struct MapEdgeInsets: Equatable {
-    var top: CGFloat = 0
-    var left: CGFloat = 0
-    var bottom: CGFloat = 0
-    var right: CGFloat = 0
-
-    #if os(macOS)
-    var platformInsets: NSEdgeInsets {
-        NSEdgeInsets(top: top, left: left, bottom: bottom, right: right)
-    }
-    #else
-    var platformInsets: UIEdgeInsets {
-        UIEdgeInsets(top: top, left: left, bottom: bottom, right: right)
-    }
-    #endif
 }
 
 extension MKCoordinateRegion {

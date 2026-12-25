@@ -11,7 +11,6 @@
 //  coordinator, never on a duration.
 //
 
-#if canImport(UIKit)
 import LinkPresentation
 import UIKit
 
@@ -120,4 +119,3 @@ private final class HikeLinkActivityItem: NSObject, UIActivityItemSource {
         return metadata
     }
 }
-#endif

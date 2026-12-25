@@ -10,9 +10,7 @@
 
 import MapKit
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapView.Coordinator {
     /// A small filled dot in `tint` with a white ring.
@@ -30,17 +28,9 @@ extension MapView.Coordinator {
 
         let diameter: CGFloat = 18
         view.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        #if os(macOS)
-        view.wantsLayer = true
-        let layer = view.layer ?? CALayer()
-        view.layer = layer
-        layer.backgroundColor = NSColor(tint).withAlphaComponent(1).cgColor
-        layer.borderColor = NSColor.white.cgColor
-        #else
         let layer = view.layer
         layer.backgroundColor = UIColor(tint).withAlphaComponent(1).cgColor
         layer.borderColor = UIColor.white.cgColor
-        #endif
         layer.cornerRadius = diameter / 2
         layer.borderWidth = 3
         let annotationShadowOpacity: Float = 0.3
@@ -51,7 +41,7 @@ extension MapView.Coordinator {
         // Faded here as well as on every move, for two views the move never
         // reaches: a new dot's, which MapKit has not made yet, and a recycled
         // one, which comes back at the alpha it was left at.
-        setAlpha(highlightAlpha(at: annotation.coordinate, on: mapView), on: view)
+        view.alpha = highlightAlpha(at: annotation.coordinate, on: mapView)
         return view
     }
 
@@ -96,7 +86,7 @@ extension MapView.Coordinator {
     private func updateOpacity(of annotation: (any MKAnnotation)?, on mapView: MKMapView) {
         guard let annotation,
               let view = mapView.view(for: annotation) else { return }
-        setAlpha(highlightAlpha(at: annotation.coordinate, on: mapView), on: view)
+        view.alpha = highlightAlpha(at: annotation.coordinate, on: mapView)
     }
 
     private func highlightAlpha(at coordinate: CLLocationCoordinate2D, on mapView: MKMapView) -> CGFloat {
@@ -105,13 +95,5 @@ extension MapView.Coordinator {
         let userPoint = mapView.convert(userCoordinate, toPointTo: mapView)
         let distance = hypot(selectionPoint.x - userPoint.x, selectionPoint.y - userPoint.y)
         return distance < Self.overlapThresholdPoints ? Self.overlapFadedAlpha : 1
-    }
-
-    func setAlpha(_ alpha: CGFloat, on view: MKAnnotationView) {
-        #if os(macOS)
-        view.alphaValue = alpha
-        #else
-        view.alpha = alpha
-        #endif
     }
 }

@@ -10,11 +10,8 @@
 import MapKit
 @testable import OpenHikes
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// The button in the upper half of the pill, found as a thumb finds it.
     private func mapModesButton(_ coordinator: MapView.Coordinator) throws -> UIButton {
@@ -103,4 +100,3 @@ extension MapCoordinatorTests {
         #expect(!modesFrame.intersects(refusedFrame), "a refusal must not cover the way to another map")
     }
 }
-#endif

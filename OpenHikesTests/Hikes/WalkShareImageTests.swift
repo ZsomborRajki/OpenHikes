@@ -25,7 +25,7 @@ struct WalkShareImageTests {
     private static let canvas = CGSize(width: 360, height: 640)
     private static let margin = canvas.width * WalkShareLayout.edgeMargin
 
-    private static func picture(_ image: PhotoImage) async -> WalkSharePicture {
+    private static func picture(_ image: UIImage) async -> WalkSharePicture {
         await WalkSharePicture.make(from: image)
     }
 

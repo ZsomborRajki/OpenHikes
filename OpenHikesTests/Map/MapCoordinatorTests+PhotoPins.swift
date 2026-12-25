@@ -110,7 +110,6 @@ extension MapCoordinatorTests {
     /// The gallery and the camera both change the list under an open callout.
     @Test("a photograph open in its callout stays open while others are added, deleted and reordered")
     func anOpenPhotoStaysOpenWhileOthersChange() async throws {
-        #if os(iOS)
         let hosted = try HostedPhotoMap(at: Self.bend)
         defer { hosted.dismiss() }
         let first = Self.photo(at: Self.bend, offset: 0)
@@ -134,12 +133,10 @@ extension MapCoordinatorTests {
         await hosted.window.settle(until: "the deleted photo's callout to close") { open.preview.window == nil }
         #expect(!hosted.map.annotations.contains { $0 === open.annotation })
         #expect(!hosted.coordinator.hasOpenCallout)
-        #endif
     }
 
     @Test("another photograph at the open one's point changes what its pin says, and leaves it open")
     func aSharedPointKeepsItsPin() async throws {
-        #if os(iOS)
         let hosted = try HostedPhotoMap(at: Self.bend)
         defer { hosted.dismiss() }
         let first = Self.photo(at: Self.bend, offset: 0)
@@ -163,7 +160,6 @@ extension MapCoordinatorTests {
         #expect(hosted.coordinator.photoAnnotations.first === open.annotation)
         #expect(open.annotation.subtitle == nil)
         #expect(open.view.accessibilityLabel?.hasPrefix("Photo taken") == true)
-        #endif
     }
 
     @Test("a photograph added to a hike with fifty puts one marker on the map and takes none off")
@@ -256,7 +252,6 @@ extension MapCoordinatorTests {
     /// The gallery flies the photograph back into the callout it came out of.
     @Test("a tap on a pin's photograph opens the gallery and leaves the callout up")
     func aTapLeavesTheCalloutOpen() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -279,7 +274,6 @@ extension MapCoordinatorTests {
         #expect(opened == [photo.id])
         #expect(preview.galleryAnchor.sources === sources, "where the gallery looks for it")
         #expect(map.selectedAnnotations.contains { $0 === annotation })
-        #endif
     }
 
     /// The pins are republished for reasons of their own, and a request
@@ -309,7 +303,6 @@ extension MapCoordinatorTests {
 
     @Test("a photo pin is a marker with the photo in its callout")
     func aPhotoPinUsesMapKitsMarkerAndCallout() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -332,7 +325,6 @@ extension MapCoordinatorTests {
         #expect(annotation.title == nil)
         #expect(view.accessibilityIdentifier == "photo-pin")
         #expect(view.accessibilityLabel?.isEmpty == false)
-        #endif
     }
 
     /// Both views come from one delegate callback.
@@ -361,7 +353,6 @@ extension MapCoordinatorTests {
     /// the map only through `observeRouteStyle`.
     @Test("the markers follow the route's tint")
     func markersAreRecoloredWithTheRoute() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -386,7 +377,6 @@ extension MapCoordinatorTests {
         )
         #expect(rebuilt.markerTintColor == UIColor(.purple))
         #expect(view.markerTintColor != nil)
-        #endif
     }
 
     /// MapKit calls `show(_:store:onTap:)` again for a pin that is reselected,
@@ -394,7 +384,6 @@ extension MapCoordinatorTests {
     /// stays, so the words VoiceOver reads have to stay too.
     @Test("reselecting a pin keeps what the callout found out about the photo")
     func aReselectedPinKeepsItsUnavailableLabel() async throws {
-        #if os(iOS)
         // Its own directory, never `HikePhotoStore.shared`: the host app
         // writes into that one while this suite runs.
         let store = HikePhotoStore(storageRoot: Scratch.path())
@@ -412,12 +401,10 @@ extension MapCoordinatorTests {
         preview.show(pin, store: store) { _ in /* unused */ }
 
         #expect(preview.accessibilityLabel?.hasSuffix("not on this device") == true)
-        #endif
     }
 
     @Test("a load that lands after the pin's count changed speaks the new count")
     func aLateLoadSpeaksTheNewCount() async {
-        #if os(iOS)
         let store = HikePhotoStore(storageRoot: Scratch.path())
         let photos = [Self.photo(at: Self.bend, offset: 0), Self.photo(at: Self.bend, offset: 60)]
         let preview = PhotoCalloutPreview()
@@ -430,14 +417,12 @@ extension MapCoordinatorTests {
         }
 
         #expect(preview.accessibilityLabel?.contains("first of 2 taken here") == true)
-        #endif
     }
 
     /// The one answer a reselect does not keep: the download may succeed now,
     /// and the callout is where the hiker asks again.
     @Test("reselecting a pin whose Commons copy did not download asks for it again")
     func aReselectedPinAsksAgainForADownload() async throws {
-        #if os(iOS)
         let root = Scratch.path()
         let commons = CommonsRefetchStub()
         commons.refuseQuestions(true)
@@ -460,7 +445,6 @@ extension MapCoordinatorTests {
 
         #expect(preview.accessibilityLabel?.hasSuffix("not downloaded") == false)
         #expect(commons.questions.count == 2)
-        #endif
     }
 
     /// A place's photographs are pinned at the place, so the two pins land on
@@ -468,7 +452,6 @@ extension MapCoordinatorTests {
     /// photographs.
     @Test("a place stands in front of a photograph pinned at the same spot")
     func aPlaceStandsInFrontOfItsPhotograph() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -491,7 +474,6 @@ extension MapCoordinatorTests {
         // Still behind a selected photograph, whose callout has to come out on
         // top.
         #expect(placeView.zPriority.rawValue < MKAnnotationViewZPriority.defaultSelected.rawValue)
-        #endif
     }
 
     private static func photo(
@@ -522,7 +504,6 @@ private final class MarkerCountingMap: MKMapView {
     }
 }
 
-#if os(iOS)
 /// Photo pins on a map in a window, the only place MapKit makes their views
 /// and opens their callouts. Its photographs and its tiles are its own, and no
 /// request leaves it.
@@ -583,4 +564,3 @@ private final class HostedPhotoMap {
         window.dismiss()
     }
 }
-#endif

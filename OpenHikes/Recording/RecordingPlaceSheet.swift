@@ -81,9 +81,7 @@ struct RecordingPlaceSheet: View {
                 }
             }
             .navigationTitle("Add Place")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     DismissButton(role: .cancel)

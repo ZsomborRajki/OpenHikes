@@ -46,7 +46,7 @@ struct VectorTileClientTests {
 
         let png = try #require(await client.drawing(forKey: "osm/14/8800/5700").png)
 
-        #expect(TileImage(data: png) != nil)
+        #expect(UIImage(data: png) != nil)
         #expect(StubTileProtocol.requests.map { $0.url?.path } == ["/planet/14/8800/5700.mvt"])
         #expect(StubTileProtocol.requests.first?.timeoutInterval == VectorTileClient.requestTimeout)
     }

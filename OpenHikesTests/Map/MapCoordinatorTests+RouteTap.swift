@@ -62,14 +62,12 @@ extension MapCoordinatorTests {
     /// MapKit hit-tests annotations and never overlays.
     @Test("building the map installs the tap recognizer once")
     func theTapRecognizerIsInstalledOnce() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
 
         let installed = map.gestureRecognizers?.filter { $0 === coordinator.routeTapRecognizer }
         #expect(installed?.count == 1)
-        #endif
     }
 
     /// `cancelsTouchesInView` is true by default, and would cancel the touch in
@@ -77,7 +75,6 @@ extension MapCoordinatorTests {
     /// Only `PhotoUITests.testOpensTheGalleryFromAPhotoPinOnTheMap` notices too.
     @Test("the tap recognizer never consumes a touch")
     func theTapRecognizerObservesOnly() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -85,7 +82,6 @@ extension MapCoordinatorTests {
         let recognizer = try #require(coordinator.routeTapRecognizer)
         #expect(!recognizer.cancelsTouchesInView, "a callout under the tap has to keep its touch")
         #expect(!recognizer.delaysTouchesEnded, "nothing here needs to arrive before the view's own touch")
-        #endif
     }
 
     /// Every recognizer on the map may recognize alongside the others, so a
@@ -93,7 +89,6 @@ extension MapCoordinatorTests {
     /// lifted, and would close the card it had opened.
     @Test("the tap waits for the press that drops a pin")
     func theTapWaitsForThePinDrop() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -103,25 +98,21 @@ extension MapCoordinatorTests {
         #expect(coordinator.gestureRecognizer(tap, shouldRequireFailureOf: press))
         // Only the tap waits. If the press waited too, neither could begin.
         #expect(!coordinator.gestureRecognizer(press, shouldRequireFailureOf: tap))
-        #endif
     }
 
     // MARK: - The hiker's own line
 
     @Test("a tap on the drawn route finds it")
     func aTapOnTheDrawnRouteFindsIt() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
 
         #expect(coordinator.routeTapTarget(at: pointOnTheRidge(in: map), in: map) == .drawnRoute)
-        #endif
     }
 
     @Test("a tap away from the drawn route finds nothing")
     func aTapAwayFromTheDrawnRouteFindsNothing() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
@@ -131,26 +122,22 @@ extension MapCoordinatorTests {
         )
 
         #expect(coordinator.routeTapTarget(at: wellAway, in: map) == nil)
-        #endif
     }
 
     @Test("a tap finds nothing when no route is drawn")
     func aTapFindsNothingWithoutARoute() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
         map.setRegion(Self.ridgeRegion(), animated: false)
 
         #expect(coordinator.routeTapTarget(at: pointOnTheRidge(in: map), in: map) == nil)
-        #endif
     }
 
     /// The line a tap is measured against has to go with the drawn one, or the
     /// hike stays tappable along a line nobody can see.
     @Test("a deselected route stops being tappable")
     func aDeselectedRouteIsNotTappable() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
@@ -161,14 +148,12 @@ extension MapCoordinatorTests {
 
         #expect(coordinator.routeOverlay == nil)
         #expect(coordinator.routeTapTarget(at: onTheLine, in: map) == nil)
-        #endif
     }
 
     // MARK: - When both are under the thumb
 
     @Test("the hiker's own line wins over a shared one under the same thumb")
     func theDrawnRouteWinsOverASharedLine() async {
-        #if os(iOS)
         let browser = await Self.browserWithRidgeLine()
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator, community: browser)
@@ -184,13 +169,11 @@ extension MapCoordinatorTests {
         )
 
         #expect(coordinator.routeTapTarget(at: onBoth, in: map) == .drawnRoute)
-        #endif
     }
 
     /// Or the case above would pass with the shared line out of reach.
     @Test("a shared line is still reachable where no route of the hiker's is drawn")
     func aSharedLineIsReachableWithoutADrawnRoute() async {
-        #if os(iOS)
         let browser = await Self.browserWithRidgeLine()
         let coordinator = MapView.Coordinator()
         let view = mapView(community: browser)
@@ -206,7 +189,6 @@ extension MapCoordinatorTests {
             coordinator.routeTapTarget(at: pointOnTheRidge(in: map), in: map)
                 == .communityListing(.stub(id: "ridge"))
         )
-        #endif
     }
 
     // MARK: - What the map's own controls keep
@@ -215,7 +197,6 @@ extension MapCoordinatorTests {
     /// with it.
     @Test("a tap on a map control is not a tap on a line")
     func aTapOnAControlIsNotATapOnALine() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
@@ -237,7 +218,6 @@ extension MapCoordinatorTests {
         )
 
         #expect(coordinator.routeTapTarget(at: onTheLine, in: map) == nil)
-        #endif
     }
 
     /// Nothing a tap on a tip's card lands on is a `UIControl`, because TipKit
@@ -248,7 +228,6 @@ extension MapCoordinatorTests {
     /// where TipKit draws, so the claim has to be found on the way up from it.
     @Test("a tap on a first-run tip's card is not a tap on a line")
     func aTapOnATipCardIsNotATapOnALine() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = mapShowingTheRidge(coordinator)
         defer { detach(map) }
@@ -271,7 +250,6 @@ extension MapCoordinatorTests {
         coordinator.tipCards.card = card
 
         #expect(coordinator.routeTapTarget(at: onTheLine, in: map) == nil)
-        #endif
     }
 
     /// Half a minimum tap target, so that the button covers the point tapped.

@@ -18,6 +18,7 @@ import MapKit
 @testable import OpenHikes
 import OpenHikesData
 import Testing
+import UIKit
 
 extension MapCoordinatorTests {
     /// A trail that fills a good part of the map, so "did it land above the
@@ -60,7 +61,6 @@ extension MapCoordinatorTests {
     /// behind the sheet at the exact moment the hiker pressed *Zoom*.
     @Test("a fitted route lands above the sheet")
     func aFittedRouteClearsTheSheet() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(route: Self.alpineRoute())
         let map = makeMap(view, coordinator)
@@ -76,7 +76,6 @@ extension MapCoordinatorTests {
         let route = projected(polyline.boundingMapRect, on: map)
         #expect(route.bottom <= restY, "the route's far end must not be behind the sheet")
         #expect(route.top >= 0, "and its near end must not be off the top")
-        #endif
     }
 
     /// And before any sheet has been watched, which is what a launch is.
@@ -88,7 +87,6 @@ extension MapCoordinatorTests {
     /// twice is how the two drift apart.
     @Test("a fitted route clears the sheet before one has been measured")
     func anUnmeasuredSheetStillGetsItsRoom() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(route: Self.alpineRoute())
         let map = makeMap(view, coordinator)
@@ -102,7 +100,6 @@ extension MapCoordinatorTests {
             * (1 - MapView.Coordinator.assumedMiddleDetentShare)
         let polyline = try #require(coordinator.routeOverlay)
         #expect(projected(polyline.boundingMapRect, on: map).bottom <= assumedTop)
-        #endif
     }
 
     /// A region is shown through the same measurement, which is the half that
@@ -110,7 +107,6 @@ extension MapCoordinatorTests {
     /// searched place and a photograph's pin both landed under the sheet.
     @Test("a shown region lands above the sheet")
     func aShownRegionClearsTheSheet() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView()
         let map = makeMap(view, coordinator)
@@ -129,14 +125,12 @@ extension MapCoordinatorTests {
         let point = map.convert(center, toPointTo: map)
         #expect(point.y <= restY, "the place asked for must not be behind the sheet")
         #expect(point.y >= 0)
-        #endif
     }
 
     /// Landscape takes a side rather than the bottom, and takes it in
     /// *physical* terms — which is the conversion this is here to hold.
     @Test("the focus area follows the panel's edge, not the leading one", arguments: [false, true])
     func obstructionFollowsThePhysicalEdge(rightToLeft: Bool) {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let view = mapView(sidePanelInset: MapSidePanelLayout.mapInset)
         let map = makeMap(view, coordinator)
@@ -154,7 +148,6 @@ extension MapCoordinatorTests {
             #expect(insets.left >= MapSidePanelLayout.mapInset)
             #expect(insets.right == 0)
         }
-        #endif
     }
 
     /// The padding is the sum of two things that do not know about each other
@@ -163,7 +156,7 @@ extension MapCoordinatorTests {
     @Test("padding is scaled down rather than allowed to exceed the view")
     func paddingIsClampedToTheView() {
         let size = CGSize(width: 390, height: 300)
-        let insets = MapEdgeInsets(top: 80, left: 60, bottom: 260, right: 60)
+        let insets = UIEdgeInsets(top: 80, left: 60, bottom: 260, right: 60)
 
         let clamped = MapView.Coordinator.clamped(insets, toFit: size)
 
@@ -180,7 +173,7 @@ extension MapCoordinatorTests {
     /// case pays nothing for the guard above.
     @Test("padding that fits is not touched")
     func paddingThatFitsIsUnchanged() {
-        let insets = MapEdgeInsets(top: 80, left: 60, bottom: 400, right: 60)
+        let insets = UIEdgeInsets(top: 80, left: 60, bottom: 400, right: 60)
         #expect(
             MapView.Coordinator.clamped(insets, toFit: CGSize(width: 390, height: 844)) == insets
         )

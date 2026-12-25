@@ -23,11 +23,8 @@ import ImageIO
 @testable import OpenHikes
 import RealModule
 import Testing
-import UniformTypeIdentifiers
-
-#if canImport(UIKit)
 import UIKit
-#endif
+import UniformTypeIdentifiers
 
 @Suite("Photo metadata stamp")
 struct PhotoMetadataStampTests {
@@ -279,7 +276,6 @@ struct PhotoMetadataStampTests {
     /// rather than flat colour: a uniform image compresses to almost nothing
     /// and would make the pixel comparison above nearly free to satisfy.
     nonisolated private static func sampleJPEG() -> Data {
-        #if canImport(UIKit)
         let size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -296,9 +292,6 @@ struct PhotoMetadataStampTests {
             }
         }
         return image.jpegData(compressionQuality: quality) ?? Data()
-        #else
-        return Data()
-        #endif
     }
 
     /// The sample's pixels in another container, with no metadata.

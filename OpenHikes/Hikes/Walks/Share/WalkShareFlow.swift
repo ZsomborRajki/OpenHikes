@@ -46,10 +46,8 @@ struct WalkShareFlow: View {
                         .background(.black)
                 }
             }
-            #if os(iOS)
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     DismissButton(role: .close)

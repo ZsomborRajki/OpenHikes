@@ -30,9 +30,7 @@ struct CommunityCreditSection: View {
             TextField("Display name", text: $authorName)
                 .accessibilityIdentifier(identifier)
                 .autocorrectionDisabled()
-                #if os(iOS)
                 .textInputAutocapitalization(.words)
-                #endif
                 .disabled(phase.isSending)
         } header: {
             Text("Shared as")

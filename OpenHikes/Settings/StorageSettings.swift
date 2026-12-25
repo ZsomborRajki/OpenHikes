@@ -56,9 +56,7 @@ struct StorageSettings: View {
             }
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .task { await refreshUsage() }
         .task { await refreshPhotoBytes() }
         .measuringOfflineCountries(appModel?.offlineCountries) { countryBytes = $0 }

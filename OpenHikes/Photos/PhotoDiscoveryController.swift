@@ -31,6 +31,7 @@ import OpenHikesData
 import os
 import SwiftData
 import SwiftUI
+import UIKit
 
 @Observable
 @MainActor
@@ -307,7 +308,7 @@ final class PhotoDiscoveryController {
     func deselectAll() { selection = [] }
 
     /// The review grid's picture for one match.
-    func thumbnail(for match: LibraryPhotoMatch) async -> LoadedPhotoImage? {
+    func thumbnail(for match: LibraryPhotoMatch) async -> UIImage? {
         await reader.thumbnail(
             for: match.asset.localIdentifier,
             maxPixelSize: Self.thumbnailPixelSize

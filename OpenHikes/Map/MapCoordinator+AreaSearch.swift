@@ -8,8 +8,6 @@
 //
 
 import MapKit
-
-#if os(iOS)
 import UIKit
 
 @MainActor
@@ -79,7 +77,6 @@ private enum AreaSearchSource {
         }
     }
 }
-#endif
 
 extension MapView.Coordinator {
     /// Observes the browser and shows, hides, dims, spins or captions the pill,
@@ -145,7 +142,6 @@ extension MapView.Coordinator {
     }
 
     func applyAreaSearch(animated: Bool) {
-        #if os(iOS)
         guard let control = areaSearchControl else { return }
         let source = areaSearchSource
         control.identifiers = source?.identifiers
@@ -154,10 +150,8 @@ extension MapView.Coordinator {
         control.notice = source?.caption
         control.fadeMapControl(visible: source != nil, restingAlpha: 1, animated: animated)
         syncMapTips(animated: animated)
-        #endif
     }
 
-    #if os(iOS)
     private var areaSearchSource: AreaSearchSource? {
         if hasOpenCallout { return nil }
         if let maker = trailDraftController, maker.isEditing {
@@ -188,10 +182,8 @@ extension MapView.Coordinator {
         if case .community = source { controlUsed(retiring: SearchThisAreaTip()) }
         source.search(areaSearchRegionForTap(of: map, within: source.isWithinCeiling))
     }
-    #endif
 }
 
-#if os(iOS)
 extension MapView.Coordinator {
     /// How much room a *Search this area* pill leaves on each side: enough for
     /// MapKit's compass on the trailing edge, which cannot be anchored against,
@@ -233,4 +225,3 @@ extension MapView.Coordinator {
         control.keepNoticeClear(of: guide.topAnchor)
     }
 }
-#endif

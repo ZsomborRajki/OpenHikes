@@ -7,7 +7,6 @@
 //  `MapCoordinatorTests+Attribution.swift`.
 //
 
-#if os(iOS)
 import Foundation
 import MapKit
 @testable import OpenHikes
@@ -212,4 +211,3 @@ extension MapCoordinatorTests {
         #expect(zip(map.constraints, before).allSatisfy { $0 === $1 })
     }
 }
-#endif

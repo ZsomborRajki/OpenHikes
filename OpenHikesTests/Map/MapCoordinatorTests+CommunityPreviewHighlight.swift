@@ -113,10 +113,8 @@ extension MapCoordinatorTests {
         let view = try #require(coordinator.mapView(map, viewFor: dot))
         #expect(view.canShowCallout == false)
         #expect(view.zPriority == .max)
-        #if canImport(UIKit)
         #expect(view.layer.backgroundColor == UIColor(listing.tint).withAlphaComponent(1).cgColor)
         #expect(view.layer.backgroundColor != UIColor(Color.red).withAlphaComponent(1).cgColor)
-        #endif
     }
 
     @Test("closing the preview takes its dot off the map")
@@ -162,7 +160,6 @@ extension MapCoordinatorTests {
         #expect(map.annotations.filter { $0 is CommunityPreviewHighlightAnnotation }.count == 1)
     }
 
-    #if canImport(UIKit)
     /// MapKit recycles the dot's view at whatever alpha the last dot was faded to.
     /// The move that fades a dot runs before MapKit has made its view, so the
     /// fade has to be decided where the view is handed out.
@@ -184,10 +181,8 @@ extension MapCoordinatorTests {
         #expect(view === recycled, "precondition: the dot was handed the faded view")
         #expect(view.alpha == 1, "no location puck on this map, so nothing to fade against")
     }
-    #endif
 }
 
-#if canImport(UIKit)
 /// A map whose reuse queue holds one view, which is how a test gets MapKit's
 /// recycling without putting a map on screen.
 private final class RecyclingMapView: MKMapView {
@@ -199,4 +194,3 @@ private final class RecyclingMapView: MKMapView {
         return recycled
     }
 }
-#endif

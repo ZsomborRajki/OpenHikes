@@ -67,9 +67,7 @@ struct BlockedHikersSettings: View {
             }
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // The row that opened this page goes with the last entry.
         .dismiss(when: blocks.isEmpty)
     }

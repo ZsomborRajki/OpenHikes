@@ -9,11 +9,8 @@ import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// A second ring of Austria's, inside its bounds.
     private static let austrianIsland = OfflineCountryManifest.Bounds(
@@ -255,4 +252,3 @@ extension MapCoordinatorTests {
         }
     }
 }
-#endif

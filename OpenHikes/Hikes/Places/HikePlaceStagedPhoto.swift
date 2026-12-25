@@ -10,11 +10,7 @@
 import Foundation
 import OpenHikesData
 import SwiftData
-#if canImport(UIKit)
 import UIKit
-#else
-import AppKit
-#endif
 
 struct HikePlaceStagedPhoto: Identifiable {
     enum Source {
@@ -24,7 +20,7 @@ struct HikePlaceStagedPhoto: Identifiable {
 
     let id = UUID()
     let source: Source
-    let thumbnail: PhotoImage?
+    let thumbnail: UIImage?
 
     /// Files it under `place` through the path every photograph takes,
     /// answering what went wrong, or `nil` when it is on the hike.
@@ -77,20 +73,12 @@ struct HikePlaceStagedPhoto: Identifiable {
 
     /// A strip-sized copy, decoded off the main actor: a camera frame is twelve
     /// megapixels.
-    static func thumbnail(of image: PhotoImage) async -> PhotoImage? {
-        #if canImport(UIKit)
+    static func thumbnail(of image: UIImage) async -> UIImage? {
         await image.byPreparingThumbnail(ofSize: thumbnailPixels)
-        #else
-        image
-        #endif
     }
 
-    static func thumbnail(of data: Data) async -> PhotoImage? {
-        #if canImport(UIKit)
+    static func thumbnail(of data: Data) async -> UIImage? {
         guard let image = UIImage(data: data) else { return nil }
         return await thumbnail(of: image)
-        #else
-        NSImage(data: data)
-        #endif
     }
 }

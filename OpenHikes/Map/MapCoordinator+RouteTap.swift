@@ -21,9 +21,7 @@
 
 import MapKit
 import OpenHikesShared
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// Which line a tap landed on.
 enum RouteTapTarget: Equatable {
@@ -44,7 +42,6 @@ enum RouteTapTarget: Equatable {
     }
 }
 
-#if canImport(UIKit)
 extension MapView.Coordinator: UIGestureRecognizerDelegate {
     /// How far from a line a tap may land and still count, in screen points:
     /// about a fingertip, whatever the line, and wider than any line is.
@@ -83,9 +80,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     /// MapKit's recognizers wait for that one to fail.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
-        #if os(iOS)
         if recognizer is TrailStrokeRecognizer { return true }
-        #endif
         return !views(from: touch.view, upTo: mapView).contains(where: isControl)
     }
 
@@ -117,11 +112,7 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         _ recognizer: UIGestureRecognizer,
         shouldBeRequiredToFailBy other: UIGestureRecognizer
     ) -> Bool {
-        #if os(iOS)
         mustWaitForTraceStroke(other, behind: recognizer)
-        #else
-        false
-        #endif
     }
 
     /// Whether a recognizer on this map may start: a ``MapPressDrag`` only over
@@ -132,13 +123,11 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
         guard let mapView = recognizer.view as? MKMapView else { return true }
         let point = recognizer.location(in: mapView)
-        #if os(iOS)
         // A finger that paused along the line it is drawing takes hold of no
         // stop and drops no pin.
         if isTracingStroke, recognizer is MapPressDrag || recognizer is TrailDraftPinDropRecognizer {
             return false
         }
-        #endif
         if let press = recognizer as? MapPressDrag { return press.mayBegin(point, mapView) }
         if recognizer is TrailDraftPinDropRecognizer {
             return mayDropTrailDraftPin(at: point, in: mapView)
@@ -313,7 +302,6 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     private func isControl(_ view: UIView) -> Bool {
         if view is UIControl { return true }
         if view === trackingButton || view === areaSearchControl { return true }
-        #if os(iOS)
         if view === photoControls || view === attributionView { return true }
         if view === activityCapsule.host { return true }
         if view === flattenButton { return true }
@@ -321,8 +309,6 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         // TipKit draws the card in SwiftUI, none of it a `UIControl`, so the
         // card itself is the claim.
         if view === tipCards.card { return true }
-        #endif
         return false
     }
 }
-#endif

@@ -9,9 +9,7 @@ import Foundation
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if os(iOS)
 import UIKit
-#endif
 
 struct RecordingRecoveryNotice: View {
     let recorder: HikeRecorder
@@ -80,7 +78,6 @@ struct RecordingConditionsNotice: View {
     let recorder: HikeRecorder
 
     var body: some View {
-        #if os(iOS)
         if recorder.isActive, !warnings.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(warnings, id: \.self) { warning in
@@ -91,28 +88,25 @@ struct RecordingConditionsNotice: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        #endif
     }
 
-    #if os(iOS)
     private var warnings: [String] {
-        var warnings: [String] = []
+        var messages: [String] = []
         if let notice = recorder.storageNotice {
-            warnings.append(notice)
+            messages.append(notice)
         }
         // The energy profile's own words, because a second message about the
         // same condition would contradict it.
         if let reason = recorder.energyNotice {
-            warnings.append(reason)
+            messages.append(reason)
         }
         if UIApplication.shared.backgroundRefreshStatus != .available {
-            warnings.append(
+            messages.append(
                 String(
                     localized: "Background App Refresh is off, so the track may be sparse while OpenHikes isn’t open."
                 )
             )
         }
-        return warnings
+        return messages
     }
-    #endif
 }

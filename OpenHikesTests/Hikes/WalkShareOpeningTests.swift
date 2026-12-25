@@ -22,7 +22,7 @@ struct WalkShareOpeningTests {
     nonisolated private struct HeldLoad {
         let gate = TestGate()
 
-        func load(_ image: PhotoImage) async -> PhotoImage? {
+        func load(_ image: UIImage) async -> UIImage? {
             await gate.wait()
             return Task.isCancelled ? nil : image
         }

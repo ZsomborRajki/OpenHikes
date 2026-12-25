@@ -9,11 +9,7 @@
 
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 nonisolated extension Color {
     /// The resolved sRGB components (0…1) of this color.
@@ -25,14 +21,9 @@ nonisolated extension Color {
     }
 
     private var rgba: RGBA {
-        #if canImport(UIKit)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
         return RGBA(r: r, g: g, b: b, a: a)
-        #else
-        let c = NSColor(self).usingColorSpace(.sRGB) ?? .black
-        return RGBA(r: c.redComponent, g: c.greenComponent, b: c.blueComponent, a: c.alphaComponent)
-        #endif
     }
 
     /// "#RRGGBBAA" for the resolved color, the inverse of `Color(hex:)`.

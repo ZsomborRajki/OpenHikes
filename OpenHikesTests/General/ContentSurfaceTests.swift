@@ -23,7 +23,6 @@ import Testing
 @MainActor
 @Suite("Content surface")
 struct ContentSurfaceTests {
-    #if canImport(UIKit)
     private func resolved(_ style: UIUserInterfaceStyle) -> UIColor {
         UIColor(Color.contentSurface)
             .resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
@@ -35,7 +34,6 @@ struct ContentSurfaceTests {
         color.getWhite(&white, alpha: &alpha)
         return alpha
     }
-    #endif
 
     /// Opaque, in both appearances.
     ///
@@ -44,21 +42,17 @@ struct ContentSurfaceTests {
     /// than fully opaque lets the tiles back in.
     @Test("the surface is opaque in both appearances")
     func surfaceIsOpaque() {
-        #if canImport(UIKit)
         #expect(alpha(of: resolved(.light)) == 1)
         #expect(alpha(of: resolved(.dark)) == 1)
-        #endif
     }
 
     /// And it is the system's surface rather than one fixed colour, so the
     /// card is dark in a dark app.
     @Test("the surface follows the appearance")
     func surfaceFollowsTheAppearance() {
-        #if canImport(UIKit)
         #expect(
             resolved(.light) != resolved(.dark),
             "a fixed colour here would be a white card in dark mode"
         )
-        #endif
     }
 }

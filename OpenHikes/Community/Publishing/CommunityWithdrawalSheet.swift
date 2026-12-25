@@ -44,9 +44,7 @@ struct CommunityWithdrawalSheet: View {
                 }
             }
             .navigationTitle(withdrawal.formTitle)
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 CommunityMailRequestToolbar(
                     phase: phase,

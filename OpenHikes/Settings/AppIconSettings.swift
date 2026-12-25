@@ -56,9 +56,7 @@ struct AppIconSettings: View {
             }
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         .alert("Couldn’t Change Icon", isPresented: $showFailure) {
             Button("OK", role: .cancel) { /* dismiss */ }
         } message: {

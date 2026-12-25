@@ -27,7 +27,7 @@ struct WalkShareLegibilityTests {
     /// The card with the figures alone, in `style`, drawn on `photo`, and
     /// the green of the ground just left of the name.
     private static func groundBesideTheName(
-        on photo: PhotoImage,
+        on photo: UIImage,
         style: WalkShareBoxStyle,
         named name: String
     ) async throws -> Int {

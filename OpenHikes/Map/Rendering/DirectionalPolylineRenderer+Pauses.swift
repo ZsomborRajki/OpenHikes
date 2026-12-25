@@ -19,11 +19,7 @@
 
 import MapKit
 import os
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 nonisolated extension DirectionalPolylineRenderer {
     struct RunState {

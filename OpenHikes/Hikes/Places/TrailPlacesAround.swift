@@ -136,7 +136,6 @@ extension MapView.Coordinator {
         }
     }
 
-    #if canImport(UIKit)
     /// Counts a move the hiker's own hand makes. MapKit does not say whose a
     /// move is, but only a hand has one of its recognizers at work as the move
     /// begins, and they are on the map or the view just inside it.
@@ -146,7 +145,6 @@ extension MapView.Coordinator {
         }
         if isByHand { placesAroundMap.around?.hikerDidMoveMap() }
     }
-    #endif
 
     func selectPlaceCandidateAnnotation(_ place: TrailPlaceAnnotation, on mapView: MKMapView) -> Bool {
         // An annotation left selected swallows the next tap on it.

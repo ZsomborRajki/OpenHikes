@@ -49,7 +49,6 @@ extension MapCoordinatorTests {
 
     @Test("the maker's photographs are drawn as thumbnails, once, and taken down")
     func trailDraftPhotosAreDrawn() {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -80,6 +79,5 @@ extension MapCoordinatorTests {
 
         coordinator.applyTrailDraftPhotos([], on: map)
         #expect(!map.annotations.contains { $0 is TrailDraftPhotoAnnotation })
-        #endif
     }
 }

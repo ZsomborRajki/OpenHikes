@@ -9,7 +9,6 @@
 //  finger the suite places.
 //
 
-#if os(iOS)
 import CoreLocation
 import MapKit
 @testable import OpenHikes
@@ -266,4 +265,3 @@ extension MapCoordinatorTests {
         try expectThePillKeeps(pull, at: map.convert(middle, toPointTo: map), on: map, coordinator)
     }
 }
-#endif

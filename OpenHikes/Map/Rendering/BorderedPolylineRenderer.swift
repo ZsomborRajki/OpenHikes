@@ -15,11 +15,7 @@
 import MapKit
 import OpenHikesData
 import os
-#if canImport(UIKit)
 import UIKit
-#elseif canImport(AppKit)
-import AppKit
-#endif
 
 nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     /// The outline's color, or `nil`, or a clear color, for none.
@@ -151,11 +147,7 @@ nonisolated enum RouteBorderLine {
         // swiftlint:disable:next legacy_objc_type
         line.lineDashPattern = outlined.lengths.isEmpty ? nil : outlined.lengths.map { NSNumber(value: $0 * scale) }
         line.lineDashPhase = CGFloat(outlined.phase) * scale
-        #if canImport(UIKit)
         line.strokeColor = color.map { UIColor(cgColor: $0) }
-        #else
-        line.strokeColor = color.flatMap { NSColor(cgColor: $0) }
-        #endif
         return line
     }
 }

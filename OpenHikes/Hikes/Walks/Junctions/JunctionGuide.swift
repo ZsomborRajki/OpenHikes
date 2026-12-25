@@ -89,7 +89,6 @@ final class JunctionGuide {
         graph: (any TrailGraphProviding)?,
         defaults: UserDefaults
     ) -> JunctionGuide {
-        #if os(iOS)
         if !AppLaunchEnvironment.isRunningTests {
             return JunctionGuide(
                 walk: walk,
@@ -99,7 +98,6 @@ final class JunctionGuide {
                 voice: SystemJunctionVoice()
             )
         }
-        #endif
         return JunctionGuide(
             walk: walk,
             graph: graph,

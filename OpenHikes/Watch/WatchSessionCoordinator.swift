@@ -28,9 +28,7 @@ import Foundation
 import OpenHikesShared
 import os
 import SwiftData
-#if canImport(WatchConnectivity)
 import WatchConnectivity
-#endif
 
 /// `WCSession`'s reply handler, carried to the main actor. The handler is not
 /// `Sendable`, and boxing it is safe because `WCSession` lets it be called from
@@ -98,14 +96,12 @@ final class WatchSessionCoordinator: NSObject {
     /// the first read runs.
     @ObservationIgnored private var sentTrailsReading: [UUID: Int] = [:]
 
-    #if canImport(WatchConnectivity)
     @ObservationIgnored private var session: WCSession?
     /// The library, what the watch was last sent of it and whether it still has
     /// to go.
     @ObservationIgnored private var library = WatchLibraryPublication()
     @ObservationIgnored private var activation = WatchSessionActivation()
     @ObservationIgnored private var hasSentOwedTrails = false
-    #endif
 
     init(
         container: ModelContainer,
@@ -123,11 +119,9 @@ final class WatchSessionCoordinator: NSObject {
         sentHikes = stored
         sentHikeIDs = Set(stored.entries.map(\.hike.id))
         super.init()
-        #if canImport(WatchConnectivity)
         preferenceObservation.observe(defaults: defaults) { [weak self] in
             self?.switchesMayHaveChanged()
         }
-        #endif
     }
 
     /// The library as the watch is sent it.
@@ -157,22 +151,18 @@ final class WatchSessionCoordinator: NSObject {
     }
 
     func activate() {
-        #if canImport(WatchConnectivity)
         guard WCSession.isSupported() else { return }
-        let session = WCSession.default
-        self.session = session
-        session.delegate = self
-        session.activate()
-        #endif
+        let watch = WCSession.default
+        session = watch
+        watch.delegate = self
+        watch.activate()
     }
 
     /// Publishes the library to whatever watch is paired. Silent on failure:
     /// what failed stays pending, for ``flushLibrary()``.
     func publish(_ catalog: SharedHikeCatalog) {
-        #if canImport(WatchConnectivity)
         library.offer(catalog)
         flushLibrary()
-        #endif
     }
 
     // MARK: Answering the watch
@@ -243,17 +233,14 @@ final class WatchSessionCoordinator: NSObject {
     /// Sends the library again when a switch is not what the watch was last
     /// sent.
     private func switchesMayHaveChanged() {
-        #if canImport(WatchConnectivity)
         guard library.switchesMayHaveChanged(defaults: defaults) else { return }
         flushLibrary()
-        #endif
     }
 
     /// Sets the library as the session's context, if it still has to go. One
     /// the session refuses stays pending, for the next activation, the watch
     /// coming to the front, or the next change of a switch or of the library.
     private func flushLibrary() {
-        #if canImport(WatchConnectivity)
         guard let session, session.activationState == .activated else { return }
         do {
             try library.flush(defaults: defaults) { digest in
@@ -264,27 +251,22 @@ final class WatchSessionCoordinator: NSObject {
                 "The watch library could not be published: \(error.localizedDescription, privacy: .public)"
             )
         }
-        #endif
     }
 
     private func send(_ package: WatchTrailPackage) {
-        #if canImport(WatchConnectivity)
         guard allowsTransfers else {
             activation.hold(package)
             return
         }
         transfer { try WatchLink.message(package) }
-        #endif
     }
 
     private func send(_ receipt: WatchWalkReceipt) {
-        #if canImport(WatchConnectivity)
         guard allowsTransfers else {
             activation.hold(receipt)
             return
         }
         transfer { try WatchLink.message(receipt) }
-        #endif
     }
 
     /// Performs a command and replies with what happened. An empty reply on any
@@ -311,7 +293,6 @@ final class WatchSessionCoordinator: NSObject {
     /// Pushes a recording reading to the watch, or drops it when the watch is
     /// not reachable: see this file's header.
     private func send(_ recording: WatchPhoneRecording) {
-        #if canImport(WatchConnectivity)
         guard let session, session.isReachable else { return }
         do {
             // `@Sendable`, or it is main-actor isolated and traps when
@@ -327,7 +308,6 @@ final class WatchSessionCoordinator: NSObject {
                 "A recording reading could not be encoded: \(error.localizedDescription, privacy: .public)"
             )
         }
-        #endif
     }
 
     /// Hands the session a transfer, once ``allowsTransfers`` has said it may
@@ -335,7 +315,6 @@ final class WatchSessionCoordinator: NSObject {
     ///
     /// - Returns: whether the session took the message.
     @discardableResult private func transfer(_ build: () throws -> [String: Any]) -> Bool {
-        #if canImport(WatchConnectivity)
         guard let session else { return false }
         do {
             session.transferUserInfo(try build())
@@ -346,12 +325,8 @@ final class WatchSessionCoordinator: NSObject {
             )
             return false
         }
-        #else
-        return false
-        #endif
     }
 
-    #if canImport(WatchConnectivity)
     /// Whether `transferUserInfo` may be called now, by what the delegate last
     /// reported and by the session's own state.
     private var allowsTransfers: Bool {
@@ -367,7 +342,6 @@ final class WatchSessionCoordinator: NSObject {
         for receipt in release.receipts { send(receipt) }
         sendOwedTrails()
     }
-    #endif
 }
 
 // MARK: - Sending a trail to keep
@@ -396,17 +370,13 @@ extension WatchSessionCoordinator {
         guard storageIsDurable, sentHikes.remove(hikeID) else { return }
         sentHikes.store(in: defaults)
         sentHikesChanged()
-        #if canImport(WatchConnectivity)
         cancelQueuedSentTrails(of: hikeID, readBefore: .distantFuture)
-        #endif
     }
 
     private func sentHikesChanged() {
         sentHikeIDs = Set(sentHikes.entries.map(\.hike.id))
-        #if canImport(WatchConnectivity)
         library.sentHikesChanged()
         flushLibrary()
-        #endif
     }
 
     /// Reads `hikeID`'s trail and sends it to the watch to keep. One that could
@@ -447,13 +417,9 @@ extension WatchSessionCoordinator {
 
     /// The hikes with a copy of their sent trail still in the session's queue.
     private var queuedSentTrails: Set<UUID> {
-        #if canImport(WatchConnectivity)
         Set((session?.outstandingUserInfoTransfers ?? []).compactMap { transfer in
             WatchLink.sentTrailStamp(in: transfer.userInfo)?.hikeID
         })
-        #else
-        []
-        #endif
     }
 
     private var isJunctionWarningsOn: Bool {
@@ -461,7 +427,6 @@ extension WatchSessionCoordinator {
     }
 
     private func send(sent package: WatchTrailPackage) {
-        #if canImport(WatchConnectivity)
         // Taken off while it was read or held.
         guard sentHikes.contains(package.hikeID) else { return }
         guard allowsTransfers else {
@@ -473,10 +438,8 @@ extension WatchSessionCoordinator {
         else { return }
         sentHikes.sessionTook(WatchSentTrailStamp(hikeID: package.hikeID, readAt: package.sentAt))
         sentHikes.store(in: defaults)
-        #endif
     }
 
-    #if canImport(WatchConnectivity)
     /// Cancels the copies of `hikeID`'s trail still queued that were read no
     /// later than `readAt`. A sent trail is tens of kilobytes, and a hiker
     /// sending one again out of range would otherwise queue one a press.
@@ -511,10 +474,8 @@ extension WatchSessionCoordinator {
             sendKept(hikeID)
         }
     }
-    #endif
 }
 
-#if canImport(WatchConnectivity)
 nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
     func session(
         _ session: WCSession,
@@ -678,4 +639,3 @@ nonisolated extension WatchSessionCoordinator: WCSessionDelegate {
         }
     }
 }
-#endif

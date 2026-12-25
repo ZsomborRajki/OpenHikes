@@ -151,9 +151,7 @@ struct CommunityShareSheet: View {
         NavigationStack {
             form(choices: choices)
             .navigationTitle("Share Hike")
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar { toolbarContent }
             .interactiveDismissDisabled(phase.isSending)
             .onDisappear(perform: commitChanges)

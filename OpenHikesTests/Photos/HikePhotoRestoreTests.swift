@@ -17,10 +17,7 @@ import Foundation
 import OpenHikesData
 import Synchronization
 import Testing
-
-#if canImport(UIKit)
 import UIKit
-#endif
 
 @Suite("Hike photo restore", .timeLimit(.minutes(1)))
 struct HikePhotoRestoreTests {
@@ -47,21 +44,17 @@ struct HikePhotoRestoreTests {
     /// look at the disk.
     nonisolated private final class ArrivingReads: HikePhotoReading {
         private let reads = Mutex(0)
-        private let image: PhotoImage?
+        private let image: UIImage?
 
         init() {
-            #if canImport(UIKit)
             image = UIImage(data: CommonsRefetchStub.thumbnail)
-            #else
-            image = nil
-            #endif
         }
 
-        func thumbnail(for photo: HikePhoto) -> PhotoImage? { read() }
-        func displayImage(for photo: HikePhoto) -> PhotoImage? { read() }
+        func thumbnail(for photo: HikePhoto) -> UIImage? { read() }
+        func displayImage(for photo: HikePhoto) -> UIImage? { read() }
         func hasImage(for photo: HikePhoto) -> Bool { true }
 
-        private func read() -> PhotoImage? {
+        private func read() -> UIImage? {
             reads.withLock { count in
                 count += 1
                 return count == 1 ? nil : image

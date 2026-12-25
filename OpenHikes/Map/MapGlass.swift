@@ -11,7 +11,6 @@
 //  never for a release.
 //
 
-#if os(iOS)
 import UIKit
 
 enum MapGlass {
@@ -94,4 +93,3 @@ final class EarlierMapGlassView: UIVisualEffectView {
         }
     }
 }
-#endif

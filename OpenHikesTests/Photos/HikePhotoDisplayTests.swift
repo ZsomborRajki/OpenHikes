@@ -37,9 +37,9 @@ struct HikePhotoDisplayTests {
         return reason
     }
 
-    private static func picture(_ display: PhotoDisplay) -> PhotoImage? {
+    private static func picture(_ display: PhotoDisplay) -> UIImage? {
         guard case .ready(let loaded) = display else { return nil }
-        return loaded.image
+        return loaded
     }
 
     private static func isReady(_ display: PhotoDisplay) -> Bool {
@@ -169,11 +169,11 @@ struct HikePhotoDisplayTests {
 
     /// The two pictures a store has of a photo.
     nonisolated private struct TwoPictures: HikePhotoReading {
-        let small = PhotoImage()
-        let full = PhotoImage()
+        let small = UIImage()
+        let full = UIImage()
 
-        func thumbnail(for photo: HikePhoto) -> PhotoImage? { small }
-        func displayImage(for photo: HikePhoto) -> PhotoImage? { full }
+        func thumbnail(for photo: HikePhoto) -> UIImage? { small }
+        func displayImage(for photo: HikePhoto) -> UIImage? { full }
         func hasImage(for photo: HikePhoto) -> Bool { true }
     }
 

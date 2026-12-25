@@ -10,7 +10,6 @@
 //  lozenge. See `MapGlass.swift`.
 //
 
-#if os(iOS)
 @testable import OpenHikes
 import RealModule
 import Testing
@@ -65,4 +64,3 @@ struct EarlierMapGlassViewTests {
         #expect(glass.effect is UIBlurEffect)
     }
 }
-#endif

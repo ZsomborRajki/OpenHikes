@@ -36,7 +36,7 @@ nonisolated struct WalkShareMapRequest: Sendable {
 
 /// The map for a request, or `nil` when none could be had. A test seam: the
 /// one implementation asks Apple's map servers.
-typealias WalkShareMapRendering = @Sendable (WalkShareMapRequest) async -> PhotoImage?
+typealias WalkShareMapRendering = @Sendable (WalkShareMapRequest) async -> UIImage?
 
 nonisolated enum WalkShareMap {
     /// Pixels per point, which makes a poster at least as wide as the export.
@@ -105,7 +105,7 @@ nonisolated enum WalkShareMap {
     }
 
     @concurrent
-    static func snapshot(_ request: WalkShareMapRequest) async -> PhotoImage? {
+    static func snapshot(_ request: WalkShareMapRequest) async -> UIImage? {
         guard let box = TileBoundingBox(route: Array(request.track.lines.joined())) else { return nil }
         let size = pointSize(for: request.format)
         let options = MKMapSnapshotter.Options()
@@ -145,7 +145,7 @@ nonisolated enum WalkShareMap {
     /// have drawn it. Off the main actor: it takes a few tens of milliseconds
     /// to draw.
     @concurrent
-    static func poster(_ request: WalkShareMapRequest) async -> PhotoImage {
+    static func poster(_ request: WalkShareMapRequest) async -> UIImage {
         assertOffMainThread("A share card's map poster must be drawn off the main thread")
         let size = pointSize(for: request.format)
         let frame = trailFrame(on: size)

@@ -101,7 +101,6 @@ extension MapCoordinatorTests {
 
     @Test("a press on a handle takes hold of it, and a press elsewhere of nothing")
     func pressingAHandle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, _) = await trimming(coordinator)
         defer { detach(map) }
@@ -116,12 +115,10 @@ extension MapCoordinatorTests {
         #expect(coordinator.routeTrimHandle(at: between, in: map) == nil)
         #expect(!coordinator.beginRouteTrimDrag(at: between, in: map))
         #expect(map.isScrollEnabled)
-        #endif
     }
 
     @Test("dragging a handle slides its cut along the line and gives the map back after")
     func draggingAHandle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await trimming(coordinator)
         defer { detach(map) }
@@ -142,12 +139,10 @@ extension MapCoordinatorTests {
         coordinator.releaseRouteTrimDrag(on: map)
         #expect(map.isScrollEnabled)
         #expect(coordinator.routeTrimMap.held == nil)
-        #endif
     }
 
     @Test("a press the hiker did not end leaves its handle where it was dragged to")
     func aPressTakenAwayLeavesItsHandle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await trimming(coordinator)
         defer { detach(map) }
@@ -166,12 +161,10 @@ extension MapCoordinatorTests {
         await settle(until: "the map to scroll again") { map.isScrollEnabled }
         #expect(session.endMeters == cut)
         #expect(coordinator.routeTrimMap.held == nil)
-        #endif
     }
 
     @Test("a handle Undo puts back is let go, and the finger still on it cuts nothing more")
     func undoLetsGoOfAHeldHandle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, session) = await trimming(coordinator)
         defer { detach(map) }
@@ -191,14 +184,12 @@ extension MapCoordinatorTests {
         #expect(!session.isTrimmed)
         #expect(coordinator.routeTrimMap.held == nil)
         #expect(map.isScrollEnabled)
-        #endif
     }
 
     /// Undoing a pause taken off the line's end moves the handle nowhere along
     /// the line, so the metres alone would not tell.
     @Test("a held handle is let go when Undo gives its end a pause back")
     func undoOfAnEndPauseLetsGoOfAHeldHandle() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         var route = Fixture.ridgeRoute
         route[1].boundary = .paused
@@ -222,12 +213,10 @@ extension MapCoordinatorTests {
         #expect(!session.isTrimmed)
         #expect(coordinator.routeTrimMap.held == nil)
         #expect(map.isScrollEnabled)
-        #endif
     }
 
     @Test("where the handles stand on one spot, a press takes the end")
     func aLoopsHandles() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let (map, _) = await trimming(coordinator, route: Fixture.loopRoute)
         defer { detach(map) }
@@ -236,7 +225,6 @@ extension MapCoordinatorTests {
         let onBoth = map.convert(start.coordinate, toPointTo: map)
 
         #expect(coordinator.routeTrimHandle(at: onBoth, in: map) == .end)
-        #endif
     }
 
     /// The two handles' views, on a map with nothing else on it.

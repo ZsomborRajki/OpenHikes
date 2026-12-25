@@ -17,9 +17,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 final class TrailDraftDroppedPin: NSObject, MKAnnotation {
     static let reuseIdentifier = "trailDraftDroppedPin"
@@ -163,9 +161,7 @@ extension MapView.Coordinator {
         )
         view.canShowCallout = false
         view.animatesWhenAdded = true
-        #if os(iOS)
         view.markerTintColor = .systemRed
-        #endif
         // MapKit must not declutter away a pin the hiker has just put there.
         view.displayPriority = .required
         view.accessibilityIdentifier = "trail-draft-dropped-pin"
@@ -173,7 +169,6 @@ extension MapView.Coordinator {
     }
 }
 
-#if canImport(UIKit)
 /// The press that drops a pin. Its own class, so that the map's delegate can
 /// tell it from the press that drags a stop.
 final class TrailDraftPinDropRecognizer: UILongPressGestureRecognizer {}
@@ -219,4 +214,3 @@ extension MapView.Coordinator {
             && !isTapClaimed(at: point, in: mapView)
     }
 }
-#endif

@@ -221,9 +221,6 @@ struct OpenHikesView: View {
                     .presentationDetents(SheetPresentation.detents, selection: sheet.detentBinding)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     // On iOS the sheet keeps the system's adaptive glass.
-                    #if os(visionOS)
-                    .presentationBackground(Color.clear)
-                    #endif
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
                     .horizontalSheetToolbar()

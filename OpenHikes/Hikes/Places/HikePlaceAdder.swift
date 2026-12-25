@@ -75,9 +75,7 @@ struct HikePlaceAdder: View {
         .fitsSidePanel()
         .disabled(session.isAdding)
         .navigationTitle(Text("New Place"))
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
         // Left by Cancel or Add only: a back swipe would throw away a typed
         // name and the photographs.
         .navigationBarBackButtonHidden()
@@ -369,14 +367,10 @@ private struct HikePlaceStagedPhotoStrip: View {
 
     @ViewBuilder
     private func thumbnail(_ photo: HikePlaceStagedPhoto) -> some View {
-        #if canImport(UIKit)
         if let image = photo.thumbnail {
             Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
         } else {
             Color.secondary.opacity(Self.pendingOpacity)
         }
-        #else
-        Color.secondary.opacity(Self.pendingOpacity)
-        #endif
     }
 }

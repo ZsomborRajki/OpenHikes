@@ -15,11 +15,8 @@
 //
 
 import MapKit
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 extension MapView.Coordinator {
     static func offersFlatten(atPitch pitch: CLLocationDegrees) -> Bool {
         pitch >= SystemMapStyle.terrainPitch
@@ -122,4 +119,3 @@ extension MapView {
         coordinator.applyFlattenButtonVisibility(on: mapView, animated: false)
     }
 }
-#endif

@@ -14,7 +14,6 @@ import OpenHikesData
 import SwiftData
 import Testing
 
-#if os(iOS)
 extension MapCoordinatorTests {
     /// What reaches the map by itself.
     nonisolated enum Arrival {
@@ -288,4 +287,3 @@ private final class OverlayStage {
         return "unknown"
     }
 }
-#endif

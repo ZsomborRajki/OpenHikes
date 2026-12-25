@@ -51,9 +51,7 @@ struct RouteStyleView: View {
         // What the side panel stands as tall as — see ``SidePanelFit``.
         .fitsSidePanel()
         .navigationTitle("Route Style")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     private var colorRow: some View {

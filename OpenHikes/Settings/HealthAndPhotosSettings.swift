@@ -34,9 +34,7 @@ struct HealthAndPhotosSettings: View {
             commonsSection
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     /// The one switch that writes into a store belonging to another app: see

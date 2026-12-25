@@ -26,9 +26,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One of the two handles, in the shape MapKit wants it.
 final class RouteTrimHandleAnnotation: NSObject, MKAnnotation {
@@ -73,9 +71,7 @@ struct RouteTrimMapState {
     var startHandle: RouteTrimHandleAnnotation?
     var endHandle: RouteTrimHandleAnnotation?
 
-    #if canImport(UIKit)
     var dragRecognizer: MapPressDrag?
-    #endif
 
     /// The handle under a finger, and how far its center was from the touch
     /// when it was taken, so that it does not jump.
@@ -99,10 +95,8 @@ extension MapView.Coordinator {
     private static let trimHandleStepFraction = 0.02
 
     func observeRouteTrim(_ preview: RouteTrimPreview, on mapView: MKMapView) {
-        #if canImport(UIKit)
         installRouteTrimDrag(on: mapView)
         installRoutePull(on: mapView)
-        #endif
         trackRouteTrim(preview, on: mapView)
     }
 
@@ -189,9 +183,7 @@ extension MapView.Coordinator {
     }
 
     private func removeRouteTrim(from mapView: MKMapView) {
-        #if canImport(UIKit)
         if routeTrimMap.held != nil { releaseRouteTrimDrag(on: mapView) }
-        #endif
         let covers = [routeTrimMap.leadingCover, routeTrimMap.trailingCover, routeTrimMap.focus]
         let kept = routeTrimMap.keptPieces.map(\.polyline)
         mapView.removeOverlays(routeTrimMap.staleCovers + kept + covers.compactMap(\.self) + routeStretchOverlays())
@@ -257,11 +249,7 @@ extension MapView.Coordinator {
 
     func routeTrimCoverRenderer(for polyline: MKPolyline) -> MKPolylineRenderer {
         let renderer = MKPolylineRenderer(polyline: polyline)
-        #if os(macOS)
-        renderer.strokeColor = NSColor.systemGray
-        #else
         renderer.strokeColor = UIColor.systemGray
-        #endif
         renderer.lineWidth = CGFloat(drawnStyle.width) * Self.trimCoverWidthFactor
         renderer.lineJoin = .round
         renderer.lineCap = .butt
@@ -272,11 +260,7 @@ extension MapView.Coordinator {
     /// everything else.
     func routeTrimDashedRenderer(for polyline: MKPolyline, width: CGFloat) -> MKPolylineRenderer {
         let renderer = MKPolylineRenderer(polyline: polyline)
-        #if os(macOS)
-        renderer.strokeColor = NSColor.systemOrange
-        #else
         renderer.strokeColor = UIColor.systemOrange
-        #endif
         renderer.lineWidth = width
         renderer.lineDashPattern = [3, 5]
         renderer.lineJoin = .round
@@ -300,7 +284,6 @@ extension MapView.Coordinator {
         // on both takes the end.
         view.displayPriority = .required
         view.zPriority = handle.handle == .end ? .max : .defaultSelected
-        #if canImport(UIKit)
         let layer = view.layer
         layer.backgroundColor = UIColor.white.cgColor
         layer.borderColor = UIColor(drawnStyle.tint).withAlphaComponent(1).cgColor
@@ -316,7 +299,6 @@ extension MapView.Coordinator {
         // Set once: the handles are new ones each time picking a stretch out
         // begins or ends.
         view.accessibilityLabel = routeTrimMap.session?.accessibilityLabel(of: handle.handle)
-        #endif
         view.spokenValue = { [weak self] in
             self?.routeTrimMap.session?.accessibilityValue(of: handle.handle)
         }
@@ -345,7 +327,6 @@ final class RouteTrimHandleView: MKAnnotationView {
     /// date it would be written at drag frequency.
     var spokenValue: (() -> String?)?
 
-    #if canImport(UIKit)
     override var accessibilityValue: String? {
         get { spokenValue?() }
         set { /* read from the session */ }
@@ -354,10 +335,8 @@ final class RouteTrimHandleView: MKAnnotationView {
     override func accessibilityIncrement() { onAdjust?(1) }
 
     override func accessibilityDecrement() { onAdjust?(-1) }
-    #endif
 }
 
-#if canImport(UIKit)
 extension MapView.Coordinator {
     func installRouteTrimDrag(on mapView: MKMapView) {
         let press = MapPressDrag(after: Self.trimHandlePressDuration, delegate: self) { [weak self] point, map in
@@ -424,4 +403,3 @@ extension MapView.Coordinator {
         routeTrimMap.dragRecognizer?.letScroll(mapView)
     }
 }
-#endif

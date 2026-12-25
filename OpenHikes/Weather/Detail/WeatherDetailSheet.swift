@@ -79,9 +79,7 @@ struct WeatherDetailView: View {
                 titleIsInBar = isPast
             }
             .navigationTitle(barTitle)
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 // The head of the sheet names the place, so the bar does only
                 // once that has scrolled away.

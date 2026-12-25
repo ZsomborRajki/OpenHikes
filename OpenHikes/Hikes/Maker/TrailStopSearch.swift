@@ -53,9 +53,7 @@ struct TrailStopSearchSheet: View {
                 if run.didFail { failureRow }
             }
             .navigationTitle(run.target?.title ?? String(localized: "Add Stop"))
-            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     RoleButton(.cancel, action: onClose)
@@ -103,9 +101,7 @@ struct TrailStopSearchSheet: View {
                         // The opening text is not a search.
                         completer.update(query: value == run.prefill ? "" : value)
                     }
-                    #if os(iOS)
                     .textInputAutocapitalization(.words)
-                    #endif
             }
         }
     }
@@ -132,9 +128,7 @@ struct TrailStopSearchSheet: View {
         ) {
             if run.resolving == suggestion {
                 ProgressView()
-                    #if os(iOS)
                     .controlSize(.small)
-                    #endif
             }
         }
     }

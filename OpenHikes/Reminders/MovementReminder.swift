@@ -10,10 +10,8 @@
 //
 
 import Foundation
-#if canImport(UserNotifications)
 import OpenHikesData
 import UserNotifications
-#endif
 
 /// One of the things this app interrupts a walk to say. The identifier is the
 /// kind's and not the post's, so that a second reminder of a kind replaces the
@@ -54,7 +52,6 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
         }
     }
 
-    #if canImport(UserNotifications)
     /// Whether the banner breaks through a Focus, which silences `.active` and
     /// is likely to be on during a walk. Only the warnings do: the rest are
     /// bookkeeping about a recording or a walk.
@@ -70,7 +67,6 @@ nonisolated enum MovementReminderKind: String, CaseIterable, Sendable {
         case .longAutoPause, .pauseRecording, .resumeRecording, .resumeWalk: .active
         }
     }
-    #endif
 
     /// Where this sorts inside a Notification Summary. Left unset, a tie is
     /// ordered arbitrarily and could bury a storm warning. Every warning

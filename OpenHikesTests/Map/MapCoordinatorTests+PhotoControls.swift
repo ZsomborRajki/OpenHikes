@@ -21,7 +21,6 @@ import Testing
 extension MapCoordinatorTests {
     @Test("the camera pill rides the sheet exactly as the tracking button does")
     func photoControlsTrackTheTrackingButton() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -41,12 +40,10 @@ extension MapCoordinatorTests {
             offsets.insert((tracking.frame.maxY - pill.frame.maxY).rounded())
         }
         #expect(offsets.count == 1, "the pill drifted away from the tracking button")
-        #endif
     }
 
     @Test("the camera pill fades with the sheet exactly as the button does")
     func photoControlsShareTheFade() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -77,12 +74,10 @@ extension MapCoordinatorTests {
             )
         }
         #expect(controls.alpha == 0)
-        #endif
     }
 
     @Test("there is no camera pill until a screen offers one")
     func photoControlsHiddenWithoutASubject() throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -91,7 +86,6 @@ extension MapCoordinatorTests {
         // Hidden as well as transparent: it sits over a map the user pans.
         #expect(controls.isHidden)
         #expect(controls.alpha == 0)
-        #endif
     }
 
     /// A restored selection or a widget's link can push the hike's screen in
@@ -100,7 +94,6 @@ extension MapCoordinatorTests {
     /// next changes.
     @Test("a pill already on offer when the map is built is visible at once")
     func photoControlsVisibleOnFirstBuild() throws {
-        #if os(iOS)
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
         photoCapture.attach(to: hike) { _ in nil }
@@ -114,12 +107,10 @@ extension MapCoordinatorTests {
         // correct it.
         #expect(!controls.isHidden)
         #expect(controls.alpha == 1)
-        #endif
     }
 
     @Test("the pill arrives when a screen attaches and goes when it leaves")
     func photoControlsFollowTheSubject() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -140,14 +131,12 @@ extension MapCoordinatorTests {
             controls.alpha == 0
         }
         #expect(controls.alpha == 0)
-        #endif
     }
 
     /// The two photo buttons stay put whether *Add Place* is offered or not,
     /// because the pill is pinned at its bottom edge.
     @Test("the pill is a column, and Add Place joins it only for a hike's own screen")
     func photoControlsStackAddPlaceOnTop() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -183,21 +172,17 @@ extension MapCoordinatorTests {
 
         photoCapture.detach(token: detail)
         await settleDelegateHop(until: "the camera pill to fade out") { controls.alpha == 0 }
-        #endif
     }
 
-    #if os(iOS)
     private static func buttons(in view: UIView) -> [UIButton] {
         view.subviews.flatMap { subview -> [UIButton] in
             if let button = subview as? UIButton { return [button] }
             return buttons(in: subview)
         }
     }
-    #endif
 
     @Test("a pill brought back mid-drag returns to the sheet's opacity")
     func photoControlsRestoreTheSheetsFade() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -223,7 +208,6 @@ extension MapCoordinatorTests {
 
         #expect(controls.alpha == button.alpha)
         #expect(controls.alpha < 1)
-        #endif
     }
 
     /// `isHidden` is set only once the fade has landed, so interaction has to
@@ -231,7 +215,6 @@ extension MapCoordinatorTests {
     /// opens a picker for a screen that is gone by the time a photo is chosen.
     @Test("a pill on its way out stops answering taps")
     func photoControlsStopAnsweringTapsImmediately() async throws {
-        #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
@@ -250,7 +233,6 @@ extension MapCoordinatorTests {
         }
 
         #expect(!controls.isUserInteractionEnabled)
-        #endif
     }
 
     /// Puts the sheet at rest at the middle detent: reports, a gap, then one

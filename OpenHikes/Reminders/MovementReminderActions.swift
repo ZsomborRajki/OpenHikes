@@ -11,9 +11,7 @@
 
 import Foundation
 import os
-#if canImport(UserNotifications)
 import UserNotifications
-#endif
 
 @MainActor
 final class MovementReminderActions: NSObject {
@@ -35,9 +33,7 @@ final class MovementReminderActions: NSObject {
     /// centre holds its delegate weakly: one that nobody keeps is a Resume
     /// button that does nothing.
     @discardableResult func registerAsNotificationDelegate() -> Self {
-        #if canImport(UserNotifications)
         UNUserNotificationCenter.current().delegate = self
-        #endif
         return self
     }
 
@@ -84,7 +80,6 @@ final class MovementReminderActions: NSObject {
     }
 }
 
-#if canImport(UserNotifications)
 extension MovementReminderActions: UNUserNotificationCenterDelegate {
     /// The strings are read here, because `UNNotificationResponse` is not
     /// `Sendable`.
@@ -114,4 +109,3 @@ extension MovementReminderActions: UNUserNotificationCenterDelegate {
     }
     // swiftlint:enable async_without_await
 }
-#endif

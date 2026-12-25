@@ -28,9 +28,7 @@ import CoreGraphics
 import Foundation
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 nonisolated struct RouteNetworkSet: OptionSet, Hashable, Sendable {
     let rawValue: UInt8
@@ -157,11 +155,7 @@ nonisolated enum HikingRoutesStyle {
     /// The opaque colour a `#RRGGBB` names.
     static func color(_ hex: String) -> CGColor {
         let color = Color(hex: hex) ?? .gray
-        #if canImport(UIKit)
         return UIColor(color).cgColor
-        #else
-        return NSColor(color).cgColor
-        #endif
     }
 }
 

@@ -19,9 +19,7 @@ import MapKit
 import OpenHikesData
 import OpenHikesShared
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One piece of the kept line: a walked run, or a paused leg between two.
 struct RouteTrimKeptPiece {
@@ -84,11 +82,7 @@ extension MapView.Coordinator {
         if piece.isPaused {
             applyPausedStyle(to: renderer)
         } else {
-            #if os(macOS)
-            renderer.strokeColor = NSColor(drawnStyle.tint).withAlphaComponent(1)
-            #else
             renderer.strokeColor = UIColor(drawnStyle.tint).withAlphaComponent(1)
-            #endif
             renderer.lineWidth = CGFloat(drawnStyle.width)
             renderer.lineJoin = .round
             renderer.lineCap = .round

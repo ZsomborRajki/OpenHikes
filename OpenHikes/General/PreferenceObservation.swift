@@ -4,9 +4,7 @@
 //
 
 import Foundation
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// The two observations a controller keeps when it is switched on and off by a
 /// preference it does not own.
@@ -44,13 +42,11 @@ final class PreferenceObservation {
         onForeground: @escaping @MainActor @Sendable () -> Void,
         onDefaultsChange: @escaping @MainActor @Sendable () -> Void
     ) {
-        #if canImport(UIKit)
         lifecycleObservers.append(
             LifecycleObservation(.didBecomeActive, on: lifecycleCenter) {
                 onForeground()
             }
         )
-        #endif
         observe(defaults: defaults, onChange: onDefaultsChange)
     }
 

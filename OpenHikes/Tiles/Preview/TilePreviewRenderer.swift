@@ -106,11 +106,11 @@ final class TilePreviewRenderer {
         }
         guard requests.count == frame.tiles.count else { return nil }
 
-        let loaded = await withTaskGroup(of: (TilePreviewFrame.Tile, TileImage?).self) { group in
+        let loaded = await withTaskGroup(of: (TilePreviewFrame.Tile, UIImage?).self) { group in
             for (tile, key) in requests {
                 group.addTask { (tile, await cache.loadTile(forKey: key)) }
             }
-            var images: [(TilePreviewFrame.Tile, TileImage)] = []
+            var images: [(TilePreviewFrame.Tile, UIImage)] = []
             for await (tile, image) in group {
                 if let image { images.append((tile, image)) }
             }

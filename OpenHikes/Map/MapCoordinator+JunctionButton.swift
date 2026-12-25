@@ -11,11 +11,8 @@
 //
 
 import MapKit
-#if canImport(UIKit)
 import UIKit
-#endif
 
-#if os(iOS)
 struct JunctionButtonParts {
     weak var glass: UIView?
     weak var button: UIButton?
@@ -79,4 +76,3 @@ extension MapView {
         addToLeadingColumn(parts.glass, on: mapView, alignedTo: guide)
     }
 }
-#endif

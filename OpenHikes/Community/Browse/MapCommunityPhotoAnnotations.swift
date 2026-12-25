@@ -20,9 +20,7 @@
 import MapKit
 import OpenHikesData
 import SwiftUI
-#if canImport(UIKit)
 import UIKit
-#endif
 
 /// One photograph of the previewed hike, in the shape MapKit wants it.
 final class CommunityPhotoMapAnnotation: NSObject, MKAnnotation {
@@ -46,7 +44,6 @@ final class CommunityPhotoMapAnnotation: NSObject, MKAnnotation {
     }
 }
 
-#if os(iOS)
 /// The picture inside a community photo pin's callout, and the way into the
 /// gallery at that photograph.
 final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
@@ -103,7 +100,6 @@ final class CommunityPhotoCalloutPreview: PhotoCalloutPreviewControl {
         String(localized: "Photo taken \(HikeFormat.timestamp(photo.capturedAt))")
     }
 }
-#endif
 
 // MARK: - The previewed hike's photo pins
 
@@ -182,7 +178,6 @@ extension MapView.Coordinator {
         view.canShowCallout = true
         // So that a pin that joins while the hiker is looking shows it is new.
         view.animatesWhenAdded = true
-        #if os(iOS)
         view.glyphImage = UIImage(systemName: "camera.fill")
         // Not `.tintColor`, which a sheet over the map grays, nor MapKit's white
         // glyph: see ``MapView/Coordinator/trailDraftTint(on:)`` and
@@ -197,7 +192,6 @@ extension MapView.Coordinator {
             self?.community?.preview.openPhoto(file)
         }
         view.detailCalloutAccessoryView = preview
-        #endif
         // Never hidden by a neighbor. See this file's header.
         view.displayPriority = .required
         // The pin has no title, and MapKit would speak the time alone, which

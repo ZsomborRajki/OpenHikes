@@ -12,6 +12,7 @@
 
 import OpenHikesData
 import SwiftUI
+import UIKit
 
 struct HikePhotoPager: View {
     let photos: [HikePhoto]
@@ -112,14 +113,14 @@ struct HikePhotoPage: View {
               !sources.placeholders(for: source).isEmpty,
               let found = await HikePhotoLoader.storedThumbnail(for: photo, in: store)
         else { return }
-        for place in sources.placeholders(for: source) { place.onPictureFound?(found.image) }
+        for place in sources.placeholders(for: source) { place.onPictureFound?(found) }
     }
 
     /// While it is decoded, the thumbnail its tile already has, which is the
     /// picture that flew there.
-    private var picture: PhotoImage? {
+    private var picture: UIImage? {
         switch display {
-        case .ready(let loaded): loaded.image
+        case .ready(let loaded): loaded
         case .loading: gallery?.sources.image(for: .hike(photo.id))
         case .unavailable: nil
         }

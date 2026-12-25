@@ -26,12 +26,9 @@ import MapKit
 import OpenHikesData
 import SwiftUI
 import Testing
-#if canImport(UIKit)
 import UIKit
-#endif
 
 extension MapCoordinatorTests {
-    #if canImport(UIKit)
     /// Where the recording and the trail being drawn are laid: two points a
     /// kilometre apart, due north.
     private enum Ground {
@@ -240,10 +237,8 @@ extension MapCoordinatorTests {
         #expect(downloaded.strokeColor?.cgColor.components == Self.accent(.dark))
         #expect(leg.strokeColor?.cgColor.components == Self.accent(.dark))
     }
-    #endif
 }
 
-#if canImport(UIKit)
 /// Answers for the renderers of its overlays, as MapKit's own map does only
 /// where it has drawn them, which it does not outside a window.
 private final class DrawnMapView: MKMapView {
@@ -257,4 +252,3 @@ private final class DrawnMapView: MKMapView {
         return drawn
     }
 }
-#endif

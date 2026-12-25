@@ -26,9 +26,7 @@ struct HikingSettings: View {
             displaySection
         }
         .navigationTitle(Self.title)
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
     }
 
     /// Named as Apple names its own, in Settings › Workout. The five minutes

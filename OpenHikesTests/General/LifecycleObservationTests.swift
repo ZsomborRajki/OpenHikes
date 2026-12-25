@@ -11,7 +11,6 @@
 //  these do, with an untyped post carrying no object.
 //
 
-#if os(iOS)
 import Foundation
 @testable import OpenHikes
 import Testing
@@ -97,4 +96,3 @@ struct LifecycleObservationTests {
         withExtendedLifetime(observation) { /* the observation is the registration */ }
     }
 }
-#endif
