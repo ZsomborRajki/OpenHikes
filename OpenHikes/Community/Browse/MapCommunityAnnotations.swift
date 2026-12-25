@@ -109,8 +109,7 @@ extension MapView.Coordinator {
     /// then.
     func withdrawCommunityForDrawing(_ drawing: Bool, on mapView: MKMapView) {
         guard isDrawingTrail != drawing else { return }
-        // The flag every half reads.
-        withdrawAreaSearchForDrawing(drawing)
+        isDrawingTrail = drawing
         applyLibraryLines(on: mapView)
         guard let community else { return }
         applyCommunityAnswer(community, on: mapView)

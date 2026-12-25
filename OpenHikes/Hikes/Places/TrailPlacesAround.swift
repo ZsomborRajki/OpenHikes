@@ -116,22 +116,14 @@ final class TrailPlacesAround {
 /// ``MapView/Coordinator/placesAroundMap``.
 struct PlacesAroundMapState {
     var annotations: [TrailPlaceAnnotation] = []
-    /// Whether the screen has the strip at the top of the map, which the
-    /// Community tab's pill gives way to: see
-    /// ``MapView/Coordinator/withdrawAreaSearchForPlacesAround(_:)``.
-    var isBrowsing = false
     weak var around: TrailPlacesAround?
-
-    #if canImport(UIKit)
-    weak var searchControl: MapAreaSearchView?
-    #endif
 }
 
 extension MapView.Coordinator {
     func observePlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView, animated: Bool = false) {
         placesAroundMap.around = around
         showPlacePins(around.candidates, as: .candidate, in: \.placesAroundMap.annotations, on: mapView)
-        applyPlacesAroundSearchVisibility(animated: animated)
+        applyAreaSearch(animated: animated)
         reobserving(self, mapView, around) {
             _ = around.candidates
             _ = around.isActive
@@ -142,21 +134,6 @@ extension MapView.Coordinator {
         } onChange: { coordinator, map, model in
             coordinator.observePlacesAround(model, on: map, animated: true)
         }
-    }
-
-    /// Shows the pill while the screen is up and this launch can search. The
-    /// Community tab's is withdrawn meanwhile, because both would sit in one
-    /// strip.
-    func applyPlacesAroundSearchVisibility(animated: Bool) {
-        #if os(iOS)
-        guard let control = placesAroundMap.searchControl, let around = placesAroundMap.around else { return }
-        let visible = around.isActive && around.canSearch && !hasOpenCallout
-        withdrawAreaSearchForPlacesAround(around.isActive)
-        control.isSearching = around.finder.isSearching
-        control.isEnabled = around.finder.canSearch
-        control.notice = visible ? around.finder.notice?.caption : nil
-        control.fadeMapControl(visible: visible, restingAlpha: 1, animated: animated)
-        #endif
     }
 
     #if canImport(UIKit)
@@ -180,32 +157,3 @@ extension MapView.Coordinator {
         return true
     }
 }
-
-#if os(iOS)
-extension MapView {
-    /// *Search This Area*, in the strip the other two share. Only one of the
-    /// three is ever visible. The tap tells the finder what is on screen before
-    /// it asks.
-    func addPlacesAroundSearchControl(
-        to mapView: MKMapView,
-        _ coordinator: Coordinator,
-        alignedTo guide: UILayoutGuide
-    ) {
-        let around = placePins.around
-        let control = MapAreaSearchView(
-            identifiers: .placesAround,
-            onTap: { [weak coordinator, weak mapView] in
-                if let coordinator, let mapView {
-                    around.finder.regionDidSettle(
-                        coordinator.areaSearchRegionForTap(of: mapView, within: TrailPointFinder.isWithinCeiling)
-                    )
-                }
-                around.searchVisibleArea()
-            },
-            onDismissNotice: { around.finder.dismissNotice() }
-        )
-        placeInAreaSearchStrip(control, on: mapView, alignedTo: guide)
-        coordinator.placesAroundMap.searchControl = control
-    }
-}
-#endif

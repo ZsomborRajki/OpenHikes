@@ -318,7 +318,6 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         if view === activityCapsule.host { return true }
         if view === flattenButton { return true }
         if view === trailDraftControls || view === traceMap.glass { return true }
-        if view === trailPointSearchControl || view === placesAroundMap.searchControl { return true }
         // TipKit draws the card in SwiftUI, none of it a `UIControl`, so the
         // card itself is the claim.
         if view === tipCards.card { return true }

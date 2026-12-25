@@ -2,7 +2,7 @@
 //  MapCoordinatorTests+PlaceSearchRegion.swift
 //  OpenHikesTests
 //
-//  The place pills' half of *Search this area*: the trail maker's, and the one
+//  The place searches in *Search this area*: the trail maker's, and the one
 //  *Places Around Trail* and *Places Nearby* share. The *Community* tab's is
 //  in `MapCoordinatorTests+AreaSearchRegion.swift`.
 //
@@ -20,8 +20,8 @@ import RealModule
 import Synchronization
 import Testing
 
-/// The two place pills.
-nonisolated enum PlaceSearchPill: CaseIterable, Sendable {
+/// The two place searches.
+nonisolated enum PlaceSearchScreen: CaseIterable, Sendable {
     /// The trail maker's.
     case maker
     /// The one *Places Around Trail* and *Places Nearby* share.
@@ -30,7 +30,7 @@ nonisolated enum PlaceSearchPill: CaseIterable, Sendable {
 
 extension MapCoordinatorTests {
     /// Answers nothing and remembers every area asked.
-    private final class AreaRecordingSource: TrailPointSourcing, Sendable {
+    final class AreaRecordingSource: TrailPointSourcing, Sendable {
         private let asked = Mutex<[CommunitySearchArea]>([])
 
         var areas: [CommunitySearchArea] { asked.withLock { $0 } }
@@ -79,10 +79,10 @@ extension MapCoordinatorTests {
     /// Trail* up and asking what its own screen asks with no line to rank
     /// against.
     private func placePillMap(
-        _ pill: PlaceSearchPill,
+        _ pill: PlaceSearchScreen,
         showing region: MKCoordinateRegion,
         _ coordinator: MapView.Coordinator
-    ) throws -> PlacePillMap {
+    ) async throws -> PlacePillMap {
         let source = AreaRecordingSource()
         switch pill {
         case .maker:
@@ -90,7 +90,7 @@ extension MapCoordinatorTests {
             maker.setHostScreenPresent(true)
             maker.setEditing(true)
             let map = searchedMap(mapView(trailMaker: maker), coordinator, showing: region)
-            let control = try #require(coordinator.trailPointSearchControl)
+            let control = try #require(coordinator.areaSearchControl)
             let button = try #require(areaSearchButton(in: control, .trailPoints))
             return PlacePillMap(map: map, control: control, button: button, source: source) { /* no claim */ }
         case .placesAround:
@@ -102,7 +102,8 @@ extension MapCoordinatorTests {
                 searchArea: { around.finder.search(along: [], avoiding: []) },
                 dropPin: { _ in /* not asked */ }
             ))
-            let control = try #require(coordinator.placesAroundMap.searchControl)
+            let control = try #require(coordinator.areaSearchControl)
+            await settle(until: "the places screen to claim the pill") { control.identifiers == .placesAround }
             let button = try #require(areaSearchButton(in: control, .placesAround))
             return PlacePillMap(map: map, control: control, button: button, source: source) {
                 around.detach(token: token)
@@ -199,12 +200,12 @@ extension MapCoordinatorTests {
     /// with the sheet lowered — and then they are looking at nearly all of it.
     @Test(
         "a place pill tapped over a lowered sheet asks about the map it uncovered",
-        arguments: PlaceSearchPill.allCases
+        arguments: PlaceSearchScreen.allCases
     )
-    func aPlacePillSearchesTheLoweredMap(_ pill: PlaceSearchPill) async throws {
+    func aPlacePillSearchesTheLoweredMap(_ pill: PlaceSearchScreen) async throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let pillMap = try placePillMap(pill, showing: Self.searchedRegion, coordinator)
+        let pillMap = try await placePillMap(pill, showing: Self.searchedRegion, coordinator)
         defer {
             pillMap.release()
             detach(pillMap.map)
@@ -228,12 +229,12 @@ extension MapCoordinatorTests {
     /// would dim the pill it was pressed on and ask nothing.
     @Test(
         "a place pill whose lowered-sheet map is past the places' ceiling asks about the middle detent's map",
-        arguments: PlaceSearchPill.allCases
+        arguments: PlaceSearchScreen.allCases
     )
-    func aPlacePillPastTheCeilingSearchesTheMiddleDetent(_ pill: PlaceSearchPill) async throws {
+    func aPlacePillPastTheCeilingSearchesTheMiddleDetent(_ pill: PlaceSearchScreen) async throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let pillMap = try placePillMap(pill, showing: Self.nearThePlaceCeiling, coordinator)
+        let pillMap = try await placePillMap(pill, showing: Self.nearThePlaceCeiling, coordinator)
         defer {
             pillMap.release()
             detach(pillMap.map)

@@ -5,11 +5,6 @@
 //  The map's half of *Search this area* in the maker: its pill, and the pins
 //  its answers arrive as.
 //
-//  The *Community* tab raises a pill in the same strip, and a tab's selection
-//  survives a push. So
-//  ``MapView/Coordinator/withdrawAreaSearchForDrawing(_:)`` has to keep the
-//  two from ever being on screen together.
-//
 
 import CoreLocation
 import Foundation
@@ -75,7 +70,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(), coordinator)
         defer { detach(map) }
-        let pill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
 
         #expect(pill.isHidden)
         #expect(pill.alpha == 0)
@@ -93,7 +88,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        let pill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
 
         #expect(!pill.isHidden)
         #expect(pill.alpha == 1)
@@ -114,7 +109,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        let pill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
 
         #expect(pill.isHidden)
         #endif
@@ -131,7 +126,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        let pill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
 
         maker.finder.regionDidSettle(Self.searchableRegion())
         await settle(until: "the pill to take the offer") { pill.isEnabled }
@@ -161,7 +156,7 @@ extension MapCoordinatorTests {
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(trailMaker: maker), coordinator)
         defer { detach(map) }
-        let pill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
         #expect(!pill.isHidden)
 
         maker.setPlacesShown(false)
@@ -174,32 +169,31 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    /// **The rule.** A hiker can be browsing shared trails and then tap *make
-    /// a trail*; without this they had two pills in one strip, one asking
-    /// OpenStreetMap for routes and one asking it for places.
-    @Test("the community pill is withdrawn while a trail is being drawn")
-    func theCommunityPillIsWithdrawnWhileDrawing() async throws {
+    @Test("the same button belongs to the maker while drawing and to Community on return")
+    func oneAreaSearchWhileDrawing() async throws {
         #if os(iOS)
         let browser = CommunityBrowser(transport: nil, blockList: .scratch())
         browser.startBrowsing()
         let maker = Self.drawingMaker()
-
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser, trailMaker: maker), coordinator)
         defer { detach(map) }
-        let community = try #require(coordinator.areaSearchControl)
-        let makerPill = try #require(coordinator.trailPointSearchControl)
+        let pill = try #require(coordinator.areaSearchControl)
+        #expect(map.subviews.count { $0 is MapAreaSearchView } == 1)
+        let button = try #require(areaSearchButton(in: pill, .trailPoints))
+        #expect(!coordinator.isAreaSearchOffered, "no Community tip over the maker")
 
-        await settle(until: "the maker's pill to take the strip") { !makerPill.isHidden }
-        #expect(
-            !community.isUserInteractionEnabled,
-            "the tab's pill answers nothing while the maker has the strip"
-        )
+        maker.setPlacesShown(false)
+        await settle(until: "the maker to withdraw search") { pill.isHidden }
+        #expect(!coordinator.isAreaSearchOffered, "a selected tab underneath cannot take over")
+        #expect(pill.identifiers == nil)
 
         maker.setEditing(false)
-        await settle(until: "the tab's pill to come back") { community.isUserInteractionEnabled }
+        await settle(until: "Community to reclaim the button") { pill.identifiers == .community }
 
-        #expect(makerPill.alpha == 0, "and the maker's is the one that goes")
+        #expect(button === areaSearchButton(in: pill, .community))
+        #expect(pill.isUserInteractionEnabled)
+        #expect(coordinator.isAreaSearchOffered)
         #endif
     }
 
