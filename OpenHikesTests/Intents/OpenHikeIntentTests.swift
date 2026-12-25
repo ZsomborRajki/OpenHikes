@@ -2,14 +2,16 @@
 //  OpenHikeIntentTests.swift
 //  OpenHikesTests
 //
-//  What "open this hike" asks of ``HikeOpenRequests`` from outside the view tree.
-//  From the link on it is a widget's tap, with nothing of its own to test, and what
-//  the feed underneath promises a reader is `EventFeedTests`'.
+//  What "open this hike" asks of ``HikeOpenRequests`` from outside the view tree,
+//  and which request waits for a view there is not yet. From the link on it is a
+//  widget's tap, with nothing of its own to test, and what the feed underneath
+//  promises a reader is `EventFeedTests`'.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesShared
+import Synchronization
 import Testing
 
 @Suite("Opening a hike from outside the view tree")
@@ -44,20 +46,114 @@ struct OpenHikeIntentTests {
         #expect(destinations == [.hike(first), .hike(first), .hike(second)])
     }
 
-    /// A launch must not act on a stale link.
-    @Test("a request made before anyone listened is not replayed")
-    func nothingIsReplayedToALateListener() async {
+    // MARK: - With nobody reading
+
+    /// What ``OpenHikesView`` reads by, with a marker to wait on.
+    private func reader(of requests: HikeOpenRequests) -> MarkedFeedReader<URL> {
+        MarkedFeedReader { requests.links(into: $0) { .message($0) } }
+    }
+
+    private func destinations(_ reader: MarkedFeedReader<URL>) async -> [TrailWidgetDeepLink.Destination?] {
+        await reader.drain()
+        return reader.received.map(TrailWidgetDeepLink.destination(from:))
+    }
+
+    /// What a reader that joins now is handed, before it leaves again.
+    private func handedOver(by requests: HikeOpenRequests) async -> [TrailWidgetDeepLink.Destination?] {
+        await destinations(reader(of: requests))
+    }
+
+    /// The process may have been launched for the request, with no view yet.
+    @Test("a request made before anyone listened is handed to the first listener, ahead of later ones")
+    func aLateListenerIsHandedTheRequest() async {
         let requests = HikeOpenRequests()
         let early = UUID()
         let late = UUID()
 
         requests.open(hikeID: early)
-        let reader = FeedReader(requests.links())
+        let first = reader(of: requests)
         requests.open(hikeID: late)
-        await settleDelegateHop(until: "the later link to be read") { !reader.received.isEmpty }
 
-        #expect(reader.received.map(TrailWidgetDeepLink.destination(from:)) == [.hike(late)])
+        #expect(await destinations(first) == [.hike(early), .hike(late)])
     }
+
+    @Test("a request kept is handed over once, and a root view built again opens nothing")
+    func aRequestKeptIsHandedOverOnce() async {
+        let requests = HikeOpenRequests()
+        requests.open(hikeID: UUID())
+        let first = reader(of: requests)
+
+        #expect(await handedOver(by: requests).isEmpty, "beside the first")
+        await first.drain()
+        #expect(first.received.count == 1)
+    }
+
+    @Test("a request somebody read is not kept as well")
+    func aRequestReadIsNotKept() async {
+        let requests = HikeOpenRequests()
+        let first = reader(of: requests)
+        let id = UUID()
+        requests.open(hikeID: id)
+
+        #expect(await destinations(first) == [.hike(id)])
+        #expect(await handedOver(by: requests).isEmpty)
+    }
+
+    /// The system can take a scene away in the background and make another.
+    @Test("a request made after the last listener left waits for the next")
+    func aRequestBetweenListenersIsKept() async {
+        let requests = HikeOpenRequests()
+        let id = UUID()
+
+        #expect(await handedOver(by: requests).isEmpty)
+        requests.open(hikeID: id)
+
+        #expect(await handedOver(by: requests) == [.hike(id)])
+        #expect(await handedOver(by: requests).isEmpty)
+    }
+
+    @Test("of the requests made with nobody listening, the last is kept")
+    func theLastRequestIsKept() async {
+        let requests = HikeOpenRequests()
+        requests.open(hikeID: UUID())
+        requests.openRecording()
+        #expect(await handedOver(by: requests) == [.recording])
+
+        let id = UUID()
+        requests.openRecording()
+        requests.open(hikeID: id)
+        #expect(await handedOver(by: requests) == [.hike(id)])
+    }
+
+    /// Asked as the request is handed over and not as it is made, and only of
+    /// one that had to be kept.
+    @Test("a request that no longer holds is let go of")
+    func aRequestThatNoLongerHoldsIsLetGoOf() async {
+        let requests = HikeOpenRequests()
+        let holds = Mutex(true)
+        requests.open(hikeID: UUID(), keptWhile: { holds.withLock(\.self) })
+        holds.withLock { $0 = false }
+        let first = reader(of: requests)
+        #expect(await destinations(first).isEmpty)
+
+        let id = UUID()
+        requests.open(hikeID: id, keptWhile: { holds.withLock(\.self) })
+        #expect(await destinations(first) == [.hike(id)])
+    }
+
+    /// A tap on the Live Activity is newer than the trail Siri was asked for.
+    @Test("a link the app is opened with takes the place of the request kept")
+    func aLinkReplacesTheRequestKept() async {
+        let requests = HikeOpenRequests()
+        requests.open(hikeID: UUID())
+
+        requests.forgetKept()
+
+        #expect(await handedOver(by: requests).isEmpty)
+    }
+
+    // MARK: - From an intent
+
     /// Asking for a dependency nothing registered traps, so both intents that open
     /// a hike have to read the override first.
     @Test("an intent a suite performs sends its request to the suite's own feed")

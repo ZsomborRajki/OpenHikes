@@ -228,7 +228,10 @@ struct OpenHikesView: View {
                     .interactiveDismissDisabled()
                     .horizontalSheetToolbar()
             }
-            .onOpenURL { url in openInboundURL(url) }
+            .onOpenURL { url in
+                appModel.hikeOpenRequests.forgetKept()
+                openInboundURL(url)
+            }
             .task { await readNavigationRequests() }
             .background { ActivityHaptics(recorder: appModel.hikeRecorder, walk: appModel.walkSession) }
             .onChange(of: photoCapture.cameraRequest) { _, _ in
@@ -355,6 +358,8 @@ private extension OpenHikesView {
         appModel.activityCapsule.follow(sheet)
         await RootNavigationRequest.read { requests in
             [
+                // First, because one kept from before this scene is older than
+                // the quick action that opened it.
                 appModel.hikeOpenRequests.links(into: requests) { .hike($0) },
                 appModel.trailMaker.openRequests(into: requests, as: .maker),
                 photoCapture.placeRequests(into: requests, as: .place),

@@ -17,9 +17,9 @@
 //  a view's `.task` was torn down.
 //
 //  **Not swift-async-algorithms.** `AsyncChannel`'s `send` waits for a reader,
-//  and ``RecordAlongTrailIntent``, launched in the background with no view
-//  tree, would wait forever. `share()` hands an old message to a late reader,
-//  and a request must not be replayed at launch.
+//  and there may be none for hours. `share()` hands an old message to a late
+//  reader, which most readers must not act on. A sender whose late reader has
+//  to have it keeps it itself, as ``HikeOpenRequests`` does.
 //
 
 import Foundation
@@ -73,9 +73,9 @@ nonisolated final class EventFeed<Element: Sendable>: Sendable {
         }
     }
 
-    /// How many readers have joined and not left. ``HomeScreenQuickActions``
-    /// keeps what it is sent while there are none, and a suite waits here for a
-    /// cancelled reader's stream to take itself out.
+    /// How many readers have joined and not left. ``HikeOpenRequests`` and
+    /// ``HomeScreenQuickActions`` keep what they are sent while there are none,
+    /// and a suite waits here for a cancelled reader's stream to take itself out.
     var readerCount: Int {
         readers.withLock { readers in readers.count }
     }

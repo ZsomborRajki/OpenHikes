@@ -8,10 +8,9 @@
 //  outranks the selected trail on every surface, so the widget shows the
 //  recording from the moment this runs.
 //
-//  It runs in the background, as ``StartHikeRecordingIntent`` does, and
-//  ``HikeOpenRequests`` keeps nothing for later. A process the system launched
-//  in the background to run this has no view tree listening: the trail is not
-//  opened there, and the dialog names it all the same.
+//  It runs in the background, as ``StartHikeRecordingIntent`` does. A process
+//  the system launched only for this has no view to open the trail in, and
+//  ``HikeOpenRequests`` keeps it for the first there is.
 //
 
 import AppIntents
@@ -36,16 +35,22 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
     @Dependency var openRequests: HikeOpenRequests
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        if try await coordinator.startNeedsForeground() {
+        let needsForeground = try await coordinator.startNeedsForeground()
+        // Before anybody is asked to open the app for it: a shortcut can outlive
+        // the hike it names.
+        let trail = try await coordinator.finishedHike(withID: hike.id)
+        if needsForeground {
             try await askToContinueInForeground(
                 IntentDialog("OpenHikes needs your location before it can record a hike.")
             )
         }
-        // The trail first, so that its route is drawn as the recording starts.
-        await requests.open(hikeID: hike.id)
         let recording = try await coordinator.startRecording()
+        // After the start, which can be refused, and which takes the map's
+        // selection for the recording. Kept for a view, it is let go of once that
+        // recording has ended: whoever opens the app then is not following it.
+        await requests.open(hikeID: trail.id, keptWhile: { [coordinator] in coordinator.isUnderWay(recording) })
         return .result(
-            dialog: IntentDialog("\(Self.confirmation(following: hike.name, recording: recording))")
+            dialog: IntentDialog("\(Self.confirmation(following: trail.name, recording: recording))")
         )
     }
 
@@ -57,7 +62,7 @@ struct RecordAlongTrailIntent: AppIntent, ForegroundContinuableIntent, HikeCoord
         recording: LiveRecordingReport
     ) -> String {
         guard !trailName.isEmpty else {
-            // An entity with no name: what `StartHikeRecordingIntent` says.
+            // A hike with no name: what `StartHikeRecordingIntent` says.
             return recording.trailName.map { String(localized: "Recording your hike on \($0).") }
                 ?? String(localized: "Recording your hike.")
         }
