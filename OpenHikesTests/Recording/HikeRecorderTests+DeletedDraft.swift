@@ -107,4 +107,24 @@ extension HikeRecorderTests {
         try expectSavedOnce(id)
         #expect(recorder.phase == .idle)
     }
+
+    /// As a second phone restored from the same backup can: the deleted draft
+    /// is still found here beside the hike it finished.
+    @Test("Retry Save keeps the hike another device finished in the deleted draft's place")
+    func aHikeFinishedElsewhereIsKept() async throws {
+        let saver = ScriptedModelContextSaver(failedSaveNumbers: [2])
+        let recorder = makeRecorder(saveModelContext: saver.save)
+        let id = try await walk(recorder)
+        await #expect(throws: RecordingFailure.self) { _ = try await recorder.stop() }
+        try deleteElsewhere(id)
+        let elsewhere = ModelContext(container)
+        elsewhere.insert(Hike(title: "Finished elsewhere", distanceMeters: 1, id: id))
+        try elsewhere.save()
+
+        #expect(try await recorder.retrySave().title == "Finished elsewhere")
+
+        let store = ModelContext(container)
+        #expect(try store.fetch(FetchDescriptor<Hike>()).map(\.title) == ["Finished elsewhere"])
+        #expect(try store.fetchCount(FetchDescriptor<HikeWalk>()) == 0, "its walk comes with it, from its own device")
+    }
 }
