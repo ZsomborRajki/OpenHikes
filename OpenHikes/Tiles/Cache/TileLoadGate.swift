@@ -17,9 +17,8 @@ import Foundation
 /// for a request: a tile on disk, however old, is read and drawn outside the
 /// gate (``CachingTileOverlayRenderer``).
 ///
-/// A caller cancelled while it waits leaves the queue at once, holding nothing.
-/// One let in holds its slot until it releases it, cancelled or not, so a
-/// cancellation just after the slot was handed over is the caller's to check.
+/// Cancellation changes nothing here: a caller cancelled while it waits still
+/// takes its turn, and gives the slot back like any other.
 actor TileLoadGate {
     static let shared = TileLoadGate()
 
@@ -32,59 +31,25 @@ actor TileLoadGate {
         self.totalBudget = totalBudget
     }
 
-    /// A caller waiting for a slot. Resumed with `true` when one is handed to
-    /// it, and with `false` when it is cancelled first.
-    private struct Waiter {
-        let id: Int
-        let continuation: CheckedContinuation<Bool, Never>
-    }
-
     private var active = 0
     /// FIFO. A `Deque`, because a stalled provider can leave a screenful of
     /// tiles queued here.
-    private var waiters: Deque<Waiter> = []
-    private var nextWaiterID = 0
+    private var waiters: Deque<CheckedContinuation<Void, Never>> = []
 
-    /// Waits for a slot. Every caller it returns to must ``release()`` it.
-    /// Throws only when the caller is cancelled first, holding none.
-    func acquire() async throws(CancellationError) {
-        if Task.isCancelled { throw CancellationError() }
+    /// Waits for a slot. Every caller must ``release()`` it.
+    func acquire() async {
         if active < totalBudget {
             active += 1
             return
         }
-        let id = nextWaiterID
-        nextWaiterID += 1
-        let admitted = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                // Cancelled since the check above: answered here, so the
-                // handler's hop finds nothing to withdraw.
-                guard !Task.isCancelled else {
-                    continuation.resume(returning: false)
-                    return
-                }
-                waiters.append(Waiter(id: id, continuation: continuation))
-            }
-        } onCancel: {
-            // Hops to the actor, so it lands after this caller has queued and
-            // suspended.
-            Task { await self.withdraw(id) }
-        }
-        guard admitted else { throw CancellationError() }
-    }
-
-    /// Takes a cancelled caller out of the queue, without a slot. Not in the
-    /// queue, it was handed one first and holds it until it releases it.
-    private func withdraw(_ id: Int) {
-        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
-        waiters.remove(at: index).continuation.resume(returning: false)
+        await withCheckedContinuation { waiters.append($0) }
     }
 
     /// Gives a slot back, straight to the next waiter when there is one, so
     /// `active` never dips below what is in flight.
     func release() {
         guard waiters.isEmpty else {
-            waiters.removeFirst().continuation.resume(returning: true)
+            waiters.removeFirst().resume()
             return
         }
         active -= 1

@@ -568,18 +568,12 @@ nonisolated extension CachingTileOverlayRenderer {
         await underSlot(of: gate) { await overlay.refreshStaleTile(at: path) }
     }
 
-    /// Runs `work` under a slot. Nothing cancels a load or a
-    /// refresh: each runs in a task nobody holds. One cancelled at the gate
-    /// would count as failed.
+    /// Runs `work` under a slot.
     private static func underSlot(
         of gate: TileLoadGate,
         _ work: () async -> TileLoadDisposition
     ) async -> TileLoadDisposition {
-        do {
-            try await gate.acquire()
-        } catch {
-            return .failed
-        }
+        await gate.acquire()
         let disposition = await work()
         await gate.release()
         return disposition
