@@ -129,7 +129,7 @@ struct RouteReviewJoinTests {
             graph: walk.graph,
             gapDistances: [:]
         )
-        let match = try #require(prepared.matchResult)
+        let match = TrailMatcher.match(points: walk.points, graph: walk.graph)
         let sections = RouteReviewSection.sections(in: match)
         var assembly = try #require(prepared.assembly)
         let first = try #require(sections.first)

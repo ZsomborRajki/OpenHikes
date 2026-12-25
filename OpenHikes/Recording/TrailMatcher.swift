@@ -139,7 +139,6 @@ nonisolated enum TrailMatcher {
         )
         return TrailMatchResult(
             points: output,
-            matchedTrailName: matchedTrailName(legs: legs),
             currentTrail: currentTrail(legs: legs, selected: selection.selected, index: index),
             legs: matchLegs
         )

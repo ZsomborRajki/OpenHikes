@@ -163,13 +163,14 @@ struct RouteMovedPredicateTests {
     private func verdicts(
         along graph: TrailGraph
     ) async throws -> (reviewed: Bool, saved: Bool, drawn: Int) {
+        let points = Array(raw.prefix(2))
         let prepared = try await RecordingPreparation.forSave(
-            points: Array(raw.prefix(2)),
+            points: points,
             startedAt: start,
             graph: graph,
             gapDistances: [:]
         )
-        let match = try #require(prepared.matchResult)
+        let match = TrailMatcher.match(points: points, graph: graph)
         // A leg the matcher left alone would agree with the save about nothing.
         #expect(match.matchedLegCount == 1)
         let leg = try #require(match.legs.first)

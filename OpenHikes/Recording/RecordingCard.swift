@@ -119,10 +119,6 @@ private struct RecordingTrailLine: View {
             .opacity(stats.isCurrentTrailStale ? Self.staleOpacity : 1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel(for: trail))
-        } else if let dominantTrailName = stats.dominantTrailName {
-            // Past tense: the live trail is cleared when matching stops, so
-            // this is a walk that has finished.
-            Text("Followed: \(dominantTrailName)")
         }
     }
 

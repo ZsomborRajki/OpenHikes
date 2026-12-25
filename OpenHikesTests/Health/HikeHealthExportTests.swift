@@ -410,8 +410,6 @@ struct HikeHealthExportTests {
                 routeLengthMeters: Self.distanceMeters,
                 recordedSeconds: Self.recordedSeconds,
                 startedAt: startedAt,
-                matchedTrailName: nil,
-                matchResult: nil,
                 shape: nil
             )
         }
