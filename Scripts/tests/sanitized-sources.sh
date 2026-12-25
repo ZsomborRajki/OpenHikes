@@ -78,6 +78,12 @@ struct NamedTests {
     @Test func one() {}
 }
 FIXTURE
+# On one line, so that only the @Suite can say what this is.
+cat > "$sources_tests/NestedTests.swift" <<'FIXTURE'
+enum Umbrella {
+    @Suite struct NestedTests { @Test func one() {} }
+}
+FIXTURE
 # Helpers, one of which only talks about a suite.
 cat > "$sources_tests/Helper.swift" <<'FIXTURE'
 /// Shared by `OtherTests`, whose every @Test uses it.
@@ -94,8 +100,8 @@ run_script "sanitized-sources leaves out the files of the suites not named, but 
 if expect_status 0 \
     && expect_contains "$(cat "$sources_config")" \
         'EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(SANITIZED_LEAVES_OUT_$(TARGET_NAME))' "the settings" \
-    && expect_contains "$output" "Compiling 7 of the 11 files" "the summary"; then
-    if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/NamedTests.swift */SomeTests/PlainTests.swift " ]]; then
+    && expect_contains "$output" "Compiling 7 of the 12 files" "the summary"; then
+    if [[ "$(left_out)" == "*/SomeTests/Deep/OtherTests+Helpers.swift */SomeTests/Deep/OtherTests.swift */SomeTests/NamedTests.swift */SomeTests/NestedTests.swift */SomeTests/PlainTests.swift " ]]; then
         pass
     else
         fail "left out something else" "$(left_out)"
