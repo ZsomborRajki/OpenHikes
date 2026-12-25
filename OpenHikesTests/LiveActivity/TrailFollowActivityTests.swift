@@ -134,6 +134,26 @@ final class TrailFollowActivityTests {
         #expect(controller.activeSubject == nil)
     }
 
+    /// The deselection comes a pass later, and finds no trail tracked.
+    @Test("deleting the followed hike takes the activity down")
+    func deletionEndsTheActivity() async throws {
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        tracker.hikeSelectionChanged(to: hike)
+        await tracker.waitForSelectionPublish()
+        let match = try #require(profile.nearestPoint(to: profile.coordinates[3]))
+        tracker.publishLiveFix(hike: hike, profile: profile, match: match)
+        await tracker.waitForLiveFixPublish()
+        await controller.settle()
+        try #require(controller.activeSubject != nil)
+
+        tracker.letGo(ofDeletedHike: hike.id)
+        tracker.hikeSelectionChanged(to: nil)
+        await tracker.waitForSelectionPublish()
+        await controller.settle()
+        #expect(controller.activeSubject == nil)
+    }
+
     /// Turning auto-follow off stops the foreground feed, and a panel that goes
     /// stale is not taken down for it.
     @Test("ending the follow explicitly takes the activity down")

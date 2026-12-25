@@ -190,6 +190,24 @@ struct PinnedTrailLivePublicationTests {
         }
     }
 
+    /// The launch's prune takes the own copy of a walked trail that is neither
+    /// pinned nor selected, and the Lock Screen's closing figures are drawn
+    /// from what this write answers.
+    @Test("a walk's end lands on a trail that has no copy of its own")
+    func walkEndsWithoutItsOwnCopy() async throws {
+        try await withStore {
+            let writer = Self.writer()
+            var walked = try await Self.snapshot(for: input)
+            walked.walk = Self.walk(paused: false)
+            #expect(await writer.save(walked, ifCurrent: 0))
+            SharedStore.clearTrailSnapshot(for: input.hikeID)
+
+            #expect(await writer.applyWalk(nil, hikeID: input.hikeID, ifCurrent: 0) != nil)
+            let ended = try #require(SharedStore.load())
+            #expect(ended.walk == nil)
+        }
+    }
+
     private static func writer(
         generation: BackgroundTrailTracker.SelectionGeneration = .init()
     ) -> BackgroundTrailTracker.SnapshotWriter {

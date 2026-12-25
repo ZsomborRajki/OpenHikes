@@ -94,8 +94,9 @@ nonisolated enum HikeDeletion {
     }
 
     /// A widget pinned to a hike keeps its copy of the trail through a
-    /// deselection, so only the deletion can say otherwise. Ahead of a walk's
-    /// end, which files the trail again while the copy is there.
+    /// deselection, so only the deletion can say otherwise. What was under way
+    /// for the hike can file it again until
+    /// ``BackgroundTrailTracker/letGo(ofDeletedHike:)``.
     static func clearWidgets(of hikeID: UUID) {
         SharedStore.clearTrailSnapshot(for: hikeID)
         SharedStore.clearBasemaps(for: hikeID)

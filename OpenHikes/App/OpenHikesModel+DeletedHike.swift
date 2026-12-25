@@ -46,6 +46,9 @@ extension OpenHikesModel {
         // What is left of the walk once its row has gone: the session's memory
         // of it and the pin on the tracker.
         walkSession.discardWalk(forDeletedHike: hikeID)
+        // After the walk's end, which this makes a late one. Not where the
+        // widgets' files stay: see ``HikeDeletion``.
+        if storageIsDurable { backgroundTracker.letGo(ofDeletedHike: hikeID) }
         watchLink?.removeFromWatch(hikeID)
     }
 }

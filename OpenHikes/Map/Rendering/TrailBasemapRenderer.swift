@@ -175,6 +175,14 @@ actor TrailBasemapRenderer {
         SharedStore.pruneBasemaps(keeping: hikeIDs.union(renderingHikeIDs))
     }
 
+    /// Deletes a deleted hike's set, and abandons its renders under way, which
+    /// would file it again.
+    func discard(_ hikeID: UUID) {
+        if inFlight?.hikeID == hikeID { inFlight = nil }
+        pinnedInFlight[hikeID] = nil
+        SharedStore.clearBasemaps(for: hikeID)
+    }
+
     private static func request(
         hikeID: UUID,
         polyline: [SharedTrailSnapshot.CodableCoordinate]

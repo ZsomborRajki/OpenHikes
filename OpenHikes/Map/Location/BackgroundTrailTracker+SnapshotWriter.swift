@@ -80,6 +80,17 @@ extension BackgroundTrailTracker {
             return generation.matches(revision)
         }
 
+        /// Deletes a hike's own copy of its trail. Here because only this actor
+        /// is behind a write under way.
+        ///
+        /// - Returns: whether there was one.
+        func clearTrail(of hikeID: UUID) -> Bool {
+            assertOffMainThread("Widget snapshot deletion must stay off the main thread")
+            guard SharedStore.hasTrailSnapshot(for: hikeID) else { return false }
+            SharedStore.clearTrailSnapshot(for: hikeID)
+            return true
+        }
+
         func load() -> SharedTrailSnapshot? {
             assertOffMainThread("Reading the widget snapshot must stay off the main thread")
             return SharedStore.load()

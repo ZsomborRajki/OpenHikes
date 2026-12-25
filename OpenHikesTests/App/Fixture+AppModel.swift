@@ -17,7 +17,8 @@ extension Fixture {
         weather: WeatherManager? = nil,
         lines: SelectedLine = SelectedLine(),
         routingGraph: (any TrailGraphProviding)? = nil,
-        defaults: UserDefaults = Scratch.defaults()
+        defaults: UserDefaults = Scratch.defaults(),
+        startupIssue: StorageStartupIssue? = nil
     ) -> OpenHikesModel {
         OpenHikesModel(
             container: container,
@@ -35,7 +36,8 @@ extension Fixture {
             weatherManager: weather ?? WeatherManager(widgetPublisher: .inert, readings: PromptForecasts()),
             routingGraphProvider: routingGraph,
             selectedLine: lines,
-            defaults: defaults
+            defaults: defaults,
+            startupIssue: startupIssue
         )
     }
 }

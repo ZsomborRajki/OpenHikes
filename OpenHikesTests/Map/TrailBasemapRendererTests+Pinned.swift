@@ -147,4 +147,47 @@ extension TrailBasemapRendererTests {
         #expect(SharedStore.loadBasemapSet(for: dropped) == nil)
         Self.expectConsistentStore(for: [kept, dropped], "after the sweep's prune")
     }
+
+    /// A hike can be deleted while the launch's sweep, or its own selection,
+    /// has its map under way.
+    @Test("a deleted trail's map is not filed by the render under way", arguments: [false, true])
+    func deletedTrailsRenderFilesNothing(isPinned: Bool) async {
+        let deleted = UUID()
+        let slot = Mutex<TrailBasemapRenderer?>(nil)
+        let renders = Mutex(0)
+        let renderer = Self.renderer(pinned: .known([deleted])) { input in
+            let count = renders.withLock { renders in
+                renders += 1
+                return renders
+            }
+            if count == 2, let renderer = slot.withLock({ $0 }) { await renderer.discard(deleted) }
+            return Self.rendered(for: input)
+        }
+        slot.withLock { $0 = renderer }
+
+        if isPinned {
+            await renderer.refreshPinned(hikeID: deleted, polyline: Self.trail)
+        } else {
+            await renderer.refreshIfNeeded(hikeID: deleted, polyline: Self.trail)
+        }
+
+        #expect(SharedStore.loadBasemapSet(for: deleted) == nil)
+        #expect(renders.withLock { $0 } == 2, "and nothing more is drawn for it")
+        Self.expectConsistentStore(for: [deleted], "after a deletion inside a render")
+    }
+
+    @Test("a deleted trail's map goes, and no other")
+    func deletedTrailsMapGoes() async {
+        let deleted = UUID()
+        let other = UUID()
+        let renderer = Self.renderer(pinned: .known([deleted, other]))
+        await renderer.refreshPinned(hikeID: deleted, polyline: Self.trail)
+        await renderer.refreshPinned(hikeID: other, polyline: Self.trailToTheNorth)
+
+        await renderer.discard(deleted)
+
+        #expect(SharedStore.loadBasemapSet(for: deleted) == nil)
+        #expect(SharedStore.loadBasemapSet(for: other) != nil)
+        Self.expectConsistentStore(for: [deleted, other], "after one of two pinned trails was deleted")
+    }
 }

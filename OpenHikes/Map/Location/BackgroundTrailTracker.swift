@@ -538,6 +538,26 @@ extension BackgroundTrailTracker {
 }
 
 extension BackgroundTrailTracker {
+    // MARK: Deletion
+
+    /// Lets go of a hike that was deleted, whose files have gone from the App
+    /// Group. What is still on its way for it is late from here, or it would
+    /// file the trail again. A write already under way lands all the same, so
+    /// the files are cleared once more behind it.
+    func letGo(ofDeletedHike hikeID: UUID) {
+        if trackedHikeID == hikeID {
+            endFollowActivity(hikeID: nil)
+            track(nil)
+        }
+        fixWrites.append { [snapshotWriter] in
+            await TrailBasemapRenderer.shared.discard(hikeID)
+            guard await snapshotWriter.clearTrail(of: hikeID) else { return }
+            await snapshotWriter.reloadWidget()
+        }
+    }
+}
+
+extension BackgroundTrailTracker {
     // MARK: Widget basemaps
 
     /// Renders the stored trail's basemaps again if they no longer frame it.
