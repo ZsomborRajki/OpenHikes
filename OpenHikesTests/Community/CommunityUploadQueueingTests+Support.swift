@@ -13,6 +13,8 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
+import SwiftData
 
 extension CommunityUploadQueueingTests {
     /// The trail a contribution in these tests is aimed at.
@@ -34,5 +36,28 @@ extension CommunityUploadQueueingTests {
         transport.submissionResult = .success(submissionID)
         transport.queueingScript = script
         return transport
+    }
+
+    /// Lands an upload of `photos`, with its notice or without.
+    func land(
+        _ kind: CommunityUploadKind,
+        _ submissionID: String,
+        holding photos: [HikePhoto],
+        on hike: Hike,
+        isQueued: Bool = true
+    ) async {
+        _ = await CommunityUploadQueueing.send(
+            kind,
+            submissionID: submissionID,
+            photoIDs: photos.map(\.id),
+            of: hike,
+            save: { try $0.save() },
+            uploading: {
+                guard isQueued else {
+                    throw CommunityQueueingFailure(submissionID: submissionID, failure: .unreachable)
+                }
+                return submissionID
+            }
+        )
     }
 }

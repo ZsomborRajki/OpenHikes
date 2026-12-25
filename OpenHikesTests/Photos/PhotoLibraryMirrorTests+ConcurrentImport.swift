@@ -34,7 +34,13 @@ extension PhotoLibraryMirrorTests {
                 store: sandbox.store
             )
             if let imported {
-                CommunityPublisher.markSent([imported.id], by: "set-1", on: hike, at: Self.capturedAt)
+                CommunityPublisher.markSent(
+                    [imported.id],
+                    by: "set-1",
+                    as: .photos,
+                    on: hike,
+                    at: Self.capturedAt
+                )
             }
         }
 
@@ -55,6 +61,7 @@ extension PhotoLibraryMirrorTests {
         #expect(captured.capturedAt == Self.capturedAt)
         #expect(captured.placeID == (filedUnderPlace ? place.id : nil))
         #expect(captured.sentToCommunityAt == Self.capturedAt)
+        #expect(captured.contributedInSubmissions == ["set-1"], "or nothing here could ask for its removal")
         #expect(FileManager.default.fileExists(atPath: sandbox.store.url(for: captured).path))
         await settleDelegateHop(until: "the duplicate's file to be erased") {
             !FileManager.default.fileExists(atPath: sandbox.store.url(for: duplicate).path)

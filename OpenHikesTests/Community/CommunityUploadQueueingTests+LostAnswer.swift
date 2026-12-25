@@ -285,6 +285,7 @@ extension CommunityUploadQueueingTests {
         #expect(hike[keyPath: kind.result] == "result-elsewhere")
         #expect(kind.pendingSubmissionID(of: hike) == nil)
         #expect(hike.photos.allSatisfy { $0.sentToCommunityAt != nil }, "they are in this copy")
+        #expect(hike.contributedPhotoSubmissions == (kind == .photos ? [Self.uploadID] : []), "no column names it")
     }
 
     /// Its notice had been saved, and a reviewer has dealt with it since.

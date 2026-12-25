@@ -34,6 +34,10 @@ struct CommunityWithdrawalTests {
         )
     }
 
+    static func unanswered(_ submissionID: String) -> UnansweredCommunityUpload {
+        UnansweredCommunityUpload(submissionID: submissionID, photoIDs: [], lastSentAt: .now)
+    }
+
     // MARK: - What the reviewer can act on
 
     /// The privacy policy and the terms ask for enough detail to identify the
@@ -238,20 +242,12 @@ struct CommunityWithdrawalTests {
         #expect(!photos.isPublished)
     }
 
-    /// The screen speaks of the set that did not finish, and the contribution
-    /// was published from the one before it.
-    @Test("an unfinished upload is the one asked back, and is not called published")
+    @Test("an unfinished set of photographs is not called published or waiting")
     @MainActor
-    func unfinishedUploadIsNamedFirst() throws {
+    func unfinishedSetSaysSo() throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        hike.communityPhotoSubmissionID = "photo-submission-1"
-        hike.communityPhotoContributionID = "contribution-1"
-        hike.unansweredPhotoUpload = UnansweredCommunityUpload(
-            submissionID: "photo-submission-2",
-            photoIDs: [],
-            lastSentAt: .now
-        )
+        hike.unansweredPhotoUpload = Self.unanswered("photo-submission-2")
 
         let photos = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
 

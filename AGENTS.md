@@ -1374,6 +1374,10 @@ world-readable: browsing needs no account.
 - **Photos can be added to an already-listed trail** as a second pair of record
   types, not as an edit. Contributions load when a hike opens, never for a
   list.
+  - A hike's columns name its last set alone, and *Ask for Photo Removal* names
+    them all, so each photograph keeps the names of the sets it went with
+    (`HikePhoto.contributedInSubmissions`). What merges two photographs keeps
+    the names of both, and no file or link may carry them.
 - **What is sent is stated, and the statements move together.**
   `CommunityShareDisclosureTests` holds the share footer to the payload. The
   privacy manifest, and the privacy policy and the terms on openhikes.app with

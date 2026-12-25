@@ -164726,6 +164726,118 @@
         }
       }
     },
+    "Your request is for every set of photos you sent from this hike. To keep some of them, say which below." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Žádost se týká všech sad fotek, které jste z této túry odeslali. Chcete-li některé z nich ponechat, napište níže které."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Anfrage gilt für alle Sätze von Fotos, die du von dieser Wanderung gesendet hast. Sollen einige davon bleiben, gib unten an, welche."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το αίτημά σας αφορά όλα τα σύνολα φωτογραφιών που στείλατε από αυτήν την πεζοπορία. Για να μείνουν κάποια από αυτά, γράψτε παρακάτω ποια."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu solicitud es para todos los conjuntos de fotos que enviaste de esta excursión. Para conservar alguno, indica cuál más abajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre demande concerne toutes les séries de photos envoyées depuis cette randonnée. Pour en garder certaines, indiquez lesquelles ci-dessous."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaš se zahtjev odnosi na sve skupove fotografija koje ste poslali s ove ture. Želite li neke od njih zadržati, u nastavku napišite koje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A kérése az ebből a túrából elküldött összes fotókészletre vonatkozik. Ha némelyiket meg szeretné tartani, írja le alább, hogy melyiket."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La richiesta riguarda tutte le serie di foto che hai inviato da questa escursione. Per conservarne alcune, scrivi quali qui sotto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この依頼は、このハイキングから送信したすべての写真のセットが対象です。残したいセットがある場合は、どれかを下に記入してください。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je verzoek geldt voor alle sets foto’s die je van deze wandeling hebt verstuurd. Wil je er een paar behouden, geef dan hieronder aan welke."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prośba dotyczy wszystkich zestawów zdjęć wysłanych z tej wędrówki. Aby zachować niektóre z nich, napisz poniżej, które."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua solicitação vale para todos os conjuntos de fotos que você enviou desta trilha. Para manter alguns deles, diga quais abaixo."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O seu pedido abrange todos os conjuntos de fotografias que enviou desta caminhada. Para manter alguns deles, indique quais abaixo."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cererea se referă la toate seturile de poze trimise din această drumeție. Pentru a păstra unele dintre ele, precizați mai jos care."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запрос касается всех наборов фото, отправленных из этого похода. Чтобы оставить некоторые из них, укажите ниже, какие именно."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din begäran gäller alla uppsättningar bilder som du har skickat från den här vandringen. Om du vill behålla några av dem skriver du vilka nedan."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İsteğiniz, bu yürüyüşten gönderdiğiniz tüm fotoğraf setleri için geçerlidir. Bazılarının kalmasını istiyorsanız hangileri olduğunu aşağıya yazın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Запит стосується всіх наборів фото, надісланих із цього походу. Щоб залишити деякі з них, укажіть нижче, які саме."
+          }
+        }
+      }
+    },
     "Your request opens in your mail app. Deleting this hike doesn’t take the shared copy down." : {
       "localizations" : {
         "cs" : {

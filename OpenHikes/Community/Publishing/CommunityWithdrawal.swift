@@ -16,13 +16,23 @@
 //    says which.
 //  - **For photographs, the trail is never named as a record to remove.** It is
 //    listed in its own right, and often somebody else's.
+//  - **Every set of photographs is named**, because this is the one way to ask
+//    for any of them. The hiker says in the note which to leave.
 //
 
+import Algorithms
 import Foundation
 import OpenHikesData
 
 /// One hiker's request, and the mail it composes.
 nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
+    /// A set of photographs beside the one ``submissionID`` names.
+    struct OtherSet: Equatable, Sendable {
+        var submissionID: String
+        /// Its published record's name, where the hike's column has it.
+        var contributionID: String?
+    }
+
     var id: String { submissionID }
 
     /// Whether this is about a hike or about contributed photographs.
@@ -36,6 +46,11 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     /// Whether no reviewer has been told of it yet, and it may not even have
     /// arrived (``Hike/pendingCommunityQueueing``).
     var isUnfinished = false
+    /// Whether the set after this one was found to be gone, which leaves no
+    /// column to say how far this one got.
+    var isStatusUnknown = false
+    /// The other sets of photographs sent from the hike.
+    var otherSets: [OtherSet] = []
     /// ``Hike/displayTitle``, so that a reviewer can recognize the hike.
     var title: String
     /// When the hike was walked, which tells two hikes with one name apart.
@@ -82,18 +97,27 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     /// The same for the photographs they put on a trail that was already
     /// listed, or `nil` when they never sent any. The title is still their own
     /// hike's.
+    ///
+    /// The set the screen speaks of comes first: the unfinished one, or else the
+    /// last. The others follow it.
     init?(contributedPhotosOf hike: Hike, note: String = "") {
         let pending = hike.pendingCommunityPhotoQueueing
-        guard let sent = pending ?? hike.communityPhotoSubmissionID else { return nil }
+        let last = hike.communityPhotoSubmissionID
+        let kept = hike.contributedPhotoSubmissions
+        guard let sent = pending ?? last ?? kept.last else { return nil }
         self.init(
             submissionID: sent,
-            listingID: pending == nil ? hike.communityPhotoContributionID : nil,
+            listingID: pending == nil && last != nil ? hike.communityPhotoContributionID : nil,
             title: hike.displayTitle,
             hikeDate: hike.date,
             kind: .photos,
             isUnfinished: pending != nil,
             note: note
         )
+        isStatusUnknown = pending == nil && last == nil
+        otherSets = (kept + [last].compactMap(\.self)).uniqued().filter { $0 != sent }.map { name in
+            OtherSet(submissionID: name, contributionID: name == last ? hike.communityPhotoContributionID : nil)
+        }
     }
 
     /// This request with what the hike says by now, or as it was once the hike no
@@ -115,6 +139,9 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     /// Whether this is about photographs rather than about a hike.
     var isAboutPhotographs: Bool { kind == .photos }
 
+    /// Whether one status is true of everything asked about.
+    var hasOneStatus: Bool { otherSets.isEmpty && !isStatusUnknown }
+
     /// Carries a record name, so that two requests can be told apart in a
     /// mailbox.
     var subject: String {
@@ -124,29 +151,69 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
     /// Everything the reviewer needs to find the hike and delete the right
     /// records. Not localized (``CommunityReport/body``).
     var body: String {
+        // One of several sets may be live, whatever became of the last.
+        let mayBePublished = isPublished || !hasOneStatus
         var lines = [
-            Self.opening(kind: kind, isPublished: isPublished),
+            Self.opening(kind: kind, isPublished: mayBePublished),
             "",
             kind == .route ? "The hike" : "The hike the photos came from",
             "Title: \(title)",
             "Hiked: \(CommunityReport.reviewerDate.string(from: hikeDate))",
             "Status: \(reviewerStatus)",
         ]
+        if !otherSets.isEmpty {
+            lines.append("Sets of photos: \(otherSets.count + 1). The status is that of the first one below.")
+        }
         if !note.isEmpty {
             lines.append(contentsOf: ["", "From the hiker:", note])
         }
         lines.append(contentsOf: ["", "Records to remove"])
-        if let listingID {
-            lines.append("\(kind.publishedType): \(listingID)")
+        if isStatusUnknown {
+            lines.append(contentsOf: Self.records(of: OtherSet(submissionID: submissionID)))
+        } else {
+            if let listingID {
+                lines.append("\(kind.publishedType): \(listingID)")
+            }
+            lines.append("\(kind.submissionType): \(submissionID)")
         }
-        lines.append("\(kind.submissionType): \(submissionID)")
+        for set in otherSets {
+            lines.append("")
+            lines.append(contentsOf: Self.records(of: set))
+        }
         lines.append("")
-        lines.append(contentsOf: Self.closing(kind: kind, isPublished: isPublished))
+        lines.append(contentsOf: aboutTheSets)
+        lines.append(contentsOf: Self.closing(kind: kind, isPublished: mayBePublished))
         return lines.joined(separator: "\n")
+    }
+
+    /// The two records of a set, the published one by a guess where the app does
+    /// not know its name.
+    private static func records(of set: OtherSet) -> [String] {
+        let photos = CommunityUploadKind.photos
+        let published = set.contributionID ?? "\(photos.publishedName(forSubmission: set.submissionID)) (a guess)"
+        return ["\(photos.publishedType): \(published)", "\(photos.submissionType): \(set.submissionID)"]
+    }
+
+    /// What a reviewer has to know of more sets than one, or of a guess.
+    private var aboutTheSets: [String] {
+        var notes: [String] = []
+        if !otherSets.isEmpty {
+            notes += ["Every set is to go, unless the hiker says otherwise above.", ""]
+        }
+        if isStatusUnknown || otherSets.contains(where: { $0.contributionID == nil }) {
+            let guess = """
+            A guess is the name the app publishes a set under now. Earlier ones have other names: if there is \
+            no such record, look for the \(kind.publishedType) whose \(kind.backReference) is the submission. \
+            If there is none, only the submission can be left to delete.
+            """
+            notes += [guess, ""]
+        }
+        return notes
     }
 
     private var reviewerStatus: String {
         if isPublished { return "published" }
+        if isStatusUnknown { return "not known to the app" }
         guard isUnfinished else { return "awaiting review" }
         return "not in the review queue. If there is no record of this name, the upload never arrived"
     }
@@ -219,7 +286,9 @@ nonisolated extension CommunityWithdrawal {
             : String(localized: "Hike")
     }
 
-    var statusValue: String {
+    /// `nil` where no one status is true of every set.
+    var statusValue: String? {
+        guard hasOneStatus else { return nil }
         guard isPublished else {
             return isUnfinished
                 ? String(localized: "Not yet sent for review")
@@ -233,7 +302,15 @@ nonisolated extension CommunityWithdrawal {
     }
 
     var statusFooter: String {
-        switch (kind, isPublished) {
+        guard hasOneStatus else {
+            return String(
+                localized: """
+                Your request is for every set of photos you sent from this hike. \
+                To keep some of them, say which below.
+                """
+            )
+        }
+        return switch (kind, isPublished) {
         case (.route, true):
             String(localized: "Other hikers can find this hike now.")
         case (.route, false):

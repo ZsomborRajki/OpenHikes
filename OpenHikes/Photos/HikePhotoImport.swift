@@ -18,6 +18,7 @@
 //  other order would leave a row pointing at pixels nothing can bring back.
 //
 
+import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -149,7 +150,7 @@ nonisolated enum HikePhotoImport {
     ///
     /// The library can show its copy before the mirror returns. If the picker
     /// or a scan already attached it, the capture is kept with its metadata,
-    /// taking over the import's place filing and publication stamp, and the
+    /// taking over the import's place filing and what was sent of it, and the
     /// duplicate's files go only after its row's removal commits.
     @MainActor
     private static func linked(
@@ -173,6 +174,8 @@ nonisolated enum HikePhotoImport {
             if linked.sentToCommunityAt == nil {
                 linked.sentToCommunityAt = duplicates.compactMap(\.sentToCommunityAt).min()
             }
+            let sets = ([linked] + duplicates).flatMap { $0.contributedInSubmissions ?? [] }
+            if !sets.isEmpty { linked.contributedInSubmissions = Array(sets.uniqued()) }
             hike.photos = photos.compactMap { current in
                 if current.id == linked.id { return linked }
                 return current.assetLocalIdentifier == asset ? nil : current
