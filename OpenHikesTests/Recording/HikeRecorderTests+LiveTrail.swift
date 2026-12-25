@@ -98,26 +98,61 @@ extension HikeRecorderTests {
         provider.readGate.close()
         defer { provider.readGate.open() }
         let recorder = makeRecorder(trailGraphProvider: provider)
-        await recorder.start()
-        source.deliver(fix(latitude: 47.63))
-        clock.advance(by: 10)
-        source.deliver(fix(latitude: 47.6302))
-        let cancelled = try #require(recorder.liveMatchingTask)
-        await settleDelegateHop(until: "the first match to read its graph") { provider.readGate.isHolding }
+        let cancelled = try await firstMatch(of: recorder, heldAt: provider.readGate)
 
         recorder.pause()
         clock.advance(by: 60)
         await recorder.resume()
         source.deliver(fix(latitude: 47.6304))
+
+        try await expectNothing(of: cancelled, in: recorder, heldAt: provider.readGate)
+        await recorder.discard()
+    }
+
+    /// What merging the widget's fixes does. The points are the same, so the
+    /// old match would still fit the window.
+    @Test("a match out while the line is rebuilt changes nothing when it comes back")
+    func aMatchOutAcrossARebuildChangesNothing() async throws {
+        let provider = ScriptedTrailGraph(liveMatchingGraph())
+        provider.readGate.close()
+        defer { provider.readGate.open() }
+        let recorder = makeRecorder(trailGraphProvider: provider)
+        let cancelled = try await firstMatch(of: recorder, heldAt: provider.readGate)
+
+        recorder.rebuildLiveState(from: recorder.recentFixes.points)
+
+        try await expectNothing(of: cancelled, in: recorder, heldAt: provider.readGate)
+        await recorder.discard()
+    }
+
+    private func firstMatch(of recorder: HikeRecorder, heldAt gate: TestGate) async throws -> Task<Void, Never> {
+        let start = 47.63
+        let next = 47.6302
+        await recorder.start()
+        source.deliver(fix(latitude: start))
+        clock.advance(by: 10)
+        source.deliver(fix(latitude: next))
+        let match = try #require(recorder.liveMatchingTask)
+        await settleDelegateHop(until: "the first match to read its graph") { gate.isHolding }
+        try #require(gate.isHolding)
+        return match
+    }
+
+    /// Lets `cancelled` run to its end while the match after it is still out.
+    private func expectNothing(
+        of cancelled: Task<Void, Never>,
+        in recorder: HikeRecorder,
+        heldAt gate: TestGate
+    ) async throws {
         let current = try #require(recorder.liveMatchingTask)
+        try #require(current != cancelled)
         let revision = recorder.trace.revision
-        provider.readGate.releaseOne()
+        gate.releaseOne()
         await cancelled.value
 
         #expect(recorder.liveMatchingTask == current, "the match under way can still be cancelled")
         #expect(recorder.trace.revision == revision)
         #expect(recorder.stats.currentTrail == nil)
-        await recorder.discard()
     }
 
     /// The seam between the accumulator and the screen. Both figures are

@@ -179,8 +179,8 @@ extension HikeRecorder {
         return start
     }
 
-    /// Comes before every change of the session and before ``trace`` is reset or
-    /// replaced: a match that is out hears of them in no other way.
+    /// With a match out, this comes before the session changes and before
+    /// ``trace`` is reset or replaced: the match hears of it in no other way.
     func cancelLiveMatching(clearWindow: Bool) {
         liveMatchingTask?.cancel()
         liveMatchingTask = nil
