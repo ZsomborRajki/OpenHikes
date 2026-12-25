@@ -32,18 +32,18 @@ struct OffTrailQuestion: Equatable {
 
 /// What handing the walk under way to a recording came to.
 enum WalkHandOff {
-    /// The walk ended, as the ``TrailWalkEnd`` says, or the store refused the
-    /// end and it is still under way. `seed` is `nil` then, and for a walk that
-    /// had covered nothing.
+    /// The walk is over, as the ``TrailWalkEnd`` says. `seed` is what the
+    /// recording begins with, `nil` when there was nothing to carry.
     case ended(TrailWalkEnd, seed: RecordingSeed?)
-    /// The walk's line could not be read, so nothing was ended.
-    case lineUnreadable
     /// There was no walk to hand over, or it ended on its own while its line
     /// was read. A recording begins with nothing.
     case noWalk
     /// Another walk took this one's place meanwhile, and nothing may record
-    /// beside it.
+    /// beside it. Nothing is said: the question was about a walk that is over.
     case overtaken
+    /// The walk is still under way: its line could not be read, or the store
+    /// refused the end. Its question is asked again.
+    case refused
 }
 
 /// The line a walk is along, read for what it covered to be carried on.
@@ -98,7 +98,7 @@ extension TrailWalkSession {
             switch line {
             case .unreadable:
                 askAgainAfterFailedHandOff()
-                return .lineUnreadable
+                return .refused
             case .nothing: seed = nil
             case let .along(profile): seed = await Self.seed(carrying: walk, along: profile)
             }
@@ -108,7 +108,7 @@ extension TrailWalkSession {
         let end = finish(reason: .ended, at: min(walk.lastActivityAt, clock()))
         if case .refused = end {
             askAgainAfterFailedHandOff()
-            return .ended(end, seed: nil)
+            return .refused
         }
         return .ended(end, seed: seed)
     }

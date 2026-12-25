@@ -25,22 +25,6 @@
 import Foundation
 import OpenHikesShared
 
-/// What ending a walk for the recording that takes over from it came to.
-enum WalkTakeover {
-    /// The walk is over, and this is what the recording begins with: `nil`
-    /// when the walk had covered nothing to carry.
-    case ended(carrying: RecordingSeed?)
-    /// Another walk is under way: the one asked about ended while it was
-    /// being handed over, and the next began in that moment. Nothing records
-    /// beside it, and nothing is said — the question was about a walk that
-    /// is over, and the record button asks about this one.
-    case overtaken
-    /// The walk is still under way: the store refused its end, or its line
-    /// could not be read for what it covered to be carried. The walk asks its
-    /// question again, saying so — see ``OffTrailQuestion/handOffFailed``.
-    case refused
-}
-
 /// Whether a recording is live, and the request to start or reopen one.
 @MainActor
 @Observable
@@ -49,7 +33,7 @@ final class RecordingEntry {
     private let start: @MainActor (RecordingSeed?) async -> Void
     private let walkUnderWay: @MainActor () -> String?
     private let endWalk: @MainActor () -> Bool
-    private let takeOverWalk: @MainActor () async -> WalkTakeover
+    private let takeOverWalk: @MainActor () async -> WalkHandOff
     private let unclaimedSeed: @MainActor () -> RecordingSeed?
     private let letGoOfUnclaimedWalk: @MainActor () -> Void
     private let settleRecovery: @MainActor () async -> Void
@@ -112,7 +96,7 @@ final class RecordingEntry {
         start: @escaping @MainActor (RecordingSeed?) async -> Void,
         walkUnderWay: @escaping @MainActor () -> String? = { nil },
         endWalk: @escaping @MainActor () -> Bool = { true },
-        takeOverWalk: @escaping @MainActor () async -> WalkTakeover = { .ended(carrying: nil) },
+        takeOverWalk: @escaping @MainActor () async -> WalkHandOff = { .noWalk },
         unclaimedSeed: @escaping @MainActor () -> RecordingSeed? = { nil },
         letGoOfUnclaimedWalk: @escaping @MainActor () -> Void = { /* nothing kept */ },
         settleRecovery: @escaping @MainActor () async -> Void = { /* nothing to recover */ },
@@ -151,22 +135,10 @@ final class RecordingEntry {
                 return true
             },
             takeOverWalk: { [weak walkSession] in
-                guard let walkSession else { return .ended(carrying: nil) }
-                switch await walkSession.handOffToRecording() {
-                case let .ended(end, seed):
-                    // Felt as an End is, which is what it was.
-                    end.hapticMoment.play()
-                    if case .refused = end { return .refused }
-                    return .ended(carrying: seed)
-                case .lineUnreadable:
-                    // Felt as a refused End is: the walk is still under way.
-                    HapticMoment.walkFailed.play()
-                    return .refused
-                case .noWalk:
-                    return .ended(carrying: nil)
-                case .overtaken:
-                    return .overtaken
-                }
+                guard let walkSession else { return .noWalk }
+                let handOff = await walkSession.handOffToRecording()
+                handOff.hapticMoment?.play()
+                return handOff
             },
             unclaimedSeed: { [weak recorder] in recorder?.unclaimedSeed },
             letGoOfUnclaimedWalk: { [weak recorder] in recorder?.letGoOfUnclaimedWalk() },
@@ -285,10 +257,7 @@ final class RecordingEntry {
     /// The hiker left the trail they were walking and said to record instead:
     /// ends the walk as End does, where it was last on its trail, and then
     /// records, beginning with what the walk covered — so the hike so far is
-    /// in the recording. A walk that could not be handed over stays under
-    /// way, nothing starts beside it, and its question is asked again, saying
-    /// so; one that another walk replaced meanwhile starts nothing beside
-    /// that one.
+    /// in the recording. ``WalkHandOff`` has what else can come of it.
     ///
     /// With a recording in the way of a new one, such as an interrupted one
     /// that cannot be read or a finished one still to be saved, the walk goes
@@ -301,7 +270,12 @@ final class RecordingEntry {
                 openRequests.openRecording()
                 return
             }
-            guard case let .ended(seed) = await takeOverWalk() else { return }
+            let seed: RecordingSeed?
+            switch await takeOverWalk() {
+            case let .ended(_, carried): seed = carried
+            case .noWalk: seed = nil
+            case .refused, .overtaken: return
+            }
             if !isLive() { await start(seed) }
             openRequests.openRecording()
         }

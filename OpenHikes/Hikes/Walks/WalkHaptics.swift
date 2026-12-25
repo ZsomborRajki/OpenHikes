@@ -67,3 +67,14 @@ extension TrailWalkEnd {
         }
     }
 }
+
+extension WalkHandOff {
+    /// Felt as an End is. `nil` where the walk was already over.
+    var hapticMoment: HapticMoment? {
+        switch self {
+        case let .ended(end, _): end.hapticMoment
+        case .refused: .walkFailed
+        case .noWalk, .overtaken: nil
+        }
+    }
+}

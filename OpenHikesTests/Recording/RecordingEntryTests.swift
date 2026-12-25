@@ -173,7 +173,7 @@ struct RecordingEntryTests {
             walkUnderWay: { walking },
             takeOverWalk: {
                 walking = nil
-                return .ended(carrying: seed)
+                return .ended(.discarded, seed: seed)
             },
             openRequests: requests
         )
@@ -187,6 +187,28 @@ struct RecordingEntryTests {
         #expect(!entry.walkEndRefused)
     }
 
+    @Test(
+        "with no walk left to end, or nothing covered on it, recording instead starts an empty recording",
+        arguments: [WalkHandOff.noWalk, .ended(.discarded, seed: nil)]
+    )
+    func recordInsteadWithNothingToCarry(_ handOff: WalkHandOff) async {
+        let requests = HikeOpenRequests()
+        let sent = FeedReader(requests.links())
+        var started: [RecordingSeed?] = []
+        let entry = RecordingEntry(
+            isLive: { false },
+            start: { started.append($0) },
+            takeOverWalk: { handOff },
+            openRequests: requests
+        )
+
+        entry.recordInsteadOfWalk()
+        await settleDelegateHop(until: "the screen to be asked for") { sent.received.count == 1 }
+
+        #expect(started == [nil], "one start, handed nothing")
+        #expect(sent.received.last == TrailWidgetDeepLink.recordingURL())
+    }
+
     /// The same refusal ``refusedEndStartsNothing()`` holds for the record
     /// button's menu: nothing records beside a walk still under way. Nor
     /// beside one that took the place of the walk the hiker answered about.
@@ -195,9 +217,9 @@ struct RecordingEntryTests {
     /// to report.
     @Test(
         "a walk that was not handed over starts no recording, opens nothing and raises no refusal",
-        arguments: [WalkTakeover.refused, .overtaken]
+        arguments: [WalkHandOff.refused, .overtaken]
     )
-    func takeoverThatEndedNothingStartsNothing(_ takeover: WalkTakeover) async {
+    func handOffThatEndedNothingStartsNothing(_ handOff: WalkHandOff) async {
         let requests = HikeOpenRequests()
         let sent = FeedReader(requests.links())
         var starts = 0
@@ -208,13 +230,13 @@ struct RecordingEntryTests {
             walkUnderWay: { "Ridge Loop" },
             takeOverWalk: {
                 answered = true
-                return takeover
+                return handOff
             },
             openRequests: requests
         )
 
         entry.recordInsteadOfWalk()
-        await settleDelegateHop(until: "the takeover to be answered") { answered }
+        await settleDelegateHop(until: "the hand-off to be answered") { answered }
 
         #expect(starts == 0)
         #expect(sent.received.isEmpty)

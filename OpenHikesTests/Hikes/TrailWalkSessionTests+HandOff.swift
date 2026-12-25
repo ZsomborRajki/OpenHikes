@@ -13,6 +13,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import RealModule
 import Testing
 
@@ -93,10 +94,12 @@ extension TrailWalkSessionTests {
         #expect(session.end().walk != nil)
         fetch.open()
 
-        guard case .noWalk = await handOff.value else {
+        let answer = await handOff.value
+        guard case .noWalk = answer else {
             Issue.record("a walk already over has nothing to end or carry")
             return
         }
+        #expect(answer.hapticMoment == nil, "its own end was felt already")
         #expect(try walks(of: walked).count == 1, "the one row its own end left")
     }
 
@@ -117,10 +120,13 @@ extension TrailWalkSessionTests {
         #expect(session.start(hike: other, profile: RouteProfile(route: other.route)))
         fetch.open()
 
-        guard case .overtaken = await handOff.value else {
+        let answer = await handOff.value
+        guard case .overtaken = answer else {
             Issue.record("the walk under way is not the one the hiker answered about")
             return
         }
+        #expect(answer.hapticMoment == nil)
+        #expect(session.offTrailQuestion == nil, "and the walk that is over is not asked about again")
         #expect(session.walkedHikeID == other.id)
         #expect(try walks(of: other).isEmpty)
     }
@@ -134,10 +140,12 @@ extension TrailWalkSessionTests {
         let fetch = FailingLineFetch(failing: [1])
         let session = await adoptedWalk(along: walked, fetch: fetch)
 
-        guard case .lineUnreadable = await session.handOffToRecording() else {
+        let handOff = await session.handOffToRecording()
+        guard case .refused = handOff else {
             Issue.record("a failed read must not end the walk")
             return
         }
+        #expect(handOff.hapticMoment == .walkFailed)
         #expect(session.walkedHikeID == walked.id)
         #expect(walked.walkInProgress != nil, "still under way on disk too")
         #expect(try walks(of: walked).isEmpty)
