@@ -23,22 +23,22 @@ public struct WatchRecordPanels: Equatable, Sendable {
 
     public init(isPhoneRecording: Bool, watch phase: WatchRecordingPhase) {
         showsPhone = isPhoneRecording && !phase.isActive
-        showsWatch = !showsPhone || phase.holdsEndedWalk
+        showsWatch = !showsPhone || phase.awaitsTheHiker
         offersRecording = !isPhoneRecording
     }
 }
 
 private extension WatchRecordingPhase {
-    /// Whether there is, or may be, a walk here that is over, and that the
-    /// hiker has still to answer for or to see kept. Only this screen asks, and
-    /// the phone's recording can go on for hours.
+    /// Whether the hiker has still to answer for a walk that is over, or to see
+    /// what became of a recording. Only this screen asks and says it, and the
+    /// phone's recording can go on for hours.
     ///
-    /// While one is written or read as well, or a Try Again that fails would
+    /// While a walk is written or read as well, or a Try Again that fails would
     /// take its panel away and bring it back.
-    var holdsEndedWalk: Bool {
+    var awaitsTheHiker: Bool {
         switch self {
-        case .saving, .checkingJournal, .saved, .unsaved, .interrupted, .unreadableJournal: true
-        case .idle, .preparing, .recording, .paused, .failed: false
+        case .saving, .checkingJournal, .saved, .unsaved, .interrupted, .unreadableJournal, .failed: true
+        case .idle, .preparing, .recording, .paused: false
         }
     }
 }

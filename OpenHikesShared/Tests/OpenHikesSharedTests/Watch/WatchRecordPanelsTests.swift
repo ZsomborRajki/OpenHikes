@@ -10,17 +10,17 @@ import Testing
 @Suite("What the watch's Record screen shows")
 struct WatchRecordPanelsTests {
     @Test(
-        "while the phone records, a walk that has ended stands under it, with no way to record",
-        arguments: Fixture.ended
+        "while the phone records, what the watch asks or says of its own stands under it, with no way to record",
+        arguments: Fixture.awaitingTheHiker
     )
-    func endedWalkStandsUnderThePhones(phase: WatchRecordingPhase) {
+    func watchStandsUnderThePhones(phase: WatchRecordingPhase) {
         let panels = WatchRecordPanels(isPhoneRecording: true, watch: phase)
         #expect(panels.showsPhone)
         #expect(panels.showsWatch)
         #expect(!panels.offersRecording)
     }
 
-    @Test("while the phone records, a watch with no walk shows nothing of its own", arguments: Fixture.withoutWalk)
+    @Test("while the phone records, an idle watch shows nothing of its own", arguments: Fixture.idle)
     func phoneStandsAloneOverAnIdleWatch(phase: WatchRecordingPhase) {
         let panels = WatchRecordPanels(isPhoneRecording: true, watch: phase)
         #expect(panels.showsPhone)
@@ -36,7 +36,7 @@ struct WatchRecordPanelsTests {
 
     @Test(
         "with no phone recording the watch's panel is all there is",
-        arguments: Fixture.ended + Fixture.withoutWalk + Fixture.active
+        arguments: Fixture.awaitingTheHiker + Fixture.idle + Fixture.active
     )
     func watchStandsAloneWithoutThePhone(phase: WatchRecordingPhase) {
         let panels = WatchRecordPanels(isPhoneRecording: false, watch: phase)
@@ -46,12 +46,12 @@ struct WatchRecordPanelsTests {
     }
 
     private enum Fixture {
-        static let ended: [WatchRecordingPhase] = [
+        static let awaitingTheHiker: [WatchRecordingPhase] = [
             .interrupted(recording),
             .interrupted(recording, by: .anotherWorkout, continueRefusal: WatchContinueRefusal("No location")),
-            .unreadableJournal, .checkingJournal, .unsaved(walk), .saving, .saved(walk),
+            .unreadableJournal, .checkingJournal, .unsaved(walk), .saving, .saved(walk), .failed("Too short"),
         ]
-        static let withoutWalk: [WatchRecordingPhase] = [.idle, .preparing, .failed("No location")]
+        static let idle: [WatchRecordingPhase] = [.idle, .preparing]
         static let active: [WatchRecordingPhase] = [.recording, .paused]
 
         private static let start = Date(timeIntervalSince1970: 1_700_000_000)
