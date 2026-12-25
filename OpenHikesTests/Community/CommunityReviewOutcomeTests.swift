@@ -59,7 +59,7 @@ struct CommunityReviewOutcomeTests {
 
     @Test("an unfinished takedown that has been read is not said again, and stays to be finished")
     func anUnfinishedTakedownOutlivesItsReading() {
-        queue.keep(Self.outcome(.unfinished(publishedID: "listing-1")))
+        queue.keep(Self.outcome(.unfinished))
 
         queue.markOutcomeRead(about: "submission-1")
 
@@ -72,7 +72,7 @@ struct CommunityReviewOutcomeTests {
     func aFailureIsSaidOnce() async {
         let pending = CommunityPendingSubmission.stub()
         let presentation = SheetPresentation()
-        let gate = AsyncGate()
+        let gate = TestGate()
         presentation.path = [.pendingSubmission(pending)]
         presentation.review(of: pending, in: queue).decisions.decide(
             leaving: { /* gone */ },
@@ -83,11 +83,12 @@ struct CommunityReviewOutcomeTests {
             },
             thenForgetting: { /* no row behind this */ }
         )
+        await settleDelegateHop(until: "the decision to go out") { gate.isHolding }
         presentation.path = []
         presentation.path = [.pendingSubmission(pending)]
         let second = presentation.review(of: pending, in: queue).decisions
 
-        await gate.open()
+        gate.open()
         await settleDelegateHop(until: "the decision to fail") { !second.isDeciding }
         #expect(second.queue.unreadOutcome(about: pending.submissionID)?.ending == .undecided)
 
@@ -104,6 +105,8 @@ struct CommunityReviewOutcomeTests {
 
     // MARK: - Finishing a takedown
 
+    /// By a decline and not a second takedown: another reviewer may have
+    /// published the submission again, as a record the first was not about.
     @Test("a takedown is finished from the queue, and forgotten once it is", arguments: [false, true])
     func aTakedownIsFinished(ofPhotographs: Bool) async throws {
         transport.takeDownResult = .success(.unlisted(cleanupFailure: .unavailable("submission")))
@@ -111,30 +114,24 @@ struct CommunityReviewOutcomeTests {
         let submissionID = ofPhotographs ? Self.photographs.photoSubmissionID : "submission-1"
         queue.markOutcomeRead(about: submissionID)
 
-        // The connection fails the second try at the published record, which is
-        // deleted already.
-        transport.takeDownResult = .failure(.unreachable)
+        transport.declineResult = .failure(.unreachable)
         await queue.finishTakedown(try #require(queue.outcomes.first))
         #expect(queue.outcomes.map(\.failure) == [.unreachable])
         #expect(queue.unreadOutcome(about: submissionID)?.isUnfinished == true, "said again, for what it is")
 
-        let gate = AsyncGate()
-        transport.beforeTakeDownReturns = { await gate.wait() }
-        transport.takeDownResult = .success(.complete)
+        let gate = TestGate()
+        transport.beforeDeclineReturns = { await gate.wait() }
+        transport.declineResult = .success(())
         let unfinished = try #require(queue.outcomes.first)
         let finishing = Task { await queue.finishTakedown(unfinished) }
-        await settleDelegateHop(until: "the takedown to go out") { queue.isDeciding(submissionID) }
+        await settleDelegateHop(until: "the last delete to go out") { gate.isHolding }
         #expect(queue.outcomes == [unfinished], "its line stays while it is on its way")
-        await gate.open()
+        gate.open()
         await finishing.value
 
         #expect(queue.outcomes.isEmpty)
-        let sent = StubCommunityTransport.Takedown(
-            kind: ofPhotographs ? .photos : .route,
-            publishedID: ofPhotographs ? Self.photographs.contributionID : "listing-1",
-            submissionID: submissionID
-        )
-        #expect(transport.recording.takenDown == [sent, sent, sent])
+        #expect(transport.recording.takenDown.count == 1)
+        #expect(transport.recording.declined == [ofPhotographs ? .photos : .route: [submissionID, submissionID]])
     }
 
     // MARK: - What is said
@@ -148,7 +145,7 @@ struct CommunityReviewOutcomeTests {
         #expect(Self.outcome(.undecided, failure: gone).message == gone.aboutSubmission.recoverySuggestion)
 
         for kind in [CommunityUploadKind.route, .photos] {
-            let unfinished = Self.outcome(.unfinished(publishedID: "listing-1"), kind: kind, failure: gone)
+            let unfinished = Self.outcome(.unfinished, kind: kind, failure: gone)
             #expect(unfinished.title == "Taken down, but not deleted")
             #expect(unfinished.message.contains(gone.aboutSubmission.recoverySuggestion ?? "?"))
             #expect(unfinished.message.hasSuffix("before you close the app."))

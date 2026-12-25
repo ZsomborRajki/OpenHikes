@@ -54,6 +54,7 @@ nonisolated extension StubCommunityTransport {
     @concurrent
     func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
         state.withLock { $0.declined[kind, default: []].append(submissionID) }
+        await beforeDeclineReturns?()
         try declineResult.get()
     }
 

@@ -131,7 +131,7 @@ struct CommunityLateReviewAnswerTests {
                 kind: .route,
                 submissionID: "submission-1",
                 name: listing.title,
-                ending: halfWay ? .unfinished(publishedID: listing.id) : .notTakenDown,
+                ending: halfWay ? .unfinished : .notTakenDown,
                 failure: .unreachable
             ),
         ])
@@ -152,7 +152,7 @@ struct CommunityLateReviewAnswerTests {
                 kind: .photos,
                 submissionID: Self.photographs.photoSubmissionID,
                 name: "Aino",
-                ending: halfWay ? .unfinished(publishedID: Self.photographs.contributionID) : .notTakenDown,
+                ending: halfWay ? .unfinished : .notTakenDown,
                 failure: .unreachable
             ),
         ])
