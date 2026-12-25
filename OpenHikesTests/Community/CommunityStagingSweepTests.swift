@@ -33,10 +33,15 @@ struct CommunityStagingSweepTests {
     @Test("both halves stage under the one directory the sweep reaches")
     func bothHalvesStageUnderTheSweptParent() {
         let preview = CommunityStaging.previewDirectory(of: Self.listing, in: UUID())
+        let curated = CommunityStaging.previewDirectory(
+            of: .stub(id: CommunityIdentity.curated(relationID: 411)),
+            in: UUID()
+        )
         let share = CommunityStaging.shareDirectory(of: UUID())
 
         let parent = CommunityStaging.directory.standardizedFileURL
         #expect(preview.deletingLastPathComponent().standardizedFileURL == parent)
+        #expect(curated.deletingLastPathComponent().standardizedFileURL == parent, "its id holds a slash")
         #expect(share.deletingLastPathComponent().standardizedFileURL == parent)
     }
 
