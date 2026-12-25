@@ -328,10 +328,12 @@ extension HikeIntentCoordinator {
         )
     }
 
-    /// Whether the recording `report` is of has been neither saved nor discarded
-    /// since. Another one under way is not it.
+    /// Whether the recording `report` is of goes on. Another one under way is not
+    /// it, nor is one being saved or discarded, whose session the recorder holds
+    /// until it has cleaned up.
     func isUnderWay(_ report: LiveRecordingReport) -> Bool {
         report.sessionID != nil && report.sessionID == recorder.sessionID
+            && recorder.isStoppable && !recorder.isDiscarding
     }
 
     /// Waits out a recovery pass before ``HikeRecorder/phase`` is read.

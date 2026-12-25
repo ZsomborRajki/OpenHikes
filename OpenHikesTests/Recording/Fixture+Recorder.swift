@@ -19,6 +19,7 @@ extension Fixture {
     /// Has nothing of the app's or the machine's. `uptime` follows `clock` unless a test moves the two apart.
     static func recorder(
         in container: ModelContainer,
+        saveModelContext: @escaping (ModelContext) throws -> Void = { try $0.save() },
         source: any RecordingLocationSource = StubRecordingLocationSource(),
         clock: TestClock = TestClock(),
         uptime: TestClock? = nil,
@@ -30,6 +31,7 @@ extension Fixture {
         let uptimeClock = uptime ?? clock
         return HikeRecorder(
             container: container,
+            saveModelContext: saveModelContext,
             photoStore: PhotoStoreSandbox().store,
             source: source,
             defaults: defaults,
