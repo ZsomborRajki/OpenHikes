@@ -9,23 +9,13 @@
 import XCTest
 
 nonisolated final class SettingsUITests: XCTestCase {
-    /// Nothing draws a tile over Apple Maps, so there is none to download or
-    /// save, and the hike's screen says so.
+    /// Nothing draws a tile over either of Apple's maps, so there is none to
+    /// download or save, and the hike's screen says so of the one that is
+    /// drawn, also when it is changed over an open hike. The hiking routes are
+    /// on over them and add nothing to save: the app draws them from squares
+    /// the layer keeps for itself.
     @MainActor
-    func testAHikeSaysAppleMapsHasNoTilesToSave() {
-        assertHikeSaysNoTilesToSave(selecting: "apple_maps", named: "Apple Maps")
-    }
-
-    /// The same for Apple's satellite map. The hiking routes are on over it and
-    /// add nothing to save: the app draws them from squares the layer keeps for
-    /// itself.
-    @MainActor
-    func testAHikeSaysTheSatelliteMapHasNoTilesToSave() {
-        assertHikeSaysNoTilesToSave(selecting: "apple_satellite", named: "Apple Satellite")
-    }
-
-    @MainActor
-    private func assertHikeSaysNoTilesToSave(selecting providerID: String, named name: String) {
+    func testAHikeSaysAppleMapsHaveNoTilesToSave() {
         let app = launchApp(
             arguments: [
                 "--ui-test-expanded-sheet",
@@ -33,6 +23,16 @@ nonisolated final class SettingsUITests: XCTestCase {
             ]
         )
 
+        chooseMapUnderTheRoutes("apple_maps", in: app)
+        openHikeDetail(in: app)
+        expectNoTilesToSave(over: "Apple Maps", in: app)
+
+        chooseMapUnderTheRoutes("apple_satellite", in: app)
+        expectNoTilesToSave(over: "Apple Satellite", in: app)
+    }
+
+    @MainActor
+    private func chooseMapUnderTheRoutes(_ providerID: String, in app: XCUIApplication) {
         openMapModes(in: app)
         let card = element("provider-row-\(providerID)", in: app)
         XCTAssertTrue(card.waitForExistence(timeout: UITestTimeout.navigation))
@@ -43,14 +43,15 @@ nonisolated final class SettingsUITests: XCTestCase {
             "the routes should be drawn over it, or what follows says nothing of them"
         )
         closeMapModes(in: app)
+    }
 
-        openHikeDetail(in: app)
-        scrollIntoView(element("route-style-row", in: app), in: app)
-        // The note has to name the selected map, whichever of the two it is.
+    /// The note has to name the selected map, whichever of the two it is.
+    @MainActor
+    private func expectNoTilesToSave(over name: String, in app: XCUIApplication) {
         let note = app.staticTexts
             .matching(NSPredicate(format: "label BEGINSWITH %@", "\(name) uses no downloadable tiles"))
             .firstMatch
-        XCTAssertTrue(note.exists, "the note should name \(name)")
+        XCTAssertTrue(note.waitForExistence(timeout: UITestTimeout.navigation), "the note should name \(name)")
     }
 
     /// *Auto-Save Tiles* is one switch on Settings' storage page, off until the

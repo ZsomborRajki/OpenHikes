@@ -20,22 +20,6 @@ import XCTest
 nonisolated final class CommunityUITests: XCTestCase {
     // MARK: - Finding the list
 
-    /// The picker is drawn only when the launch has a transport, and selecting
-    /// its Community half asks the database something.
-    @MainActor
-    func testCommunityTabListsPublishedHikes() {
-        let app = launchCommunity(scenario: .seeded)
-        selectCommunityTab(in: app)
-
-        for title in SeededHike.allTitles {
-            XCTAssertTrue(
-                communityRow(titled: title, in: app)
-                    .waitForExistence(timeout: UITestTimeout.existence),
-                "\"\(title)\" should be listed once the Community tab is selected"
-            )
-        }
-    }
-
     /// A launch that does not ask for a stand-in database cannot reach a shared
     /// one by any gesture.
     @MainActor
@@ -89,51 +73,35 @@ nonisolated final class CommunityUITests: XCTestCase {
 
     // MARK: - Opening one
 
+    /// Importing opens the hike it saved, with its photographs, and puts it in
+    /// the library: see ``MapSheet/openImported(_:from:)``. Its row is still in
+    /// the community list, and from then on opens the hiker's own copy.
+    ///
     /// Asserted on what the hiker keeps, because a button that changed its
-    /// title proves nothing about what was saved. Importing replaces the path
-    /// with the new hike's own screen: see ``MapSheet/openImported(_:from:)``.
+    /// title proves nothing about what was saved. And on the share control,
+    /// because the two screens carry the same title: the share button belongs
+    /// to the hiker's own screen and the import button to the preview.
     @MainActor
-    func testImportingAPublishedHikeAddsItToTheLibrary() {
+    func testImportingAPublishedHikeAddsItAndItsRowOpensTheCopy() {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
         openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
 
         tapWhenReady(element("community-import-button", in: app))
 
+        let share = element("community-share-button", in: app)
         XCTAssertTrue(
-            app.navigationBars[SeededHike.ridgeTitle]
-                .waitForExistence(timeout: UITestTimeout.existence),
+            share.waitForExistence(timeout: UITestTimeout.existence),
             "importing should open the hike it just saved"
+        )
+        XCTAssertTrue(
+            app.navigationBars[SeededHike.ridgeTitle].waitForExistence(timeout: UITestTimeout.navigation),
+            "under the name it was published with"
         )
         XCTAssertTrue(
             photoTile(at: 1, of: SeededHike.ridgePhotoCount, in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
             "the imported hike should carry the photographs that came with it"
-        )
-
-        // Backing out lands on the sheet with the Community tab still selected,
-        // so the hiker's own list has to be asked for.
-        popScreen(in: app)
-        selectMyHikesTab(in: app)
-        awaitHikeRow(titled: SeededHike.ridgeTitle, in: app)
-    }
-
-    /// The row of a hike already imported is still in the community list, and
-    /// opens the hiker's own copy.
-    ///
-    /// Asserted on the share control, because the two screens carry the same
-    /// title: the share button belongs to the hiker's own screen and the import
-    /// button to the preview.
-    @MainActor
-    func testTappingAnImportedHikeOpensTheHikeRatherThanThePreview() {
-        let app = launchCommunity(scenario: .seeded)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-        tapWhenReady(element("community-import-button", in: app))
-        XCTAssertTrue(
-            element("community-share-button", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
-            "importing should open the hike it just saved"
         )
 
         // Back to the list, which is still the community one.
@@ -144,16 +112,18 @@ nonisolated final class CommunityUITests: XCTestCase {
             "the imported hike should still be listed among the published ones"
         )
         row.tap()
-
         XCTAssertTrue(
-            element("community-share-button", in: app)
-                .waitForExistence(timeout: UITestTimeout.existence),
+            share.waitForExistence(timeout: UITestTimeout.existence),
             "a hike already imported should open as the hiker's own"
         )
         XCTAssertFalse(
             element("community-import-button", in: app).exists,
             "and not as the page offering to add it again"
         )
+
+        popScreen(in: app)
+        selectMyHikesTab(in: app)
+        awaitHikeRow(titled: SeededHike.ridgeTitle, in: app)
     }
 
     /// The menu in the navigation bar is the second way to the import, for a

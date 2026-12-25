@@ -5,10 +5,9 @@
 //  The lists that hold OpenStreetMap routes: beside hikes people published, and
 //  on their own.
 //
-//  Several cases assert both directions, or on both kinds of row in one launch,
-//  because half of what they check is an absence: a credit, a menu or a
-//  subtitle that was always there, or never, would pass a test of one kind
-//  alone.
+//  Half of what is checked here is an absence: of a credit, a menu or a
+//  subtitle. One that was always there, or never, would pass a test of one kind
+//  alone, so each is asserted on a route and on a hike somebody published.
 //
 
 import XCTest
@@ -16,11 +15,12 @@ import XCTest
 nonisolated final class CommunityCuratedUITests: XCTestCase {
     // MARK: - One list, two sources
 
-    /// The published hikes and the OpenStreetMap routes are in the same list.
-    /// The limit is spent on the published ones first, so none of them loses
-    /// its place: see ``MergedCommunityTransport``.
+    /// The published hikes and the OpenStreetMap routes are in the same list,
+    /// with the credit ODbL requires for the routes under it. The limit is
+    /// spent on the published ones first, so none of them loses its place: see
+    /// ``MergedCommunityTransport``.
     @MainActor
-    func testTheListHoldsBothKindsAtOnce() {
+    func testTheListHoldsBothKindsAndCreditsOpenStreetMap() {
         let app = launchCommunity(scenario: .curated)
         selectCommunityTab(in: app)
 
@@ -31,38 +31,22 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
                 "\"\(title)\" should be listed once both halves have answered"
             )
         }
-    }
-
-    /// The credit ODbL requires is under the list only when a curated row is in
-    /// it. Two launches, because no gesture changes which database a launch
-    /// got.
-    @MainActor
-    func testTheListCreditsOpenStreetMapOnlyWhenItIsShowingIt() {
-        let curated = launchCommunity(scenario: .curated)
-        selectCommunityTab(in: curated)
         XCTAssertTrue(
-            awaitCommunityAnswer(
-                communityRow(titled: SeededCuratedTrail.loopTitle, in: curated),
-                in: curated
-            ),
-            "the curated half should have answered before its footer is asserted about"
-        )
-        XCTAssertTrue(
-            isOnScreen("community-osm-credit", in: curated),
+            isOnScreen("community-osm-credit", in: app),
             "a list holding OpenStreetMap routes must credit its contributors"
         )
+    }
 
-        let published = launchCommunity(scenario: .seeded)
-        selectCommunityTab(in: published)
+    @MainActor
+    func testAListOfPublishedHikesOwesOpenStreetMapNoCredit() {
+        let app = launchCommunity(scenario: .seeded)
+        selectCommunityTab(in: app)
         XCTAssertTrue(
-            awaitCommunityAnswer(
-                communityRow(titled: SeededHike.ridgeTitle, in: published),
-                in: published
-            ),
-            "the seeded list should answer before its footer is asserted about"
+            awaitCommunityAnswer(communityRow(titled: SeededHike.ridgeTitle, in: app), in: app),
+            "the list should answer before its footer is asserted about"
         )
         XCTAssertFalse(
-            isOnScreen("community-osm-credit", in: published),
+            isOnScreen("community-osm-credit", in: app),
             "a list of hikes people published owes OpenStreetMap no credit"
         )
     }
@@ -166,71 +150,25 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         )
     }
 
-    // MARK: - The profile OpenStreetMap cannot supply
-
-    /// A curated route draws an elevation chart, and credits whoever the
-    /// heights came from: OpenStreetMap has none on a hiking relation. The
-    /// credit is owed by the chart, so the two are asserted together.
-    @MainActor
-    func testACuratedRouteDrawsAProfileAndSaysWhereItCameFrom() {
-        let app = launchCommunity(scenario: .curated)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededCuratedTrail.loopTitle, in: app)
-
-        let chart = element("elevation-chart", in: app)
-        XCTAssertTrue(
-            scrollUntilVisible(chart, in: app),
-            "a curated route should draw the profile its heights were fetched for"
-        )
-        let credit = element("community-elevation-attribution", in: app)
-        XCTAssertTrue(
-            scrollUntilVisible(credit, in: app),
-            "the heights are not OpenStreetMap's, so the screen has to say whose they are"
-        )
-    }
-
-    /// Those heights came from the hiker who walked it.
-    @MainActor
-    func testAPublishedHikeCreditsNobodyForItsHeights() {
-        let app = launchCommunity(scenario: .curated)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
-
-        XCTAssertTrue(
-            scrollUntilVisible(element("elevation-chart", in: app), in: app),
-            "precondition: the published hike draws a chart of its own"
-        )
-        XCTAssertFalse(
-            element("community-elevation-attribution", in: app).exists,
-            "nobody was asked for these heights, so nobody is credited for them"
-        )
-    }
-
     // MARK: - What the screen offers, and what it does not
 
-    /// A curated route says where the data came from, with a link, and has
-    /// nobody to report or block.
+    /// A curated route says where its data came from, with a link, and has
+    /// nobody to report or block. OpenStreetMap has no heights on a hiking
+    /// relation, so its chart owes a credit of its own. The `+` saves the route
+    /// and opens the hike it saved, as the button under the page does.
     ///
-    /// The `+` is asserted first, because it shows that the toolbar has drawn:
-    /// only then is the menu's absence about the route.
+    /// The `+` is looked for first, because it shows that the toolbar has
+    /// drawn: only then is the menu's absence about the route. It is tapped
+    /// last, because it leaves the screen.
     @MainActor
-    func testACuratedRouteHasNobodyToReportOrBlock() {
+    func testACuratedRouteCreditsItsSourcesAndOffersOnlyToBeAdded() {
         let app = launchCommunity(scenario: .curated)
         selectCommunityTab(in: app)
         openCommunityHike(titled: SeededCuratedTrail.loopTitle, in: app)
 
+        let add = element("community-import-toolbar-button", in: app)
         XCTAssertTrue(
-            isOnScreen("community-trail-facts", in: app),
-            "a fully tagged route should draw the On the Trail section"
-        )
-        XCTAssertTrue(
-            isOnScreen("community-osm-attribution", in: app),
-            "the screen a curated route opens must credit OpenStreetMap with a link"
-        )
-
-        XCTAssertTrue(
-            element("community-import-toolbar-button", in: app)
-                .waitForExistence(timeout: UITestTimeout.navigation),
+            add.waitForExistence(timeout: UITestTimeout.navigation),
             "saving a curated route should be offered as the toolbar's + button"
         )
         XCTAssertFalse(
@@ -245,18 +183,25 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
             element("community-block-button", in: app).exists,
             "there is no author, so Block is not offered about nobody"
         )
-    }
 
-    /// Tapping the `+` saves the route and opens the hike it saved, as the
-    /// button under the page does.
-    @MainActor
-    func testACuratedRouteIsAddedFromTheToolbarButton() {
-        let app = launchCommunity(scenario: .curated)
-        selectCommunityTab(in: app)
-        openCommunityHike(titled: SeededCuratedTrail.loopTitle, in: app)
+        XCTAssertTrue(
+            isOnScreen("community-trail-facts", in: app),
+            "a fully tagged route should draw the On the Trail section"
+        )
+        XCTAssertTrue(
+            isOnScreen("community-osm-attribution", in: app),
+            "the screen a curated route opens must credit OpenStreetMap with a link"
+        )
+        XCTAssertTrue(
+            scrollUntilVisible(element("elevation-chart", in: app), in: app),
+            "a curated route should draw the profile its heights were fetched for"
+        )
+        XCTAssertTrue(
+            scrollUntilVisible(element("community-elevation-attribution", in: app), in: app),
+            "the heights are not OpenStreetMap's, so the screen has to say whose they are"
+        )
 
-        tapWhenReady(element("community-import-toolbar-button", in: app))
-
+        add.tap()
         XCTAssertTrue(
             element("community-share-button", in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
@@ -264,12 +209,22 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
         )
     }
 
-    /// A published hike keeps the menu, with both.
+    /// A published hike's heights came from the hiker who walked it, so nobody
+    /// is credited for them, and that hiker can be reported and blocked.
     @MainActor
-    func testAPublishedHikeStillOffersReportAndBlock() {
+    func testAPublishedHikeOwesNoCreditAndOffersReportAndBlock() {
         let app = launchCommunity(scenario: .curated)
         selectCommunityTab(in: app)
         openCommunityHike(titled: SeededHike.ridgeTitle, in: app)
+
+        XCTAssertTrue(
+            scrollUntilVisible(element("elevation-chart", in: app), in: app),
+            "precondition: the published hike draws a chart of its own"
+        )
+        XCTAssertFalse(
+            element("community-elevation-attribution", in: app).exists,
+            "nobody was asked for these heights, so nobody is credited for them"
+        )
 
         openActionsMenu(in: app)
         XCTAssertTrue(
