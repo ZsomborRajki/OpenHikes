@@ -134,16 +134,12 @@ struct PinnedTrailLivePublicationTests {
             let root = try #require(SharedStore.appGroupContainerURL())
             let mirror = MirrorGate(root: root, hikeID: input.hikeID)
             defer { mirror.open() }
-            let liveSave = Task {
-                await SharedStore.$containerOverride.withValue(SharedStore.ContainerOverride { mirror.resolve() }) {
-                    await writer.save(live, ifCurrent: 0)
-                }
-            }
-            await settleDelegateHop(until: "the live mirror is written before the selected file changes") {
-                mirror.isHolding
-            }
+            // Start the static build before the live write holds the writer:
+            // publication first asks that same actor for its deletion count.
+            let gate = TestGate()
+            defer { gate.open() }
             let built = Mutex(false)
-            let publication = Self.publication(input, didBuild: {
+            let publication = Self.publication(input, gate: gate, didBuild: {
                 #expect(
                     Thread.isMainThread,
                     "the static caller must keep the main-actor turn through its commit attempt"
@@ -153,6 +149,16 @@ struct PinnedTrailLivePublicationTests {
             let staticPublish = Task { @MainActor in
                 await SharedHikeCatalogPublisher.publishTrail(input.hikeID, writer: writer, publication: publication)
             }
+            await settleDelegateHop(until: "the static build is ready") { gate.isHolding }
+            let liveSave = Task {
+                await SharedStore.$containerOverride.withValue(SharedStore.ContainerOverride { mirror.resolve() }) {
+                    await writer.save(live, ifCurrent: 0)
+                }
+            }
+            await settleDelegateHop(until: "the live mirror is written before the selected file changes") {
+                mirror.isHolding
+            }
+            gate.open()
             // The caller stays on the main actor through its first commit
             // attempt. Observing this flag in a later turn means an ungated
             // read/check/write has already run, or the shared actor is queued.
@@ -187,6 +193,32 @@ struct PinnedTrailLivePublicationTests {
             SharedStore.clearTrailSnapshot(for: input.hikeID)
             #expect(await writer.applyWalk(nil, hikeID: input.hikeID, ifCurrent: 0) == nil)
             #expect(!SharedStore.hasTrailSnapshot(for: input.hikeID))
+        }
+    }
+
+    /// The store cannot be asked again here, which would catch it as well.
+    @Test("a trail built before its hike was deleted is not filed, and one built after is")
+    func buildUnderWayThroughADeletion() async throws {
+        try await withStore {
+            let writer = Self.writer()
+            let gate = TestGate()
+            defer { gate.open() }
+            let publication = Self.publication(input, gate: gate)
+            let staticPublish = Task {
+                await SharedHikeCatalogPublisher.publishTrail(input.hikeID, writer: writer, publication: publication)
+            }
+            await settleDelegateHop(until: "the static snapshot is built") { gate.isHolding }
+            #expect(await !writer.clearTrail(of: input.hikeID))
+            gate.open()
+            _ = await staticPublish.value
+            #expect(!SharedStore.hasTrailSnapshot(for: input.hikeID))
+
+            _ = await SharedHikeCatalogPublisher.publishTrail(
+                input.hikeID,
+                writer: writer,
+                publication: Self.publication(input)
+            )
+            #expect(SharedStore.hasTrailSnapshot(for: input.hikeID))
         }
     }
 

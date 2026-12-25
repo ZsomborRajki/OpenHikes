@@ -34,6 +34,8 @@ extension BackgroundTrailTracker {
     actor SnapshotWriter {
         private let generation: SelectionGeneration
         private let widgetReload: TrailWidgetReload
+        /// How often each hike's trail was cleared for its deletion.
+        private var deletions: [UUID: Int] = [:]
 
         init(generation: SelectionGeneration, widgetReload: TrailWidgetReload) {
             self.generation = generation
@@ -56,8 +58,12 @@ extension BackgroundTrailTracker {
         /// meanwhile, and on this actor: `SharedStore.save` writes the per-hike
         /// file before the selected one, so a check from outside could still
         /// see the former selection and overwrite the live copy.
-        func savePinned(_ snapshot: SharedTrailSnapshot) {
+        ///
+        /// - Parameter deletions: ``deletions(of:)`` as the build began. The
+        ///   route of a hike deleted since is late.
+        func savePinned(_ snapshot: SharedTrailSnapshot, ifDeletions deletions: Int) {
             assertOffMainThread("Pinned widget snapshot writes must stay off the main thread")
+            guard self.deletions(of: snapshot.hikeID) == deletions else { return }
             guard let live = SharedStore.load(), live.hikeID == snapshot.hikeID else {
                 SharedStore.saveTrailSnapshot(snapshot)
                 return
@@ -80,13 +86,18 @@ extension BackgroundTrailTracker {
             return generation.matches(revision)
         }
 
-        /// Deletes a hike's own copy of its trail. Here because only this actor
-        /// is behind a write under way.
+        func deletions(of hikeID: UUID) -> Int { deletions[hikeID, default: 0] }
+
+        /// Deletes a deleted hike's trail: its own copy, and the selected file
+        /// while that holds it, which a selection that could not be read leaves.
+        /// Here because only this actor is behind a write under way.
         ///
-        /// - Returns: whether there was one.
+        /// - Returns: whether there was anything to delete.
         func clearTrail(of hikeID: UUID) -> Bool {
-            assertOffMainThread("Widget snapshot deletion must stay off the main thread")
-            guard SharedStore.hasTrailSnapshot(for: hikeID) else { return false }
+            deletions[hikeID, default: 0] += 1
+            let isSelected = ownsTrail(hikeID)
+            guard isSelected || SharedStore.hasTrailSnapshot(for: hikeID) else { return false }
+            if isSelected { SharedStore.clear() }
             SharedStore.clearTrailSnapshot(for: hikeID)
             return true
         }

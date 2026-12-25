@@ -68,6 +68,7 @@ final class BackgroundTrailTracker: NSObject {
     private let container: ModelContainer
     /// Where the selected hike's line is read, off the main actor.
     let lines: SelectedLine
+    private let basemaps: TrailBasemapRenderer
     /// The line the selection's snapshot was published from, watched so that a
     /// line written under the same hike is published too.
     var followedLine: FollowedLine?
@@ -158,11 +159,13 @@ final class BackgroundTrailTracker: NSObject {
         liveActivityController: HikeLiveActivityController? = nil,
         clock: @escaping @Sendable () -> Date = { Date() },
         widgetReload: TrailWidgetReload = .system,
-        lines: SelectedLine = SelectedLine()
+        lines: SelectedLine = SelectedLine(),
+        basemaps: TrailBasemapRenderer = .shared
     ) {
         let initialGeneration = SelectionGeneration()
         self.container = container
         self.lines = lines
+        self.basemaps = basemaps
         self.monitor = monitor ?? CLLocationManager()
         self.regionMonitor = regionMonitor ?? SystemTrailRegionMonitor.shared
         self.defaults = defaults
@@ -503,7 +506,7 @@ extension BackgroundTrailTracker {
         guard await snapshotWriter.clear(ifCurrent: revision),
               selectionGeneration.matches(revision)
         else { return }
-        await TrailBasemapRenderer.shared.invalidate()
+        await basemaps.invalidate()
         guard selectionGeneration.matches(revision) else { return }
         await snapshotWriter.reloadWidget()
     }
@@ -548,11 +551,14 @@ extension BackgroundTrailTracker {
         if trackedHikeID == hikeID {
             endFollowActivity(hikeID: nil)
             track(nil)
+            // A comparison of its line under way would select it again.
+            followedLine = nil
         }
-        fixWrites.append { [snapshotWriter] in
-            await TrailBasemapRenderer.shared.discard(hikeID)
-            guard await snapshotWriter.clearTrail(of: hikeID) else { return }
-            await snapshotWriter.reloadWidget()
+        fixWrites.append { [snapshotWriter, basemaps] in
+            let hadTrail = await snapshotWriter.clearTrail(of: hikeID)
+            // After the trail, without which none is drawn.
+            await basemaps.discard(hikeID)
+            if hadTrail { await snapshotWriter.reloadWidget() }
         }
     }
 }
@@ -573,8 +579,8 @@ extension BackgroundTrailTracker {
 
     private func refreshBasemaps(for snapshot: SharedTrailSnapshot) {
         // Framed from the polyline the widget draws, so that the two agree.
-        Task {
-            await TrailBasemapRenderer.shared.refreshIfNeeded(
+        Task { [basemaps] in
+            await basemaps.refreshIfNeeded(
                 hikeID: snapshot.hikeID,
                 polyline: snapshot.polyline
             )
@@ -645,6 +651,7 @@ extension BackgroundTrailTracker {
                 tracker.selectionGeneration.matches(revision)
             else { return }
             await tracker.snapshotWriter.reloadWidget()
+            guard tracker.selectionGeneration.matches(revision) else { return }
             tracker.publishFollowActivity(write.snapshot)
             // A moved position needs no new basemap.
             if write.isNewTrail { tracker.refreshBasemaps(for: write.snapshot) }

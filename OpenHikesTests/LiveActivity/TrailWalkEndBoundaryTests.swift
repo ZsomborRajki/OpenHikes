@@ -245,7 +245,8 @@ final class TrailWalkEndBoundaryTests {
         try await match(hike, profile: profile, at: 3)
         try await match(hike, profile: profile, at: 4)
 
-        #expect(SharedStore.load()?.liveFix != nil, "precondition: the fix was matched and published")
+        #expect(SharedStore.load()?.hikeID != hike.id)
+        #expect(!SharedStore.hasTrailSnapshot(for: hike.id))
         #expect(presenter.startedSubjects == [.following(hikeID: hike.id)], "the walk's own start, and no other")
         #expect(controller.activeSubject == nil)
     }

@@ -41,7 +41,7 @@ nonisolated private final class HeldWrite: Sendable {
     func open() { release.signal() }
 }
 
-extension WidgetFeedSuites.BackgroundDeliveryTests {
+extension BackgroundDeliveryTests {
     /// What still files the hike's trail as it goes.
     enum UnderWay: CaseIterable, Sendable { case fix, selection, walk }
 
@@ -55,10 +55,11 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         var tracker: BackgroundTrailTracker { model.backgroundTracker }
         private var context: ModelContext { model.container.mainContext }
 
-        init(startupIssue: StorageStartupIssue? = nil) throws {
+        init(lines: SelectedLine = SelectedLine(), startupIssue: StorageStartupIssue? = nil) throws {
             model = Fixture.appModel(
                 in: try Scratch.container(),
                 tiles: TileSandbox(),
+                lines: lines,
                 startupIssue: startupIssue
             )
         }
@@ -67,6 +68,11 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
             let hike = Fixture.hike(in: context, route: route)
             try await RemoteChangeLog.save(context, settling: hike)
             return hike
+        }
+
+        func redraw(_ hike: Hike, along route: [RouteCoordinate]) throws {
+            hike.replaceRoute(with: route)
+            try context.save()
         }
 
         /// The tracker's part of a selection, which the model leaves out of a
@@ -121,10 +127,14 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
                 }
             }
             defer { letGo.cancel() }
+            try await importDeletion(of: hikeID)
+            await settleDelegateHop(until: "the hike is let go of") { self.selected == nil }
+        }
+
+        func importDeletion(of hikeID: UUID) async throws {
             try await SelectedLineStoreWatchTests.saveElsewhere(hikeID, in: model.container) { stored in
                 stored.modelContext?.delete(stored)
             }
-            await settleDelegateHop(until: "the hike is let go of") { self.selected == nil }
         }
 
         private func letGo(of hikeID: UUID) {
@@ -139,7 +149,9 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
 
     @Test("a deleted hike's trail is not filed again by what was under way", arguments: UnderWay.allCases)
     func deletedHereStaysDeleted(underWay: UnderWay) async throws {
-        let stage = try Stage()
+        let held = HeldLineFetch(holding: 1, onceRead: true)
+        defer { held.open() }
+        let stage = try Stage(lines: underWay == .selection ? SelectedLine(fetch: held.fetch) : SelectedLine())
         let hike = try await stage.saveHike()
         let hikeID = hike.id
         if underWay != .selection {
@@ -149,7 +161,11 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         }
 
         try stage.begin(underWay, on: hike)
+        if underWay == .selection {
+            await settleDelegateHop(until: "the selection's line has been read") { held.isHolding }
+        }
         stage.deleteHere(hike)
+        held.open()
         await stage.settle()
         stage.select(stage.selected)
         await stage.settle()
@@ -185,10 +201,60 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         #expect(SharedStore.load() == nil)
     }
 
+    /// Selected again by the comparison, the hike would be published under a
+    /// revision of its own.
+    @Test("nor by a comparison of its line with a new one")
+    func comparedLineIsNotPublished() async throws {
+        let held = HeldLineFetch(holding: 2, onceRead: true)
+        defer { held.open() }
+        let stage = try Stage(lines: SelectedLine(fetch: held.fetch))
+        let hike = try await stage.saveHike()
+        let hikeID = hike.id
+        stage.select(hike)
+        await stage.settle()
+        try stage.redraw(hike, along: Fixture.loopRoute)
+        await settleDelegateHop(until: "the new line has been read") { held.isHolding }
+        let comparison = try #require(stage.tracker.followedLine?.check)
+
+        stage.deleteHere(hike)
+        held.open()
+        await comparison.value
+        await stage.settle()
+
+        #expect(!SharedStore.hasTrailSnapshot(for: hikeID))
+        #expect(stage.tracker.trackedHikeID == nil)
+    }
+
+    /// Only the selected hike is looked for by the app itself.
+    @Test("nor is that of a walked hike deleted on another device with another one selected")
+    func onlyTheWalkFindsOut() async throws {
+        let stage = try Stage()
+        let hike = try await stage.saveHike()
+        let hikeID = hike.id
+        let other = try await stage.saveHike(route: Fixture.loopRoute)
+        stage.select(hike)
+        await stage.settle()
+        try stage.begin(.walk, on: hike)
+        stage.select(other)
+        await stage.settle()
+        try #require(SharedStore.loadTrailSnapshot(for: hikeID)?.walk != nil)
+
+        try await stage.importDeletion(of: hikeID)
+        await settleDelegateHop(until: "the walk ends") { stage.model.walkSession.walkedHikeID == nil }
+        await stage.settle()
+
+        #expect(!SharedStore.hasTrailSnapshot(for: hikeID))
+        #expect(SharedStore.load()?.hikeID == other.id)
+    }
+
     /// The selection never changes here, so nothing but the deletion says that
-    /// the walk's end is late.
-    @Test("a walked hike that is deleted with another one selected gives the widget to that one")
-    func deletedBesideASelection() async throws {
+    /// the walk's end is late. One that cannot be read publishes nothing, and
+    /// the widget must not stay with the walk.
+    @Test(
+        "a walked hike that is deleted with another one selected gives the widget to that one",
+        arguments: [true, false]
+    )
+    func deletedBesideASelection(isReadable: Bool) async throws {
         let stage = try Stage()
         let hike = try await stage.saveHike()
         let hikeID = hike.id
@@ -199,12 +265,15 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
         stage.select(other)
         await stage.settle()
         try #require(SharedStore.load()?.hikeID == hikeID, "the walk holds the widget")
+        if !isReadable {
+            stage.tracker.fetchSelectedHike = { _, _ in throw CocoaError(.fileReadUnknown) }
+        }
 
         stage.deleteHere(hike)
         await stage.settle()
 
         #expect(!SharedStore.hasTrailSnapshot(for: hikeID))
-        #expect(SharedStore.load()?.hikeID == other.id)
+        #expect(SharedStore.load()?.hikeID == (isReadable ? other.id : nil))
         #expect(stage.tracker.trackedHikeID == other.id)
     }
 
@@ -233,10 +302,10 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
             write.open()
             await tracker.waitForLiveFixPublish()
 
-            #expect(SharedStore.load()?.hikeID == hike.id, "precondition: the write landed")
             #expect(!SharedStore.hasTrailSnapshot(for: hike.id))
+            #expect(SharedStore.load() == nil)
             #expect(SharedStore.loadBasemapSet(for: hike.id) == nil, "nor a map that landed meanwhile")
-            #expect(reloads.count == 1)
+            #expect(reloads.count == 1, "asked for only where there was a trail to clear, so the write landed")
         }
     }
 
