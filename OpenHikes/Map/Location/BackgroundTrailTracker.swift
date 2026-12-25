@@ -275,12 +275,14 @@ final class BackgroundTrailTracker: NSObject {
     ///   length, as the screen read them: see ``liveFixInput(of:line:)``.
     /// - Parameter walk: what the walk along this hike has recorded, or `nil`
     ///   without one.
+    /// - Parameter timestamp: when the fix came, or `nil` for one that came now.
     func publishLiveFix(
         hike: Hike,
         profile: RouteProfile,
         match: (distanceAlongRoute: Double, offRouteMeters: Double, coordinate: CLLocationCoordinate2D)?,
         line: SelectedLine.Line? = nil,
-        walk: SharedTrailSnapshot.Walk? = nil
+        walk: SharedTrailSnapshot.Walk? = nil,
+        at timestamp: Date? = nil
     ) {
         // The hike's screen waits for the publication itself. This is for any
         // other caller, whose next fix tries again.
@@ -314,7 +316,7 @@ final class BackgroundTrailTracker: NSObject {
         }
         lastMatchedDistance = match.distanceAlongRoute
         updateStoredLiveFix(
-            Self.liveFix(at: match, on: profile, timestamp: now),
+            Self.liveFix(at: match, on: profile, timestamp: timestamp ?? now),
             input: input,
             elevation: SnapshotElevation(profile),
             walk: walk

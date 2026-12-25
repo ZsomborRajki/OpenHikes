@@ -17,11 +17,11 @@ public extension SharedTrailSnapshot {
 
     /// When a widget stops saying where the hiker is, or `nil` with nothing to
     /// take back. Off the trail a walk has no fix, and what it says of the way
-    /// ahead is as old as the payload.
+    /// ahead is as old as its last match.
     var positionExpiresAt: Date? {
         let isAhead = walk?.state == .active && (walk?.secondsLeft != nil || walk?.ascentLeftMeters != nil)
         guard liveFix != nil || isAhead else { return nil }
-        return (liveFix?.timestamp ?? updatedAt).addingTimeInterval(Self.positionMaximumAge)
+        return (liveFix?.timestamp ?? walk?.matchedAt ?? updatedAt).addingTimeInterval(Self.positionMaximumAge)
     }
 
     /// This payload as a widget drawn at `date` may state it: once the position

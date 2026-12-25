@@ -158,11 +158,13 @@ final class WidgetFeedTests {
         await tracker.waitForSelectionPublish()
 
         let match = try #require(profile.nearestPoint(to: profile.coordinates[3]))
-        tracker.publishLiveFix(hike: hike, profile: profile, match: match)
+        let taken = Date.now.addingTimeInterval(-25)
+        tracker.publishLiveFix(hike: hike, profile: profile, match: match, at: taken)
         await tracker.waitForLiveFixPublish()
 
         let snapshot = try #require(SharedStore.load())
         let fix = try #require(snapshot.liveFix)
+        #expect(fix.timestamp == taken, "the widget counts the position's age from it")
         #expect(fix.distanceAlongRouteMeters.isApproximatelyEqual(to: profile.distances[3], absoluteTolerance: 1))
         #expect(fix.offRouteMeters < RouteProfile.followMatchThresholdMeters)
 

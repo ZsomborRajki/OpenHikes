@@ -125,6 +125,10 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
         /// route both ends are as far. `nil` before a first match and from an
         /// older writer, and read as the stored end.
         public var direction: RouteTravelDirection?
+        /// When the walk last matched the trail, and so how old what it says of
+        /// the way ahead is once the payload has no ``LiveFix``: the app goes on
+        /// writing one with a hiker off the trail. `nil` from an older writer.
+        public var matchedAt: Date?
 
         public init(
             state: State,
@@ -135,7 +139,8 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             secondsLeft: TimeInterval? = nil,
             metersLeft: Double? = nil,
             ascentLeftMeters: Double? = nil,
-            direction: RouteTravelDirection? = nil
+            direction: RouteTravelDirection? = nil,
+            matchedAt: Date? = nil
         ) {
             self.state = state
             self.coveredFraction = coveredFraction
@@ -146,6 +151,7 @@ public struct SharedTrailSnapshot: SharedPayload, Equatable {
             self.metersLeft = metersLeft
             self.ascentLeftMeters = ascentLeftMeters
             self.direction = direction
+            self.matchedAt = matchedAt
         }
     }
 

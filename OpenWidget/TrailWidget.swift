@@ -306,8 +306,10 @@ struct TrailWidgetProvider: AppIntentTimelineProvider {
     static func timeline(from entry: TrailWidgetEntry) -> Timeline<TrailWidgetEntry> {
         let date = entry.date
         let expiry = entry.weather?.expiresAt
-        let moments = [expiry, entry.snapshot?.positionExpiresAt, entry.snapshot?.arrival]
-        let changes = Set(moments.compactMap(\.self).filter { $0 > date })
+        let tooOld = entry.snapshot?.positionExpiresAt
+        // An arrival later than that has gone with the position by then.
+        let arrival = [entry.snapshot?.arrival, tooOld].compactMap(\.self).min()
+        let changes = Set([expiry, tooOld, arrival].compactMap(\.self).filter { $0 > date })
         let entries = [entry] + changes.sorted().map(entry.advanced(to:))
         return Timeline(
             entries: entries,

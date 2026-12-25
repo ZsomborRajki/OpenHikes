@@ -521,7 +521,8 @@ final class TrailWalkSession {
             activeSeconds: record.activeSeconds(at: now),
             startedAt: record.startedAt,
             secondsLeft: secondsLeft,
-            metersLeft: Self.metersLeft(of: record)
+            metersLeft: Self.metersLeft(of: record),
+            matchedAt: record.lastMatchedAt
         )
     }
 }

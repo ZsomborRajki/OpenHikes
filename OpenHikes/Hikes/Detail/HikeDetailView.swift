@@ -697,7 +697,8 @@ private extension HikeDetailView {
             profile: content.profile,
             match: match,
             line: content.line,
-            walk: walkSession.payload(for: hike.id)
+            walk: walkSession.payload(for: hike.id),
+            at: fix.timestamp
         )
     }
 
