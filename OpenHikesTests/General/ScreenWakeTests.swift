@@ -51,7 +51,7 @@ struct ScreenWakeTests {
     init() throws {
         container = try Fixture.modelContainer()
         recorder = Fixture.recorder(in: container, source: source, clock: clock)
-        walk = TrailWalkSession(context: ModelContext(container))
+        walk = TrailWalkSession(context: ModelContext(container), clock: clock.read)
     }
 
     private var isUnderWay: Bool { ScreenWake.isUnderWay(recorder: recorder, walk: walk) }
@@ -117,6 +117,9 @@ struct ScreenWakeTests {
         recorder.pause()
         #expect(recorder.phase == .paused)
         #expect(isUnderWay)
+        window.render()
+        #expect(idleTimer.isIdleTimerDisabled)
+        #expect(idleTimer.writes.filter(\.self).count == 1)
 
         await recorder.discard()
         await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
@@ -134,6 +137,9 @@ struct ScreenWakeTests {
 
         #expect(walk.pause())
         #expect(isUnderWay)
+        window.render()
+        #expect(idleTimer.isIdleTimerDisabled)
+        #expect(idleTimer.writes.filter(\.self).count == 1)
 
         walk.end()
         await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
@@ -168,6 +174,18 @@ struct ScreenWakeTests {
         #expect(!isUnderWay, "a Start that was refused has no recording")
     }
 
+    @Test("Looking for a journal at launch does not hold the display")
+    func recovery() async throws {
+        turnSwitch(on: true)
+        recorder.phase = .recovering
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the view has answered") { !idleTimer.writes.isEmpty }
+        #expect(idleTimer.writes == [false])
+        recorder.sessionStartedAt = clock.now
+        await window.settle(until: "a recovered journal holds the display") { idleTimer.isIdleTimerDisabled }
+    }
+
     @Test("A journal that could not be read is no recording under way")
     func unreadableJournal() {
         recorder.phase = .unreadableJournal()
@@ -176,9 +194,14 @@ struct ScreenWakeTests {
     }
 
     @Test("A fix on a recording wakes nothing")
-    func recordingFixesWakeNothing() async {
+    func recordingFixesWakeNothing() async throws {
+        turnSwitch(on: true)
         await recorder.start()
         source.walk(clock)
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
+        let writes = idleTimer.writes
         let reads = ObservationCounter { _ = isUnderWay }
         let points = ObservationCounter { _ = recorder.stats.pointCount }
         await reads.settle()
@@ -189,24 +212,34 @@ struct ScreenWakeTests {
 
         #expect(points.count >= 1, "precondition: the walk went on")
         #expect(reads.count == 0)
+        window.render()
+        #expect(idleTimer.writes == writes)
     }
 
     @Test("A fix on a walk wakes nothing")
-    func walkFixesWakeNothing() async {
+    func walkFixesWakeNothing() async throws {
+        turnSwitch(on: true)
         let hike = Fixture.hike(in: walk.context)
         let profile = RouteProfile(route: hike.route)
         walk.start(hike: hike, profile: profile)
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
+        let writes = idleTimer.writes
         let reads = ObservationCounter { _ = isUnderWay }
         await reads.settle()
         let covered = walk.coveredFraction
 
         for index in 0...3 {
+            clock.advance(by: 1)
             walk.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[index])
         }
         await reads.settle()
 
         #expect(walk.coveredFraction > covered, "precondition: the walk went on")
         #expect(reads.count == 0)
+        window.render()
+        #expect(idleTimer.writes == writes)
     }
 
     /// Two writers would take the display from each other.
@@ -224,5 +257,7 @@ struct ScreenWakeTests {
             }
         }
         #expect(files == ["ScreenWake.swift"])
+        let root = StringCatalogTests.sourceRoot.appending(path: "OpenHikes/App/Navigation/OpenHikesView.swift")
+        #expect(try String(contentsOf: root, encoding: .utf8).contains("ScreenWake("))
     }
 }
