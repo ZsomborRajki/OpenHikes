@@ -160,8 +160,7 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored let autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)?
     @ObservationIgnored var trailGraphPrefetchStates:
         [TrailGraphRegion: TrailGraphPrefetchState] = [:]
-    @ObservationIgnored var trailGraphPrefetchTasks:
-        [TrailGraphRegion: (id: UUID, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored var trailGraphPrefetchTasks: [TrailGraphRegion: Task<Void, Never>] = [:]
     /// The speculative fetch of the regions around the one just loaded. One at
     /// a time, replaced when a new region is entered.
     @ObservationIgnored var neighborPrefetchTask: Task<Void, Never>?
