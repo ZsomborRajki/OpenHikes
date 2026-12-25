@@ -43,23 +43,15 @@ struct ProSupportView: View {
                 marketingContent
             }
             .subscriptionStoreControlStyle(.prominentPicker)
-            // App Review 3.1.2(a) wants both on the screen that takes the
-            // money.
-            .subscriptionStorePolicyDestination(
-                url: MapPurchaseLinks.termsOfUse,
-                for: .termsOfService
-            )
-            .subscriptionStorePolicyDestination(
-                url: MapPurchaseLinks.privacyPolicy,
-                for: .privacyPolicy
-            )
-            .storeButton(.visible, for: .policies)
+            // StoreKit gives each policy link only the height of its text
+            // (14 pt on iOS 27). The bar gives each a full tap target.
+            .storeButton(.hidden, for: .policies)
             // Ours stands in for it: see this file's header.
             .storeButton(.hidden, for: .restorePurchases)
             // Or it draws a dismiss button of its own in a sheet, beside the
             // toolbar's.
             .storeButton(.hidden, for: .cancellation)
-            .glassBar(.bottom) { restoreRow }
+            .glassBar(.bottom) { supportBar }
             // As App Store Connect and `OpenHikes.storekit` spell it, for a
             // customer matching it against a charge on their account.
             .navigationTitle("OpenHikes Pro")
@@ -97,7 +89,18 @@ struct ProSupportView: View {
         .padding(20)
     }
 
-    private var restoreRow: some View {
+    @ViewBuilder private var policyLinks: some View {
+        Link(destination: MapPurchaseLinks.termsOfUse) {
+            Text("Terms of Service").minimumTapTarget()
+        }
+        .accessibilityIdentifier("pro-terms-link")
+        Link(destination: MapPurchaseLinks.privacyPolicy) {
+            Text("Privacy Policy").minimumTapTarget()
+        }
+        .accessibilityIdentifier("pro-privacy-link")
+    }
+
+    private var supportBar: some View {
         VStack(spacing: 6) {
             if let message {
                 Text(message)
@@ -106,6 +109,12 @@ struct ProSupportView: View {
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("pro-message")
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 24) { policyLinks }
+                VStack(spacing: 0) { policyLinks }
+            }
+            .font(.footnote)
+            .multilineTextAlignment(.center)
             Button("Restore Purchases") {
                 Task { await restore() }
             }

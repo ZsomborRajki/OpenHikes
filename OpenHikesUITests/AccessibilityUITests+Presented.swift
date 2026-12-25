@@ -35,14 +35,20 @@ extension AccessibilityUITests {
                 .waitForExistence(timeout: UITestTimeout.navigation),
             "the audit is worth nothing against a screen that has not drawn yet"
         )
-        // The restore button and not the screen's own identifier: the sheet is
-        // there before `SubscriptionStoreView` has laid out its controls, which
-        // are most of what there is to audit.
         XCTAssertTrue(
             element("pro-restore-button", in: app)
                 .waitForExistence(timeout: UITestTimeout.existence),
-            "Restore Purchases is drawn once the store screen has settled"
+            "Restore Purchases should be available even without a product"
         )
+        // An audit would also pass if either link went missing.
+        for identifier in ["pro-terms-link", "pro-privacy-link"] {
+            let link = app.links[identifier]
+            guard waitUntil(timeout: UITestTimeout.existence, { isReachable(link, in: app) }) else {
+                XCTFail("The subscription screen should offer \(identifier)")
+                continue
+            }
+            XCTAssertGreaterThanOrEqual(link.frame.height, 44, identifier)
+        }
 
         try audit(app)
     }
