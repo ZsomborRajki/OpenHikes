@@ -117,7 +117,7 @@ actor TrailBasemapRenderer {
         widgetReload: TrailWidgetReload = .system,
         pinnedHikeIDs: @escaping PinnedHikes = { .known([]) }
     ) {
-        self.render = render ?? TrailBasemapRenderer.renderForThisLaunch()
+        self.render = render ?? TrailBasemapRenderer.liveRender(for: AppLaunchEnvironment.launch)
         self.widgetReload = widgetReload
         self.pinnedHikeIDs = pinnedHikeIDs
     }
@@ -338,8 +338,8 @@ extension TrailBasemapRenderer {
     /// MapKit's, or `nil` for a test launch, UI tests included: a snapshot is
     /// fetched from Apple's servers, and its files land in the App Group after
     /// the test that published the trail has ended.
-    private static func renderForThisLaunch() -> Render? {
-        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+    static func liveRender(for launch: AppLaunchEnvironment.Configuration) -> Render? {
+        guard !launch.isRunningTests else { return nil }
         return renderWithMapKit
     }
 

@@ -335,12 +335,23 @@ extension TrailBasemapRendererTests {
 // MARK: - What is refused before any network is touched
 
 extension TrailBasemapRendererTests {
-    /// Every suite that publishes a trail reaches `shared`. Looked at, and not
-    /// asked to draw: a live snapshot fails no `#expect`.
-    @Test("a test launch has no live render, in the app's renderer or in one of its own")
-    func testLaunchHasNoLiveRender() async {
+    /// `shared` too, because every suite that publishes a trail reaches it.
+    /// Looked at, and never asked to draw: a live snapshot fails no `#expect`.
+    @Test("this launch has no live render, in the app's renderer or in one of a suite's own")
+    func thisLaunchHasNoLiveRender() async {
         #expect(await TrailBasemapRenderer.shared.render == nil)
         #expect(await TrailBasemapRenderer().render == nil)
+    }
+
+    @Test("an ordinary launch renders with MapKit, and no launch under test does")
+    func onlyAnOrdinaryLaunchHasALiveRender() {
+        let ordinary = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes"])
+        let uiTest = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes", "--ui-testing"])
+        let hosted = AppLaunchEnvironment.Configuration(arguments: ["OpenHikes"], isHostingTests: true)
+
+        #expect(TrailBasemapRenderer.liveRender(for: ordinary) != nil)
+        #expect(TrailBasemapRenderer.liveRender(for: uiTest) == nil)
+        #expect(TrailBasemapRenderer.liveRender(for: hosted) == nil)
     }
 
     /// The set is the trail's own and out of date, so the pass runs. It has to
