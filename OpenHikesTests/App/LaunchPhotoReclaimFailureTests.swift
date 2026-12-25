@@ -12,22 +12,11 @@ import Testing
 /// A photo store rooted in its own directory. Never `HikePhotoStore.shared`,
 /// which writes into the host app's Application Support — and these tests
 /// delete files on purpose.
-///
-/// A class rather than a value type so `deinit` does the cleanup, the same
-/// arrangement ``TileSandbox`` uses and for the same reason.
-nonisolated private final class ReclaimSandbox: Sendable {
-    let root: URL
-    let store: HikePhotoStore
+nonisolated private struct ReclaimSandbox {
+    let store = HikePhotoStore(storageRoot: Scratch.path())
 
     init() throws {
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("reclaim-sandbox-\(UUID().uuidString)", isDirectory: true)
-        store = HikePhotoStore(storageRoot: root)
         try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root)
     }
 
     func writeFile(_ name: String) throws {

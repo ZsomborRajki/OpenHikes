@@ -11,21 +11,12 @@ import Testing
 
 /// A real ``OpenHikesModel`` carrying a chosen ``StorageStartupIssue``, with
 /// every dependency that would otherwise reach a singleton handed in.
-///
-/// A class so it owns the tile sandbox for as long as the model does: the
-/// controller holds the store, the store holds the cache, and the cache's
-/// directories go when this does.
 @MainActor
-final class StartupModelProbe {
+struct StartupModelProbe {
     let model: OpenHikesModel
-    // periphery:ignore - assigned and never read on purpose; TileSandbox deletes
-    // its directory on deinit, and the model above is still using it.
-    private let sandbox: TileSandbox
 
     init(startupIssue: StorageStartupIssue?) throws {
         let container = try Fixture.modelContainer()
-        let tiles = TileSandbox()
-        sandbox = tiles
         // Two suites rather than one, because the tracker and the model both
         // write settings and neither should read the other's.
         let trackerDefaults = Scratch.defaults()
@@ -40,7 +31,7 @@ final class StartupModelProbe {
             // No drain interval: this model exists to answer a question about
             // one property, and a timer draining an empty store until the test
             // ends is work nothing here observes.
-            autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
+            autoSaveController: AutoSaveController(store: TileSandbox().store, drainInterval: nil),
             hikeRecorder: HikeRecorder(
                 container: container,
                 photoStore: HikePhotoStore(storageRoot: Scratch.path()),

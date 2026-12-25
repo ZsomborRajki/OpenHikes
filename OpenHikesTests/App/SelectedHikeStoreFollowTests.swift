@@ -22,20 +22,15 @@ struct SelectedHikeStoreFollowTests {
     /// A real ``OpenHikesModel`` with its colours set to steepness, which needs
     /// no trail graph.
     @MainActor
-    private final class ModelProbe {
+    private struct ModelProbe {
         let container: ModelContainer
         let model: OpenHikesModel
-        // periphery:ignore - assigned and never read on purpose; TileSandbox
-        // deletes its directory on deinit, and the model above still uses it.
-        private let sandbox: TileSandbox
 
         init() throws {
             container = try Fixture.modelContainer()
-            let tiles = TileSandbox()
-            sandbox = tiles
             let modelDefaults = Scratch.defaults()
             modelDefaults.set(RouteColoring.elevation.rawValue, forKey: SettingsKey.routeColoring)
-            model = Fixture.appModel(in: container, tiles: tiles, defaults: modelDefaults)
+            model = Fixture.appModel(in: container, tiles: TileSandbox(), defaults: modelDefaults)
         }
     }
 
