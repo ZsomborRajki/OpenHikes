@@ -123,14 +123,12 @@ struct HikePlaceView: View {
     }
 
     private func header(_ card: HikePlaceCard) -> some View {
-        PlaceCardHeader {
-            TrailPlaceBadge(systemImage: card.systemImage, tint: card.tint)
-        } title: {
-            Text(card.title)
-                .lineLimit(2)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("hike-place-title")
-        } subtitle: {
+        PlaceCardHeader(
+            systemImage: card.systemImage,
+            tint: card.tint,
+            title: card.title,
+            titleIdentifier: "hike-place-title"
+        ) {
             Text([card.subtitle, card.provenance].compacted().joined(separator: " · "))
                 .accessibilityLabel([card.spokenSubtitle, card.provenance].compacted().joined(separator: ", "))
         }

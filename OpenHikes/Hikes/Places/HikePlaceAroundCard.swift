@@ -149,14 +149,12 @@ private struct HikePlaceAroundCardContent: View {
     }
 
     private func header(_ card: HikePlaceCard) -> some View {
-        PlaceCardHeader {
-            TrailPlaceBadge(systemImage: card.systemImage, tint: card.tint)
-        } title: {
-            Text(card.title)
-                .lineLimit(2)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("places-around-card-title")
-        } subtitle: {
+        PlaceCardHeader(
+            systemImage: card.systemImage,
+            tint: card.tint,
+            title: card.title,
+            titleIdentifier: "places-around-card-title"
+        ) {
             let onHike = content.isOnHike ? String(localized: "On this hike") : nil
             let parts = [card.subtitle, TrailPlaceRowView.offTrail(content.row), onHike]
             let spokenParts = [card.spokenSubtitle, TrailPlaceRowView.offTrail(content.row, isSpoken: true), onHike]
