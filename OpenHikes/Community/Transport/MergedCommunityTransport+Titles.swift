@@ -33,11 +33,7 @@ nonisolated extension MergedCommunityTransport {
                     ).listings
                 }
             },
-            curated: {
-                // This half cannot fail, only miss a square.
-                let listing = await curated.trails(matching: query, near: area, limit: limit)
-                return CuratedAttempt(trails: listing.trails, outage: nil, gap: listing.gap)
-            },
+            curated: { await curated.trails(matching: query, near: area, limit: limit) },
             early: { trails in
                 CommunityNearbyAnswer(
                     listings: trails.prefix(max(0, limit)).map { CommunityListing(curated: $0, editedAt: .now) }
@@ -59,9 +55,6 @@ nonisolated extension MergedCommunityTransport {
         // asks Overpass nothing, so the one thing it can report is a square it
         // could not read
         // (``CuratedTrailSourcing/trails(matching:near:limit:)``).
-        return CommunityNearbyAnswer(
-            listings: rows,
-            curated: curatedAnswer.gap.map(CuratedTrailOutcome.partial) ?? .trails(curatedAnswer.trails.count)
-        )
+        return CommunityNearbyAnswer(listings: rows, curatedNotice: curatedAnswer.notice)
     }
 }

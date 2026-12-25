@@ -148,7 +148,7 @@ extension CuratedTrailSourceTests {
 
         #expect(completion.trails.map(\.relationID) == [11])
         #expect(completion.trails.allSatisfy { $0.route.count > 1 }, "the rows arrive with their lines")
-        #expect(completion.outage == nil)
+        #expect(completion.notice == nil)
         #expect(database.requests == [[Squares.west, Squares.east]])
         #expect(await overpass.requestCount == 0)
     }
@@ -217,7 +217,7 @@ extension CuratedTrailSourceTests {
         #expect(page > CuratedTrailQuery.geometryBatchLimit, "precondition: a wide page is longer than a batch")
         #expect(completion.trails.map(\.relationID) == Squares.crowd.map(\.id), "all thirty, nearest first")
         #expect(completion.trails.allSatisfy { $0.route.count > 1 })
-        #expect(completion.outage == nil)
+        #expect(completion.notice == nil)
         #expect(await overpass.requestCount == 0)
     }
 

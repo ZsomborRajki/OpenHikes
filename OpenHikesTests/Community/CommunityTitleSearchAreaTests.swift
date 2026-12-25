@@ -176,13 +176,13 @@ struct CommunityTitleSearchAreaTests {
     func missedSquareAsksAgain() async {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
-        transport.titleOutcome = .partial(.unavailable)
+        transport.titleNotice = .incomplete(.unavailable)
         let browser = CommunityBrowser(transport: transport, blockList: .scratch())
         browser.regionDidSettle(Self.region(metersAcross: 10_000))
         browser.titleSearch.search(matching: "Sisakvirág")
         await settleRequests(of: browser)
 
-        transport.titleOutcome = .trails(1)
+        transport.titleNotice = nil
         transport.listingsResult = .success([.stub(id: "found")])
         browser.titleSearch.search(matching: "Sisakvirág")
         await settleRequests(of: browser)

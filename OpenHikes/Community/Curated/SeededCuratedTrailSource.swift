@@ -78,8 +78,8 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         return CuratedListing(trails: Array(served.prefix(max(0, limit))))
     }
 
-    func completed(_ listed: [CuratedTrail]) -> CuratedCompletion {
-        CuratedCompletion(trails: listed)
+    func completed(_ listed: [CuratedTrail]) -> CuratedListing {
+        CuratedListing(trails: listed)
     }
 
     /// By name, wherever the map is.

@@ -124,9 +124,9 @@ extension CuratedTrailSourceTests {
         let found = await source.trails(matching: "sisakvirag", near: Named.around(Named.valleyCenter), limit: 5)
 
         #expect(missed.trails.isEmpty)
-        #expect(missed.gap == .unavailable)
+        #expect(missed.notice == .incomplete(.unavailable))
         #expect(found.trails.map(\.relationID) == [Named.sisakvirag.id])
-        #expect(found.gap == nil)
+        #expect(found.notice == nil)
         #expect(await overpass.requestCount == 0)
     }
 

@@ -77,7 +77,7 @@ extension CuratedTrailSourceTests {
         #expect(bodies.first?.contains("count_members()") == true)
         #expect(completion.trails.map(\.relationID) == [11, 22])
         #expect(completion.trails.allSatisfy { $0.route.count > 1 })
-        #expect(completion.outage == nil)
+        #expect(completion.notice == nil)
     }
 
     /// The day-hike filter is the listing pass's, and asking for both at once

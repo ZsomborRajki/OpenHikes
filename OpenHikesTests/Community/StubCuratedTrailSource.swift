@@ -39,7 +39,7 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     var nearbyResult: Result<[CuratedTrail], TrailGraphProviderError> = .success([])
 
     /// Why a successful area search is only part of the area's answer, or `nil`
-    /// for a whole one. See ``CuratedListing/gap``.
+    /// for a whole one. See ``CuratedTrailNotice/incomplete(_:)``.
     var listingGap: CuratedTrailOutage?
 
     /// What the geometry pass does. Armed apart from ``nearbyResult``, because
@@ -87,24 +87,27 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         await Task.yield()
         await beforeListingsReturn?()
         let answer = try nearbyResult.get()
-        return CuratedListing(trails: Array(answer.prefix(max(0, limit))), gap: listingGap)
+        return CuratedListing(
+            trails: Array(answer.prefix(max(0, limit))),
+            notice: listingGap.map(CuratedTrailNotice.incomplete)
+        )
     }
 
     @concurrent
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedCompletion {
+    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing {
         state.withLock { $0.completionSizes.append(listed.count) }
         await Task.yield()
         switch geometryResult {
         case .drawn:
-            return CuratedCompletion(trails: listed)
+            return CuratedListing(trails: listed)
         case .refused(let outage):
-            return CuratedCompletion(
+            return CuratedListing(
                 trails: listed.map { trail in
                     var lineless = trail
                     lineless.route = []
                     return lineless
                 },
-                outage: outage
+                notice: .outage(outage)
             )
         case .thrown(let error):
             throw error
@@ -121,7 +124,10 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         }
         await Task.yield()
         await beforeTitleReturn?()
-        return CuratedListing(trails: trails.named(query, limit: limit), gap: titleGap)
+        return CuratedListing(
+            trails: trails.named(query, limit: limit),
+            notice: titleGap.map(CuratedTrailNotice.incomplete)
+        )
     }
 
     /// What this device holds already, for a search that is refused. Empty, as

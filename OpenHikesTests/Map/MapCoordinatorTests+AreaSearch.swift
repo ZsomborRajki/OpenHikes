@@ -19,11 +19,11 @@ extension MapCoordinatorTests {
     private static let pannedLatitude = 48.03
 
     /// A browser that has opened the tab and been answered once.
-    /// `curatedOutcome` is set after that answer, because opening the tab asks
+    /// `curatedNotice` is set after that answer, because opening the tab asks
     /// OpenStreetMap too and would caption the pill before the test has tapped
     /// it.
     private func browsingBrowser(
-        curatedOutcome: CuratedTrailOutcome = .trails(1)
+        curatedNotice: CuratedTrailNotice? = nil
     ) async -> CommunityBrowser {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([])
@@ -31,7 +31,7 @@ extension MapCoordinatorTests {
         browser.regionDidSettle(communityRegion())
         browser.startBrowsing()
         await settleRequests(of: browser)
-        transport.curatedOutcome = curatedOutcome
+        transport.curatedNotice = curatedNotice
         return browser
     }
 
@@ -120,7 +120,7 @@ extension MapCoordinatorTests {
     @Test("a rate-limited search captions the pill and leaves it answering")
     func aRateLimitedSearchCaptionsThePill() async throws {
         #if os(iOS)
-        let browser = await browsingBrowser(curatedOutcome: .outage(.rateLimited(retryAfter: 60)))
+        let browser = await browsingBrowser(curatedNotice: .outage(.rateLimited(retryAfter: 60)))
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
@@ -141,7 +141,7 @@ extension MapCoordinatorTests {
     @Test("an empty area captions the pill and leaves it answering")
     func anEmptyAreaCaptionsThePill() async throws {
         #if os(iOS)
-        let browser = await browsingBrowser(curatedOutcome: .trails(0))
+        let browser = await browsingBrowser(curatedNotice: .noTrailsHere)
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }
@@ -196,7 +196,7 @@ extension MapCoordinatorTests {
     @Test("leaving the tab takes the caption with the pill")
     func leavingTheTabClearsTheCaption() async throws {
         #if os(iOS)
-        let browser = await browsingBrowser(curatedOutcome: .outage(.unavailable))
+        let browser = await browsingBrowser(curatedNotice: .outage(.unavailable))
         let coordinator = MapView.Coordinator()
         let map = makeMap(mapView(community: browser), coordinator)
         defer { detach(map) }

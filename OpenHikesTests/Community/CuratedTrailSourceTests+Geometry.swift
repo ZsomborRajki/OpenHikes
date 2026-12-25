@@ -37,7 +37,7 @@ extension CuratedTrailSourceTests {
         // `prefer_key_path`.
         let everyLineMissing = completion.trails.allSatisfy(\.route.isEmpty)
         #expect(everyLineMissing, "there are no lines, and nothing here pretends otherwise")
-        #expect(completion.outage == .rateLimited(retryAfter: 120))
+        #expect(completion.notice == .outage(.rateLimited(retryAfter: 120)))
         #expect(await stub.requestCount == 2, "the refusal is not retried into")
     }
 
@@ -89,6 +89,6 @@ extension CuratedTrailSourceTests {
             completion.trails.first { $0.name == "Newcomer" }?.route.isEmpty == true,
             "the one that was refused is the one standing without a line"
         )
-        #expect(completion.outage == .rateLimited(retryAfter: 120))
+        #expect(completion.notice == .outage(.rateLimited(retryAfter: 120)))
     }
 }
