@@ -91,7 +91,7 @@ struct TileLoadGateTests {
 
         var admitted = stream.makeAsyncIterator()
         for place in 1...3 {
-            await gate.release()
+            #expect(await gate.stateAfterRelease() == (budget, 3 - place), "one release lets in one waiter")
             let next = await admitted.next()
             #expect(next == place)
         }
