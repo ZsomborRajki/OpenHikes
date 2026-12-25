@@ -305,8 +305,8 @@ struct GPXImportTests {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
         <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
-            <metadata><desc>   </desc><keywords></keywords><author><name> </name></author></metadata>
-            <trk><name>  </name><trkseg>
+            <metadata><desc>   </desc><keywords></keywords><author><name>\n</name></author></metadata>
+            <trk><name>  </name><desc>   </desc><trkseg>
             <trkpt lat="47.6300" lon="12.8600"/>
             <trkpt lat="47.6310" lon="12.8600"/>
             </trkseg></trk>

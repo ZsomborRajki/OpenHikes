@@ -111,16 +111,4 @@ struct GPXMetadataBoundTests {
         #expect(parsed.author == "Anna Kovacs")
         #expect(parsed.keywords == "ridge, alpine, loop")
     }
-
-    /// Empty elements are absent rather than blank, which is what the rest of
-    /// the app already assumes: ``Hike/trackDescription`` is optional because
-    /// a hike without one has nothing to show, not an empty thing to show.
-    @Test("blank metadata is no metadata")
-    func blankMetadataIsAbsent() throws {
-        let parsed = try GPXImport.track(in: Self.track(description: "   ", author: "\n", keywords: ""))
-
-        #expect(parsed.trackDescription == nil)
-        #expect(parsed.author == nil)
-        #expect(parsed.keywords == nil)
-    }
 }
