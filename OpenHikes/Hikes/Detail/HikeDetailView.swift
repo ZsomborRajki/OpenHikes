@@ -7,7 +7,6 @@
 //  hiker along the line while it is up.
 //
 
-import AsyncAlgorithms
 import CoreLocation
 import OpenHikesData
 import SwiftData
@@ -79,14 +78,6 @@ struct HikeDetailView: View {
     // Internal for the companion extension files.
     // swiftlint:disable private_swiftui_state
     @Environment(\.modelContext) var modelContext
-    /// `nil` until measured.
-    @State var storedBytes: Int64?
-    /// Auto-save's drain notices, coalesced by ``storedBytesRefreshDebounce``.
-    /// Each carries the measurement generation it was asked in, so that one
-    /// overtaken by another refresh is dropped.
-    @State var storedBytesRefreshes = EventFeed<Int>()
-    @State var storedBytesMeasurementTask: Task<Void, Never>?
-    @State var storedBytesMeasurementGeneration = 0
     /// Which alert is raised: see ``StoredTileDeletion``.
     @State var storageDeletionFailure: StoredTileDeletion.Failure?
     /// This flag and the forms below are presented from inside this screen,
@@ -114,7 +105,6 @@ struct HikeDetailView: View {
     /// What everything here that needs the line takes it from. Nothing here
     /// reads `hike.route`: see ``ShownLine``.
     var line: ShownLine { interaction.line }
-    private static let storedBytesRefreshDebounce: Duration = .seconds(5)
     private static let compactFadeDuration: TimeInterval = 0.2
     /// Where *Rename* scrolls to.
     private static let headerAnchor = "hike-detail-header"
@@ -196,16 +186,6 @@ struct HikeDetailView: View {
         .onChange(of: isScrubbing) { _, scrubbing in
             guard !scrubbing, let current else { return }
             updateLiveFollow(along: current)
-        }
-        .task {
-            for await generation in storedBytesRefreshEvents()
-                .debounce(for: Self.storedBytesRefreshDebounce) {
-                guard generation == storedBytesMeasurementGeneration else { continue }
-                refreshStoredBytes()
-            }
-        }
-        .onDisappear {
-            invalidateStoredBytesMeasurement()
         }
         // `tracker` goes in as a reference: see
         // ``SwiftUICore/View/trailPhotoCaptureSubject(_:for:profile:tracker:)``.
@@ -319,9 +299,7 @@ private extension HikeDetailView {
             hike: hike,
             autoSave: autoSave,
             settings: settings,
-            storedBytes: storedBytes,
             map: offlineMapKind,
-            scheduleStoredBytesRefresh: scheduleStoredBytesRefresh,
             deleteStoredTiles: deleteStoredTiles
         )
     }
@@ -559,7 +537,6 @@ private extension HikeDetailView {
         } else {
             placeHighlight(autoFollowEnabled: hike.autoFollowEnabled, profile: content.profile, trackerDistance: 0)
         }
-        refreshStoredBytes()
         // Only while this is still the selected hike: an import or a recording
         // can take the selection with this screen up, and announcing this one
         // would point auto-save, and the map's read of the line, at the wrong

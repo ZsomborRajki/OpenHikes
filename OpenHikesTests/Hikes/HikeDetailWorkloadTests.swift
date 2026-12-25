@@ -156,6 +156,18 @@ struct HikeDetailWorkloadTests {
         }
     }
 
+    @Test("a hike's saved tiles are added up, each one once and a missing one as nothing")
+    func storageMeasurementAddsUp() async throws {
+        let sandbox = TileSandbox()
+        let saved = ["osm/16/9/9", "osm/16/9/10"]
+        for key in saved { try sandbox.save(key: key) }
+        let bytes = try await OfflineStorageMeasurement.measure(
+            autoSavedTileKeys: saved + ["osm/16/9/9", "osm/16/9/11"],
+            cache: sandbox.cache
+        )
+        #expect(bytes == 2 * TileStore.tileByteCount)
+    }
+
     @Test("cancelling an offline-storage measurement cancels its worker")
     func storageMeasurementCancellationPropagates() async {
         let sandbox = TileSandbox()

@@ -31,8 +31,7 @@ nonisolated enum StoredTileDeletion {
 
     /// What the store did with the deletion, for the screen that asked.
     enum Outcome {
-        /// Saved. The caller spends the plan off the main thread, once it has
-        /// taken the coverage off screen.
+        /// Saved. The caller spends the plan off the main thread.
         case committed(freeing: StoredTileDeletionPlan)
         /// Nothing was deleted, and nothing should leave the screen.
         case refused(Failure)

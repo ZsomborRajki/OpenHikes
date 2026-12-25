@@ -349,7 +349,7 @@ struct HikeElevationPlaceholder: View {
 
 /// How this hike sits on the map: the way to restyle its line, what of the map
 /// is kept for it, and the way to delete that. Holds the auto-save manifest's
-/// reads, and tells the screen only when the size needs measuring.
+/// reads.
 struct HikeMapCard: View {
     /// What the selected map offers a hike for use with no signal.
     enum MapKind: Equatable {
@@ -366,30 +366,33 @@ struct HikeMapCard: View {
     let autoSave: AutoSaveController
     /// Read by this view alone, for the *Auto-Save Tiles* switch.
     let settings: StoredSettings
-    let storedBytes: Int64?
     let map: MapKind
-    let scheduleStoredBytesRefresh: () -> Void
     let deleteStoredTiles: () -> Void
+    /// Seams, for ``StoredTilesRow``.
+    var clock: any Clock<Duration> = ContinuousClock()
+    var measure: StoredTilesRow.Measure = { keys in
+        try await OfflineStorageMeasurement.measure(autoSavedTileKeys: keys, cache: .shared)
+    }
 
     var body: some View {
         // Read once a pass: each passthrough on `Hike` fetches the row again
         // for a hike that has none, as every hike synced from another device.
-        let autoSavedCount = hike.autoSavedTileKeys.count
+        let autoSavedKeys = hike.autoSavedTileKeys
         PlaceCardList(title: String(localized: "On the Map")) {
             RouteStyleRow(hike: hike)
-            if autoSavedCount > 0 {
-                storedTilesRow
+            if !autoSavedKeys.isEmpty {
+                StoredTilesRow(keys: autoSavedKeys, clock: clock, measure: measure, delete: deleteStoredTiles)
+                    // The stack hands another hike opened in this one's place
+                    // to this same card, and the size is this hike's.
+                    .id(hike.id)
             }
-            if let note = autoSaveNote(autoSavedCount: autoSavedCount) {
+            if let note = autoSaveNote(autoSavedCount: autoSavedKeys.count) {
                 Text(note)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 10)
             }
-        }
-        .onChange(of: autoSavedCount) { _, _ in
-            scheduleStoredBytesRefresh()
         }
     }
 
@@ -418,26 +421,41 @@ struct HikeMapCard: View {
         hike as you browse.
         """)
     }
+}
 
-    private var storedTilesRow: some View {
+/// What a hike's saved tiles take, and the way to delete them. The size is
+/// measured here, so that it redraws this row alone and is forgotten with it.
+struct StoredTilesRow: View {
+    typealias Measure = @MainActor ([String]) async throws -> Int64
+
+    private static let quietPeriod: Duration = .seconds(5)
+
+    let keys: [String]
+    let clock: any Clock<Duration>
+    let measure: Measure
+    let delete: () -> Void
+    /// `nil` until measured.
+    @State private var bytes: Int64?
+
+    var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
                 Label(String(localized: "Offline tiles"), systemImage: "internaldrive")
                     .foregroundStyle(.primary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let storedBytes {
-                    Text(storedBytes.fileSizeText)
+                if let bytes {
+                    Text(bytes.fileSizeText)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Offline tiles")
-            .accessibilityValue(storedBytes.map(\.fileSizeText) ?? String(localized: "Measuring"))
+            .accessibilityValue(bytes.map(\.fileSizeText) ?? String(localized: "Measuring"))
 
             Button(
                 role: .destructive,
-                action: deleteStoredTiles
+                action: delete
             ) {
                 Label("Delete", systemImage: "trash")
                     .labelStyle(.iconOnly)
@@ -450,5 +468,16 @@ struct HikeMapCard: View {
             .accessibilityIdentifier("delete-offline-tiles-button")
         }
         .frame(minHeight: StatCardMetrics.rowMinimumHeight)
+        .task(id: keys.count, priority: .utility) {
+            do {
+                // So that a run of tiles being saved is measured once.
+                if bytes != nil { try await clock.sleep(for: Self.quietPeriod) }
+                let measured = try await measure(keys)
+                try Task.checkCancellation()
+                bytes = measured
+            } catch {
+                // Cancelled: the row has gone, or another count is measured.
+            }
+        }
     }
 }
