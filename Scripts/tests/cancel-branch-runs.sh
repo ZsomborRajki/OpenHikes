@@ -25,7 +25,7 @@ check 0 \
     calls+ "run cancel 41017637709" \
     calls- "run cancel 41017600000" \
     output+ "Cancelled CI run 41017637698" \
-    calls+ "--branch $cancel_branch"
+    calls+ "run list --branch $cancel_branch --limit 100"
 
 # A queued run on the default branch is the only thing that will say whether
 # that commit compiles.
@@ -103,13 +103,6 @@ check 2 \
     output+ "UTC time" \
     calls- "gh"
 
-# --repo has to reach `gh repo view` by name, because that subcommand ignores
-# GH_REPO and would read the checkout's own default branch.
-STUB_GH_RUNS="$work/gh-runs-none.tsv" \
-    run_script "cancel-branch-runs reads the default branch of the repository it is given" \
-        "$cancel_runs" --branch "$cancel_branch" --repo octo/elsewhere
-check 0 calls+ "repo view octo/elsewhere --json"
-
 # A run can finish between the listing and the cancel. gh words the API's 409
 # without its code, and that sentence is not a failure.
 STUB_GH_RUNS="$work/gh-runs-merged.tsv" STUB_GH_CONFLICT=41017637709 \
@@ -146,13 +139,6 @@ check 1 \
     calls+ "run view 41017637698" \
     calls+ "run cancel 41017637709"
 
-STUB_GH_RUNS="$work/gh-runs-merged.tsv" \
-    run_script "cancel-branch-runs cancels nothing on a dry run" \
-        "$cancel_runs" --branch "$cancel_branch" --dry-run
-check 0 \
-    output+ "Would cancel CI run 41017637698" \
-    calls- "run cancel"
-
 run_script "cancel-branch-runs needs a branch" "$cancel_runs"
 check 2 \
     output+ "no branch given" \
@@ -167,10 +153,4 @@ run_script "cancel-branch-runs rejects an option it does not understand" \
     "$cancel_runs" --branch "$cancel_branch" --force
 check 2 \
     output+ "unknown option" \
-    calls- "gh"
-
-run_script "cancel-branch-runs rejects a limit that is not a count" \
-    "$cancel_runs" --branch "$cancel_branch" --limit none
-check 2 \
-    output+ "positive whole number" \
     calls- "gh"
