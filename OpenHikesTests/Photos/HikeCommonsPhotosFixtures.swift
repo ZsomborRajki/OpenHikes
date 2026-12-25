@@ -129,9 +129,8 @@ nonisolated final class HikeCommonsStub: CommonsPhotoSourcing, @unchecked Sendab
 /// A test holds what ``photos(asking:save:)`` makes until its question is
 /// answered, and reads it afterwards: letting it go cancels the question.
 @MainActor
-final class HikeCommonsOpening {
-    let root = FileManager.default.temporaryDirectory
-        .appendingPathComponent("HikeCommonsPhotosTests-\(UUID().uuidString)", isDirectory: true)
+struct HikeCommonsOpening {
+    let root = Scratch.path()
     let sandbox = PhotoStoreSandbox()
 
     func photos(
@@ -159,6 +158,4 @@ final class HikeCommonsOpening {
     ) -> HikeCommonsPhotos.Line {
         HikeCommonsPhotos.Line(route: hike.route, revision: revision, holds: shows)
     }
-
-    nonisolated deinit { try? FileManager.default.removeItem(at: root) }
 }
