@@ -178,6 +178,7 @@ struct RouteShadingTests {
         shading.follow(first)
         let replaced = try #require(shading.measurement)
         await settleDelegateHop(until: "the first measurement to read its graph") { provider.readGate.isHolding }
+        try #require(provider.readGate.isHolding)
         shading.follow(second)
         provider.readGate.releaseOne()
         await replaced.value
