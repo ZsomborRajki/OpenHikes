@@ -32,8 +32,9 @@ final class JunctionGuide {
     private static let logger = Logger(subsystem: "OpenHikes", category: "JunctionGuide")
 
     private(set) var isOn: Bool
-    /// Whether there is a walk for the switch to apply to.
-    private(set) var isOffered = false
+    /// Read the walk directly so the map knows the button is leaving even
+    /// when the activity capsule's observation fires before this guide's.
+    var isOffered: Bool { walk.walkedHikeID != nil }
 
     @ObservationIgnored private let walk: TrailWalkSession
     @ObservationIgnored private let graph: (any TrailGraphProviding)?
@@ -162,7 +163,6 @@ final class JunctionGuide {
     /// longer following.
     private func sync() {
         let walkedHikeID = walk.walkedHikeID
-        isOffered = walkedHikeID != nil
         guard isOn, walk.phase == .following, let walkedHikeID else {
             stop()
             return
