@@ -26,7 +26,8 @@ public struct SharedHikeSummary: Codable, Equatable, Hashable, Identifiable, Sen
     /// Meters, as a plain `Double`: another binary reads this, and the bytes must
     /// not depend on how Foundation encodes a unit.
     public let distanceMeters: Double
-    /// `nil` for a hike whose route carries no usable timestamps.
+    /// `nil` for a hike whose route carries no usable timestamps. Siri's answer
+    /// about the last outing has a walk's active time here, whatever its trail has.
     public let durationSeconds: TimeInterval?
 
     public init(

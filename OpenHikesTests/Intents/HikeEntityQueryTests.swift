@@ -13,7 +13,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import OpenHikesShared
+@testable import OpenHikesShared
 import SwiftData
 import Testing
 
@@ -93,6 +93,19 @@ final class HikeEntityQueryTests {
         }
     }
 
+    /// The draft is saved first, so that a fetch of either finds it first.
+    @Test("a draft with a finished hike's identifier does not hide the hike")
+    func aDraftDoesNotHideAFinishedHike() throws {
+        let shared = UUID()
+        try insert(title: "Being walked now") { hike in
+            hike.id = shared
+            hike.isRecording = true
+        }
+        try insert(title: "Thumsee Loop") { $0.id = shared }
+
+        #expect(try coordinator().finishedHike(withID: shared).name == "Thumsee Loop")
+    }
+
     @Test("a hike missing from the in-memory fallback is unread, not gone")
     func aMissingHikeOnTemporaryStorageIsNotGone() {
         #expect(throws: HikeIntentFailure.storage) {
@@ -127,10 +140,18 @@ final class HikeEntityQueryTests {
 
     private lazy var now = Date(timeIntervalSince1970: 1_757_000_000)
 
-    /// What the app writes to the App Group, kept in memory: a running widget reads
-    /// that container.
     private func publishedCatalog() async throws -> SharedHikeCatalog {
-        SharedHikeCatalog(hikes: try await coordinator().finishedHikes())
+        try await Self.catalog(publishedBy: coordinator())
+    }
+
+    /// What the app writes to the App Group, written to a folder of the test's own:
+    /// a running widget reads that container.
+    static func catalog(publishedBy coordinator: HikeIntentCoordinator) async throws -> SharedHikeCatalog {
+        let folder = try Scratch.folder()
+        return await SharedStore.$containerOverride.withValue(SharedStore.ContainerOverride { folder }) {
+            await SharedHikeCatalogPublisher.publishCatalog(from: coordinator)
+            return SharedStore.loadHikeCatalog()
+        }
     }
 
     private func coordinator(storageIsDurable: Bool = true) -> HikeIntentCoordinator {

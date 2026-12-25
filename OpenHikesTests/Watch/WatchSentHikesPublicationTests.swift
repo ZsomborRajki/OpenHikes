@@ -113,6 +113,7 @@ struct WatchSentHikesPublicationTests {
         try container.mainContext.save()
         let coordinator = HikeIntentCoordinator(recorder: Fixture.recorder(in: container), container: container)
 
-        #expect(try await coordinator.finishedHikes() == [SharedHikeSummary(hike)])
+        let swept = try await HikeEntityQueryTests.catalog(publishedBy: coordinator)
+        #expect(swept.hikes == [SharedHikeSummary(hike)])
     }
 }
