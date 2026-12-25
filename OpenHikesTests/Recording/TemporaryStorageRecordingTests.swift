@@ -297,6 +297,22 @@ final class TemporaryStorageRecordingTests {
         #expect(try savedHikes().first?.customName == nil)
     }
 
+    /// That launch cannot see the draft, or the name.
+    @Test("a walk stopped with no name typed keeps the one its draft was given on another device")
+    func givenNameIsKept() async throws {
+        let id = try await interruptedWalk()
+        let elsewhere = ModelContext(saved)
+        try Fixture.hike(id, in: elsewhere).customName = "Ridge with Anna"
+        try elsewhere.save()
+        let there = try await open(on: .temporaryStorage)
+        let title = try await there.stop().title
+
+        _ = try await open(on: .savedHikes)
+
+        #expect(try savedHikes().map(\.customName) == ["Ridge with Anna"])
+        #expect(try savedHikes().map(\.title) == [title])
+    }
+
     /// The journal outlived its save by a moment, and the app ended in it.
     @Test("a walk that was saved before is not saved again, nor its workout written again")
     func savedWalkStaysAsItIs() async throws {

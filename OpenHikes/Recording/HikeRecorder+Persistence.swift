@@ -338,7 +338,9 @@ extension HikeRecorder {
         existing.replaceRoute(with: prepared.route)
         existing.rawRoute = prepared.rawRoute
         existing.routeEdit = Self.routeEdit(of: prepared)
-        existing.customName = customName
+        // Only for a name typed at Stop: the draft may have been given one on
+        // another device.
+        if let customName { existing.customName = customName }
         // Replaced at the save and never during the walk: the draft is a
         // mirrored row and the Live Activity's title, so each change would be
         // an upload and a Lock Screen renaming itself. Into `title`, never

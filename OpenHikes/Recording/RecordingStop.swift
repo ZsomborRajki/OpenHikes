@@ -51,8 +51,9 @@ nonisolated enum RecordingStopStep: Equatable {
 /// The name the stop alert's field holds when the hiker saves.
 nonisolated enum RecordingStopName {
     /// The name the hiker typed, or `nil` when the field says what it opened
-    /// with or nothing: the hike then keeps the offered name, as one the app
-    /// chose. ``HikeTitleEdit`` is the rename field's rule too.
+    /// with or nothing: the hike then keeps a name it was given on another
+    /// device, and else the offered one, as one the app chose.
+    /// ``HikeTitleEdit`` is the rename field's rule too.
     static func typed(_ field: String, over offered: String?) -> String? {
         switch HikeTitleEdit.of(field, against: offered ?? "") {
         case .unchanged: nil
