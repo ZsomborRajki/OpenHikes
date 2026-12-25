@@ -78,15 +78,15 @@ struct CuratedTrailOutageTests {
     }
 
     /// The case that must answer nothing. A superseded search cancels the
-    /// curated half mid-flight, and reporting that as an outage would caption
-    /// the button *rate-limited* because the hiker panned twice quickly.
+    /// curated half mid-flight, and reporting that as an outage would put a
+    /// warning under the button because the hiker panned twice quickly.
     @Test("a cancellation is not an outage")
     func cancellationReportsNothing() {
         #expect(CuratedTrailOutage(CancellationError()) == nil)
     }
 
-    /// Both cases have something to say, and they do not say the same thing —
-    /// which is the only claim about the text that holds in every locale.
+    /// Each has something to say, and they do not say the same thing, which
+    /// holds in every locale.
     @Test("each outage has a notice of its own")
     func eachOutageSaysSomething() {
         let limited = CuratedTrailOutage.rateLimited(retryAfter: 60).text
@@ -97,15 +97,27 @@ struct CuratedTrailOutageTests {
         #expect(limited != unavailable)
     }
 
+    @Test("a wait is part of the line")
+    func aWaitIsInTheLine() throws {
+        let wait = try #require(CuratedTrailOutage.wait(60))
+        #expect(CuratedTrailOutage.rateLimited(retryAfter: 60).text.contains(wait))
+    }
+
     /// A wait that has already run out is not something to promise a hiker.
     /// `CuratedTrailSource` recomputes what is left on every refused tap, so
     /// zero is reachable and has to drop the figure rather than print `0 sec`.
-    @Test("an expired wait is left off the notice")
-    func anExpiredWaitIsOmitted() {
-        #expect(
-            CuratedTrailOutage.rateLimited(retryAfter: 0).text
-                != CuratedTrailOutage.rateLimited(retryAfter: 60).text
-        )
+    @Test("an expired wait leaves the line a busy server has")
+    func anExpiredWaitReadsAsBusy() {
+        #expect(CuratedTrailOutage.rateLimited(retryAfter: 0).text == CuratedTrailOutage.busy.text)
+        #expect(CuratedTrailOutage.rateLimited(retryAfter: 60).text != CuratedTrailOutage.busy.text)
+    }
+
+    @Test(
+        "a place search says a busy server and a wait as the trails' search does",
+        arguments: [CuratedTrailOutage.busy, .rateLimited(retryAfter: 0), .rateLimited(retryAfter: 60)]
+    )
+    func thePlaceSearchSaysTheSame(outage: CuratedTrailOutage) {
+        #expect(TrailPointNotice.outage(outage).caption.text == outage.text)
     }
 
     /// `Int(.infinity)` is a trap, and the number comes off a server's header.
