@@ -10,9 +10,9 @@
 //  hike committed without its filing owed Health nothing: the next launch's
 //  recovery finds the hike saved and writes nothing, and the retry at the
 //  return to the foreground finds nothing owed. So the line is staged in the
-//  context before the hike's save and committed with it, on both of Stop's
-//  paths — finishing the draft and saving a hike that has none — and a save
-//  that is refused takes it back with the hike.
+//  context before the hike's save and committed with it, also where Stop has to
+//  make the draft again, and a save that is refused takes it back with the
+//  hike.
 //
 
 import Foundation
@@ -28,20 +28,19 @@ struct HikeWorkoutExportCommitTests {
 
     private static let startedAt = Date(timeIntervalSince1970: 1_757_000_000)
 
-    /// Stop's two paths into the store.
-    enum Path: CaseIterable, Sendable {
-        /// The draft the recording wrote into, finished.
-        case draft
-        /// A hike inserted at Stop, when there is no draft to finish.
-        case newHike
+    /// What Stop finds of the recording's draft.
+    enum Draft: CaseIterable, Sendable {
+        case kept
+        /// Stop makes one, in a save ahead of the hike's own.
+        case gone
     }
 
-    @Test("the save that keeps a recording files the workout it owes Health", arguments: Path.allCases)
-    func theHikeAndItsWorkoutAreOneCommit(path: Path) async throws {
+    @Test("the save that keeps a recording files the workout it owes Health", arguments: Draft.allCases)
+    func theHikeAndItsWorkoutAreOneCommit(draft: Draft) async throws {
         let sessionID = UUID()
         let log = CommitLog(hikeID: sessionID)
         let harness = try Self.harness(saveModelContext: log.save)
-        if path == .draft { try Self.insertDraft(sessionID, in: harness) }
+        if draft == .kept { try Self.insertDraft(sessionID, in: harness) }
 
         let hike = try harness.persist(sessionID: sessionID)
 
@@ -57,12 +56,12 @@ struct HikeWorkoutExportCommitTests {
     /// A process ended at the hike's commit runs nothing after it. The next
     /// launch's recovery finds the hike saved, and only the retry can still
     /// write it.
-    @Test("a recording whose process ended at its save is written at the next foreground", arguments: Path.allCases)
-    func aProcessEndedAtTheSaveStillOwesTheWorkout(path: Path) async throws {
+    @Test("a recording whose process ended at its save is written at the next foreground", arguments: Draft.allCases)
+    func aProcessEndedAtTheSaveStillOwesTheWorkout(draft: Draft) async throws {
         let sessionID = UUID()
         let end = ProcessEnd()
         let harness = try Self.harness(saveModelContext: end.save)
-        if path == .draft { try Self.insertDraft(sessionID, in: harness) }
+        if draft == .kept { try Self.insertDraft(sessionID, in: harness) }
 
         #expect(throws: RecordingFailure.self) {
             _ = try harness.persist(sessionID: sessionID)
@@ -88,12 +87,12 @@ struct HikeWorkoutExportCommitTests {
     /// sidecar as it was: a filing left behind would be committed by the
     /// next save of the context, and the retry would write a walk the
     /// library does not hold.
-    @Test("a refused save takes the filing back with the hike", arguments: Path.allCases)
-    func aRefusedSaveOwesNothing(path: Path) async throws {
+    @Test("a refused save takes the filing back with the hike", arguments: [(Draft.kept, 1), (.gone, 1), (.gone, 2)])
+    func aRefusedSaveOwesNothing(draft: Draft, refusedSave: Int) async throws {
         let sessionID = UUID()
-        let saver = ScriptedModelContextSaver(failedSaveNumbers: [1])
+        let saver = ScriptedModelContextSaver(failedSaveNumbers: [refusedSave])
         let harness = try Self.harness(saveModelContext: saver.save)
-        if path == .draft { try Self.insertDraft(sessionID, in: harness) }
+        if draft == .kept { try Self.insertDraft(sessionID, in: harness) }
 
         #expect(throws: RecordingFailure.self) {
             _ = try harness.persist(sessionID: sessionID)
@@ -102,9 +101,10 @@ struct HikeWorkoutExportCommitTests {
         let state = HikeLocalState.existing(for: sessionID, in: harness.context)
         #expect(state?.owedWorkoutFiling == nil)
         #expect(state?.owedWorkoutRoute.isEmpty ?? true)
-        switch path {
-        case .draft: #expect(state?.ownsRecordingDraft == true, "the draft keeps its claim")
-        case .newHike: #expect(state == nil, "no sidecar for a hike that was not kept")
+        if draft == .gone, refusedSave == 1 {
+            #expect(state == nil, "no sidecar for a draft that was not made")
+        } else {
+            #expect(state?.ownsRecordingDraft == true, "the draft keeps its claim")
         }
         let hike = try harness.persist(sessionID: sessionID)
         await harness.settle(hike)
@@ -176,15 +176,17 @@ private final class CommitLog {
     }
 }
 
-/// Commits, and then ends the process: nothing after the save runs. Throws
-/// so that the caller's code after the save does not run either, which is
-/// as near as a hosted test comes to a process killed at that line.
+/// Commits, and ends the process at the commit that leaves no draft, which is
+/// the hike's own: nothing after it runs. Throws so that the caller's code
+/// after the save does not run either, which is as near as a hosted test comes
+/// to a process killed at that line.
 @MainActor
 private final class ProcessEnd {
     var hasEnded = true
 
     func save(_ context: ModelContext) throws {
         try context.save()
-        if hasEnded { throw InjectedPersistenceError() }
+        let drafts = try context.fetchCount(FetchDescriptor<Hike>(predicate: #Predicate { $0.isRecording }))
+        if hasEnded, drafts == 0 { throw InjectedPersistenceError() }
     }
 }

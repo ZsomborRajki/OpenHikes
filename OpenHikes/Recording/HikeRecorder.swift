@@ -242,7 +242,6 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var automaticRecoveryTask: Task<Void, Never>?
     @ObservationIgnored let sharedStateQueue = SerialAsyncQueue()
     @ObservationIgnored var lastSharedSnapshotAt: Date?
-    @ObservationIgnored var lastSharedSnapshotPointCount = 0
 
     static let sharedSnapshotInterval: TimeInterval = 15 * 60
     nonisolated static let liveMatchingMaximumPoints = 20

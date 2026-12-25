@@ -417,22 +417,18 @@ extension HikeRecorder {
         publishRecordingActivity(snapshot)
 
         guard sharedStateStore != nil else { return }
-        let firstPoint = stats.pointCount == 1
-            && lastSharedSnapshotPointCount == 0
         let intervalElapsed = lastSharedSnapshotAt.map { snapshotDate in
             now.timeIntervalSince(snapshotDate) >= Self.sharedSnapshotInterval
         } ?? true
-        guard force || firstPoint || intervalElapsed else { return }
+        guard force || intervalElapsed else { return }
 
         let line = trace.widgetPolyline()
         snapshot.polyline = line.polyline
         snapshot.pauseIndices = line.pauseIndices.isEmpty ? nil : line.pauseIndices
         lastSharedSnapshotAt = now
-        lastSharedSnapshotPointCount = stats.pointCount
-        let reloadWidget = force || firstPoint
         let widgetSnapshot = snapshot
         enqueueSharedStateOperation { store in
-            try await store.save(widgetSnapshot, reloadWidget: reloadWidget)
+            try await store.save(widgetSnapshot, reloadWidget: force)
         }
     }
 
@@ -498,7 +494,6 @@ extension HikeRecorder {
             )
         }
         lastSharedSnapshotAt = nil
-        lastSharedSnapshotPointCount = 0
     }
 
     /// Takes the recording's activity off the Lock Screen, one left behind by
