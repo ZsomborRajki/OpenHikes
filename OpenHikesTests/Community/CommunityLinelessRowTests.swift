@@ -110,23 +110,25 @@ struct CommunityLinelessRowTests {
     /// whether the walk ends back at the car.
     @Test("a lineless pin's callout says the shape rather than zero")
     func theCalloutDropsTheDistance() throws {
-        let subtitle = try #require(
-            CommunityMapAnnotation(listing: Self.listing(drawn: false)).subtitle
-        )
+        let pin = CommunityMapAnnotation(listing: Self.listing(drawn: false))
+        let subtitle = try #require(pin.subtitle)
 
         #expect(!subtitle.contains("0"), "no zero figure: \(subtitle)")
         #expect(subtitle == TrailShape.loop.displayName)
+        #expect(pin.spokenSubtitle == TrailShape.loop.displayName)
     }
 
     /// The same pin once its line has arrived, which is what the callout was
     /// written for: the distance leads and the shape follows it.
     @Test("a drawn pin's callout leads with the distance")
     func theCalloutLeadsWithTheDistance() throws {
-        let subtitle = try #require(
-            CommunityMapAnnotation(listing: Self.listing(drawn: true)).subtitle
-        )
+        let listing = Self.listing(drawn: true)
+        let pin = CommunityMapAnnotation(listing: listing)
+        let subtitle = try #require(pin.subtitle)
 
         #expect(subtitle.contains(TrailShape.loop.displayName))
         #expect(subtitle.contains("·"), "both halves are there: \(subtitle)")
+        let spoken = HikeFormat.spokenLength(listing.distanceMeters)
+        #expect(pin.spokenSubtitle == "\(spoken), \(TrailShape.loop.displayName)")
     }
 }

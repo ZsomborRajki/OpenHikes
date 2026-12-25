@@ -14,6 +14,7 @@ import CoreLocation
 import Foundation
 import MapKit
 @testable import OpenHikes
+import OpenHikesData
 import SwiftUI
 import Testing
 
@@ -146,6 +147,45 @@ extension MapCoordinatorTests {
         #expect(view.accessibilityLabel?.isEmpty == false)
         #expect(annotation.title == "Pilis Ridge")
         #expect(annotation.subtitle?.isEmpty == false)
+        #endif
+    }
+
+    /// The look is MapKit's own for a subtitle, which this line stands in for.
+    @Test("a callout's second line is drawn as a subtitle and spoken with its unit in words")
+    func theCalloutLineIsSpokenInWords() throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let meters = 5200.0
+        let pin = CommunityMapAnnotation(listing: .stub(distanceMeters: meters))
+
+        let view = try #require(coordinator.mapView(map, viewFor: pin))
+        let line = try #require(view.detailCalloutAccessoryView as? UILabel)
+
+        #expect(line.text == "\(HikeFormat.length(meters)) · by Anna")
+        #expect(line.accessibilityLabel == "\(HikeFormat.spokenLength(meters)), by Anna")
+        #expect(line.font == .preferredFont(forTextStyle: .footnote))
+        #expect(line.textColor == .secondaryLabel)
+        #expect(line.numberOfLines == 1)
+        #expect(line.adjustsFontForContentSizeCategory)
+        #endif
+    }
+
+    @Test("a shared hike with nothing for a second line gets none")
+    func aCalloutWithNothingToSayHasNoLine() throws {
+        #if os(iOS)
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        var lineless = CommunityListing.stub(authorName: "", distanceMeters: 0)
+        lineless.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts())
+
+        let view = try #require(
+            coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: lineless))
+        )
+
+        #expect(view.detailCalloutAccessoryView == nil)
         #endif
     }
 

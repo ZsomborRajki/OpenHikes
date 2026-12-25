@@ -26,12 +26,15 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
     @objc let title: String?
     /// The row's line without the photo count, which a callout has no room for.
     @objc let subtitle: String?
+    /// ``subtitle`` for VoiceOver, with the length's unit in words.
+    let spokenSubtitle: String?
 
     init(listing: CommunityListing) {
         self.listing = listing
         coordinate = listing.coordinate
         title = listing.title
         subtitle = Self.calloutSubtitle(for: listing)
+        spokenSubtitle = Self.spokenSubtitle(for: listing)
         super.init()
     }
 
@@ -65,6 +68,20 @@ final class CommunityMapAnnotation: NSObject, MKAnnotation {
         guard !listing.authorName.isEmpty else { return distance }
         guard let distance else { return String(localized: "by \(listing.authorName)") }
         return String(localized: "\(distance) · by \(listing.authorName)")
+    }
+
+    /// The same halves, `nil` where ``calloutSubtitle(for:)`` is.
+    private static func spokenSubtitle(for listing: CommunityListing) -> String? {
+        var parts: [String] = []
+        if let meters = listing.drawnDistanceMeters {
+            parts.append(HikeFormat.spokenLength(meters))
+        }
+        if let shape = listing.curatedFacts?.shape {
+            parts.append(shape.displayName)
+        } else if !listing.authorName.isEmpty {
+            parts.append(String(localized: "by \(listing.authorName)"))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 }
 
@@ -137,6 +154,7 @@ extension MapView.Coordinator {
         view.glyphImage = UIImage(systemName: "figure.hiking")
         view.markerTintColor = UIColor(annotation.listing.tint)
         view.rightCalloutAccessoryView = Self.calloutDisclosure()
+        view.detailCalloutAccessoryView = Self.calloutLine(for: annotation)
         #endif
         // May be hidden by a neighbor. See this file's header.
         view.displayPriority = .defaultHigh
@@ -160,6 +178,19 @@ extension MapView.Coordinator {
         button.accessibilityLabel = String(localized: "Open this community hike")
         button.accessibilityIdentifier = "community-pin-open"
         return button
+    }
+
+    /// The callout's second line, looking as MapKit's own subtitle does. MapKit
+    /// speaks that one as it is drawn, with a short unit.
+    private static func calloutLine(for annotation: CommunityMapAnnotation) -> UILabel? {
+        guard let subtitle = annotation.subtitle else { return nil }
+        let label = UILabel()
+        label.text = subtitle
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        label.accessibilityLabel = annotation.spokenSubtitle
+        return label
     }
     #endif
 }
