@@ -17,14 +17,6 @@ nonisolated struct PowerState: Equatable, Sendable {
     var isLowPowerModeEnabled = false
     var thermalState: ProcessInfo.ThermalState = .nominal
 
-    init(
-        isLowPowerModeEnabled: Bool = false,
-        thermalState: ProcessInfo.ThermalState = .nominal
-    ) {
-        self.isLowPowerModeEnabled = isLowPowerModeEnabled
-        self.thermalState = thermalState
-    }
-
     /// What the system reports right now. Reading `ProcessInfo` is a real
     /// call, not a field access, so a hot path reads the snapshot below.
     static func reported() -> Self {

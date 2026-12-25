@@ -23,7 +23,7 @@ extension WatchWalkHealthExportTests {
     @Test("a walk Health would not take is written once it will, and once only")
     func aFailedWriteIsRetried() async throws {
         let harness = try Harness(savesToHealth: .on)
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
         let walk = WatchWalkImportTests.Fixture.walk()
 
         let outcome = await harness.arrive(walk)
@@ -94,7 +94,7 @@ extension WatchWalkHealthExportTests {
     /// system could not put is not an answer.
     @Test(
         "only a write that can still land is owed",
-        arguments: [(HikeWorkoutFailure.unavailable, true), (.notDetermined, true), (.notAuthorized, false)]
+        arguments: [(HikeWorkoutFailure.notDetermined, true), (.notAuthorized, false)]
     )
     func onlyAPassingFailureIsOwed(failure: HikeWorkoutFailure, isOwed: Bool) async throws {
         let harness = try Harness(savesToHealth: .on)

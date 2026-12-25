@@ -441,12 +441,12 @@ private func delete(_ hike: Hike, among hikes: [Hike]) {
     // ``Hike/resolveDecodedColumns()`` is what makes safe. After the save is
     // early enough: this method holds the main actor from the delete to
     // here, so no body runs in between.
-    if SheetRoute.removeHike(hike.id, selectedHike: &selectedHike, from: &presentation.path) {
+    if SheetRoute.removeHike(hikeID, selectedHike: &selectedHike, from: &presentation.path) {
         highlight.move(to: nil)
     }
     // What is left of the walk once its row has gone: the session's memory of
     // it and the pin on the tracker.
-    appModel.walkSession.discardWalk(forDeletedHike: hike.id)
+    appModel.walkSession.discardWalk(forDeletedHike: hikeID)
     Task { await hikeRecorder.discardKeptWalk(ofDeletedHike: hikeID) }
     // Or the deleted hike keeps a place on the watch.
     appModel.watchLink?.removeFromWatch(hikeID)

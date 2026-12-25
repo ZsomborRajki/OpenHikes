@@ -113,7 +113,9 @@ struct ProSupportView: View {
             }
             .font(.subheadline)
             .minimumTapTarget()
-            .disabled(!store.canRestore)
+            // Never by the product having loaded: a returning subscriber whose
+            // product query failed is exactly the person who needs the button.
+            .disabled(store.isWorking)
             .accessibilityIdentifier("pro-restore-button")
         }
         .padding(.horizontal, 20)

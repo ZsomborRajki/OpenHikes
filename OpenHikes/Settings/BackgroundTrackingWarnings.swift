@@ -21,7 +21,9 @@ nonisolated struct BackgroundTrackingWarnings: Equatable, Sendable {
     }
 
     /// The switch is on and Always access is not granted, so the feature
-    /// does nothing at all.
+    /// does nothing at all. *Open Settings* is offered with this alone: it
+    /// opens the app's own page of the Settings app, which grants location
+    /// access and cannot lift what ``refresh`` says.
     let needsAlwaysAccess: Bool
     /// The switch is on and Background App Refresh is not available, which
     /// only decides how promptly the feature works.
@@ -41,11 +43,4 @@ nonisolated struct BackgroundTrackingWarnings: Equatable, Sendable {
         @unknown default: refresh = .off
         }
     }
-
-    /// Whether *Open Settings* is offered: with the Always-access warning
-    /// alone. The link opens the app's own page of the Settings app, which
-    /// grants location access. Background App Refresh turned off for the whole
-    /// device is turned on under General, where the link does not go, and a
-    /// restriction is not the hiker's to change.
-    var offersAppSettings: Bool { needsAlwaysAccess }
 }

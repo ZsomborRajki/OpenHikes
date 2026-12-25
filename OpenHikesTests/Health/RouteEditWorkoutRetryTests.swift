@@ -67,7 +67,7 @@ struct RouteEditWorkoutRetryTests {
     @Test("a workout that could not be taken out stays owed, and a retry replaces it")
     func aFailedDeleteIsRetried() async throws {
         let harness = try Harness()
-        harness.writer.deleteFailure = .unavailable
+        harness.writer.deleteFailure = .notDetermined
         try await harness.replace(with: Self.trimmed, distanceMeters: 660)
         #expect(harness.writer.written.isEmpty)
         #expect(harness.owed.distanceMeters == 660)
@@ -314,7 +314,7 @@ private extension RouteEditWorkoutHarness {
     /// A trim whose old workout came out and whose new one Health would
     /// not take.
     func failedTrim() async throws {
-        writer.failure = .unavailable
+        writer.failure = .notDetermined
         try await replace(with: Self.trimmed, distanceMeters: Self.trimmedMeters)
         writer.failure = nil
     }

@@ -174,7 +174,7 @@ struct WatchWalkHealthExportTests {
     @Test("a failed write keeps the hike, and its mark")
     func aFailedWriteKeepsTheHike() async throws {
         let harness = try Harness(savesToHealth: .on)
-        harness.writer.failure = .unavailable
+        harness.writer.failure = .notDetermined
 
         let outcome = await harness.arrive(Fixture.walk())
 

@@ -51,7 +51,7 @@ struct RouteEditWorkoutTests {
     @Test("a workout that could not be taken out is not written a second time")
     func aFailedDeleteWritesNothing() async throws {
         let harness = try Harness()
-        harness.writer.deleteFailure = .unavailable
+        harness.writer.deleteFailure = .notDetermined
 
         try await RouteEditWorkout.replace(
             harness.hike,

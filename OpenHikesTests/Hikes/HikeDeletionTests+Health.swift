@@ -97,7 +97,7 @@ extension HikeDeletionTests {
 
         #expect(throws: (any Error).self) {
             try HikeDeletion.delete([hike], workouts: writer) { _ in
-                throw HikeWorkoutFailure.unavailable
+                throw HikeWorkoutFailure.notDetermined
             }
         }
 
@@ -139,7 +139,7 @@ extension HikeDeletionTests {
         let hike = try recordedHike(in: context)
         let hikeID = hike.id
         let writer = StubWorkoutWriter()
-        writer.deleteFailure = .unavailable
+        writer.deleteFailure = .notDetermined
 
         try HikeDeletion.delete([hike], workouts: writer)
         await settleDelegateHop(until: "Health to be asked for the workout") { writer.deleted.contains(hikeID) }
@@ -256,7 +256,7 @@ extension HikeDeletionTests {
     /// still in the list.
     @Test("a failed owner lookup is not read as a deleted hike")
     func aFailedLookupIsNotADeletion() {
-        #expect(!HikeWorkoutExport.hikeIsGone { throw HikeWorkoutFailure.unavailable })
+        #expect(!HikeWorkoutExport.hikeIsGone { throw HikeWorkoutFailure.notDetermined })
         #expect(!HikeWorkoutExport.hikeIsGone { 1 })
         #expect(HikeWorkoutExport.hikeIsGone { 0 })
     }

@@ -365,8 +365,6 @@ final class ScriptedHealthStore: HealthWorkoutStore {
 
     var heldTypes: [HKObjectType] { held.map(\.type) }
 
-    var isHealthDataAvailable: Bool { true }
-
     /// Whether the hiker has yet to be asked whether this app may write.
     var isUnanswered = false
     /// What asking does while ``isUnanswered``: `false` leaves the question
