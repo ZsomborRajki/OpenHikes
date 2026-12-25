@@ -31,6 +31,7 @@ struct StoredSettingsTests {
         #expect(settings.savesPhotosToLibrary == SettingsSwitch.savePhotosToLibrary.initial)
         #expect(settings.autoSavesTiles == SettingsSwitch.autoSaveTiles.initial)
         #expect(settings.addsCommonsPhotos == SettingsSwitch.commonsPhotos.initial)
+        #expect(settings.keepsScreenAwake == SettingsSwitch.keepScreenAwake.initial)
     }
 
     @Test("a write made elsewhere is read back before the write returns")
@@ -46,6 +47,7 @@ struct StoredSettingsTests {
         defaults.set(!SettingsSwitch.savePhotosToLibrary.initial, forKey: SettingsSwitch.savePhotosToLibrary.key)
         defaults.set(!SettingsSwitch.autoSaveTiles.initial, forKey: SettingsSwitch.autoSaveTiles.key)
         defaults.set(!SettingsSwitch.commonsPhotos.initial, forKey: SettingsSwitch.commonsPhotos.key)
+        defaults.set(!SettingsSwitch.keepScreenAwake.initial, forKey: SettingsSwitch.keepScreenAwake.key)
 
         #expect(settings.tileProviderID == TileProvider.openHikesTerrain.id)
         #expect(settings.showsHikingRoutes == !SettingsSwitch.hikingRoutes.initial)
@@ -53,6 +55,7 @@ struct StoredSettingsTests {
         #expect(settings.savesPhotosToLibrary == !SettingsSwitch.savePhotosToLibrary.initial)
         #expect(settings.autoSavesTiles == !SettingsSwitch.autoSaveTiles.initial)
         #expect(settings.addsCommonsPhotos == !SettingsSwitch.commonsPhotos.initial)
+        #expect(settings.keepsScreenAwake == !SettingsSwitch.keepScreenAwake.initial)
     }
 
     @Test("a write beside a setting wakes nobody reading it")

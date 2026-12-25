@@ -2,143 +2,227 @@
 //  ScreenWakeTests.swift
 //  OpenHikesTests
 //
-//  The display is the largest thing this app could spend a hiker's battery
-//  on, and it is now the only one a switch can turn on. Two things are pinned
-//  here, both of which fail silently in the field: a hold that is taken when
-//  one of the three answers was no, and a hold that is *left behind* when the
-//  screen that took it has gone.
-//
-//  The second is why the coordinator counts claims rather than storing a flag.
-//  A navigation transition presents the incoming screen before the outgoing
-//  one disappears, so the release from the screen that is leaving arrives
-//  after the claim from the screen that arrived — and a flag would be cleared
-//  by it, leaving the hiker's recording screen with the idle timer back on
-//  and nothing on screen to say so.
+//  When the display is kept on, and that it is given back. Either going wrong
+//  is silent in the field: a screen that locks over the map, or one that never
+//  does.
 //
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
+import SwiftData
+import SwiftUI
 import Testing
 
 @MainActor
 @Suite("Screen wake")
 struct ScreenWakeTests {
-    /// Records every write that reached the system seam, so a test can assert
-    /// on what was *not* written as well as on what was.
-    private final class Writes {
-        private(set) var values: [Bool] = []
-
-        func record(_ value: Bool) { values.append(value) }
+    private final class IdleTimer: IdleTimerSetting {
+        private(set) var writes: [Bool] = []
+        var isIdleTimerDisabled = false {
+            didSet { writes.append(isIdleTimerDisabled) }
+        }
     }
 
-    private static func makeCoordinator() -> (ScreenWakeCoordinator, Writes) {
-        let writes = Writes()
-        let coordinator = ScreenWakeCoordinator { held in writes.record(held) }
-        return (coordinator, writes)
+    @Observable
+    final class SceneState {
+        var phase: ScenePhase = .active
     }
 
-    /// Written out rather than parameterised: the whole point of a three-input
-    /// policy is that no combination produces a hold nobody asked for, and the
-    /// combinations are cheap enough to state.
+    /// The view under a phase the suite sets, in place of the window's.
+    private struct Root: View {
+        let scene: SceneState
+        let wake: ScreenWake
+
+        var body: some View {
+            wake.environment(\.scenePhase, scene.phase)
+        }
+    }
+
+    private let container: ModelContainer
+    private let defaults = Scratch.defaults()
+    private let clock = TestClock()
+    private let source = StubRecordingLocationSource()
+    private let recorder: HikeRecorder
+    private let walk: TrailWalkSession
+    private let scene = SceneState()
+    private let idleTimer = IdleTimer()
+
+    init() throws {
+        container = try Fixture.modelContainer()
+        recorder = Fixture.recorder(in: container, source: source, clock: clock)
+        walk = TrailWalkSession(context: ModelContext(container))
+    }
+
+    private var isUnderWay: Bool { ScreenWake.isUnderWay(recorder: recorder, walk: walk) }
+
+    private func host() throws -> HostedWindow {
+        let wake = ScreenWake(
+            recorder: recorder,
+            walk: walk,
+            settings: StoredSettings(defaults: defaults),
+            idleTimer: idleTimer
+        )
+        return try HostedWindow(Root(scene: scene, wake: wake))
+    }
+
+    private func turnSwitch(on isOn: Bool) {
+        defaults.set(isOn, forKey: SettingsSwitch.keepScreenAwake.key)
+    }
+
+    /// Written out rather than parameterized, because no combination may keep
+    /// the display on for a hiker who did not ask for it.
     @Test("All three answers have to agree")
     func policyTruthTable() {
-        #expect(holds(enabled: true, live: true, foreground: true))
-        #expect(!holds(enabled: false, live: true, foreground: true))
-        #expect(!holds(enabled: true, live: false, foreground: true))
-        #expect(!holds(enabled: true, live: true, foreground: false))
-        #expect(!holds(enabled: false, live: false, foreground: true))
-        #expect(!holds(enabled: false, live: true, foreground: false))
-        #expect(!holds(enabled: true, live: false, foreground: false))
-        #expect(!holds(enabled: false, live: false, foreground: false))
+        #expect(holds(enabled: true, underWay: true, foreground: true))
+        #expect(!holds(enabled: false, underWay: true, foreground: true))
+        #expect(!holds(enabled: true, underWay: false, foreground: true))
+        #expect(!holds(enabled: true, underWay: true, foreground: false))
+        #expect(!holds(enabled: false, underWay: false, foreground: true))
+        #expect(!holds(enabled: false, underWay: true, foreground: false))
+        #expect(!holds(enabled: true, underWay: false, foreground: false))
+        #expect(!holds(enabled: false, underWay: false, foreground: false))
     }
 
-    private func holds(enabled: Bool, live: Bool, foreground: Bool) -> Bool {
-        ScreenWakePolicy.holdsDisplay(
-            enabled: enabled,
-            subjectIsLive: live,
-            isForeground: foreground
-        )
+    private func holds(enabled: Bool, underWay: Bool, foreground: Bool) -> Bool {
+        ScreenWakePolicy.holdsDisplay(enabled: enabled, isUnderWay: underWay, isForeground: foreground)
     }
 
-    @Test("Nothing is held until something claims it")
-    func idleByDefault() {
-        let (coordinator, writes) = Self.makeCoordinator()
+    @Test("The switch is off until it is asked for, and answers during a recording")
+    func switchDecides() async throws {
+        await recorder.start()
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the view has answered") { !idleTimer.writes.isEmpty }
+        #expect(idleTimer.writes == [false], "nobody has turned the switch on")
 
-        #expect(!coordinator.isHoldingDisplayAwake)
-        #expect(writes.values.isEmpty)
+        turnSwitch(on: true)
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
+
+        turnSwitch(on: false)
+        await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
     }
 
-    @Test("A claim holds the display and releasing it gives it back")
-    func claimAndRelease() {
-        let (coordinator, writes) = Self.makeCoordinator()
-        let screen = UUID()
+    @Test("A recording keeps the display on through a pause, and gives it back when it ends")
+    func recordingHoldsUntilItEnds() async throws {
+        turnSwitch(on: true)
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the view has answered") { !idleTimer.writes.isEmpty }
+        #expect(idleTimer.writes == [false], "nothing is under way")
 
-        coordinator.setClaim(screen, held: true)
-        #expect(coordinator.isHoldingDisplayAwake)
+        await recorder.start()
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
 
-        coordinator.releaseClaim(screen)
-        #expect(!coordinator.isHoldingDisplayAwake)
-        #expect(writes.values == [true, false])
+        recorder.pause()
+        #expect(recorder.phase == .paused)
+        #expect(isUnderWay)
+
+        await recorder.discard()
+        await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
     }
 
-    /// The reason the claim is idempotent: the modifier drives it from a value
-    /// recomputed on every pass of its body, and a recording's body runs once
-    /// per accepted GPS fix. Without the guard that is a `UIApplication` write
-    /// per fix for the whole of a six-hour walk.
-    @Test("Re-asserting a claim writes nothing")
-    func repeatedClaimsAreNotRewritten() {
-        let (coordinator, writes) = Self.makeCoordinator()
-        let screen = UUID()
+    @Test("A walk keeps the display on through a pause, and gives it back when it ends")
+    func walkHoldsUntilItEnds() async throws {
+        turnSwitch(on: true)
+        let window = try host()
+        defer { window.dismiss() }
 
-        for _ in 0..<50 {
-            coordinator.setClaim(screen, held: true)
+        let hike = Fixture.hike(in: walk.context)
+        #expect(walk.start(hike: hike, profile: RouteProfile(route: hike.route)))
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
+
+        #expect(walk.pause())
+        #expect(isUnderWay)
+
+        walk.end()
+        await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
+    }
+
+    @Test("The display is given back as the app leaves the front, and kept on again as it returns", arguments: [
+        ScenePhase.inactive,
+        .background,
+    ])
+    func followsTheApp(away: ScenePhase) async throws {
+        turnSwitch(on: true)
+        await recorder.start()
+        let window = try host()
+        defer { window.dismiss() }
+        await window.settle(until: "the display is kept on") { idleTimer.isIdleTimerDisabled }
+
+        scene.phase = away
+        await window.settle(until: "the display is given back") { !idleTimer.isIdleTimerDisabled }
+
+        scene.phase = .active
+        await window.settle(until: "the display is kept on again") { idleTimer.isIdleTimerDisabled }
+    }
+
+    @Test("A recording that failed is under way until the hiker has dealt with it")
+    func failedRecording() async {
+        await recorder.start()
+        recorder.fail(.storage)
+        #expect(isUnderWay)
+
+        await recorder.discard()
+        recorder.fail(.locationDenied)
+        #expect(!isUnderWay, "a Start that was refused has no recording")
+    }
+
+    @Test("A journal that could not be read is no recording under way")
+    func unreadableJournal() {
+        recorder.phase = .unreadableJournal()
+        #expect(recorder.isActive, "precondition: the recorder counts it")
+        #expect(!isUnderWay)
+    }
+
+    @Test("A fix on a recording wakes nothing")
+    func recordingFixesWakeNothing() async {
+        await recorder.start()
+        source.walk(clock)
+        let reads = ObservationCounter { _ = isUnderWay }
+        let points = ObservationCounter { _ = recorder.stats.pointCount }
+        await reads.settle()
+
+        clock.advance(by: 60)
+        source.walk(clock)
+        await reads.settle()
+
+        #expect(points.count >= 1, "precondition: the walk went on")
+        #expect(reads.count == 0)
+    }
+
+    @Test("A fix on a walk wakes nothing")
+    func walkFixesWakeNothing() async {
+        let hike = Fixture.hike(in: walk.context)
+        let profile = RouteProfile(route: hike.route)
+        walk.start(hike: hike, profile: profile)
+        let reads = ObservationCounter { _ = isUnderWay }
+        await reads.settle()
+        let covered = walk.coveredFraction
+
+        for index in 0...3 {
+            walk.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[index])
         }
+        await reads.settle()
 
-        #expect(writes.values == [true])
+        #expect(walk.coveredFraction > covered, "precondition: the walk went on")
+        #expect(reads.count == 0)
     }
 
-    @Test("Releasing something that never claimed writes nothing")
-    func releasingAnUnknownClaimIsInert() {
-        let (coordinator, writes) = Self.makeCoordinator()
-
-        coordinator.releaseClaim(UUID())
-
-        #expect(!coordinator.isHoldingDisplayAwake)
-        #expect(writes.values.isEmpty)
-    }
-
-    /// The transition case in full: the detail screen's walk claims, the
-    /// recording screen is pushed and claims, then the detail screen finally
-    /// disappears. The display must still be held.
-    @Test("An overlapping transition does not drop the hold")
-    func overlappingClaimsSurviveTheOutgoingScreen() {
-        let (coordinator, writes) = Self.makeCoordinator()
-        let detail = UUID()
-        let recording = UUID()
-
-        coordinator.setClaim(detail, held: true)
-        coordinator.setClaim(recording, held: true)
-        coordinator.releaseClaim(detail)
-
-        #expect(coordinator.isHoldingDisplayAwake)
-        #expect(writes.values == [true])
-
-        coordinator.releaseClaim(recording)
-        #expect(!coordinator.isHoldingDisplayAwake)
-        #expect(writes.values == [true, false])
-    }
-
-    /// Off, and the hiker who never finds the switch gets exactly the
-    /// behaviour the app has always had.
-    @Test("The switch is off until it is asked for")
-    func defaultIsOff() {
-        #expect(!SettingsSwitch.keepScreenAwake.initial)
-        #expect(
-            !ScreenWakePolicy.holdsDisplay(
-                enabled: SettingsSwitch.keepScreenAwake.initial,
-                subjectIsLive: true,
-                isForeground: true
-            )
-        )
+    /// Two writers would take the display from each other.
+    @Test("Nothing else in the app names the idle timer")
+    func oneWriter() throws {
+        var files: [String] = []
+        for folder in ["OpenHikes", "OpenHikesShared/Sources", "OpenHikesData/Sources"] {
+            let sources = try #require(FileManager.default.enumerator(
+                at: StringCatalogTests.sourceRoot.appending(path: folder),
+                includingPropertiesForKeys: nil
+            ))
+            for case let file as URL in sources where file.pathExtension == "swift" {
+                guard try String(contentsOf: file, encoding: .utf8).contains("isIdleTimerDisabled") else { continue }
+                files.append(file.lastPathComponent)
+            }
+        }
+        #expect(files == ["ScreenWake.swift"])
     }
 }

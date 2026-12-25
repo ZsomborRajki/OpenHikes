@@ -33,6 +33,8 @@ final class StoredSettings {
     private(set) var autoSavesTiles = SettingsSwitch.autoSaveTiles.initial
     /// See ``SettingsSwitch/commonsPhotos``.
     private(set) var addsCommonsPhotos = SettingsSwitch.commonsPhotos.initial
+    /// See ``SettingsSwitch/keepScreenAwake``.
+    private(set) var keepsScreenAwake = SettingsSwitch.keepScreenAwake.initial
 
     /// Whether the phone is in its dark appearance, as
     /// ``PhoneAppearanceReader`` last reported it.
@@ -87,6 +89,7 @@ final class StoredSettings {
         savesPhotosToLibrary = defaults.isOn(.savePhotosToLibrary)
         autoSavesTiles = defaults.isOn(.autoSaveTiles)
         addsCommonsPhotos = defaults.isOn(.commonsPhotos)
+        keepsScreenAwake = defaults.isOn(.keepScreenAwake)
     }
 
     private func readMap() {

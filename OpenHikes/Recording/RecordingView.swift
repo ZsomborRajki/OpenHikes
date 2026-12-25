@@ -104,9 +104,6 @@ struct RecordingView: View {
         .onAppear {
             if claimsFirstFraming() { mapController.followUser() }
         }
-        // `isActive` and not `isCapturingFixes`, because a hiker who paused to
-        // work out where they are is the one asking for the screen to stay on.
-        .keepsScreenAwake { recorder.isActive && !recorder.isJournalUnreadable }
         // A background because the claim is all this draws: see
         // ``HikePhotoPinClaim`` for why it is a view of its own.
         .background {
