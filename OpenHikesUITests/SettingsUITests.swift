@@ -12,20 +12,20 @@ nonisolated final class SettingsUITests: XCTestCase {
     /// Nothing draws a tile over Apple Maps, so there is none to download or
     /// save, and the hike's screen says so.
     @MainActor
-    func testSystemBaseMapOffersNoTileControls() {
-        assertOffersNoTileControls(selecting: "apple_maps", named: "Apple Maps")
+    func testAHikeSaysAppleMapsHasNoTilesToSave() {
+        assertHikeSaysNoTilesToSave(selecting: "apple_maps", named: "Apple Maps")
     }
 
     /// The same for Apple's satellite map. The hiking routes are on over it and
     /// add nothing to save: the app draws them from squares the layer keeps for
     /// itself.
     @MainActor
-    func testSatelliteMapOffersNoTileControls() {
-        assertOffersNoTileControls(selecting: "apple_satellite", named: "Apple Satellite")
+    func testAHikeSaysTheSatelliteMapHasNoTilesToSave() {
+        assertHikeSaysNoTilesToSave(selecting: "apple_satellite", named: "Apple Satellite")
     }
 
     @MainActor
-    private func assertOffersNoTileControls(selecting providerID: String, named name: String) {
+    private func assertHikeSaysNoTilesToSave(selecting providerID: String, named name: String) {
         let app = launchApp(
             arguments: [
                 "--ui-test-expanded-sheet",
