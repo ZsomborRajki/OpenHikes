@@ -246,17 +246,11 @@ final class HikePlacesAroundSearch: SheetSession {
     /// its kinds that is switched on: within reach or asked about, and not
     /// already on the hike.
     func candidates(showing symbols: Set<TrailPlaceSymbol>, held: [TrailPlace]) -> [TrailPlaceRow] {
-        TrailPlaceHolding.unheld(eligible(showing: symbols), by: held)
-    }
-
-    /// ``candidates(showing:held:)`` before ``TrailPlaceHolding`` takes out
-    /// what the hike holds, which compares each of these with each place it
-    /// holds. ``HikePlacesNearbySession`` keeps that answer.
-    func eligible(showing symbols: Set<TrailPlaceSymbol>) -> [TrailPlaceRow] {
-        found.compactMap { row in
+        let shown = found.compactMap { row in
             let near = row.offRouteMeters.map { $0 <= reach.meters } ?? false
             return near || askedAbout.contains(row.id) ? row.drawn(showing: symbols) : nil
         }
+        return TrailPlaceHolding.unheld(shown, by: held)
     }
 
     /// The found place `id`, drawn as the list and the map draw it, or as it

@@ -27,6 +27,8 @@ extension PlaceUITests {
             "opening asks about the area around the walk, with no tap on the map"
         )
         XCTAssertFalse(app.segmentedControls["places-around-reach"].exists, "and there is no Within to choose")
+        let offered = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", Self.nearbyHut)).firstMatch
+        XCTAssertNotNil(offered.label.rangeOfCharacter(from: .decimalDigits), "each row says how far off its place is")
 
         switchOffEveryPlaceKind(in: app)
         XCTAssertFalse(app.buttons["Add \(Self.nearbyHut)"].exists, "with every kind off nothing is offered")
