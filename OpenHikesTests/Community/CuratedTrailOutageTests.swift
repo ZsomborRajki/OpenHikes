@@ -97,10 +97,14 @@ struct CuratedTrailOutageTests {
         #expect(limited != unavailable)
     }
 
-    @Test("a wait is part of the line")
+    /// The first half holds in English, which the hosted suites run in.
+    @Test("a wait is a busy server's line with the figure in it")
     func aWaitIsInTheLine() throws {
+        let line = CuratedTrailOutage.rateLimited(retryAfter: 60).text
         let wait = try #require(CuratedTrailOutage.wait(60))
-        #expect(CuratedTrailOutage.rateLimited(retryAfter: 60).text.contains(wait))
+
+        #expect(line.hasPrefix(CuratedTrailOutage.busy.text))
+        #expect(line.contains(wait))
     }
 
     /// A wait that has already run out is not something to promise a hiker.
