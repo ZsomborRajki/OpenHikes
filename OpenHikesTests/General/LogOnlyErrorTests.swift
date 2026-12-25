@@ -55,7 +55,7 @@ struct LogOnlyErrorTests {
     @Test("a file that could not be read is not named")
     func leavesTheFileOut() throws {
         let tile = "osm_14_9056_5776.png"
-        let missing = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)-\(tile)")
+        let missing = Scratch.path().appending(path: tile)
         let error = try #require(throws: CocoaError.self) { try Data(contentsOf: missing) }
 
         #expect(error.localizedDescription.contains(tile))
