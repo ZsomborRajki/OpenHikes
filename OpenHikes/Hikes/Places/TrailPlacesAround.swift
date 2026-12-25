@@ -130,11 +130,7 @@ struct PlacesAroundMapState {
 extension MapView.Coordinator {
     func observePlacesAround(_ around: TrailPlacesAround, on mapView: MKMapView, animated: Bool = false) {
         placesAroundMap.around = around
-        showPins(around.candidates, in: \.placesAroundMap.annotations, on: mapView) { pin, row in
-            pin.matches(row)
-        } make: { row in
-            TrailPlaceAnnotation(row: row, belongsToDraft: false, isCandidate: true)
-        }
+        showPlacePins(around.candidates, as: .candidate, in: \.placesAroundMap.annotations, on: mapView)
         applyPlacesAroundSearchVisibility(animated: animated)
         reobserving(self, mapView, around) {
             _ = around.candidates

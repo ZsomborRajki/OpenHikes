@@ -234,15 +234,12 @@ extension MapView.Coordinator {
         // The placeholder is not among the others: it stands still while the
         // map moves under it.
         let placeholderID = controller.placeholderID
-        showPins(
+        showPlacePins(
             controller.rows.filter { $0.id != placeholderID },
+            as: .hike,
             in: \.hikePlaceAnnotations,
             on: mapView
-        ) { pin, row in
-            pin.matches(row)
-        } make: { row in
-            TrailPlaceAnnotation(row: row, belongsToDraft: false)
-        }
+        )
         applyPlacePlacement(controller, on: mapView)
         reobserving(self, mapView, controller) {
             _ = controller.rows
@@ -255,10 +252,19 @@ extension MapView.Coordinator {
     /// The maker's own places, called from ``applyTrailDraft(_:on:)`` and not
     /// observed here, because they are drawn only while the maker is up.
     func applyTrailDraftPlaces(_ rows: [TrailPlaceRow], on mapView: MKMapView) {
-        showPins(rows, in: \.trailDraftPlaceAnnotations, on: mapView) { pin, row in
+        showPlacePins(rows, as: .draft, in: \.trailDraftPlaceAnnotations, on: mapView)
+    }
+
+    func showPlacePins(
+        _ rows: [TrailPlaceRow],
+        as role: TrailPlaceAnnotation.Role,
+        in storage: ReferenceWritableKeyPath<MapView.Coordinator, [TrailPlaceAnnotation]>,
+        on mapView: MKMapView
+    ) {
+        showPins(rows, in: storage, on: mapView) { pin, row in
             pin.matches(row)
         } make: { row in
-            TrailPlaceAnnotation(row: row, belongsToDraft: true)
+            TrailPlaceAnnotation(row: row, role: role)
         }
     }
 }

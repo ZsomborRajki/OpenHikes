@@ -84,7 +84,7 @@ extension MapView.Coordinator {
         switch annotation {
         case let stop as TrailDraftWaypointAnnotation:
             controller.select(.stop(stop.waypointID))
-        case let place as TrailPlaceAnnotation where place.belongsToDraft:
+        case let place as TrailPlaceAnnotation where place.role == .draft:
             controller.select(.place(place.place.id))
         case let photo as TrailDraftPhotoAnnotation:
             controller.select(.photo(photo.photo.fileURL))
