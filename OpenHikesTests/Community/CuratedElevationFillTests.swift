@@ -68,7 +68,7 @@ struct CuratedElevationFillTests {
         // A metre for every point north of the start.
         let source = TerrainSource { base + ($0.latitude - south) / spacing }
         #expect(
-            CuratedElevationRequest.sampleIndexes(count: count).count < count,
+            CuratedElevationRequest.sampleIndexes(of: route).count < count,
             "precondition: the route is sampled rather than asked about whole"
         )
 

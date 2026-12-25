@@ -71,7 +71,7 @@ struct CuratedElevationTests {
     /// interpolation, one height per point of the line that is drawn.
     @Test("a short route is asked about point by point")
     func shortRouteIsAskedWhole() {
-        #expect(CuratedElevationRequest.sampleIndexes(count: 5, limit: 200) == [0, 1, 2, 3, 4])
+        #expect(CuratedElevationRequest.sampleIndexes(of: Self.route(5)) == [0, 1, 2, 3, 4])
     }
 
     /// And a long one is thinned to the ceiling, keeping both ends: the
@@ -80,7 +80,7 @@ struct CuratedElevationTests {
     /// disagrees with the route's own length.
     @Test("a long route is thinned to the ceiling, ends included")
     func longRouteKeepsItsEnds() {
-        let indexes = CuratedElevationRequest.sampleIndexes(count: 2000, limit: 200)
+        let indexes = CuratedElevationRequest.sampleIndexes(of: Self.route(2000))
 
         #expect(indexes.count == 200)
         #expect(indexes.first == 0)
@@ -91,7 +91,7 @@ struct CuratedElevationTests {
 
     @Test("a route with no points asks about nothing")
     func emptyRouteAsksNothing() {
-        #expect(CuratedElevationRequest.sampleIndexes(count: 0).isEmpty)
+        #expect(CuratedElevationRequest.sampleIndexes(of: []).isEmpty)
     }
 
     // MARK: Filling a route

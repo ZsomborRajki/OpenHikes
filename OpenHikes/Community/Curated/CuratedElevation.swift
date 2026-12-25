@@ -45,16 +45,11 @@ nonisolated enum CuratedElevationRequest {
     /// longest a curated route can be.
     static let maximumShapePoints = 200
 
-    /// Evenly spaced indexes into a route of `count` points, always including
-    /// the first and the last: a series that stops short draws a chart whose
-    /// x-axis disagrees with the route's length.
-    static func sampleIndexes(count: Int, limit: Int = maximumShapePoints) -> [Int] {
-        decimatedIndices(count: count, maxPoints: limit)
-    }
-
     /// The indexes to ask about for `route`, never more than `limit`: both ends
     /// of every leg a pause opened, and the rest spread evenly over the other
-    /// points.
+    /// points. The route's first and last are always among them: a series that
+    /// stops short draws a chart whose x-axis disagrees with the route's
+    /// length.
     ///
     /// A paused leg is not trail (``RouteBoundary``) and no height is
     /// interpolated across one, so each walked stretch needs heights at its own
@@ -63,10 +58,10 @@ nonisolated enum CuratedElevationRequest {
     /// **At most half the request goes to pause ends.** A GPX file opens a
     /// pause with every `<trkseg>`, and nothing bounds how many it holds: given
     /// the whole request, they would place the readings by how the file was
-    /// split. A route with more is asked ``sampleIndexes(count:limit:)``, and a
-    /// stretch no reading lands on is left without heights.
+    /// split. A route with more is read evenly, and a stretch no reading lands
+    /// on is left without heights.
     static func sampleIndexes(of route: [RouteCoordinate], limit: Int = maximumShapePoints) -> [Int] {
-        let spread = sampleIndexes(count: route.count, limit: limit)
+        let spread = decimatedIndices(count: route.count, maxPoints: limit)
         // A route asked about whole has every pause's ends in it already.
         guard spread.count < route.count else { return spread }
         let pauseEnds = Set(route.trailRuns.pausedLegs.flatMap { [$0, $0 + 1] })

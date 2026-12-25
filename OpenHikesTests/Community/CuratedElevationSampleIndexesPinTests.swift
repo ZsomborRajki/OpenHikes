@@ -15,6 +15,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import Testing
 
 @Suite("Elevation sample indexes, pinned")
@@ -44,7 +45,6 @@ struct CuratedElevationSampleIndexesPinTests {
     @Test("a route past the limit, with no pause, is spread along its line")
     func plainSpread() {
         #expect(Self.indexes(count: 23) == [0, 2, 5, 7, 10, 12, 15, 17, 20, 22])
-        #expect(CuratedElevationRequest.sampleIndexes(count: 23, limit: 10) == [0, 2, 5, 7, 10, 12, 15, 17, 20, 22])
     }
 
     @Test("pause ends within half the limit are read, and the rest spread over the other points")
@@ -62,9 +62,9 @@ struct CuratedElevationSampleIndexesPinTests {
 
     /// Integer arithmetic is an independent oracle for the old elevation
     /// spread: each ideal position rounds to its nearest route index. The
-    /// 199 intervals cannot put a position exactly on a half. Comparing the
-    /// wrapper to the shared stride itself would pass with any rounding in
-    /// that stride, so it would not prove the request stayed unchanged.
+    /// 199 intervals cannot put a position exactly on a half. Asked of the
+    /// stride, which ``plainSpread()`` holds the request to, because a route
+    /// for every one of these lengths would take seconds.
     @Test("at two hundred points the spread keeps the previous rounding")
     func productionSpreadKeepsPreviousRounding() {
         let limit = CuratedElevationRequest.maximumShapePoints
@@ -72,7 +72,7 @@ struct CuratedElevationSampleIndexesPinTests {
             let expected = count <= limit ? Array(0..<count) : (0..<limit).map { position in
                 (position * (count - 1) + (limit - 1) / 2) / (limit - 1)
             }
-            return CuratedElevationRequest.sampleIndexes(count: count, limit: limit) != expected
+            return decimatedIndices(count: count, maxPoints: limit) != expected
         }
         #expect(differing.isEmpty, "route lengths whose readings changed: \(differing.prefix(5))")
     }
@@ -85,7 +85,7 @@ struct CuratedElevationSampleIndexesPinTests {
     /// one, and then one reading moves by a point.
     @Test("a position on a half is rounded as the shared stride rounds it")
     func halfRoundsAsTheSharedStride() {
-        #expect(CuratedElevationRequest.sampleIndexes(count: 62, limit: 15)
+        #expect(Self.indexes(count: 62, limit: 15)
             == [0, 4, 9, 13, 17, 22, 26, 30, 35, 39, 44, 48, 52, 57, 61])
         #expect(Self.indexes(count: 65, pausedAt: [30, 31], limit: 18)
             == [0, 4, 9, 13, 17, 22, 26, 29, 30, 31, 33, 38, 42, 47, 51, 55, 60, 64])
