@@ -320,7 +320,7 @@ final class TrailDraft {
     func reopen(_ outdated: [TrailLegEnds]) {
         mutateLegs { leg in
             guard leg.snap == .unmapped(.noPathBetween), outdated.contains(leg.ends) else { return }
-            leg.snap = .freehand
+            leg.route.snap = .freehand
         }
     }
 
@@ -331,7 +331,7 @@ final class TrailDraft {
         let wanted = Set(pending)
         mutateLegs { leg in
             guard wanted.contains(leg.ends) else { return }
-            leg.snap = .routing
+            leg.route.snap = .routing
         }
     }
 
@@ -353,20 +353,14 @@ final class TrailDraft {
         let offersWays = Self.offersWays(route.snap)
         mutateLegs { leg in
             guard leg.ends == ends, leg.snap.isRouting else { return }
-            leg.coordinates = route.coordinates
-            leg.distanceMeters = route.distanceMeters
-            leg.snap = route.snap
-            leg.travelTime = route.travelTime
-            leg.alternatives = route.alternatives
+            leg.route = route
             guard let chosen else { return }
             if offersWays {
                 leg = leg.taking(chosen)
                 choices[ends] = TrailLegChoice(leg)
             } else {
-                leg.coordinates = chosen.coordinates
-                leg.distanceMeters = chosen.distanceMeters
-                leg.travelTime = chosen.travelTime
-                if chosen.hasUncheckedAccess, !route.snap.isRetryable { leg.snap = .unmapped(.endpointOffNetwork) }
+                leg.route.path = chosen.way
+                if chosen.hasUncheckedAccess, !route.snap.isRetryable { leg.route.snap = chosen.snap }
             }
         }
     }
@@ -378,7 +372,7 @@ final class TrailDraft {
         guard isAwaitingRoute(ends) else { return }
         mutateLegs { leg in
             guard leg.ends == ends, leg.snap.isRouting else { return }
-            leg.snap = .freehand
+            leg.route.snap = .freehand
         }
     }
 
@@ -388,7 +382,7 @@ final class TrailDraft {
         releaseHeldLegs()
         mutateLegs { leg in
             guard leg.snap.isRouting else { return }
-            leg.snap = .freehand
+            leg.route.snap = .freehand
         }
     }
 
@@ -445,13 +439,7 @@ final class TrailDraft {
     /// Drops every leg back to the straight line between its ends.
     private func straightenLegs() {
         releaseHeldLegs()
-        mutateLegs { leg in
-            leg.coordinates = leg.ends.straightCoordinates
-            leg.distanceMeters = leg.ends.straightDistanceMeters
-            leg.snap = .freehand
-            leg.travelTime = nil
-            leg.alternatives = []
-        }
+        mutateLegs { leg in leg.route = .straight(along: leg.ends, .freehand) }
     }
 
     /// Runs `change` over every leg and publishes the result once, not once per

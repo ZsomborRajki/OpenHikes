@@ -79,10 +79,8 @@ actor DirectionsTrailLegRouter: TrailLegRouting {
             && distance(last, ends.end) <= endpointToleranceMeters
         let paths = usable.map { path(along: ends, $0) }
         return TrailLegRoute(
-            coordinates: paths[0].coordinates,
-            distanceMeters: paths[0].distanceMeters,
+            path: paths[0],
             snap: connected ? .snapped : .unmapped(.endpointOffNetwork),
-            travelTime: paths[0].travelTime,
             alternatives: Array(paths.dropFirst())
         )
     }
