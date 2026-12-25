@@ -103,6 +103,9 @@ actor TrackJournal {
     ///   over from a hike already under way (``RecordingSeed``). In the same
     ///   write as the header, so that no journal of such a recording is ever on
     ///   disk without them.
+    ///
+    /// The metadata is written first: a journal without any comes back as a
+    /// recording, and a Start that ends between the two never began.
     func start(
         sessionID: UUID,
         startedAt: Date,
@@ -117,6 +120,15 @@ actor TrackJournal {
             )
             try removeFiles()
 
+            metadata = TrackJournalMetadata(
+                sessionID: sessionID,
+                startedAt: startedAt,
+                lastUpdatedAt: clock(),
+                pausedIntervals: []
+            )
+            isMetadataOwed = true
+            try writeMetadata()
+
             var file = Self.header(sessionID: sessionID, startedAt: startedAt)
             for point in points { file.append(Self.encode(point)) }
             try file.write(to: journalURL, options: .atomic)
@@ -126,17 +138,9 @@ actor TrackJournal {
             committedByteCount = try newHandle.seekToEnd()
             hasTailToCut = false
             owedCutoff = nil
-            metadata = TrackJournalMetadata(
-                sessionID: sessionID,
-                startedAt: startedAt,
-                endedAt: nil,
-                lastUpdatedAt: clock(),
-                pausedIntervals: []
-            )
-            isMetadataOwed = true
             pending = []
             lastFlushAt = clock()
-            try flush()
+            writeFailure = nil
         } catch {
             // Left on disk, the Start that failed would come back as a
             // recording at the next launch.

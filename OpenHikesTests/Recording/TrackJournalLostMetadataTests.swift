@@ -206,25 +206,22 @@ struct TrackJournalLostMetadataTests {
 
     // MARK: - Start
 
-    /// The metadata is written last, so an app that ends first leaves a journal
-    /// without any.
-    @Test("a journal started with carried points is never on disk without them")
-    func carriedPointsComeWithTheHeader() async throws {
+    /// What an app that ended as its journal appeared would leave.
+    @Test("a journal is on disk only with its metadata and the points it carries")
+    func startIsWholeOnceItsJournalIsThere() async throws {
         let carried = (0..<300).map { point($0) }
-        let journalURL = directory.appendingPathComponent("recording.otrk")
-        let copy = directory.appendingPathComponent("first.otrk")
+        let copy = Scratch.path()
         let journal = TrackJournal(directory: directory, clock: TestClock(start).read) { url in
-            try FileManager.default.copyItem(at: url, to: copy)
+            try FileManager.default.copyItem(at: url.deletingLastPathComponent(), to: copy)
             return try FileHandle(forWritingTo: url)
         }
         try await journal.start(sessionID: Self.sessionID, startedAt: start, carrying: carried)
-        try await journal.discard()
-        try FileManager.default.moveItem(at: copy, to: journalURL)
 
-        let session = try #require(try await laterLaunch().loadSession())
+        let left = try #require(try await TrackJournal(directory: copy).loadSession())
 
-        #expect(session.points == carried)
-        #expect(session.metadata == metadata(pauses: [], lastFix: 299))
+        #expect(left.points == carried)
+        #expect(left.metadata.pausedIntervals.isEmpty, "read from the metadata, not made again")
+        #expect(try await journal.loadSession() == left)
     }
 
     @Test("a Start that fails leaves no journal to come back as a recording")
