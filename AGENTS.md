@@ -553,7 +553,9 @@ is promoted, and stamps the version at build time: the tags, not
   `TrailWalkSession` is the only place a walk starts. One walk runs at a time,
   and it pins `BackgroundTrailTracker`.
   - The walk in progress is device-local, on `HikeLocalState`, written at
-    milestones and never per fix.
+    milestones and never per fix. One whose hike is missing is passed over and
+    kept, and a start on a hike that is back takes it up or closes it as a
+    launch does, never writes over it (`TrailWalkSession.takeUpWalkLeftOpen`).
   - A walk is bound to its line: it ends when its route is edited, and its
     stretches, climb and photo matches are read only along the same
     `routeRevision`.

@@ -107,14 +107,14 @@ extension BackgroundDeliveryTests {
 
     /// The widget still has the walk from the launch that ran it.
     @Test(
-        "a walk the next launch closes without taking it up leaves the widget to the selection",
+        "a walk the next launch does not take up leaves the widget to the selection",
         arguments: Unadopted.allCases, [true, false]
     )
-    func unadoptedWalkLeavesTheWidget(closed: Unadopted, hasSelection: Bool) async throws {
+    func unadoptedWalkLeavesTheWidget(found: Unadopted, hasSelection: Bool) async throws {
         let selected = hasSelection ? try fixture.selectHike(route: Fixture.loopRoute) : nil
         let walked = try fixture.saveHike()
         _ = try await relaunch(walking: walked)
-        if closed == .stale {
+        if found == .stale {
             walked.walkInProgress = TrailWalkRecord(
                 hikeID: walked.id,
                 routeDistanceMeters: walked.distanceMeters,
@@ -126,12 +126,62 @@ extension BackgroundDeliveryTests {
         let region = FakeTrailRegionMonitor()
         let tracker = fixture.launch(regionMonitor: region)
         let session = TrailWalkSession(context: fixture.context, tracker: tracker)
-        if closed == .hikeGone { session.fetchWalkedHike = { _, _ in nil } }
+        if found == .hikeGone { session.fetchWalkedHike = { _, _ in nil } }
         session.restoreAtLaunch()
         await settle(tracker)
 
-        #expect(walked.walkInProgress == nil, "precondition: closed")
+        #expect((walked.walkInProgress == nil) == (found == .stale), "precondition: closed, or kept for its hike")
         #expect(SharedStore.load()?.hikeID == selected?.id)
+        #expect(SharedStore.load()?.walk == nil)
+    }
+
+    /// Its hike can stay away for weeks, and a publication spends a widget
+    /// reload.
+    @Test("a walk passed over again publishes nothing")
+    func passedOverAgainPublishesNothing() async throws {
+        let selected = try fixture.selectHike(route: Fixture.loopRoute)
+        _ = try await relaunch(walking: try fixture.saveHike())
+        await launchWithoutTheHike()
+        await deliver(fix(at: Fixture.loopRoute[1].clCoordinate))
+        try #require(SharedStore.load()?.hikeID == selected.id)
+        try #require(SharedStore.load()?.liveFix != nil)
+
+        await launchWithoutTheHike()
+
+        #expect(SharedStore.load()?.liveFix != nil, "a publication would have dropped it")
+    }
+
+    private func launchWithoutTheHike() async {
+        let tracker = fixture.launch()
+        let session = TrailWalkSession(context: fixture.context, tracker: tracker)
+        session.fetchWalkedHike = { _, _ in nil }
+        session.restoreAtLaunch()
+        await settle(tracker)
+    }
+
+    @Test("a walk passed over for an older one leaves the widget too")
+    func olderWalkIsTakenUpInstead() async throws {
+        let older = try fixture.saveHike(route: Fixture.loopRoute)
+        let missingID = try fixture.saveHike().id
+        _ = try await relaunch(walking: try Fixture.hike(missingID, in: fixture.context))
+        try #require(SharedStore.load()?.walk != nil)
+        older.walkInProgress = TrailWalkRecord(
+            hikeID: older.id,
+            routeDistanceMeters: older.distanceMeters,
+            startedAt: Date(timeIntervalSinceNow: -3600)
+        )
+        try fixture.context.save()
+
+        let tracker = fixture.launch()
+        let session = TrailWalkSession(context: fixture.context, tracker: tracker)
+        session.fetchWalkedHike = { context, id in
+            id == missingID ? nil : try TrailWalkSession.fetchHike(in: context, id: id)
+        }
+        session.restoreAtLaunch()
+        await settle(tracker)
+
+        #expect(session.walkedHikeID == older.id)
+        #expect(tracker.trackedHikeID == older.id)
         #expect(SharedStore.load()?.walk == nil)
     }
 

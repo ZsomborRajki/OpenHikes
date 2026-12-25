@@ -314,7 +314,7 @@ final class TrailWalkSession {
     }
 
     /// Makes `walk` this session's walk and takes it up.
-    private func adopt(_ walk: TrailWalkRecord, hike: Hike) {
+    func adopt(_ walk: TrailWalkRecord, hike: Hike) {
         restore(walk, hike: hike)
         // A walk adopted at launch is often a paused one, and that is the pause
         // a hiker forgets.
@@ -326,12 +326,13 @@ final class TrailWalkSession {
     /// launch is about to close. Taking that up would arm its reminder, and a
     /// permission prompt with it, and tell the recorder to let go for a walk
     /// that never starts.
-    private func restore(_ walk: TrailWalkRecord, hike: Hike) {
+    func restore(_ walk: TrailWalkRecord, hike: Hike) {
         // A record from before revisions were kept is taken to be along the
         // line it finds. One that names its line reads nothing of the hike's.
         record = walk.routeRevision == nil ? walk.stamped(along: hike.route) : walk
         walkedHike = hike
         endedHikeIDs.remove(hike.id)
+        hikeWatch.goneHikeIDs.remove(hike.id)
         pendingStart = nil
         lastEndedWalk = nil
         walkedHikeID = hike.id
@@ -395,8 +396,9 @@ final class TrailWalkSession {
     /// Forgets the walk along a hike that was deleted. No row: a walk has to
     /// hang off a hike.
     ///
-    /// Only a deletion on this device takes the open walk's sidecar with it. One
-    /// this fails to clear is cleared by the next launch.
+    /// The open walk is left in the sidecar. A deletion on this device takes
+    /// that along, and any other hike can be back: see
+    /// ``restoreAtLaunch(now:passingOver:)``.
     func discardWalk(forDeletedHike hikeID: UUID) {
         guard let record, record.hikeID == hikeID else { return }
         // The once-per-walk warnings must re-arm for the next walk.
@@ -404,7 +406,6 @@ final class TrailWalkSession {
         clearState()
         hikeWatch.goneHikeIDs.insert(hikeID)
         tracker?.walkDidEnd(final: nil)
-        if let state = HikeLocalState.existing(for: hikeID, in: context) { clearOrphanedWalk(on: state) }
     }
 
     /// Closes the walk under way and writes what it came to.
@@ -481,33 +482,34 @@ final class TrailWalkSession {
     /// that throws leaves the sidecar as it was and the restore owed, and
     /// nothing starts a walk until ``settleOwedLaunchRestore()``.
     ///
+    /// A walk whose hike is missing is passed over for the next newest, and kept
+    /// for as long as its sidecar is: signing out of iCloud takes the hike away
+    /// only for a while. ``takeUpWalkLeftOpen(on:along:)`` finds it once the hike
+    /// is back.
+    ///
     /// Called from the model's init, not from the root view's launch task: a
     /// background relaunch shows no view, and its fixes have to find their
     /// walk.
-    func restoreAtLaunch(now launch: Date? = nil) {
+    ///
+    /// - Parameter missing: The hikes whose walks were passed over so far.
+    func restoreAtLaunch(now launch: Date? = nil, passingOver missing: [UUID] = []) {
         let now = launch ?? clock()
         owesLaunchRestore = false
-        switch OpenHikesModel.openWalkAtLaunch(now: now, fetchingLocalStates: { try fetchLocalStates(context) }) {
+        let found = OpenHikesModel.openWalkAtLaunch(now: now) {
+            try fetchLocalStates(context).filter { !missing.contains($0.hikeID) }
+        }
+        switch found {
         case .absent:
             return
         case .unreadable:
             owesLaunchRestore = true
-        case let .abandon(state, stale):
-            guard let hike = walkedHikeAtLaunch(stale.hikeID, on: state) else { return }
-            restore(stale, hike: hike)
-            finish(reason: .abandoned, at: now)
-        case let .resume(state, open):
-            guard !recordingAwaitsRecovery() else {
-                owesLaunchRestore = true
-                return
+        case .abandon(_, let open), .resume(_, let open):
+            if let hike = walkedHikeAtLaunch(open.hikeID) {
+                takeUp(open, along: hike, at: now)
+            } else if !owesLaunchRestore {
+                restoreAtLaunch(now: now, passingOver: missing + [open.hikeID])
+                takeDownWalk(ofMissingHike: open.hikeID)
             }
-            guard let hike = walkedHikeAtLaunch(open.hikeID, on: state) else { return }
-            adopt(open, hike: hike)
-            tracker?.walkDidStart(hikeID: hike.id)
-            // The line may have been edited on another device meanwhile. After
-            // the start rather than instead of it: the widget and the Lock
-            // Screen still show the walk, and it is the end that takes it down.
-            checkWalkedLine(at: now)
         }
     }
 
@@ -583,7 +585,8 @@ extension TrailWalkSession {
         guard settleOwedLaunchRestore() else { return false }
         endIfAbandoned(at: now)
         endIfRouteChanged(knowing: (hike.id, revision))
-        guard canStartByHand(hike), profile.totalDistanceMeters > 0 else { return false }
+        guard canStartByHand(hike), profile.totalDistanceMeters > 0,
+              !takeUpWalkLeftOpen(on: hike, along: revision) else { return false }
         let started = TrailWalkRecord(
             hikeID: hike.id,
             routeDistanceMeters: profile.totalDistanceMeters,
@@ -668,7 +671,8 @@ private extension TrailWalkSession {
         guard let proposed = pendingStart, proposed.walk.isConfirmed else { return }
         pendingStart = nil
         let hike = proposed.hike
-        guard canStart(hike), proposed.walk.record.isAlong(revision: revision) else { return }
+        guard canStart(hike), proposed.walk.record.isAlong(revision: revision),
+              !takeUpWalkLeftOpen(on: hike, along: revision) else { return }
         let started = proposed.walk.confirmedRecord
         adopt(started, hike: hike)
         walkedProfile = proposed.profile

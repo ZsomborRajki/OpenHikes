@@ -269,9 +269,9 @@ extension OpenHikesModel {
     }
 
     /// The whole sidecar is scanned, because the column is a `Codable` value
-    /// that a SwiftData predicate might not honour. Only one walk should be
-    /// open. If two are, the newest is taken and the rest are left for the
-    /// next sweep.
+    /// that a SwiftData predicate might not honour. Two can be open, one from
+    /// before its hike went missing: the newest is taken, and the rest are left
+    /// for the next launch or for a start on their hike.
     static func openWalkAtLaunch(
         now: Date,
         fetchingLocalStates fetch: () throws -> [HikeLocalState]
