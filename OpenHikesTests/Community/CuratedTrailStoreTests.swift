@@ -199,8 +199,7 @@ extension CuratedTrailStoreTests {
     }
 
     /// The area is a claim about *where*, and a cache full of the Alps must
-    /// not answer a search in Scotland with them — the failure
-    /// ``CuratedTrailSource/lastArea`` exists against, one layer down.
+    /// not answer a search in Scotland with them.
     @Test("a route outside the area is left out")
     func routesOutsideTheAreaAreLeftOut() {
         let directory = Self.scratch()
