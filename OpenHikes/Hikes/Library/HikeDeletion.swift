@@ -89,13 +89,16 @@ nonisolated enum HikeDeletion {
             }
             return .refused
         }
-        // A widget pinned to a hike keeps its copy of the trail through a
-        // deselection, so only the deletion can say otherwise.
-        if storageIsDurable {
-            SharedStore.clearTrailSnapshot(for: hikeID)
-            SharedStore.clearBasemaps(for: hikeID)
-        }
+        if storageIsDurable { clearWidgets(of: hikeID) }
         return .committed(freeing: plan)
+    }
+
+    /// A widget pinned to a hike keeps its copy of the trail through a
+    /// deselection, so only the deletion can say otherwise. Ahead of a walk's
+    /// end, which files the trail again while the copy is there.
+    static func clearWidgets(of hikeID: UUID) {
+        SharedStore.clearTrailSnapshot(for: hikeID)
+        SharedStore.clearBasemaps(for: hikeID)
     }
 
     /// Deletes these hikes, their sidecars and their photo files, in the order

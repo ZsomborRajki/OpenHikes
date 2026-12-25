@@ -234,7 +234,7 @@ final class OpenHikesModel {
         placePins = Self.makePlacePins(defaults: defaults, maker: trailMaker)
         self.selectedLine = selectedLine
         selectedLineStoreWatch = SelectedLineStoreWatch(
-            hikeIsGone: hikesFoundGone.send, lineMayHaveChanged: selectedLine.refresh
+            hikeIsGone: Self.clearingWidgets(thenTelling: hikesFoundGone), lineMayHaveChanged: selectedLine.refresh
         )
         routeShading = RouteShading(provider: trailGraphProvider, defaults: defaults, lines: selectedLine)
         watchLink = Self.makeWatchLink(
