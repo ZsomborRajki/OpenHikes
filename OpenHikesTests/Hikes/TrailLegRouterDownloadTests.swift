@@ -91,11 +91,6 @@ struct TrailLegRouterDownloadTests {
         )
     }
 
-    private static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-leg-router-downloads-\(UUID().uuidString)")
-    }
-
     // MARK: A download over the leg's ground
 
     /// The issue's own sequence, through the provider a launch builds: the
@@ -104,12 +99,10 @@ struct TrailLegRouterDownloadTests {
     /// there.
     @Test("a leg settled with no mapped path follows the path an area downloaded since brings")
     func downloadBringsAPath() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         // The server's archive, whole, with nothing in the region.
-        let provider = Self.provider(in: directory, downloads: downloads, clock: clock)
+        let provider = Self.provider(in: Scratch.path(), downloads: downloads, clock: clock)
         let router = OverpassTrailLegRouter(provider: provider)
         let ends = Self.pathEnds
 
@@ -245,12 +238,10 @@ struct TrailLegRouterDownloadTests {
         .timeLimit(.minutes(1))
     )
     func downloadUnderTheServersAnswer() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         let server = HeldTrailGraphServer(holding: OverpassTrailGraphDownloadsTests.name)
-        let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
+        let provider = Self.provider(in: Scratch.path(), downloads: downloads, clock: clock, server: server)
         let router = OverpassTrailLegRouter(provider: provider)
         let ends = Self.pathEnds
 
@@ -280,13 +271,11 @@ struct TrailLegRouterDownloadTests {
         .timeLimit(.minutes(1))
     )
     func requestFromBeforeTheArea() async throws {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         let name = OverpassTrailGraphDownloadsTests.name
         let server = HeldTrailGraphServer(holding: name)
-        let provider = Self.provider(in: directory, downloads: downloads, clock: clock, server: server)
+        let provider = Self.provider(in: Scratch.path(), downloads: downloads, clock: clock, server: server)
         let router = OverpassTrailLegRouter(provider: provider)
         let ends = Self.pathEnds
         let region = try #require(provider.region(containing: ends.startCoordinate))
@@ -328,12 +317,8 @@ struct TrailLegRouterDownloadTests {
     /// provider that never read the region would read the older build.
     @Test("an area going leaves a leg as a router made afresh draws it, over the newer build the provider keeps")
     func areaGoingLeavesTheLeg() async throws {
-        let directory = Self.scratchDirectory()
-        let elsewhere = Self.scratchDirectory()
-        defer {
-            try? FileManager.default.removeItem(at: directory)
-            try? FileManager.default.removeItem(at: elsewhere)
-        }
+        let directory = Scratch.path()
+        let elsewhere = Scratch.path()
         let clock = TestClock()
         let downloads = StubDownloadedSquares()
         let name = OverpassTrailGraphDownloadsTests.name

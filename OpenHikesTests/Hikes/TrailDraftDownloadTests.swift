@@ -21,7 +21,7 @@ struct TrailDraftDownloadTests {
     /// The router and the provider a launch builds, over ground the tile
     /// server has nothing mapped on, and an area that can come down with a
     /// path there. Overpass is out of reach.
-    final class Ground {
+    struct Ground {
         /// The two ends of the area's path.
         static let start = CLLocationCoordinate2D(latitude: 47.630, longitude: 12.86)
         static let end = CLLocationCoordinate2D(latitude: 47.631, longitude: 12.86)
@@ -60,8 +60,6 @@ struct TrailDraftDownloadTests {
             maker.setEditing(true)
             return maker
         }
-
-        deinit { try? FileManager.default.removeItem(at: directory) }
     }
 
     /// Draws the leg between the ends of the area's path.

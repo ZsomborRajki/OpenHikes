@@ -108,12 +108,8 @@ extension TrailPointSourceTests {
     /// place once.
     @Test("the device's places are its kept squares and its stored answers, each place once")
     func cachedPlacesReadBoth() async throws {
-        let squares = PlaceSquareLibraryTests.scratchDirectory()
-        let store = PlaceSquareLibraryTests.scratchDirectory()
-        defer {
-            try? FileManager.default.removeItem(at: squares)
-            try? FileManager.default.removeItem(at: store)
-        }
+        let squares = Scratch.path()
+        let store = Scratch.path()
         // First a search the squares cannot answer, so it is Overpass's and
         // its answer goes into the store; then one, over the same squares'
         // directory, that keeps the square.

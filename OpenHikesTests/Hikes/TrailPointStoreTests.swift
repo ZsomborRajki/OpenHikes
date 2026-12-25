@@ -40,13 +40,6 @@ struct TrailPointStoreTests {
     static let everyKind = Set(TrailPlaceSymbol.allCases)
     private static let metersPerDegreeLatitude: Double = 111_320
 
-    /// A directory per case. Removed by the case that made it, so a failure
-    /// leaves nothing behind for the next run to read.
-    static func scratch() -> URL {
-        FileManager.default.temporaryDirectory
-            .appendingPathComponent("trail-points-\(UUID().uuidString)")
-    }
-
     /// One element standing `metersNorth` of ``center``.
     static func found(
         _ id: Int64,
@@ -85,9 +78,7 @@ extension TrailPointStoreTests {
     /// draw when the next search is refused.
     @Test("a stored place comes back near where it is")
     func aStoredPlaceSurvives() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TrailPointStore(directory: directory, clock: { .now })
+        let store = TrailPointStore(directory: Scratch.path(), clock: { .now })
         let spring = Self.found(1, name: "Kalte Quelle")
 
         store.save([spring])
@@ -101,9 +92,7 @@ extension TrailPointStoreTests {
     /// refused search would stand in with pins that have nothing to say.
     @Test("a stored place keeps what OpenStreetMap said about it")
     func aStoredPlaceKeepsItsFacts() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TrailPointStore(directory: directory, clock: { .now })
+        let store = TrailPointStore(directory: Scratch.path(), clock: { .now })
         var spring = Self.found(1, name: "Kalte Quelle")
         spring.osm?.facts = [TrailPlaceFact(kind: .drinkingWater, value: "yes")]
 
@@ -118,9 +107,7 @@ extension TrailPointStoreTests {
     /// *near here*.
     @Test("a place outside the area is not offered")
     func aDistantPlaceIsNotOffered() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TrailPointStore(directory: directory, clock: { .now })
+        let store = TrailPointStore(directory: Scratch.path(), clock: { .now })
 
         store.save([Self.found(1, metersNorth: 20 * Self.kilometer)])
 
@@ -132,9 +119,7 @@ extension TrailPointStoreTests {
     /// and elsewhere. See ``TrailPointRanking``.
     @Test("the nearest are offered first, up to the limit")
     func theNearestComeFirst() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TrailPointStore(directory: directory, clock: { .now })
+        let store = TrailPointStore(directory: Scratch.path(), clock: { .now })
         store.save([
             Self.found(1, metersNorth: 3 * Self.kilometer, name: "Far"),
             Self.found(2, metersNorth: Self.kilometer, name: "Near"),
@@ -151,9 +136,7 @@ extension TrailPointStoreTests {
     /// would draw, and a place drawn as none is kept, as the callers keep it.
     @Test("only the kinds asked for are offered, and they are counted against the limit alone")
     func theKindsAskedForComeBeforeTheLimit() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let store = TrailPointStore(directory: directory, clock: { .now })
+        let store = TrailPointStore(directory: Scratch.path(), clock: { .now })
         var cairn = Self.found(4, metersNorth: 1.5 * Self.kilometer, name: "Cairn")
         cairn.symbol = nil
         store.save([
@@ -174,10 +157,8 @@ extension TrailPointStoreTests {
     /// not be offered for ever.
     @Test("a place past its lifetime is not offered")
     func anExpiredPlaceIsDropped() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let store = TrailPointStore(directory: directory, clock: clock.read)
+        let store = TrailPointStore(directory: Scratch.path(), clock: clock.read)
         store.save([Self.found(1)])
         let area = Self.area(radiusMeters: Self.kilometer)
 
@@ -201,8 +182,7 @@ extension TrailPointStoreTests {
     /// hut twice.
     @Test("a second search replaces an element rather than duplicating it")
     func anElementIsStoredOnce() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let store = TrailPointStore(directory: directory, clock: { .now })
 
         store.save([Self.found(1, name: "Spring")])
@@ -217,8 +197,7 @@ extension TrailPointStoreTests {
     /// different places, so the type is part of the name.
     @Test("a node and a way with one id are two places")
     func theTypeIsPartOfTheName() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let store = TrailPointStore(directory: directory, clock: { .now })
 
         store.save([
@@ -233,8 +212,7 @@ extension TrailPointStoreTests {
     /// would be a path this app writes wherever it was told to.
     @Test("an element type that is a path cannot become one")
     func aPathLikeTypeIsSanitised() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let store = TrailPointStore(directory: directory, clock: { .now })
 
         store.save([Self.found(1, type: "../../etc/node")])
@@ -258,8 +236,7 @@ extension TrailPointStoreTests {
     /// survived, not which of a thousand simultaneous writes lost.
     @Test("the directory is trimmed to its ceiling, oldest first")
     func theDirectoryIsTrimmed() {
-        let directory = Self.scratch()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let store = TrailPointStore(directory: directory, clock: clock.read)
         let overflow = 5

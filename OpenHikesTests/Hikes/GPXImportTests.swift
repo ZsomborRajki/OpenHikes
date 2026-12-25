@@ -269,8 +269,7 @@ struct GPXImportTests {
 
     @Test("a file that isn't there is refused rather than trapping")
     func refusesMissingFile() {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("does-not-exist-\(UUID().uuidString).gpx")
+        let missing = Scratch.path().appendingPathComponent("does-not-exist.gpx")
         #expect(throws: GPXImport.ImportFailure.unreadable) {
             try GPXImport.load(from: missing)
         }
@@ -278,8 +277,7 @@ struct GPXImportTests {
 
     @Test("background parsing preserves the specific import failure")
     func backgroundParsingPreservesFailure() async {
-        let missing = FileManager.default.temporaryDirectory
-            .appendingPathComponent("does-not-exist-\(UUID().uuidString).gpx")
+        let missing = Scratch.path().appendingPathComponent("does-not-exist.gpx")
         await #expect(throws: HikeImportFailure.file(.unreadable)) {
             try await HikeImport.parsed(missing)
         }

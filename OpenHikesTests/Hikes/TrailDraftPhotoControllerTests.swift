@@ -187,7 +187,7 @@ struct TrailDraftPhotoControllerTests {
 
     @Test("a card about a photograph that is no longer found closes")
     func aGonePhotographHasNoCard() {
-        let gone = FileManager.default.temporaryDirectory.appendingPathComponent("commons-gone.jpeg")
+        let gone = Scratch.path().appendingPathComponent("commons-gone.jpeg")
 
         #expect(TrailPlaceCard(.photo(gone), in: TrailDraft(), droppedPin: nil, photos: []) == nil)
     }

@@ -340,9 +340,7 @@ struct GPXExportTests {
 
     @Test("the purge takes exports older than the cutoff and leaves the rest")
     func purgesOnlyStaleStagedExports() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "purge-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let cutoff = Date.now.addingTimeInterval(-60)
         let stale = try Self.stageDirectory(
             named: "stale",
@@ -360,8 +358,7 @@ struct GPXExportTests {
     /// The state before the first share, which begins by sweeping.
     @Test("purging a directory that was never created does nothing")
     func purgesMissingDirectoryQuietly() {
-        let missing = FileManager.default.temporaryDirectory
-            .appending(path: "absent-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let missing = Scratch.path()
 
         StagedFiles.purge(in: missing, before: .now)
 

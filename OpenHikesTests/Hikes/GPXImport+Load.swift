@@ -8,16 +8,13 @@ import Foundation
 import OpenHikesData
 import Testing
 
-/// Runs `body` with `xml` in a file called `name`, in a folder of its own that
-/// goes when `body` ends, whatever else was put in it included.
+/// Runs `body` with `xml` in a file called `name`, in a folder of its own.
 @discardableResult nonisolated func withGPXFile<Result>(
     _ xml: String,
     named name: String = "fixture",
     _ body: (URL) throws -> Result
 ) throws -> Result {
-    let folder = gpxFolder()
-    defer { try? FileManager.default.removeItem(at: folder) }
-    return try body(try writeGPX(xml, named: name, in: folder))
+    try body(writeGPX(xml, named: name))
 }
 
 @discardableResult nonisolated func withGPXFile<Result>(
@@ -25,19 +22,11 @@ import Testing
     named name: String = "fixture",
     _ body: (URL) async throws -> Result
 ) async throws -> Result {
-    let folder = gpxFolder()
-    defer { try? FileManager.default.removeItem(at: folder) }
-    return try await body(try writeGPX(xml, named: name, in: folder))
+    try await body(writeGPX(xml, named: name))
 }
 
-nonisolated private func gpxFolder() -> URL {
-    FileManager.default.temporaryDirectory
-        .appending(path: "gpx-\(UUID().uuidString)", directoryHint: .isDirectory)
-}
-
-nonisolated private func writeGPX(_ xml: String, named name: String, in folder: URL) throws -> URL {
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let url = folder.appending(path: "\(name).gpx")
+nonisolated private func writeGPX(_ xml: String, named name: String) throws -> URL {
+    let url = try Scratch.folder().appending(path: "\(name).gpx")
     try Data(xml.utf8).write(to: url)
     return url
 }
