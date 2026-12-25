@@ -71,28 +71,36 @@ struct TrackJournalWriteFailureTests {
         await #expect(throws: TrackJournalError.notOpen) { try await journal.append(point(0)) }
     }
 
+    /// Leaves `point` for the next write, which then has it and one more.
+    private func appendRefused(
+        _ point: RecordingPoint,
+        to journal: TrackJournal,
+        faults: JournalFaults
+    ) async {
+        faults.refuseWrites()
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point) }
+        faults.refuseWrites(nil)
+    }
+
     @Test("a short write is cut back, so its retry and later fixes read back intact")
     func shortWriteRollsBack() async throws {
         let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)
-        try await journal.append(point(0))
-        try await journal.append(point(1))
+        await appendRefused(point(0), to: journal, faults: faults)
 
         // One whole record and 13 bytes of the next, then the disk refuses.
         faults.shortenNextWrite(keeping: TrackJournal.recordByteCount + 13)
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
-            try await journal.flush()
+            try await journal.append(point(1))
         }
         #expect(
             try fileSize(journal) == TrackJournal.headerByteCount,
-            "the failed batch leaves nothing behind, not even its whole first record"
+            "the failed write leaves nothing behind, not even its whole first record"
         )
 
-        try await journal.flush()
         try await journal.append(point(2))
-        try await journal.flush()
 
         let expected = [point(0), point(1), point(2)]
         expectSameFixes(try #require(try await journal.loadSession()).points, expected)
@@ -107,13 +115,11 @@ struct TrackJournalWriteFailureTests {
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)
         try await journal.append(point(0))
-        try await journal.flush()
-        try await journal.append(point(1))
-        try await journal.append(point(2))
+        await appendRefused(point(1), to: journal, faults: faults)
 
         faults.failNextSynchronize()
         await #expect(throws: CocoaError(.fileWriteUnknown)) {
-            try await journal.flush()
+            try await journal.append(point(2))
         }
         #expect(
             try fileSize(journal)
@@ -134,20 +140,18 @@ struct TrackJournalWriteFailureTests {
         let faults = JournalFaults()
         let journal = journal(in: directory, faults: faults)
         try await journal.start(sessionID: UUID(), startedAt: start)
-        try await journal.append(point(0))
-        try await journal.append(point(1))
+        await appendRefused(point(0), to: journal, faults: faults)
 
         let tornSize = TrackJournal.headerByteCount + TrackJournal.recordByteCount + 13
         faults.shortenNextWrite(keeping: TrackJournal.recordByteCount + 13)
         faults.failTruncations(2)
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
-            try await journal.flush()
+            try await journal.append(point(1))
         }
         #expect(try fileSize(journal) == tornSize)
 
-        try await journal.append(point(2))
         await #expect(throws: CocoaError(.fileWriteUnknown)) {
-            try await journal.flush()
+            try await journal.append(point(2))
         }
         #expect(
             try fileSize(journal) == tornSize,

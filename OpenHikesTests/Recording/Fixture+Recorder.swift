@@ -38,7 +38,6 @@ extension Fixture {
             journalDirectory: journal,
             clock: clock.read,
             uptime: { uptimeClock.now.timeIntervalSince1970 },
-            journalFlushDelay: .zero,
             automaticallyRecovers: automaticallyRecovers
         )
     }

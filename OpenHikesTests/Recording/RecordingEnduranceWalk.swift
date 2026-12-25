@@ -18,8 +18,8 @@ import OpenHikesData
 
 enum Endurance {
     static let secondsPerHour: TimeInterval = 3600
-    /// Long enough that the journal is flushed hundreds of times and the trace
-    /// is more than twenty times the widget's budget.
+    /// Long enough that the journal is written thousands of times and the
+    /// trace is more than twenty times the widget's budget.
     static let hours = 6.0
     /// The recording is reconciled against the journal once per simulated hour,
     /// which also keeps the serial queue from buffering the entire hike.

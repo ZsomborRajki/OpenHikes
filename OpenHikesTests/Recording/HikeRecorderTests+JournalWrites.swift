@@ -281,8 +281,8 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.storageNotice == nil)
     }
 
-    @Test("a paused walk is written once the app comes back to the front")
-    func comingBackWritesAPausedWalk() async throws {
+    @Test("a paused walk is written as the app leaves the front or comes back to it", arguments: [true, false])
+    func pausedWalkIsWritten(asTheAppLeaves: Bool) async throws {
         let faults = JournalFaults()
         let hikeRecorder = await recorderOnAFullDisk(faults)
         await deliverFixes(2..<3, to: hikeRecorder)
@@ -291,7 +291,7 @@ extension HikeRecorderTests {
         #expect(hikeRecorder.storageNotice != nil)
 
         faults.refuseWrites(nil)
-        hikeRecorder.sceneDidBecomeActive()
+        if asTheAppLeaves { hikeRecorder.sceneWillResignActive() } else { hikeRecorder.sceneDidBecomeActive() }
         await hikeRecorder.journalQueue.drain()
 
         #expect(hikeRecorder.storageNotice == nil)

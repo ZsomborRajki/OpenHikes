@@ -120,17 +120,20 @@ extension HikeRecorderTests {
     }
 
     /// The app can be suspended, and then ended, once its feed stops.
-    @Test("the last fixes before location is turned off are on disk")
-    func lastFixesAreWritten() async throws {
-        let hikeRecorder = makeRecorder(journalFlushDelay: .seconds(600))
+    @Test("a fix that could not be written is tried again as location is turned off")
+    func owedFixIsWritten() async throws {
+        let faults = JournalFaults()
+        let hikeRecorder = makeRecorder(openJournalHandle: faults.open)
         await startWalk(on: hikeRecorder)
-        clock.advance(by: 4)
-        source.deliver(fix(latitude: 47.6311, speed: 2))
+        faults.refuseWrites()
+        clock.advance(by: 60)
+        source.deliver(fix(latitude: 47.632))
         await hikeRecorder.journalQueue.drain()
         let onDisk = TrackJournal(directory: directory, clock: clock.read)
         #expect(hikeRecorder.stats.pointCount == 3)
         #expect(try await onDisk.loadSession()?.points.count == 2, "precondition: the last is still in memory")
 
+        faults.refuseWrites(nil)
         turnLocationOff(for: hikeRecorder)
         await settleDelegateHop(until: "the recording to stop") { hikeRecorder.phase == .failed(.locationDenied) }
         await hikeRecorder.journalQueue.drain()

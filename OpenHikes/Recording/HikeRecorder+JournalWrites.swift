@@ -27,8 +27,8 @@ extension HikeRecorder {
         }
     }
 
-    /// Asked of the journal after every write, because only it knows whether
-    /// an earlier one is still owed: a fix can wait there without a write.
+    /// Asked of the journal after every write: one that lands has made every
+    /// earlier write that was owed.
     func readJournalWriteFailure() async {
         let earlier = journalWriteFailure
         journalWriteFailure = await journal?.writeFailure

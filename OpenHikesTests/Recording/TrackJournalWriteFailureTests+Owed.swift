@@ -22,7 +22,6 @@ extension TrackJournalWriteFailureTests {
         for index in 0..<Self.pointsOnDisk {
             try await journal.append(point(index))
         }
-        try await journal.flush()
         return journal
     }
 
@@ -37,11 +36,11 @@ extension TrackJournalWriteFailureTests {
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
 
-        try await journal.append(point(4))
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point(4)) }
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.pause(at: time(5)) }
         #expect(try await recoveredPauses(in: directory).isEmpty, "no pause ahead of the point it follows")
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.resume(at: time(8)) }
-        try await journal.append(point(9))
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point(9)) }
         #expect(await journal.writeFailure == .storageFull)
 
         let pauses = [RecordingPauseInterval(startedAt: time(5), endedAt: time(8))]
@@ -99,19 +98,38 @@ extension TrackJournalWriteFailureTests {
         #expect(try await recoveredPauses(in: directory) == [RecordingPauseInterval(startedAt: time(5), endedAt: nil)])
     }
 
+    /// As on a full volume, which refuses a new file while the journal's last
+    /// block still takes records.
+    @Test("a fix on disk whose metadata could not be written is a write that failed")
+    func metadataOfAFixIsOwed() async throws {
+        let directory = try Scratch.folder()
+        let journal = try await journalOnDisk(in: directory, faults: JournalFaults())
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
+
+        await #expect(throws: CocoaError.self) { try await journal.append(point(4)) }
+        #expect(await journal.writeFailure == .other)
+        expectSameFixes(try await recoveredPoints(in: directory), (0...4).map(point))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+
+        try await journal.append(point(5))
+
+        #expect(await journal.writeFailure == nil)
+        expectSameFixes(try await recoveredPoints(in: directory), (0...5).map(point))
+    }
+
     @Test("the widget's fixes are merged once, however often the merge is made again")
     func widgetFixesAreOwedOnce() async throws {
         let directory = try Scratch.folder()
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
-        try await journal.append(point(4))
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point(4)) }
         let widgetFixes = [point(30), point(60)]
 
         #expect(try await journal.mergeWidgetFixes(widgetFixes) == 2)
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.flush() }
         #expect(try await journal.mergeWidgetFixes(widgetFixes) == 0)
-        try await journal.append(point(70))
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point(70)) }
         faults.refuseWrites(nil)
         try await journal.flush()
         #expect(try await journal.mergeWidgetFixes(widgetFixes) == 0)
@@ -154,8 +172,7 @@ extension TrackJournalWriteFailureTests {
         let journal = journal(in: directory, faults: faults)
 
         try await journal.reopenForAppending()
-        try await journal.append(point(4))
-        await #expect(throws: CocoaError(.fileWriteUnknown)) { try await journal.flush() }
+        await #expect(throws: CocoaError(.fileWriteUnknown)) { try await journal.append(point(4)) }
         expectSameFixes(try #require(try await journal.loadSession()).points, (0...4).map(point))
         try await journal.close()
 
@@ -168,7 +185,7 @@ extension TrackJournalWriteFailureTests {
         let faults = JournalFaults()
         let journal = try await journalOnDisk(in: directory, faults: faults)
         faults.refuseWrites()
-        try await journal.append(point(4))
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.append(point(4)) }
 
         await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
             try await journal.finish(at: time(5), customName: "Ridge")

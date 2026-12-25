@@ -301,7 +301,6 @@ final class HikeRecorderTests {
         openJournalHandle: @escaping @Sendable (URL) throws -> any TrackJournalHandle = { url in
             try FileHandle(forWritingTo: url)
         },
-        journalFlushDelay: Duration = .zero,
         autoPause: Bool = false,
         autoPauseEvidence: (@Sendable (AutoPauseEvidence.Record) -> Void)? = nil,
         configureDefaults: (UserDefaults) -> Void = { _ in /* no-op */ }
@@ -336,7 +335,6 @@ final class HikeRecorderTests {
             storageIsDurable: storageIsDurable,
             openJournalHandle: openJournalHandle,
             clock: clock.read,
-            journalFlushDelay: journalFlushDelay,
             autoPauseEvidence: autoPauseEvidence,
             automaticallyRecovers: automaticallyRecovers
         )

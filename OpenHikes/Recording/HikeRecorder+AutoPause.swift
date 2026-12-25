@@ -169,8 +169,6 @@ extension HikeRecorder {
         autoPause.heldFixes = []
         phase = .paused
         cancelLiveMatching(clearWindow: false)
-        journalFlushTask?.cancel()
-        journalFlushTask = nil
         source.apply(resolvedEnergyProfile())
         enqueueJournalOperation { journal in
             try await journal.pause(backdatedTo: stoppedAt)

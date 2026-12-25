@@ -326,7 +326,6 @@ extension HikeRecorder {
         enqueueJournalOperation { journal in
             try await journal.append(accepted)
         }
-        scheduleJournalFlush()
         schedulePendingWidgetFixMerge()
         publishSharedRecordingSnapshot(force: stats.pointCount == 1)
     }
@@ -585,9 +584,9 @@ extension HikeRecorder: CLLocationManagerDelegate {
         }
     }
 
-    /// Fails the recording, with its last fixes written first: once the feed
-    /// stops the app can be suspended, and the failure cancels the flush that
-    /// was due.
+    /// Fails the recording, with a write that failed tried once more first:
+    /// once the feed stops no fix comes to try it again, and the app can be
+    /// suspended.
     private func locationWasTakenAway(_ failure: RecordingFailure) {
         if sessionID != nil {
             enqueueJournalOperation { journal in

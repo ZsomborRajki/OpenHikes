@@ -3,9 +3,9 @@
 //  OpenHikesTests
 //
 //  A recording the length of a real hike, for what can only go wrong at that
-//  scale: the journal's flush cadence, ``SerialAsyncQueue`` with thousands of
-//  operations behind one barrier, the accumulators after thousands of
-//  additions, and ``RecordingTrace``'s decimation for the widget.
+//  scale: thousands of writes to the journal, ``SerialAsyncQueue`` with
+//  thousands of operations behind one barrier, the accumulators after
+//  thousands of additions, and ``RecordingTrace``'s decimation for the widget.
 //
 //  The walk itself, and the tolerances these tests hold the pipeline to, are
 //  in `RecordingEnduranceWalk.swift`.
