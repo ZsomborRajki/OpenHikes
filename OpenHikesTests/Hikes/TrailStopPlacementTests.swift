@@ -102,6 +102,22 @@ struct TrailStopPlacementTests {
         #expect(draft.placement(ofStopAt: summit, onLineWithin: TrailDraft.onLineMeters) == .end)
     }
 
+    /// The route list's *Add Stop* row gives the maker neither a leg nor a
+    /// reach, so its search never puts a stop between two others.
+    @Test("a place picked in the list's search becomes the new end, even on the line")
+    func aSearchedPlaceExtends() {
+        let maker = TrailDraftController()
+        maker.setEditing(true)
+        for latitude in [Line.south, Line.middle, Line.north] { maker.addStop(at: Self.coordinate(latitude)) }
+        let hut = Self.coordinate(37.3330, Line.beside)
+        // The premise: a card on the same place would put it into a leg.
+        #expect(maker.draft.placement(ofStopAt: hut, onLineWithin: TrailDraft.onLineMeters) == .leg(1))
+
+        maker.addStop(at: hut, named: "Hut")
+
+        #expect(maker.draft.waypoints.map(\.name) == ["", "", "", "Hut"])
+    }
+
     /// The owner's report: four points round three quarters of a circle, and
     /// a fifth put down to carry it on towards the start. The nearest leg to
     /// it is the *first* one, so the old rule made it the first stop and the

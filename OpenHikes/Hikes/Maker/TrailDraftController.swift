@@ -288,24 +288,6 @@ final class TrailDraftController {
         openFeed.events(into: continuation) { _ in request }
     }
 
-    /// Fills the first open field, or puts a new destination at the end: the
-    /// list's *Add Stop* row, as in Apple Maps.
-    ///
-    /// Refused unless the maker is up: a pick that arrives as the screen is
-    /// leaving must not change the trail.
-    ///
-    /// - Parameter name: empty for a spot nothing has named, which
-    ///   ``TrailStopNamer`` describes a moment later.
-    func appendWaypoint(at coordinate: CLLocationCoordinate2D, named name: String = "") {
-        guard isEditing else { return }
-        let bounded = Self.bounded(name)
-        editLine {
-            if !draft.fillOpenField(with: coordinate, named: bounded) {
-                draft.append(coordinate, named: bounded)
-            }
-        }
-    }
-
     /// Moves a stop to the place picked in the search sheet its row opened.
     ///
     /// By identity, because the drawing can change under the sheet: a stop
@@ -320,14 +302,18 @@ final class TrailDraftController {
         editLine { draft.place(waypointAt: index, at: coordinate, named: Self.bounded(name)) }
     }
 
-    /// The place sheet's *Add Stop*: into an open field while there is one,
-    /// into the leg the spot is on, and otherwise onto the end
+    /// *Add Stop*, on a card or in the route list: into an open field while
+    /// there is one, into the leg the spot is on, and otherwise onto the end
     /// (`TrailStopPlacement.swift`).
+    ///
+    /// Refused unless the maker is up: a pick that arrives as the screen is
+    /// leaving must not change the trail.
     ///
     /// - Parameter leg: the leg a press landed on. One that has since gone is
     ///   no leg.
     /// - Parameter reach: how near a leg a place must stand to be on it. `nil`
-    ///   for a press, which the map judged.
+    ///   for a press, which the map judged, and for the list's search, which
+    ///   goes into no leg.
     func addStop(
         at coordinate: CLLocationCoordinate2D,
         named name: String = "",
