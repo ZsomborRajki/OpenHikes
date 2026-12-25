@@ -201,9 +201,39 @@ struct CommunityBrowserTests {
 
         browser.stopBrowsing()
         #expect(browser.nearbyListings.isEmpty)
-        #expect(browser.state == .idle)
+        #expect(browser.state == .settled)
         #expect(!browser.isBrowsing)
         #expect(browser.areaName == nil)
+    }
+
+    /// Coming back asks nothing, so whatever was left standing would stay: the
+    /// pill spinning, or the list saying that a search failed.
+    @Test("leaving over a failure or a search still out leaves neither behind", arguments: [true, false])
+    func stoppingLeavesNoFailureAndNoSearch(hasFailed: Bool) async {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([.stub()])
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+
+        let gate = TestGate(isOpen: hasFailed)
+        transport.beforeListingsReturn = { await gate.wait() }
+        transport.listingsResult = .failure(.unreachable)
+        browser.searchVisibleArea()
+        await settleDelegateHop(until: "the search to fail, or to be held") {
+            hasFailed ? browser.requestsInFlight == 0 : gate.isHolding
+        }
+        #expect(browser.state == (hasFailed ? .failed(.unreachable) : .searching))
+
+        browser.stopBrowsing()
+        browser.startBrowsing()
+        #expect(browser.state == .settled)
+        #expect(browser.nearbyListings.count == 1)
+
+        gate.open()
+        await settleRequests(of: browser)
+        #expect(browser.state == .settled, "the search that was left says nothing")
     }
 
     /// Typing a trail's name is asking for it by name, wherever the hiker is
@@ -328,7 +358,7 @@ struct CommunityBrowserTests {
         browser.titleSearch.search(matching: "Pilis")
         await settleRequests(of: browser)
 
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
         #expect(browser.nearbyListings.map(\.id) == ["nearby"])
     }
 

@@ -144,7 +144,7 @@ extension CommunityCuratedScopeTests {
         let browser = await browsing(transport)
 
         #expect(browser.curatedNotice == .noTrailsHere)
-        #expect(browser.state == .loaded, "an empty half is not a failed search")
+        #expect(browser.state == .settled, "an empty half is not a failed search")
         #expect(browser.nearbyListings.map(\.id) == ["theirs"], "the published half is untouched")
     }
 
@@ -159,7 +159,7 @@ extension CommunityCuratedScopeTests {
         await settleRequests(of: browser)
 
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
-        #expect(browser.state == .loaded, "the published half answered, so the search worked")
+        #expect(browser.state == .settled, "the published half answered, so the search worked")
         #expect(browser.nearbyListings.map(\.id) == ["theirs"])
     }
 
@@ -210,7 +210,7 @@ extension CommunityCuratedScopeTests {
         browser.dismissCuratedNotice()
 
         #expect(browser.curatedNotice == nil)
-        #expect(browser.state == .loaded, "a caption is not what says the list worked")
+        #expect(browser.state == .settled, "a caption is not what says the list worked")
         #expect(browser.nearbyListings.map(\.id) == ["theirs"], "nor what puts rows on screen")
     }
 
@@ -280,7 +280,7 @@ extension CommunityCuratedScopeTests {
             "a return visit to an unmoved map is not a question"
         )
         #expect(browser.nearbyListings.map(\.id).sorted() == ["curated-1", "theirs"])
-        #expect(browser.state == .loaded)
+        #expect(browser.state == .settled)
     }
 
     /// The map draws ``CommunityBrowser/nearbyListings`` and is told nothing
