@@ -60,13 +60,11 @@ nonisolated enum CommonsText {
     }
 
     /// A license link as a URL, completing the scheme-relative `//host/path`
-    /// form Commons writes some of them in.
+    /// form Commons writes some of them in, or `nil` when it is no web address:
+    /// see ``CuratedTrailFacts/link(_:)``.
     static func link(_ text: String) -> URL? {
-        let trimmed = plain(text)
-        guard !trimmed.isEmpty else { return nil }
-        let absolute = trimmed.hasPrefix("//") ? "https:" + trimmed : trimmed
-        guard let url = URL(string: absolute), url.scheme?.hasPrefix("http") == true else { return nil }
-        return url
+        let address = plain(text)
+        return CuratedTrailFacts.link(address.hasPrefix("//") ? "https:" + address : address)
     }
 
     /// `html` as one line of plain text.
