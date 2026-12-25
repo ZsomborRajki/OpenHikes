@@ -41,10 +41,12 @@ nonisolated final class CommunityCuratedUITests: XCTestCase {
     func testAListOfPublishedHikesOwesOpenStreetMapNoCredit() {
         let app = launchCommunity(scenario: .seeded)
         selectCommunityTab(in: app)
-        XCTAssertTrue(
-            awaitCommunityAnswer(communityRow(titled: SeededHike.ridgeTitle, in: app), in: app),
-            "the list should answer before its footer is asserted about"
-        )
+        for title in SeededHike.allTitles {
+            XCTAssertTrue(
+                awaitCommunityAnswer(communityRow(titled: title, in: app), in: app),
+                "\"\(title)\" should be listed before what is under the list is asserted about"
+            )
+        }
         XCTAssertFalse(
             isOnScreen("community-osm-credit", in: app),
             "a list of hikes people published owes OpenStreetMap no credit"
