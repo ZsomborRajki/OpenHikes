@@ -37,12 +37,12 @@ run_coverage "check-coverage-floor passes coverage exactly at the floor" \
 check 0 output+ "at or above"
 
 # The measured number is printed beside the failure, not instead of it.
-write_coverage "$gate_work/under.json" OpenHikes.app 0.4999 100 200
+write_coverage "$gate_work/under.json" OpenHikes.app 0.5499 5499 10000
 run_coverage "check-coverage-floor fails under the floor and still says what it measured" \
     "$gate_work/under.json"
 check 1 \
     output+ "below the 55.00% floor" \
-    output+ "::error::Coverage fell to 49.99%" \
+    output+ "::error::Coverage fell to 54.99%" \
     output+ ".github/workflows/ci.yml"
 
 # A report with no such target is not zero coverage — it is a report about

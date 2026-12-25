@@ -66,10 +66,11 @@ starts() {
         # Pages site's addresses, and no test reads them.
         *.md|LICENSE|docs/*) ;;
 
-        # The other workflows, the issue forms and Dependabot's settings, which
-        # no job here reads. The archive job holds its Xcode to testflight.yml's.
+        # The other workflows and what only GitHub reads, which no job here
+        # does. The archive job holds its Xcode to testflight.yml's.
         .github/workflows/codeql.yml|.github/workflows/dependency-review.yml \
-            |.github/workflows/cancel-superseded-runs.yml|.github/ISSUE_TEMPLATE/*|.github/dependabot.yml)
+            |.github/workflows/cancel-superseded-runs.yml|.github/ISSUE_TEMPLATE/*|.github/dependabot.yml \
+            |.github/CODEOWNERS)
             echo "quality" ;;
         .github/workflows/testflight.yml)
             echo "quality archive" ;;
@@ -111,15 +112,17 @@ starts() {
         Scripts/run-sanitized-tests.sh|Scripts/check-sanitized-selection.sh|Scripts/sanitized-sources.sh)
             echo "quality thread-sanitizer" ;;
 
-        # Scripts no job but `quality` runs, and the sources of the two tools
-        # that are run by hand. The tools compile some of the app's files; the
-        # app compiles none of theirs, and no hosted test reads them. The rest
-        # of Scripts/lib is not here, because scripts share it and hosted
-        # tests read the extras' schema and filter there.
+        # Scripts no job but `quality` runs, what only they or testflight.yml
+        # read, and the sources of the two tools that are run by hand. The tools
+        # compile some of the app's files; the app compiles none of theirs, and
+        # no hosted test reads them. The rest of Scripts/lib is not here,
+        # because scripts share it and hosted tests read the extras' schema and
+        # filter there.
         Scripts/run-script-tests.sh|Scripts/tests/*|Scripts/lint.sh|Scripts/check-resolved-pins.sh \
             |Scripts/cancel-branch-runs.sh|Scripts/carto-points.sh|Scripts/duo-pose.sh \
-            |Scripts/install-git-hooks.sh|Scripts/offline-countries.sh|Scripts/periphery.sh \
+            |Scripts/install-git-hooks.sh|Scripts/offline-countries.sh|Scripts/periphery.sh|.periphery.yml \
             |Scripts/placeholder-basemaps.sh|Scripts/render-trace.sh|Scripts/screenshots.sh \
+            |Scripts/release-version.sh|Scripts/testflight-export-options.plist \
             |Scripts/sim-pool.sh|Scripts/simulate-hike.sh|Scripts/stamp-hike-photos.swift \
             |Scripts/trail-cells.sh|Scripts/vector-archives.sh|Scripts/vector-extras.sh \
             |Scripts/watch-screenshots.sh \
