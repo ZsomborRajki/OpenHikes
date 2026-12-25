@@ -59,7 +59,10 @@ extension TrailWalkSession {
 
     private func discardWalkOfGoneHike() {
         walkedHike?.noteDeletedElsewhere()
-        if let hikeID = record?.hikeID { discardWalk(forDeletedHike: hikeID) }
+        guard let hikeID = record?.hikeID else { return }
+        discardWalk(forDeletedHike: hikeID)
+        // The app itself looks for the selected hike alone, which can be another.
+        tracker?.letGo(ofDeletedHike: hikeID)
     }
 
     /// `nil` for a hike never saved, which has no row to miss.

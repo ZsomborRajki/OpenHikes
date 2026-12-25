@@ -27,7 +27,8 @@ import AppKit
 
 actor TrailBasemapRenderer {
     static let shared = TrailBasemapRenderer(
-        pinnedHikeIDs: SharedHikeCatalogPublisher.pinnedTrails
+        pinnedHikeIDs: SharedHikeCatalogPublisher.pinnedTrails,
+        isFiled: TrailBasemapRenderer.isFiled
     )
     private static let jpegCompressionQuality: CGFloat = 0.9
 
@@ -81,6 +82,17 @@ actor TrailBasemapRenderer {
 
     private let pinnedHikeIDs: PinnedHikes
 
+    /// Whether the App Group still has a hike's trail. A deletion can take it
+    /// before the render asked for it gets here, and a map is of no use without
+    /// it. A seam as well: the suites file none.
+    typealias Filed = @Sendable (UUID) -> Bool
+
+    private let isFiled: Filed
+
+    static func isFiled(_ hikeID: UUID) -> Bool {
+        SharedStore.hasTrailSnapshot(for: hikeID) || SharedStore.load()?.hikeID == hikeID
+    }
+
     private struct RenderRequest: Equatable {
         let hikeID: UUID
         let coverage: UnitMercatorRect
@@ -115,11 +127,13 @@ actor TrailBasemapRenderer {
     init(
         render: Render? = nil,
         widgetReload: TrailWidgetReload = .system,
-        pinnedHikeIDs: @escaping PinnedHikes = { .known([]) }
+        pinnedHikeIDs: @escaping PinnedHikes = { .known([]) },
+        isFiled: @escaping Filed = { _ in true }
     ) {
         self.render = render ?? TrailBasemapRenderer.liveRender(for: AppLaunchEnvironment.launch)
         self.widgetReload = widgetReload
         self.pinnedHikeIDs = pinnedHikeIDs
+        self.isFiled = isFiled
     }
 
     /// Whether this pass is still the one whose results are wanted.
@@ -144,6 +158,7 @@ actor TrailBasemapRenderer {
         // Identical work is already running; anything else supersedes it.
         guard let request = Self.request(hikeID: hikeID, polyline: polyline),
               inFlight != request,
+              isFiled(hikeID),
               !Self.isPublished(request)
         else { return }
 
@@ -160,6 +175,7 @@ actor TrailBasemapRenderer {
               pinnedInFlight[hikeID] != request,
               // The selection is already rendering this set.
               inFlight != request,
+              isFiled(hikeID),
               !Self.isPublished(request)
         else { return }
 

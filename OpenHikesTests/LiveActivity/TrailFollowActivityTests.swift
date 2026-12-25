@@ -14,6 +14,7 @@ import OpenHikesData
 import OpenHikesShared
 import RealModule
 import SwiftData
+import Synchronization
 import Testing
 import UIKit
 
@@ -152,6 +153,43 @@ final class TrailFollowActivityTests {
         await tracker.waitForSelectionPublish()
         await controller.settle()
         #expect(controller.activeSubject == nil)
+    }
+
+    /// The fix is past its write, waiting for the widget to be redrawn.
+    @Test("a fix under way as its hike is deleted does not start one")
+    func fixUnderWayStartsNothing() async throws {
+        let hike = hike()
+        let isHeld = Mutex(false)
+        let isArmed = Mutex(false)
+        let release = DispatchSemaphore(value: 0)
+        defer { release.signal() }
+        let feed = BackgroundTrailTracker(
+            container: container,
+            defaults: defaults,
+            liveActivityController: controller,
+            widgetReload: TrailWidgetReload {
+                let holds = isArmed.withLock { isArmed in
+                    defer { isArmed = false }
+                    return isArmed
+                }
+                guard holds else { return }
+                isHeld.withLock { $0 = true }
+                release.wait()
+            }
+        )
+        feed.hikeSelectionChanged(to: hike)
+        await feed.waitForSelectionPublish()
+        isArmed.withLock { $0 = true }
+        let profile = RouteProfile(route: hike.route)
+        let match = try #require(profile.nearestPoint(to: profile.coordinates[3]))
+        feed.publishLiveFix(hike: hike, profile: profile, match: match)
+        await settleDelegateHop(until: "the fix is written") { isHeld.withLock(\.self) }
+
+        feed.letGo(ofDeletedHike: hike.id)
+        release.signal()
+        await feed.waitForLiveFixPublish()
+        await controller.settle()
+        #expect(presenter.startedSubjects.isEmpty)
     }
 
     /// Turning auto-follow off stops the foreground feed, and a panel that goes

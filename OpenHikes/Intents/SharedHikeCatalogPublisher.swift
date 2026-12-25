@@ -207,6 +207,7 @@ nonisolated enum SharedHikeCatalogPublisher {
         writer: BackgroundTrailTracker.SnapshotWriter,
         publication: PinnedTrailPublication
     ) async -> PinnedTrailFiles {
+        let deletions = await writer.deletions(of: hikeID)
         let snapshot: SharedTrailSnapshot
         switch await publication.build(hikeID) {
         case .snapshot(let built):
@@ -220,7 +221,7 @@ nonisolated enum SharedHikeCatalogPublisher {
         // Whose file it is, is decided after the build and through the live feed's
         // writer, because a selection or a pause can arrive while the build
         // suspends.
-        await writer.savePinned(snapshot)
+        await writer.savePinned(snapshot, ifDeletions: deletions)
         // Asked after the write. A deletion saves first and then clears the
         // files, so one this read misses has its clearing still to come.
         if await publication.isGone(hikeID) {

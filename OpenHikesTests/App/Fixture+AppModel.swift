@@ -28,7 +28,8 @@ extension Fixture {
                 regionMonitor: FakeTrailRegionMonitor(),
                 defaults: defaults,
                 widgetReload: TrailWidgetReload(reload: { /* No widget is redrawn for a test. */ }),
-                lines: lines
+                lines: lines,
+                basemaps: TrailBasemapRenderer()
             ),
             autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil, lines: lines),
             hikeRecorder: recorder ?? Self.recorder(in: container),

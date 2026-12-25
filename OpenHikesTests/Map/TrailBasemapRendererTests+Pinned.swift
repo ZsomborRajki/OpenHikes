@@ -176,6 +176,34 @@ extension TrailBasemapRendererTests {
         Self.expectConsistentStore(for: [deleted], "after a deletion inside a render")
     }
 
+    /// It read the trail before the deletion took it.
+    @Test("nor by one that comes to the renderer after the deletion")
+    func lateRenderFilesNothing() async {
+        let hikeID = UUID()
+        defer { SharedStore.clearTrailSnapshot(for: hikeID) }
+        let renderer = TrailBasemapRenderer(
+            render: { input in Self.rendered(for: input) },
+            isFiled: TrailBasemapRenderer.isFiled
+        )
+
+        await renderer.refreshPinned(hikeID: hikeID, polyline: Self.trail)
+        await renderer.refreshIfNeeded(hikeID: hikeID, polyline: Self.trail)
+        #expect(SharedStore.loadBasemapSet(for: hikeID) == nil)
+
+        SharedStore.saveTrailSnapshot(
+            SharedTrailSnapshot(
+                hikeID: hikeID,
+                title: "Filed",
+                tintHex: "#34C759",
+                totalDistanceMeters: 1000,
+                polyline: Self.trail
+            )
+        )
+        await renderer.refreshPinned(hikeID: hikeID, polyline: Self.trail)
+        #expect(SharedStore.loadBasemapSet(for: hikeID) != nil)
+        Self.expectConsistentStore(for: [hikeID], "after a render of a filed trail")
+    }
+
     @Test("a deleted trail's map goes, and no other")
     func deletedTrailsMapGoes() async {
         let deleted = UUID()

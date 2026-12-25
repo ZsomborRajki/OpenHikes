@@ -55,7 +55,8 @@ struct HikeDeletedElsewhereTests {
                 container: container,
                 monitor: StubLocationMonitor(),
                 regionMonitor: FakeTrailRegionMonitor(),
-                defaults: Scratch.defaults()
+                defaults: Scratch.defaults(),
+                basemaps: TrailBasemapRenderer()
             ),
             autoSaveController: AutoSaveController(store: tiles.store, drainInterval: nil),
             hikeRecorder: HikeRecorder(
