@@ -308,12 +308,12 @@ extension MergedCommunityTransportTests {
     @Test("a part with nothing in it at all is still a part, and not an empty area")
     func aGapBeatsAnEmptyArea() async throws {
         let merged = Self.merged()
-        merged.overpass.listingGap = .unavailable
+        merged.overpass.listingGap = .rateLimited(retryAfter: 60)
 
         let answer = try await Self.answer(merged)
 
         #expect(answer.listings.isEmpty, "precondition: nothing was listed, and nothing is on the device")
-        #expect(answer.curatedNotice == .incomplete(.unavailable))
+        #expect(answer.curatedNotice == .incomplete(.rateLimited(retryAfter: 60)), "with the reason it came with")
     }
 
     @Test("a part whose lines are then refused reports the refusal")

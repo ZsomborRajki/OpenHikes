@@ -41,7 +41,8 @@ nonisolated struct CuratedListing: Equatable, Sendable {
     /// What ``trails`` lack, or `nil` when they are the whole answer:
     /// - ``CuratedTrailNotice/incomplete(_:)`` when routes may be missing,
     ///   because a square could not be read and Overpass did not make up for it.
-    /// - ``CuratedTrailNotice/outage(_:)`` when a line was refused.
+    /// - ``CuratedTrailNotice/outage(_:)`` when the routes, or the lines of some,
+    ///   were refused.
     ///
     /// Never ``CuratedTrailNotice/noTrailsHere`` from a source: whether an empty
     /// listing is worth a caption is ``MergedCommunityTransport``'s to say.
