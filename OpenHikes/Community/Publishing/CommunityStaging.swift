@@ -23,9 +23,11 @@ nonisolated enum CommunityStaging {
             .appending(path: "Community", directoryHint: .isDirectory)
     }
 
-    /// The directory one visit to one listing downloads into.
+    /// The directory one visit to one listing downloads into. The slash in a
+    /// curated route's id is taken out, or the sweep would find every such
+    /// visit in one entry, no older than the latest of them.
     static func previewDirectory(of listing: CommunityListing, in session: UUID) -> URL {
-        entry("CommunityHike-\(listing.id)", for: session)
+        entry("CommunityHike-\(listing.id.replacing("/", with: "-"))", for: session)
     }
 
     /// The directory one attempt to share one hike stages into.
