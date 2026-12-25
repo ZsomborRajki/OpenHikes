@@ -86,19 +86,21 @@ nonisolated extension CloudKitCommunityTransport {
                 submissionID: submissionID,
                 reading: [kind.backReference]
             )
-            if live != nil {
-                do {
-                    _ = try await database.deleteRecord(withID: publishedID)
-                } catch where Self.isAlreadyGone(error) {
-                    Self.logger.info("Already unlisted: \(publishedID.recordName, privacy: .public)")
-                }
-            }
+            if live != nil { try await deleteIfThere(publishedID) }
             // One delete for both records: the notice holds a `.deleteSelf`
             // reference to the submission
             // (`CloudKitCommunityTransport+Queueing.swift`), so it goes too.
-            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
+            try await deleteIfThere(CKRecord.ID(recordName: submissionID))
         } catch {
             throw Self.thrown(from: error, while: "declining a \(kind.submissionType)")
+        }
+    }
+
+    private func deleteIfThere(_ id: CKRecord.ID) async throws {
+        do {
+            _ = try await database.deleteRecord(withID: id)
+        } catch where Self.isAlreadyGone(error) {
+            Self.logger.info("Declining: \(id.recordName, privacy: .public) was already deleted")
         }
     }
 

@@ -347,6 +347,9 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// submission has to go now, because nothing lists submissions: one left
     /// behind would be a stranger's photographs and route in a public database
     /// with nobody able to find them.
+    ///
+    /// Repeatable: a submission that is already gone counts as declined, after
+    /// an attempt whose answer was lost or by another reviewer.
     @concurrent
     func decline(_ kind: CommunityUploadKind, submissionID: String) async throws
 
