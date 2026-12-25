@@ -32,34 +32,20 @@ nonisolated enum CuratedTrailSearchRefusal: Error, Equatable {
     case widerThanOverpassIsAsked
 }
 
-/// What a listing pass came back with.
+/// What a pass over the curated hikes came back with, the listing pass and the
+/// geometry pass alike.
 nonisolated struct CuratedListing: Equatable, Sendable {
-    /// The listed routes, nearest the area's middle first.
+    /// The routes in the order they are offered, without a line where one was
+    /// not asked for or was refused.
     var trails: [CuratedTrail]
-    /// Why routes of the area may be missing: the rows are
-    /// ``TrailCellAnswer/partial(_:)``, and Overpass could not make them whole.
-    /// `nil` when the rows are the whole answer.
-    var gap: CuratedTrailOutage?
-
-    init(trails: [CuratedTrail], gap: CuratedTrailOutage? = nil) {
-        self.trails = trails
-        self.gap = gap
-    }
-}
-
-/// What a geometry pass came back with.
-nonisolated struct CuratedCompletion: Equatable, Sendable {
-    /// The listed routes in listing order, without a line where one was
-    /// refused.
-    var trails: [CuratedTrail]
-    /// The refusal that left lines missing. `nil` when every line that could be
-    /// drawn was.
-    var outage: CuratedTrailOutage?
-
-    init(trails: [CuratedTrail], outage: CuratedTrailOutage? = nil) {
-        self.trails = trails
-        self.outage = outage
-    }
+    /// What ``trails`` lack, or `nil` when they are the whole answer:
+    /// - ``CuratedTrailNotice/incomplete(_:)`` when routes may be missing,
+    ///   because a square could not be read and Overpass did not make up for it.
+    /// - ``CuratedTrailNotice/outage(_:)`` when a line was refused.
+    ///
+    /// Never ``CuratedTrailNotice/noTrailsHere`` from a source: whether an empty
+    /// listing is worth a caption is ``MergedCommunityTransport``'s to say.
+    var notice: CuratedTrailNotice?
 }
 
 /// Where the community list's curated hikes come from. A protocol, because the
@@ -75,7 +61,7 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     ///
     /// - Answers no rows, rather than throwing, for an area wider than
     ///   ``CuratedTrailQuery/maximumRadiusMeters``.
-    /// - Returns part of an answer with its ``CuratedListing/gap`` rather than
+    /// - Returns part of an answer with its ``CuratedListing/notice`` rather than
     ///   throwing.
     /// - Keeps to `limit` in full only from the squares. An Overpass answer is
     ///   never longer than ``CuratedTrailQuery/geometryBatchLimit``.
@@ -92,7 +78,7 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// These rows are what ``trails(matching:near:limit:)`` searches
     /// afterwards.
     @concurrent
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedCompletion
+    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing
 
     /// Curated hikes whose name matches `query`: those the squares hold around
     /// `area`, then those the last area search offered.
@@ -105,7 +91,7 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     /// looked through. A search that failed leaves none, so another area's rows
     /// are never offered.
     ///
-    /// A square that could not be read is said in ``CuratedListing/gap``, so
+    /// A square that could not be read is said in ``CuratedListing/notice``, so
     /// that the same text can be asked again.
     @concurrent
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing
@@ -290,7 +276,7 @@ extension CuratedTrailSource {
             return CuratedListing(trails: [])
         }
         let page: ListedPage
-        var gap: CuratedTrailOutage?
+        var notice: CuratedTrailNotice?
         let center = area.coordinate
         switch try await cells?.trails(in: boxes, nearest: center, limit: limit) ?? .uncovered {
         case .trails(let prebuilt):
@@ -306,7 +292,7 @@ extension CuratedTrailSource {
             } catch {
                 guard let outage = CuratedTrailOutage(error) else { throw error }
                 page = ListedPage(trails: prebuilt, limit: limit)
-                gap = outage
+                notice = .incomplete(outage)
             }
 
         case .uncovered, .unreachable:
@@ -324,7 +310,7 @@ extension CuratedTrailSource {
         // offered.
         remember(nearest.filter { !$0.route.isEmpty })
         lastArea = area
-        return CuratedListing(trails: nearest, gap: gap)
+        return CuratedListing(trails: nearest, notice: notice)
     }
 
     /// The listing pass put to Overpass, or ``CuratedTrailSearchRefusal`` for
@@ -348,7 +334,7 @@ extension CuratedTrailSource {
         return ListedPage(trails: listed, limit: min(limit, CuratedTrailQuery.geometryBatchLimit))
     }
 
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedCompletion {
+    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing {
         let gathered = await gather(listed.filter(\.route.isEmpty).map(\.relationID))
         // A superseded search is neither an outage nor an answer. A pan during
         // the geometry pass arrives as `URLError(.cancelled)`, which this
@@ -372,9 +358,9 @@ extension CuratedTrailSource {
             cache(.trail(trail), for: trail.relationID)
         }
         lastAnswer = answer
-        return CuratedCompletion(
+        return CuratedListing(
             trails: answer,
-            outage: gathered.refusal.flatMap(CuratedTrailOutage.init)
+            notice: gathered.refusal.flatMap(CuratedTrailOutage.init).map(CuratedTrailNotice.outage)
         )
     }
 
@@ -414,7 +400,7 @@ extension CuratedTrailSource {
         let foundIDs = Set(found.map(\.relationID))
         return CuratedListing(
             trails: Array((found + offered.filter { !foundIDs.contains($0.relationID) }).prefix(limit)),
-            gap: answer.isMissingSquares ? .unavailable : nil
+            notice: answer.isMissingSquares ? .incomplete(.unavailable) : nil
         )
     }
 

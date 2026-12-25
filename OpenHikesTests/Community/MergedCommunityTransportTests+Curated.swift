@@ -38,7 +38,7 @@ extension MergedCommunityTransportTests {
         let answer = try await Self.answer(merged, scope: .publishedOnly)
 
         #expect(answer.listings.map(\.id) == ["listing-a"])
-        #expect(answer.curated == .notAsked, "nothing was asked, so there is nothing to report")
+        #expect(answer.curatedNotice == nil, "nothing was asked, so there is nothing to report")
         #expect(merged.overpass.recording.isQuiet)
         #expect(merged.cloudKit.recording.nearbyRequests.count == 1)
     }
@@ -75,7 +75,7 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .outage(.rateLimited(retryAfter: 60)))
+        #expect(answer.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
         #expect(
             answer.listings.map(\.id) == ["listing-a"],
             "one source failing is still not the answer failing"
@@ -97,7 +97,7 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .outage(.busy))
+        #expect(answer.curatedNotice == .outage(.busy))
         #expect(answer.listings.map(\.id) == ["listing-a"])
     }
 
@@ -113,14 +113,12 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .outage(.unavailable))
+        #expect(answer.curatedNotice == .outage(.unavailable))
         #expect(answer.listings.map(\.id) == ["listing-a"])
     }
 
-    /// The happy answer reports what it found, and the count is the listing
-    /// pass's rather than the page's — see ``CuratedTrailOutcome/trails(_:)``.
-    @Test("a curated half that answered reports what it listed")
-    func aGoodCuratedHalfReportsItsCount() async throws {
+    @Test("a curated half that answered has nothing to report")
+    func aGoodCuratedHalfReportsNothing() async throws {
         let merged = Self.merged(
             published: [Self.published("listing-a", metersNorth: Offset.near)],
             curated: [
@@ -131,14 +129,26 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .trails(2))
+        #expect(answer.curatedNotice == nil)
     }
 
-    /// The answer that used to be indistinguishable from the one above, and
-    /// which is most of the world: Overpass answered, and there is nothing
-    /// waymarked near there. A count rather than a failure, because nothing
-    /// failed — what it buys is the one caption a hiker can act on, and the
-    /// button is the way to act on it. See ``CuratedTrailNotice``.
+    /// The area has trails and the page has no room for one, so an empty area
+    /// has to be told by what was listed and never by the rows.
+    @Test("trails that found no room beside the published hikes are not an empty area")
+    func trailsWithNoRoomAreNotAnEmptyArea() async throws {
+        let merged = Self.merged(
+            published: [Self.published("listing-a", metersNorth: Offset.near)],
+            curated: [Self.trail(Relation.wimbach, named: "Wimbachgries", metersNorth: Offset.nearest)]
+        )
+
+        let answer = try await Self.answer(merged, limit: 1)
+
+        #expect(answer.listings.map(\.id) == ["listing-a"], "precondition: no trail is in the rows")
+        #expect(answer.curatedNotice == nil)
+    }
+
+    /// Most of the world: Overpass answered, and there is nothing waymarked near
+    /// there. Nothing failed, so it has a caption of its own and is no outage.
     @Test("an area with no waymarked routes reports none rather than a refusal")
     func anEmptyAreaReportsNoTrails() async throws {
         let merged = Self.merged(
@@ -147,7 +157,7 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .trails(0))
+        #expect(answer.curatedNotice == .noTrailsHere)
         #expect(answer.listings.map(\.id) == ["listing-a"], "the published half is untouched")
     }
 
@@ -178,7 +188,7 @@ extension MergedCommunityTransportTests {
             answer.listings.filter(\.isCurated).allSatisfy { $0.drawnDistanceMeters == nil },
             "a row with no line has no length, and says nothing rather than zero"
         )
-        #expect(answer.curated == .outage(.rateLimited(retryAfter: 60)))
+        #expect(answer.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
     }
 
     /// The geometry pass failing outright — a conformance that throws, or a
@@ -195,7 +205,7 @@ extension MergedCommunityTransportTests {
         let answer = try await Self.answer(merged)
 
         #expect(answer.listings.map(\.id) == ["listing-a"])
-        #expect(answer.curated == .outage(.unavailable))
+        #expect(answer.curatedNotice == .outage(.unavailable))
     }
 
     /// What a refused search draws instead of nothing: the routes this device
@@ -232,7 +242,7 @@ extension MergedCommunityTransportTests {
 
         let answer = try await Self.answer(merged)
 
-        #expect(answer.curated == .outage(.rateLimited(retryAfter: 60)))
+        #expect(answer.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
         #expect(!answer.listings.isEmpty)
     }
 
@@ -271,8 +281,7 @@ extension MergedCommunityTransportTests {
 
         #expect(answer.listings.count == 2, "the part stands beside the published hike")
         #expect(answer.listings.compactMap(\.relationID) == [Relation.almbach], "and not what an earlier search kept")
-        #expect(answer.curated == .partial(.unavailable))
-        #expect(answer.curated.notice == .incomplete(.unavailable))
+        #expect(answer.curatedNotice == .incomplete(.unavailable))
         #expect(merged.overpass.recording.cacheReads.isEmpty)
     }
 
@@ -291,8 +300,33 @@ extension MergedCommunityTransportTests {
         let answer = try await Self.answer(merged)
 
         #expect(answer.listings.compactMap(\.relationID) == [Relation.wimbach])
-        #expect(answer.curated == .partial(.unavailable), "the stored rows are no whole answer either")
+        #expect(answer.curatedNotice == .incomplete(.unavailable), "the stored rows are no whole answer either")
         #expect(merged.overpass.recording.cacheReads.count == 1)
+    }
+
+    /// The square that was not read can hold the area's trails.
+    @Test("a part with nothing in it at all is still a part, and not an empty area")
+    func aGapBeatsAnEmptyArea() async throws {
+        let merged = Self.merged()
+        merged.overpass.listingGap = .unavailable
+
+        let answer = try await Self.answer(merged)
+
+        #expect(answer.listings.isEmpty, "precondition: nothing was listed, and nothing is on the device")
+        #expect(answer.curatedNotice == .incomplete(.unavailable))
+    }
+
+    @Test("a part whose lines are then refused reports the refusal")
+    func anOutageBeatsAGap() async throws {
+        let merged = Self.merged(
+            curated: [Self.trail(Relation.almbach, named: "Almbachklamm", metersNorth: Offset.near)]
+        )
+        merged.overpass.listingGap = .unavailable
+        merged.overpass.geometryResult = .refused(.rateLimited(retryAfter: 60))
+
+        let answer = try await Self.answer(merged)
+
+        #expect(answer.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
     }
 
     // MARK: The heights OpenStreetMap does not have

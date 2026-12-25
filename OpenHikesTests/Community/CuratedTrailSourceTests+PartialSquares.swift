@@ -55,7 +55,7 @@ extension CuratedTrailSourceTests {
         let listing = try await source.listings(near: Self.visibleArea, limit: 25)
 
         #expect(listing.trails.map(\.relationID) == [11, 22])
-        #expect(listing.gap == nil)
+        #expect(listing.notice == nil)
         #expect(await overpass.requestCount == 1)
     }
 
@@ -78,8 +78,8 @@ extension CuratedTrailSourceTests {
         #expect(completion.trails.map(\.relationID) == [11, 22])
         #expect(completion.trails.first?.route.count ?? 0 > 1, "the square's line stands")
         #expect(completion.trails.last?.route.isEmpty == true, "the refused one has none")
-        guard case .rateLimited = completion.outage else {
-            Issue.record("the geometry pass was not refused: \(String(describing: completion.outage))")
+        guard case .outage(.rateLimited) = completion.notice else {
+            Issue.record("the geometry pass was not refused: \(String(describing: completion.notice))")
             return
         }
         let bodies = await overpass.bodies
@@ -99,8 +99,8 @@ extension CuratedTrailSourceTests {
 
         #expect(listing.trails.map(\.relationID) == [11])
         #expect(listing.trails.allSatisfy { $0.route.count > 1 }, "the part comes with its lines")
-        guard case .rateLimited = listing.gap else {
-            Issue.record("the gap is not Overpass's refusal: \(String(describing: listing.gap))")
+        guard case .incomplete(.rateLimited) = listing.notice else {
+            Issue.record("the gap is not Overpass's refusal: \(String(describing: listing.notice))")
             return
         }
     }
@@ -112,7 +112,7 @@ extension CuratedTrailSourceTests {
         let listing = try await source.listings(near: Self.widerThanOverpass, limit: 50)
 
         #expect(listing.trails.map(\.relationID) == [11])
-        #expect(listing.gap == .unavailable)
+        #expect(listing.notice == .incomplete(.unavailable))
         #expect(await overpass.requestCount == 0)
     }
 
@@ -138,7 +138,7 @@ extension CuratedTrailSourceTests {
         let listing = try await source.listings(near: Self.visibleArea, limit: 25)
 
         #expect(listing.trails.map(\.relationID) == [11])
-        #expect(listing.gap == .unavailable)
+        #expect(listing.notice == .incomplete(.unavailable))
     }
 
     @Test("a search superseded while Overpass is asked about a part leaves as a cancellation")

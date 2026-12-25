@@ -98,8 +98,8 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
     }
 }
 
-/// The caption under *Search this area*: what the last search that asked
-/// OpenStreetMap has to say.
+/// What there is to say about the OpenStreetMap half of an answer: the caption
+/// under *Search this area*. Trails that arrived need none, and are in the list.
 ///
 /// An outage is a failure, whether it cost all of the area's trails or some of
 /// them, and wears the warning glyph. An empty area is an answer and must not:
@@ -110,7 +110,8 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     case incomplete(CuratedTrailOutage)
     /// OpenStreetMap answered, and there are no waymarked day hikes here.
     case noTrailsHere
-    /// OpenStreetMap could not be reached, or asked us to wait.
+    /// OpenStreetMap could not be reached, or asked us to wait: for the area's
+    /// trails, or for the lines of the ones it listed.
     case outage(CuratedTrailOutage)
 
     /// The line itself. A part says *some*, because the list under it has
@@ -164,41 +165,6 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     }
 }
 
-/// What the OpenStreetMap half of a nearby answer came to. One value, so that
-/// no caller can read two fields in disagreement.
-nonisolated enum CuratedTrailOutcome: Equatable, Sendable {
-    /// The question did not ask about OpenStreetMap, so there is nothing to
-    /// report and nothing on screen to clear.
-    case notAsked
-    /// The listing pass, or the geometry pass behind it, could not be made.
-    case outage(CuratedTrailOutage)
-    /// Part of the area answered from the pre-built squares, and nothing could
-    /// answer for the rest, for this reason. See ``CuratedListing/gap``.
-    case partial(CuratedTrailOutage)
-    /// The listing pass answered, with this many routes near the area.
-    ///
-    /// What was listed, not how many rows the answer carries: the merge spends
-    /// the page on published hikes first, and counting rows would call an area
-    /// full of trails empty. See
-    /// ``MergedCommunityTransport/merge(published:curated:limit:)``.
-    case trails(Int)
-
-    /// What to draw beside *Search this area*, or `nil` when the answer needs
-    /// no sentence: trails that arrived are in the list.
-    var notice: CuratedTrailNotice? {
-        switch self {
-        case .notAsked:
-            nil
-        case .outage(let outage):
-            .outage(outage)
-        case .partial(let gap):
-            .incomplete(gap)
-        case .trails(let count):
-            count == 0 ? .noTrailsHere : nil
-        }
-    }
-}
-
 /// A nearby answer: the rows, the lines that came with them, and what the
 /// OpenStreetMap half had to say.
 nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
@@ -210,17 +176,18 @@ nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     /// has a published hike, whose line is on another record and takes a
     /// request of its own (``CommunityTransporting/outlines(for:)``).
     var outlines: [String: [RouteCoordinate]]
-    /// ``CuratedTrailOutcome/notAsked`` for a transport with one source behind
-    /// it.
-    var curated: CuratedTrailOutcome
+    /// `nil` when the trails arrived, and also when the question did not ask for
+    /// them. So a reader with a caption up looks at its
+    /// ``CommunityNearbyScope`` before it takes one down.
+    var curatedNotice: CuratedTrailNotice?
 
     init(
         listings: [CommunityListing],
         outlines: [String: [RouteCoordinate]] = [:],
-        curated: CuratedTrailOutcome = .notAsked
+        curatedNotice: CuratedTrailNotice? = nil
     ) {
         self.listings = listings
         self.outlines = outlines
-        self.curated = curated
+        self.curatedNotice = curatedNotice
     }
 }

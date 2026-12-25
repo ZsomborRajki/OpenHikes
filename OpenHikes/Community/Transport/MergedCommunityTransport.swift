@@ -8,7 +8,7 @@
 //  - **A published hike never loses its place to a curated one.** The limit is
 //    spent on CloudKit first, and curated routes fill what is left.
 //  - **One source failing is not the answer failing.** A curated failure is
-//    reported beside the rows (``CuratedTrailOutcome``), with the trails this
+//    reported beside the rows (``CuratedTrailNotice``), with the trails this
 //    device already holds nearby. Only when neither has rows does CloudKit's
 //    failure throw.
 //  - **OpenStreetMap is asked only when the question covers it**
@@ -70,7 +70,7 @@ nonisolated extension MergedCommunityTransport {
         // Lines are fetched only for the rows that fit beside the published
         // ones, whichever half landed first.
         let curatedRows = scope == .publishedOnly || room == 0
-            ? CuratedAttempt.notAsked
+            ? CuratedListing(trails: [])
             : await complete(Array(listed.trails.prefix(room)))
 
         let (rows, failure) = merge(
@@ -82,7 +82,7 @@ nonisolated extension MergedCommunityTransport {
         return CommunityNearbyAnswer(
             listings: nearestFirst(rows, to: area.coordinate),
             outlines: await outlines(of: curatedRows.trails),
-            curated: outcome(listed: listed, completed: curatedRows, for: scope)
+            curatedNotice: notice(listed: listed, completed: curatedRows, for: scope)
         )
     }
 
@@ -316,18 +316,17 @@ nonisolated private extension MergedCommunityTransport {
     /// **The fall-back keeps the outage.** Its rows are what happens to be on
     /// the device and not the area's trails, so the caption still says that
     /// half was refused. An answer for part of the area falls back only when
-    /// that part holds no rows, and keeps its ``CuratedListing/gap``.
+    /// that part holds no rows, and still says it is a part.
     func listCurated(
         near area: CommunitySearchArea,
         limit: Int,
         for scope: CommunityNearbyScope
-    ) async -> CuratedAttempt {
-        guard scope == .withCuratedTrails else { return .notAsked }
-        let attempt = await attemptCurated {
+    ) async -> CuratedListing {
+        guard scope == .withCuratedTrails else { return CuratedListing(trails: []) }
+        let listing = await attemptCurated {
             try await curated.listings(near: area, limit: limit)
         }
-        let isEmptyPart = attempt.gap != nil && attempt.trails.isEmpty
-        guard attempt.outage != nil || isEmptyPart else { return attempt }
+        guard listing.notice != nil, listing.trails.isEmpty else { return listing }
         let stored = await curated.cachedTrails(near: area, limit: limit)
         Self.logger.notice(
             """
@@ -335,7 +334,7 @@ nonisolated private extension MergedCommunityTransport {
             trails already on this device.
             """
         )
-        return CuratedAttempt(trails: stored, outage: attempt.outage, gap: attempt.gap)
+        return CuratedListing(trails: stored, notice: listing.notice)
     }
 
     /// The geometry pass, with its refusal reported and not raised. A refused
@@ -343,8 +342,8 @@ nonisolated private extension MergedCommunityTransport {
     ///
     /// The `catch` is for a superseded search: ``CuratedTrailOutage/init(_:)``
     /// refuses a `CancellationError`, so it leaves with no rows and no outage.
-    func complete(_ listed: [CuratedTrail]) async -> CuratedAttempt {
-        let completion: CuratedCompletion
+    func complete(_ listed: [CuratedTrail]) async -> CuratedListing {
+        let completion: CuratedListing
         do {
             completion = try await curated.completed(listed)
         } catch {
@@ -354,9 +353,9 @@ nonisolated private extension MergedCommunityTransport {
                     "Curated geometry unavailable: \(error.publicLogText, privacy: .public)"
                 )
             }
-            return CuratedAttempt(trails: [], outage: outage)
+            return CuratedListing(trails: [], notice: outage.map(CuratedTrailNotice.outage))
         }
-        if completion.outage != nil {
+        if completion.notice != nil {
             let drawn = completion.trails.count { !$0.route.isEmpty }
             Self.logger.notice(
                 """
@@ -365,7 +364,7 @@ nonisolated private extension MergedCommunityTransport {
                 """
             )
         }
-        return CuratedAttempt(trails: completion.trails, outage: completion.outage)
+        return completion
     }
 
     /// The curated half, which may fail without ending the request. The reason
@@ -373,10 +372,9 @@ nonisolated private extension MergedCommunityTransport {
     /// with no trails. A cancellation is neither logged nor an outage.
     func attemptCurated(
         _ work: () async throws -> CuratedListing
-    ) async -> CuratedAttempt {
+    ) async -> CuratedListing {
         do {
-            let listing = try await work()
-            return CuratedAttempt(trails: listing.trails, outage: nil, gap: listing.gap)
+            return try await work()
         } catch {
             let outage = CuratedTrailOutage(error)
             if outage != nil {
@@ -384,29 +382,32 @@ nonisolated private extension MergedCommunityTransport {
                     "Curated trails unavailable: \(error.publicLogText, privacy: .public)"
                 )
             }
-            return CuratedAttempt(trails: [], outage: outage)
+            return CuratedListing(trails: [], notice: outage.map(CuratedTrailNotice.outage))
         }
     }
 
-    /// What to report about the OpenStreetMap half: nothing, a count, a refusal
-    /// or a part.
+    /// What to say about the OpenStreetMap half, or `nil` when its trails
+    /// arrived.
     ///
     /// The listing pass's outage comes first, because it explains an answer
-    /// with no trails, and a gap comes before the count, because rows beside a
-    /// gap count nothing. The count is what OpenStreetMap had near the area,
-    /// not what the page had room for.
+    /// with no trails, and a part comes before an empty area, because a square
+    /// that was not read can hold some. An area is empty by what was listed near
+    /// it, not by the rows: published hikes can fill the page of an area full of
+    /// trails.
     ///
-    /// The scope is asked, because an attempt that was never made and an empty
-    /// area hold the same values.
-    func outcome(
-        listed: CuratedAttempt,
-        completed: CuratedAttempt,
+    /// The scope is asked, because a pass that was never made and an empty area
+    /// hold the same values.
+    func notice(
+        listed: CuratedListing,
+        completed: CuratedListing,
         for scope: CommunityNearbyScope
-    ) -> CuratedTrailOutcome {
-        guard scope == .withCuratedTrails else { return .notAsked }
-        if let outage = listed.outage ?? completed.outage { return .outage(outage) }
-        if let gap = listed.gap { return .partial(gap) }
-        return .trails(listed.trails.count)
+    ) -> CuratedTrailNotice? {
+        guard scope == .withCuratedTrails else { return nil }
+        return switch (listed.notice, completed.notice) {
+        case (.outage(let outage), _), (_, .outage(let outage)): .outage(outage)
+        case (let part?, _): part
+        case (nil, _): listed.trails.isEmpty ? .noTrailsHere : nil
+        }
     }
 
     /// `rows` nearest `coordinate` first, each measured once and not twice in
@@ -432,23 +433,10 @@ nonisolated extension MergedCommunityTransport {
     /// the first alone, a cancellation would be drawn as an outage.
     typealias PublishedAttempt = (rows: [CommunityListing], failure: (any Error)?)
 
-    /// What the OpenStreetMap half came back with, and why it did not. Rows and
-    /// an outage can both be there.
-    nonisolated struct CuratedAttempt: Sendable {
-        var trails: [CuratedTrail]
-        var outage: CuratedTrailOutage?
-        /// Why ``trails`` may be only part of the area's
-        /// (``CuratedListing/gap``).
-        var gap: CuratedTrailOutage?
-
-        /// A pass that was never made, which is not an outage.
-        static let notAsked = Self(trails: [], outage: nil)
-    }
-
     /// One half of an answer, as it lands.
     nonisolated private enum Half: Sendable {
         case published(PublishedAttempt)
-        case curated(CuratedAttempt)
+        case curated(CuratedListing)
     }
 
     /// Asks both halves side by side and hands the first to land with rows to
@@ -464,16 +452,16 @@ nonisolated extension MergedCommunityTransport {
     ///   - handsUpEarly: Whether anything may go up before the answer.
     func race(
         published askPublished: @escaping @Sendable () async -> PublishedAttempt,
-        curated askCurated: @escaping @Sendable () async -> CuratedAttempt,
+        curated askCurated: @escaping @Sendable () async -> CuratedListing,
         early: @Sendable ([CuratedTrail]) async -> CommunityNearbyAnswer,
         handsUpEarly: Bool = true,
         firstHalf: @Sendable (CommunityNearbyAnswer) async -> Void
-    ) async -> (published: PublishedAttempt, curated: CuratedAttempt) {
+    ) async -> (published: PublishedAttempt, curated: CuratedListing) {
         await withTaskGroup(of: Half.self) { group in
             group.addTask { .published(await askPublished()) }
             group.addTask { .curated(await askCurated()) }
             var published: PublishedAttempt = ([], nil)
-            var curated = CuratedAttempt.notAsked
+            var curated = CuratedListing(trails: [])
             var publishedLanded = false
             var handedUp = !handsUpEarly
             for await half in group {
@@ -483,9 +471,9 @@ nonisolated extension MergedCommunityTransport {
                     published = attempt
                     publishedLanded = true
                     landed.listings = attempt.rows
-                case .curated(let attempt):
-                    curated = attempt
-                    if !publishedLanded { landed = await early(attempt.trails) }
+                case .curated(let listing):
+                    curated = listing
+                    if !publishedLanded { landed = await early(listing.trails) }
                 }
                 guard !handedUp, !landed.listings.isEmpty else { continue }
                 handedUp = true

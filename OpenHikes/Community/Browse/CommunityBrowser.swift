@@ -523,7 +523,7 @@ extension CommunityBrowser {
         drawOutlines(of: answer, keepingHeld: extending)
         // A published-only refill says nothing about OpenStreetMap, and must
         // not take down a caption that still holds.
-        if scope == .withCuratedTrails { curatedNotice = answer.curated.notice }
+        if scope == .withCuratedTrails { curatedNotice = answer.curatedNotice }
         state = .loaded
     }
 }

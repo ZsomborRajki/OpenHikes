@@ -140,7 +140,7 @@ extension CommunityCuratedScopeTests {
     func anEmptyAreaCaptionsThePill() async {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub(id: "theirs")])
-        transport.curatedOutcome = .trails(0)
+        transport.curatedNotice = .noTrailsHere
         let browser = await browsing(transport)
 
         #expect(browser.curatedNotice == .noTrailsHere)
@@ -148,22 +148,11 @@ extension CommunityCuratedScopeTests {
         #expect(browser.nearbyListings.map(\.id) == ["theirs"], "the published half is untouched")
     }
 
-    /// No trail is in the rows, and there is still nothing to say: the count is
-    /// what the listing pass found, and the page may have had no room for them.
-    @Test("a search that found trails captions nothing")
-    func foundTrailsCaptionNothing() async {
-        let transport = StubCommunityTransport()
-        transport.curatedOutcome = .trails(12)
-        let browser = await browsing(transport)
-
-        #expect(browser.curatedNotice == nil)
-    }
-
     @Test("a rate-limited curated half is reported without failing the search")
     func rateLimitIsReportedBesideTheRows() async {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
-        transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
 
         browser.searchVisibleArea()
@@ -177,13 +166,13 @@ extension CommunityCuratedScopeTests {
     @Test("a search that reaches OpenStreetMap again clears the notice")
     func aGoodSearchClearsTheNotice() async {
         let transport = StubCommunityTransport()
-        transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
         browser.searchVisibleArea()
         await settleRequests(of: browser)
         #expect(browser.curatedNotice != nil)
 
-        transport.curatedOutcome = .trails(4)
+        transport.curatedNotice = nil
         browser.searchVisibleArea()
         await settleRequests(of: browser)
 
@@ -197,7 +186,7 @@ extension CommunityCuratedScopeTests {
         let transport = StubCommunityTransport()
         let blocks = CommunityBlockList.scratch()
         transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
-        transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport, blocks: blocks)
         browser.searchVisibleArea()
         await settleRequests(of: browser)
@@ -214,7 +203,7 @@ extension CommunityCuratedScopeTests {
     func dismissingTakesTheCaptionOff() async {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub(id: "theirs")])
-        transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
         #expect(browser.curatedNotice == .outage(.rateLimited(retryAfter: 60)))
 
@@ -230,7 +219,7 @@ extension CommunityCuratedScopeTests {
     @Test("a search after a dismissal says the same thing again")
     func aDismissedCaptionComesBackOnTheNextSearch() async {
         let transport = StubCommunityTransport()
-        transport.curatedOutcome = .outage(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .outage(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
         browser.dismissCuratedNotice()
         #expect(browser.curatedNotice == nil)
@@ -245,7 +234,7 @@ extension CommunityCuratedScopeTests {
     @Test("leaving the tab takes the notice with it")
     func leavingTheTabClearsTheNotice() async {
         let transport = StubCommunityTransport()
-        transport.curatedOutcome = .outage(.unavailable)
+        transport.curatedNotice = .outage(.unavailable)
         let browser = await browsing(transport)
         browser.searchVisibleArea()
         await settleRequests(of: browser)
@@ -336,7 +325,7 @@ extension CommunityCuratedScopeTests {
     func returningToAPartKeepsItsCaption() async {
         let transport = StubCommunityTransport()
         transport.listingsResult = .success([.stub(id: "curated-1")])
-        transport.curatedOutcome = .partial(.rateLimited(retryAfter: 60))
+        transport.curatedNotice = .incomplete(.rateLimited(retryAfter: 60))
         let browser = await browsing(transport)
         #expect(browser.curatedNotice == .incomplete(.rateLimited(retryAfter: 60)))
 
@@ -355,7 +344,7 @@ extension CommunityCuratedScopeTests {
     @Test("a part's caption dismissed before leaving stays off on the return")
     func aDismissedPartStaysDismissed() async {
         let transport = StubCommunityTransport()
-        transport.curatedOutcome = .partial(.unavailable)
+        transport.curatedNotice = .incomplete(.unavailable)
         let browser = await browsing(transport)
         browser.dismissCuratedNotice()
 
@@ -370,7 +359,7 @@ extension CommunityCuratedScopeTests {
     @Test("an outage's caption does not come back with the rows")
     func anOutageDoesNotComeBack() async {
         let transport = StubCommunityTransport()
-        transport.curatedOutcome = .outage(.unavailable)
+        transport.curatedNotice = .outage(.unavailable)
         let browser = await browsing(transport)
         #expect(browser.curatedNotice == .outage(.unavailable))
 

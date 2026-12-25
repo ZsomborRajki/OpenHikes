@@ -175,6 +175,6 @@ private extension CommunityTitleSearch {
         results = answer.listings
         // An answer that missed a square is not one to reuse: the same text may
         // ask again, and find what that square holds.
-        if case .partial = answer.curated { requested = nil }
+        if case .incomplete = answer.curatedNotice { requested = nil }
     }
 }

@@ -91,8 +91,8 @@ extension MergedCommunityTransportTests {
         let missedAnswer = try await Self.titleAnswer(missed)
         let wholeAnswer = try await Self.titleAnswer(whole)
 
-        #expect(missedAnswer.curated == .partial(.unavailable))
+        #expect(missedAnswer.curatedNotice == .incomplete(.unavailable))
         #expect(missedAnswer.listings.count == 2, "the rows that were read are still the answer")
-        #expect(wholeAnswer.curated == .trails(1))
+        #expect(wholeAnswer.curatedNotice == nil)
     }
 }

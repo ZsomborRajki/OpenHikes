@@ -87,9 +87,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// transport does for a search a newer one superseded.
     var listingsCancelled = false
     /// What the curated half reports, to a
-    /// ``CommunityNearbyScope/withCuratedTrails`` question only. One trail by
-    /// default, because a count of zero captions the pill.
-    var curatedOutcome: CuratedTrailOutcome = .trails(1)
+    /// ``CommunityNearbyScope/withCuratedTrails`` question only. `nil`, the
+    /// default, is a half whose trails arrived.
+    var curatedNotice: CuratedTrailNotice?
     var detailResult: Result<CommunityHikeDetail, CommunityFailure>?
     /// What a publication check answers, by kind: the published record's name.
     /// A kind left out is not published yet.
@@ -134,10 +134,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// What a title search hands up through `firstHalf` before its answer,
     /// which waits on `gate`. `nil`, the default, answers in one piece.
     var titleFirstHalf: (rows: [CommunityListing], gate: AsyncGate)?
-    /// What a title search says of the routes' squares: `.partial` for one
-    /// that missed a square. `.notAsked`, the default, is a transport with one
-    /// source.
-    var titleOutcome: CuratedTrailOutcome = .notAsked
+    /// What a title search says of the routes' squares: `.incomplete` for one
+    /// that missed a square, `nil` for one that read them all.
+    var titleNotice: CuratedTrailNotice?
     /// Holds the outline answer, which lands after the rows it belongs to.
     var beforeOutlinesReturn: (@Sendable () async -> Void)?
     /// Holds the detail, so that a load can be cancelled past the real
@@ -206,7 +205,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
             outlines: broughtOutlines,
             // Only to a question that asked about OpenStreetMap, as
             // ``MergedCommunityTransport`` reports it.
-            curated: scope == .withCuratedTrails ? curatedOutcome : .notAsked
+            curatedNotice: scope == .withCuratedTrails ? curatedNotice : nil
         )
         guard scope == .withCuratedTrails, let curatedHalf else { return published }
         if !published.listings.isEmpty { await firstHalf(published) }
@@ -215,7 +214,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         return CommunityNearbyAnswer(
             listings: published.listings + curatedHalf.rows,
             outlines: broughtOutlines,
-            curated: published.curated
+            curatedNotice: published.curatedNotice
         )
     }
 
@@ -507,7 +506,7 @@ extension StubCommunityTransport {
         mutating func leave() { out -= 1 }
     }
 
-    /// The scripted rows with ``titleOutcome`` beside them, after handing up
+    /// The scripted rows with ``titleNotice`` beside them, after handing up
     /// ``titleFirstHalf`` when a suite has armed it.
     @concurrent
     func listings(
@@ -531,7 +530,7 @@ extension StubCommunityTransport {
             await titleFirstHalf.gate.wait()
             try Task.checkCancellation()
         }
-        return CommunityNearbyAnswer(listings: rows, curated: titleOutcome)
+        return CommunityNearbyAnswer(listings: rows, curatedNotice: titleNotice)
     }
 }
 

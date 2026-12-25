@@ -240,7 +240,7 @@ nonisolated protocol CommunityTransporting: Sendable {
     /// `firstHalf` is ``listings(near:limit:excluding:scope:firstHalf:)``'s, with
     /// the rows alone: a match brings no line, because the map draws none until
     /// one is opened.
-    /// The curated half is ``CuratedTrailOutcome/partial(_:)`` when a square
+    /// The curated half is ``CuratedTrailNotice/incomplete(_:)`` when a square
     /// could not be read, so the same text may be asked again.
     @concurrent
     func listings(

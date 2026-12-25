@@ -208,7 +208,7 @@ struct CuratedTrailSourceTests {
         area: CommunitySearchArea = Self.area,
         limit: Int = 25,
         room: Int? = nil
-    ) async throws -> CuratedCompletion {
+    ) async throws -> CuratedListing {
         let listed = try await source.listings(near: area, limit: limit).trails
         return try await source.completed(Array(listed.prefix(room ?? limit)))
     }
@@ -522,7 +522,7 @@ extension CuratedTrailSourceTests {
         let completion = try await source.completed(Self.listedCrowd(batch + 1))
 
         #expect(completion.trails.count { !$0.route.isEmpty } == batch, "the batch that arrived has its lines")
-        #expect(completion.outage == .rateLimited(retryAfter: 120))
+        #expect(completion.notice == .outage(.rateLimited(retryAfter: 120)))
         #expect(await stub.requestCount == 2, "the second chunk was asked for and refused")
     }
 
