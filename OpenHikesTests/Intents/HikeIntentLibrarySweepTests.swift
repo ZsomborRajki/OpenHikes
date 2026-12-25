@@ -2,15 +2,16 @@
 //  HikeIntentLibrarySweepTests.swift
 //  OpenHikesTests
 //
-//  The read under the launch sweep: every finished hike, as the reports Spotlight
-//  and the App Group's catalogue are built from. Where it runs is asserted through
-//  the coordinator's read seam, not a stopwatch: the fetch records its thread, and
-//  the projection into reports runs after it in the same context.
+//  The read under the launch sweep: every finished hike, as the rows Spotlight and
+//  the App Group's catalogue are built from. Where it runs is asserted through the
+//  coordinator's read seam, not a stopwatch: the fetch records its thread, and the
+//  projection into rows runs after it in the same context.
 //
 
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Synchronization
 import Testing
@@ -55,9 +56,9 @@ final class HikeIntentLibrarySweepTests {
             walks: LibraryTotalsSweep.Reads.store.walks
         )
 
-        let reports = try await coordinator(reading: reads).finishedHikes()
+        let hikes = try await coordinator(reading: reads).finishedHikes()
 
-        #expect(reports.map(\.title) == ["Thumsee Loop"])
+        #expect(hikes.map(\.name) == ["Thumsee Loop"])
         #expect(log.ranOnMainThread == [false])
     }
 
@@ -68,16 +69,16 @@ final class HikeIntentLibrarySweepTests {
         try insertHike(title: "Newest", daysAgo: 1, clockSeconds: nil)
         try insertHike(title: "Middle", daysAgo: 2, clockSeconds: 5400)
 
-        let reports = try await coordinator().finishedHikes()
+        let hikes = try await coordinator().finishedHikes()
 
-        #expect(reports.map(\.title) == ["Newest", "Middle", "Older"])
-        #expect(reports.map(\.duration) == [nil, 5400, 3600])
+        #expect(hikes.map(\.name) == ["Newest", "Middle", "Older"])
+        #expect(hikes.map(\.durationSeconds) == [nil, 5400, 3600])
     }
 
     /// The route is external storage, decoded whole. It is swapped here for an
     /// unstamped copy behind ``Hike/replaceRoute(with:)``'s back, which nothing in
-    /// the app can do, so a report that read it would come back with no clock.
-    @Test("a report's clock is the one its row stores, not one read off the route")
+    /// the app can do, so a read of it would come back with no clock.
+    @Test("a hike's clock is the one its row stores, not one read off the route")
     func theClockIsReadOffTheRow() async throws {
         try insertHike(title: "Thumsee Loop", clockSeconds: 3600) { hike in
             let unstamped = hike.route.map { point in
@@ -88,9 +89,9 @@ final class HikeIntentLibrarySweepTests {
             hike.setValue(forKey: \.route, to: unstamped)
         }
 
-        let reports = try await coordinator().finishedHikes()
+        let hikes = try await coordinator().finishedHikes()
 
-        #expect(reports.map(\.duration) == [3600])
+        #expect(hikes.map(\.durationSeconds) == [3600])
     }
 
     /// An empty answer would replace the catalogue and the index with an empty

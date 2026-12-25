@@ -68,7 +68,7 @@ final class HikeEntityQueryTests {
 
         let found = try coordinator().finishedHike(withID: second)
         #expect(found.id == second)
-        #expect(found.title == "Second")
+        #expect(found.name == "Second")
     }
 
     /// Another hike is in the library, so an answer about an empty one would be
@@ -105,11 +105,11 @@ final class HikeEntityQueryTests {
     @Test("the entity carries the name the hiker sees and a subtitle under it")
     func theEntityDescribesItself() async throws {
         try insert(title: "Thumsee Loop", distanceMeters: 8400)
-        let report = try #require(try await coordinator().finishedHikes().first)
+        let hike = try #require(try await coordinator().finishedHikes().first)
 
-        let entity = HikeEntity(report)
+        let entity = HikeEntity(hike)
         #expect(entity.name == "Thumsee Loop")
-        #expect(entity.id == report.id)
+        #expect(entity.id == hike.id)
         #expect(entity.distance.value == 8400)
     }
 
@@ -120,17 +120,17 @@ final class HikeEntityQueryTests {
         try insert(title: "Middle", daysAgo: 2)
 
         let all = try await coordinator().finishedHikes()
-        #expect(all.map(\.title) == ["Newest", "Middle", "Older"])
+        #expect(all.map(\.name) == ["Newest", "Middle", "Older"])
     }
 
     // MARK: - Harness
 
     private lazy var now = Date(timeIntervalSince1970: 1_757_000_000)
 
-    /// What the app writes to the App Group, built by the publisher's own function
-    /// and kept in memory: a running widget reads that container.
+    /// What the app writes to the App Group, kept in memory: a running widget reads
+    /// that container.
     private func publishedCatalog() async throws -> SharedHikeCatalog {
-        SharedHikeCatalogPublisher.catalog(from: try await coordinator().finishedHikes())
+        SharedHikeCatalog(hikes: try await coordinator().finishedHikes())
     }
 
     private func coordinator(storageIsDurable: Bool = true) -> HikeIntentCoordinator {

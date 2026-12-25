@@ -10,6 +10,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import OpenHikesShared
 import SwiftData
 import Synchronization
 import Testing
@@ -25,9 +26,9 @@ final class LaunchLibraryPublishTests {
             /// When each read began, by the wall clock, which the catalogue
             /// must not be stamped after.
             var readStarts: [Date] = []
-            var catalogs: [[FinishedHikeReport]] = []
+            var catalogs: [[SharedHikeSummary]] = []
             var catalogStamps: [Date] = []
-            var spotlights: [[FinishedHikeReport]] = []
+            var spotlights: [[SharedHikeSummary]] = []
         }
 
         private let entries = Mutex(Entries())
@@ -61,7 +62,7 @@ final class LaunchLibraryPublishTests {
 
         let recorded = log.recorded
         #expect(recorded.reads == 1)
-        #expect(recorded.catalogs.map { $0.map(\.title) } == [["Newer", "Older"]])
+        #expect(recorded.catalogs.map { $0.map(\.name) } == [["Newer", "Older"]])
         #expect(recorded.spotlights == recorded.catalogs)
     }
 
@@ -183,13 +184,13 @@ final class LaunchLibraryPublishTests {
 
     private func consumers(into log: Log) -> SharedHikeCatalogPublisher.LibraryConsumers {
         SharedHikeCatalogPublisher.LibraryConsumers(
-            catalog: { reports, readAt in
+            catalog: { hikes, readAt in
                 log.record { entries in
-                    entries.catalogs.append(reports)
+                    entries.catalogs.append(hikes)
                     entries.catalogStamps.append(readAt)
                 }
             },
-            spotlight: { reports in log.record { $0.spotlights.append(reports) } }
+            spotlight: { hikes in log.record { $0.spotlights.append(hikes) } }
         )
     }
 

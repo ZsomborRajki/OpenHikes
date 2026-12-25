@@ -90,10 +90,10 @@ struct HikeDurationIntent: AppIntent, HikeCoordinatingIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<String> {
         // Read again and not taken off the parameter, because an entity can
         // outlive the hike it names.
-        let report = try await coordinator.finishedHike(withID: hike.id)
+        let found = try await coordinator.finishedHike(withID: hike.id)
         return .result(
-            value: report.spokenSummary,
-            dialog: IntentDialog("\(report.spokenSummary)")
+            value: found.spokenSummary,
+            dialog: IntentDialog("\(found.spokenSummary)")
         )
     }
 }

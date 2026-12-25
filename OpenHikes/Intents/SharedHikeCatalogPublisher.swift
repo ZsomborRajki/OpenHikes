@@ -114,17 +114,17 @@ nonisolated enum SharedHikeCatalogPublisher {
         to consumers: LibraryConsumers
     ) async {
         let readAt = Date.now
-        let reports: [FinishedHikeReport]
+        let hikes: [SharedHikeSummary]
         do {
-            reports = try await coordinator.finishedHikes()
+            hikes = try await coordinator.finishedHikes()
         } catch {
             Self.logger.debug(
                 "Hike library publish failed: \(error.localizedDescription, privacy: .public)"
             )
             return
         }
-        await consumers.catalog(reports, readAt)
-        await consumers.spotlight(reports)
+        await consumers.catalog(hikes, readAt)
+        await consumers.spotlight(hikes)
     }
 
     /// The catalogue on its own, for `WatchSessionCoordinator.republishLibrary()`.
@@ -140,21 +140,15 @@ nonisolated enum SharedHikeCatalogPublisher {
         )
     }
 
-    /// - Parameter readAt: when the read of `reports` began.
+    /// - Parameter readAt: when the read of `hikes` began.
     private static func saveCatalog(
-        _ reports: [FinishedHikeReport],
+        _ hikes: [SharedHikeSummary],
         readAt: Date,
         watch: WatchSessionCoordinator?
     ) async {
-        let catalog = Self.catalog(from: reports, writtenAt: readAt)
+        let catalog = SharedHikeCatalog(hikes: hikes, writtenAt: readAt)
         SharedStore.saveHikeCatalog(catalog)
         if let watch { await watch.publish(catalog) }
-    }
-
-    /// The catalogue for `reports`, built without writing it, so that a suite can
-    /// match names against the rows Siri and the pickers read.
-    static func catalog(from reports: [FinishedHikeReport], writtenAt: Date = .now) -> SharedHikeCatalog {
-        SharedHikeCatalog(hikes: reports.map(HikeEntity.summary(of:)), writtenAt: writtenAt)
     }
 
     /// A trail snapshot and a map for each hike a placed widget is pinned to, and
@@ -327,8 +321,8 @@ nonisolated enum SharedHikeCatalogPublisher {
     nonisolated struct LibraryConsumers: Sendable {
         /// The App Group's catalogue and the watch's copy of it, with when the read
         /// began.
-        let catalog: @Sendable ([FinishedHikeReport], Date) async -> Void
-        let spotlight: @Sendable ([FinishedHikeReport]) async -> Void
+        let catalog: @Sendable ([SharedHikeSummary], Date) async -> Void
+        let spotlight: @Sendable ([SharedHikeSummary]) async -> Void
 
         static func live(watch: WatchSessionCoordinator?) -> Self {
             Self(

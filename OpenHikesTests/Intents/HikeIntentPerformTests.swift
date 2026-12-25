@@ -70,7 +70,7 @@ final class HikeIntentPerformTests {
         context.insert(Hike(title: "Still here", distanceMeters: 8000))
         try context.save()
         let intent = HikeDurationIntent()
-        intent.hike = HikeEntity(HikeIntentCoordinator.report(for: deleted))
+        intent.hike = HikeEntity(SharedHikeSummary(deleted))
         context.delete(deleted)
         try context.save()
 

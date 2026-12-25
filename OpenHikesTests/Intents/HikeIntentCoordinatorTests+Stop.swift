@@ -27,7 +27,7 @@ extension HikeIntentCoordinatorTests {
             Issue.record("A walk with a line was not saved: \(stopped)")
             return
         }
-        #expect(hike.distance.value > 0)
+        #expect(hike.distanceMeters > 0)
         await #expect(throws: HikeIntentFailure.noActiveRecording) {
             try await coordinator.currentRecording()
         }

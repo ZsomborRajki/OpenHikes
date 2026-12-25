@@ -224,12 +224,10 @@ struct HikeStatisticsTests {
 
     // MARK: Presentation
 
-    @Test("point count and distance mirror the stored route")
+    @Test("the point count mirrors the stored route")
     func routeAccessors() {
         let hike = Hike(title: "Ridge Loop", distanceMeters: 1200, route: Fixture.ridgeRoute)
         #expect(hike.pointCount == Fixture.ridgeRoute.count)
-        #expect(hike.distance.unit == .meters)
-        #expect(hike.distance.value == 1200)
     }
 
     /// The hike is dated years back, so that its date and today's can never be
@@ -237,14 +235,12 @@ struct HikeStatisticsTests {
     @Test("the list subtitle carries both a length and a date")
     func subtitle() {
         let recorded = Date(timeIntervalSince1970: 1_000_000_000)
+        let length = Measurement(value: 1200, unit: UnitLength.meters)
         let hike = Hike(title: "Ridge Loop", distanceMeters: 1200, date: recorded)
         let halves = hike.subtitle.components(separatedBy: " · ")
 
         #expect(halves.count == 2)
-        #expect(
-            halves.first
-                == hike.distance.formatted(.measurement(width: .abbreviated, usage: .road))
-        )
+        #expect(halves.first == length.formatted(.measurement(width: .abbreviated, usage: .road)))
         #expect(halves.last == recorded.formatted(date: .abbreviated, time: .omitted))
         #expect(halves.last != Date.now.formatted(date: .abbreviated, time: .omitted))
     }

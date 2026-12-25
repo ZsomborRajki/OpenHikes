@@ -201,7 +201,7 @@ final class HikeIntentCoordinatorTests {
         await #expect(throws: HikeIntentFailure.noActiveRecording) {
             try await coordinator.currentRecording()
         }
-        #expect(try await coordinator.lastOuting().distance.value > 0)
+        #expect(try await coordinator.lastOuting().distanceMeters > 0)
     }
 
     @Test("the control opens the app for an unasked location permission")
