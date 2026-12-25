@@ -21,8 +21,8 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
     case lastRecordingUnsaved
     case locationDenied
     case preciseLocationRequired
-    case save(String)
-    case storage(String)
+    case save
+    case storage
     case storageUnavailable
     case tooShort
 
@@ -49,17 +49,18 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
         case .locationDenied: String(localized: "Allow location access in Settings, then try again.")
         case .preciseLocationRequired: String(localized: "Turn on Precise Location for OpenHikes in Settings.")
         case .save, .storage, .storageUnavailable:
-            String(localized: "Check that the app has storage available, then try again.")
+            String(localized: "Check that the device has storage available, then try again.")
         case .tooShort: String(localized: "A hike needs at least two points to have a route.")
         }
     }
 
-    /// What the system says about it, for the log alone: nobody can act on it.
-    var diagnostic: String? {
-        switch self {
-        case .save(let detail), .storage(let detail): detail
-        default: nil
-        }
+    /// This failure, with the error behind it in the log. The hiker is never
+    /// told that one: the system's words are a developer's.
+    func logging(_ error: any Error) -> Self {
+        HikeRecorder.logger.error(
+            "Recording failure, \(String(describing: self), privacy: .public): \(error.publicLogText, privacy: .public)"
+        )
+        return self
     }
 }
 

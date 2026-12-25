@@ -42,7 +42,7 @@ extension HikeRecorder {
             try await journal.discard()
         } catch {
             Self.logger.error(
-                "A deleted hike's recording could not be removed: \(error.localizedDescription, privacy: .public)"
+                "A deleted hike's recording could not be removed: \(error.publicLogText, privacy: .public)"
             )
         }
         keptForNextLaunch = nil

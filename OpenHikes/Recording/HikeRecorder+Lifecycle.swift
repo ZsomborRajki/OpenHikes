@@ -180,7 +180,7 @@ extension HikeRecorder {
             )
         } catch {
             guard isActivationWanted(activation) else { return }
-            fail(.storage(error.publicLogText), endLocationUpdates: false)
+            fail(.storage.logging(error), endLocationUpdates: false)
             return
         }
         guard isActivationWanted(activation) else {
@@ -213,7 +213,7 @@ extension HikeRecorder {
             try await journal.discard(ifSessionIs: id)
         } catch {
             Self.logger.error(
-                "Draft journal removal after an unfinished start: \(error.localizedDescription, privacy: .public)"
+                "Draft journal removal after an unfinished start: \(error.publicLogText, privacy: .public)"
             )
         }
     }

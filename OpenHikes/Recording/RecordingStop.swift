@@ -11,7 +11,8 @@
 //  waiting fix has merged (``HikeRecorder/settledStopStep()``).
 //
 //  Siri, Control Center and the watch stop by the same step. They cannot ask
-//  the discard question, so a recording that needs it is left running.
+//  the discard question, so a recording that needs it is left running, as is
+//  one whose journal cannot be read.
 //
 //  The alert opens with the offered name selected. A field left as it opened
 //  is not a name the hiker typed: see ``RecordingStopName``.
@@ -28,6 +29,9 @@ nonisolated enum RecordingStopStep: Equatable {
     /// Too short to be a hike, but it holds photographs or places: ask
     /// before they go with it.
     case confirmDiscard
+    /// The journal could not be read, so whether the walk has a line is not
+    /// known: say that, and end nothing unasked.
+    case couldNotRead
     /// Nothing recorded and nothing attached: end it.
     case endEmpty
 
@@ -103,9 +107,9 @@ extension HikeRecorder {
             // A journal that cannot be read may still hold a walk, so nothing
             // here decides unasked that it held nothing.
             Self.logger.error(
-                "Stop could not count the journal: \(error.localizedDescription, privacy: .public)"
+                "Stop could not count the journal: \(error.publicLogText, privacy: .public)"
             )
-            return self.sessionID == sessionID && isStoppable ? .confirmDiscard : nil
+            return self.sessionID == sessionID && isStoppable ? .couldNotRead : nil
         }
         guard self.sessionID == sessionID, isStoppable else { return nil }
         return stopStep(hasWalkedLeg: accumulator.hasWalkedLeg || journaled)

@@ -14,7 +14,7 @@ import RealModule
 
 nonisolated enum TrackJournalError: LogOnlyError, Equatable, Sendable {
     case invalidHeader
-    case io(String)
+    case notOpen
     case unsupportedVersion(UInt16)
 }
 
@@ -145,7 +145,7 @@ actor TrackJournal {
             // Left on disk, the Start that failed would come back as a
             // recording at the next launch.
             try? discard()
-            throw error as? TrackJournalError ?? .io(error.publicLogText)
+            throw error
         }
     }
 
@@ -171,12 +171,7 @@ actor TrackJournal {
         guard !points.isEmpty else { return 0 }
         try reopenForAppending()
 
-        let timestamps: TimestampIndex
-        do {
-            timestamps = TimestampIndex(try openRecords().map(\.timestamp))
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
-        }
+        let timestamps = TimestampIndex(try openRecords().map(\.timestamp))
         var accepted: [RecordingPoint] = []
         // Normalization's own window: a fix kept here and dropped there would
         // take the mark of a run it opens with it.
@@ -306,7 +301,7 @@ actor TrackJournal {
             writeFailure = nil
         } catch {
             writeFailure = TrackJournalWriteFailure(error)
-            throw error as? TrackJournalError ?? .io(error.publicLogText)
+            throw error
         }
     }
 
@@ -314,22 +309,16 @@ actor TrackJournal {
     /// changes still waiting to be written, and for any other as it is on disk.
     func loadSession() throws -> TrackJournalSession? {
         assertOffMainThread("Track journal recovery must stay off the main thread")
-        do {
-            if fileHandle != nil, let metadata {
-                return TrackJournalSession(metadata: metadata, points: try openRecords())
-            }
-            guard try Self.isPresent(journalURL) else { return nil }
-            let loadedMetadata = try matchedMetadata()
-            let data = try Data(contentsOf: journalURL)
-            return TrackJournalSession(
-                metadata: loadedMetadata,
-                points: Self.decodeRecords(data)
-            )
-        } catch let error as TrackJournalError {
-            throw error
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
+        if fileHandle != nil, let metadata {
+            return TrackJournalSession(metadata: metadata, points: try openRecords())
         }
+        guard try Self.isPresent(journalURL) else { return nil }
+        let loadedMetadata = try matchedMetadata()
+        let data = try Data(contentsOf: journalURL)
+        return TrackJournalSession(
+            metadata: loadedMetadata,
+            points: Self.decodeRecords(data)
+        )
     }
 
     func reopenForAppending() throws {
@@ -350,31 +339,23 @@ actor TrackJournal {
             hasTailToCut = size != completeSize
             metadata = reopenedMetadata
             lastFlushAt = clock()
-        } catch let error as TrackJournalError {
-            try? fileHandle?.close()
-            fileHandle = nil
-            throw error
         } catch {
             try? fileHandle?.close()
             fileHandle = nil
-            throw TrackJournalError.io(error.publicLogText)
+            throw error
         }
     }
 
     func discard() throws {
         assertOffMainThread("Track journal deletion must stay off the main thread")
         try closeHandle()
-        do {
-            try removeFiles()
-            pending = []
-            owedCutoff = nil
-            metadata = nil
-            isMetadataOwed = false
-            lastFlushAt = nil
-            writeFailure = nil
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
-        }
+        try removeFiles()
+        pending = []
+        owedCutoff = nil
+        metadata = nil
+        isMetadataOwed = false
+        lastFlushAt = nil
+        writeFailure = nil
     }
 
     /// Discards the journal only while it still holds `sessionID`: for a Start
@@ -405,12 +386,8 @@ extension TrackJournal {
 
 private extension TrackJournal {
     func closeHandle() throws {
-        do {
-            try fileHandle?.close()
-            fileHandle = nil
-        } catch {
-            throw TrackJournalError.io(error.publicLogText)
-        }
+        try fileHandle?.close()
+        fileHandle = nil
     }
 
     /// Removes the journal and its metadata, whichever of them exist. The
@@ -462,7 +439,7 @@ private extension TrackJournal {
 
     func writePending() throws {
         guard hasTailToCut || !pending.isEmpty else { return }
-        guard let fileHandle else { throw TrackJournalError.io(String(localized: "The recording journal is closed.")) }
+        guard let fileHandle else { throw TrackJournalError.notOpen }
         if hasTailToCut {
             try fileHandle.truncate(atOffset: committedByteCount)
             try fileHandle.synchronize()
@@ -544,7 +521,7 @@ private extension TrackJournal {
 
     /// Changes the open session's metadata, for the next ``flush()`` to write.
     func changeMetadata(_ change: (inout TrackJournalMetadata) -> Void) throws {
-        guard var metadata else { throw TrackJournalError.io(String(localized: "No recording session is open.")) }
+        guard var metadata else { throw TrackJournalError.notOpen }
         change(&metadata)
         self.metadata = metadata
         isMetadataOwed = true

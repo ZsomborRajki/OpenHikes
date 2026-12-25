@@ -57,15 +57,30 @@ private struct RecordingStopAlerts: ViewModifier {
                 Text("Save the hike under this name, or type another.")
             }
             .alert(
-                "Discard this recording?",
+                question.couldNotRead
+                    ? String(localized: "Your recording can’t be read right now.")
+                    : String(localized: "Discard this recording?"),
                 isPresented: modals.binding($question.isConfirmingDiscard, for: presenter)
             ) {
                 Button("Discard Recording", role: .destructive) {
                     Task { await question.discard() }
                 }
-                Button("Cancel", role: .cancel) { /* no-op */ }
+                if question.couldNotRead {
+                    Button("Keep Recording", role: .cancel) { /* no-op */ }
+                } else {
+                    Button("Cancel", role: .cancel) { /* no-op */ }
+                }
             } message: {
-                Text("The recorded track cannot be recovered after it is discarded.")
+                if question.couldNotRead {
+                    Text(
+                        """
+                        Keep recording and try again in a moment. \
+                        The recorded track cannot be recovered after it is discarded.
+                        """
+                    )
+                } else {
+                    Text("The recorded track cannot be recovered after it is discarded.")
+                }
             }
             // Selected through the field itself, because an alert ignores a
             // `selection:` binding: see ``AlertTextSelection``. Only by the

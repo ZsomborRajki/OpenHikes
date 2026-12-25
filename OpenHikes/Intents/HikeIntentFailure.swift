@@ -17,6 +17,9 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     /// The last recording is still being written, or an interrupted one is still
     /// being recovered.
     case busyFinishing
+    /// Asked to stop a recording that could not be read for the moment. It goes
+    /// on, because there may be a walk in it (``RecordingStopStep/couldNotRead``).
+    case couldNotReadRecording
     /// Stopping ended in something the recorder has no word for. The error's own
     /// text is logged where it is caught.
     case couldNotSave
@@ -64,6 +67,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .busyFinishing: String(localized: "OpenHikes is still finishing your last recording.")
+        case .couldNotReadRecording: String(localized: "Your recording can’t be read right now.")
         case .couldNotSave: String(localized: "Your hike couldn’t be saved.")
         case .noActiveRecording: String(localized: "OpenHikes isn’t recording a hike right now.")
         case .alreadyRecording: String(localized: "OpenHikes is already recording a hike.")
@@ -94,7 +98,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
         case .alreadyRecording, .hikeNotFound, .noActiveRecording, .notPaused, .noHikesYet, .nothingWalkedYet,
             .needsLocationPermission, .recordingNeedsDiscardChoice, .recordingUnreadable, .walking:
             nil
-        case .busyFinishing: String(localized: "Try again in a moment.")
+        case .busyFinishing, .couldNotReadRecording: String(localized: "Try again in a moment.")
         case .recording(let failure): failure.recoverySuggestion
         // Fixed, because SwiftData's own words are a developer's.
         case .couldNotSave, .storage: String(localized: "Open OpenHikes to check on your hikes.")

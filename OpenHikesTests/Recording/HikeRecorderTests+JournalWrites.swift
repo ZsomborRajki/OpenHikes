@@ -208,7 +208,7 @@ extension HikeRecorderTests {
         try await hikeRecorder.journal?.close()
         faults.failOpens(1)
 
-        #expect(await hikeRecorder.settledStopStep() == .confirmDiscard)
+        #expect(await hikeRecorder.settledStopStep() == .couldNotRead)
         #expect(await hikeRecorder.settledStopStep() == .askName, "merged, they make a line")
     }
 

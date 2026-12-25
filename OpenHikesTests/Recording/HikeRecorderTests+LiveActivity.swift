@@ -191,7 +191,7 @@ extension HikeRecorderTests {
         await controller.settle()
         guard case .failed = recorder.phase else {
             Issue.record("the injected failure did not leave the recorder failed")
-            throw RecordingFailure.save("the recorder did not fail")
+            throw RecordingFailure.save
         }
         return recorder
     }

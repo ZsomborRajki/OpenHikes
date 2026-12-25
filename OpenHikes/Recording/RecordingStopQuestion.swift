@@ -31,6 +31,9 @@ final class RecordingStopQuestion {
     var isAskingName = false
     /// Whether the discard question is up.
     var isConfirmingDiscard = false
+    /// Whether the discard question is asked only because the recording could
+    /// not be read, which it then says: there may be a walk to keep.
+    private(set) var couldNotRead = false
     /// What the name alert's field says.
     var nameDraft = ""
     /// The name the alert's field opened with, handed back to
@@ -65,9 +68,10 @@ final class RecordingStopQuestion {
         let step = await recorder.settledStopStep()
         // Read before any suspension, so that both are about one recording.
         askedSession = recorder.sessionID
+        couldNotRead = step == .couldNotRead
         switch step {
         case .askName: await askForName()
-        case .confirmDiscard: isConfirmingDiscard = true
+        case .confirmDiscard, .couldNotRead: isConfirmingDiscard = true
         case .endEmpty: await discard()
         case nil: break
         }
@@ -78,6 +82,7 @@ final class RecordingStopQuestion {
     /// it is about.
     func confirmDiscard() {
         askedSession = recorder.sessionID
+        couldNotRead = false
         isConfirmingDiscard = true
     }
 
