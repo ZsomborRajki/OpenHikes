@@ -98,7 +98,7 @@ struct OverpassTrailGraphArrivalTests {
         let downloads = StubDownloadedSquares()
         downloads.install(OverpassTrailGraphDownloadsTests.square, as: Self.name, at: clock.now)
         clock.advance(by: 60)
-        let server = StubTrailCellDatabase()
+        let server = StubSquareServer()
         server.fail(with: URLError(.notConnectedToInternet))
         try await Self.provider(in: directory, server: server, downloads: downloads, clock: clock)
             .prefetch(around: Self.hut)

@@ -88,17 +88,17 @@ struct HikingRoutesRendererTests {
     @Test("a tile waits for its squares, asks for them, and is drawn once they are in")
     func waitsThenDraws() async throws {
         let square = RouteSquareGrid.square(at: .detail, latitude: 47.55, longitude: 12.98)
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             cells: [RouteSquareGrid.recordName(for: square): .found(Self.file.encoded())]
         )
-        let squares = HikingRouteSquares(server: database, directory: nil)
+        let squares = HikingRouteSquares(server: server, directory: nil)
         let renderer = HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
         let tile = Self.tile(at: 14, latitude: 47.55, longitude: 12.98)
         let scale = Self.zoomScale(14)
 
         #expect(!renderer.canDraw(tile, zoomScale: scale))
         await settleDelegateHop(until: "the square is in memory") { squares.holdsAll([square]) }
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
         #expect(renderer.canDraw(tile, zoomScale: scale))
 
         let image = try #require(Self.draw(tile, zoomScale: scale, with: renderer))
@@ -137,10 +137,10 @@ struct HikingRoutesRendererTests {
             coordinateScale: 1_000_000
         )
         let square = RouteSquareGrid.square(at: .detail, latitude: edge.latitude, longitude: edge.longitude)
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             cells: [RouteSquareGrid.recordName(for: square): .found(straddling.encoded())]
         )
-        let squares = HikingRouteSquares(server: database, directory: nil)
+        let squares = HikingRouteSquares(server: server, directory: nil)
         let renderer = HikingRoutesRenderer(overlay: HikingRoutesOverlay(squares: squares))
         let scale = Self.zoomScale(14)
         // The east tile reaches into the next square, which the server lacks.

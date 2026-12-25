@@ -22,11 +22,11 @@ import Testing
 
 /// A tile server whose answer waits until the case lets it go, the way a
 /// request over one bar of signal does.
-nonisolated private final class HeldBackDatabase: TrailCellFetching, Sendable {
+nonisolated private final class HeldBackSquareServer: TrailCellFetching, Sendable {
     let gate = TestGate()
-    private let answers: StubTrailCellDatabase
+    private let answers: StubSquareServer
 
-    init(answers: StubTrailCellDatabase) {
+    init(answers: StubSquareServer) {
         self.answers = answers
     }
 
@@ -74,16 +74,16 @@ struct HikingRouteSquaresTests {
     /// The tile every case asks on behalf of.
     static let tile = HikingRouteSquares.Tile(x: 0, y: 0, zoomScale: 1)
 
-    /// A library over `database` that waits out no back-off: a case has no
+    /// A library over `server` that waits out no back-off: a case has no
     /// map to draw again, and nothing to gain from a minute's sleep.
     static func library(
-        _ database: any TrailCellFetching,
+        _ server: any TrailCellFetching,
         directory: URL? = nil,
         clock: @escaping @Sendable () -> Date = { Date() },
         allowsFetching: @escaping @Sendable () -> Bool = { true }
     ) -> HikingRouteSquares {
         HikingRouteSquares(
-            server: database,
+            server: server,
             directory: directory,
             clock: clock,
             allowsFetching: allowsFetching,
@@ -118,28 +118,28 @@ struct HikingRouteSquaresTests {
 
     @Test("the squares a tile needs are fetched in one request and then drawn from memory")
     func fetchesOnceThenHolds() async {
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
-        let library = Self.library(database)
+        let server = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        let library = Self.library(server)
         #expect(!library.holdsAll([Self.square, Self.neighbor]))
         #expect(library.drawable([Self.square]).isEmpty)
 
         await Self.bringIn([Self.square, Self.neighbor], from: library)
 
-        #expect(database.requests.count == 1)
-        #expect(Set(database.requests.first ?? []) == [Self.name(Self.square), Self.name(Self.neighbor)])
+        #expect(server.requests.count == 1)
+        #expect(Set(server.requests.first ?? []) == [Self.name(Self.square), Self.name(Self.neighbor)])
         #expect(library.holdsAll([Self.square, Self.neighbor]))
         let drawn = library.drawable([Self.square, Self.neighbor])
         #expect(drawn.map(\.lines.count) == [1, 0], "a square with no record is a square with no routes")
         #expect(drawn.first?.lines.first?.networks == .national)
         let askedAgain = library.request([Self.square], for: Self.tile) { /* never called: held already */ }
         #expect(!askedAgain, "a square in memory is not asked for again")
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 
     @Test("a tile is drawn whole or not at all")
     func drawableNeedsEverySquare() async {
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
-        let library = Self.library(database)
+        let server = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        let library = Self.library(server)
         await Self.bringIn([Self.square], from: library)
 
         #expect(library.drawable([Self.square]).count == 1)
@@ -150,10 +150,10 @@ struct HikingRouteSquaresTests {
     func diskBeforeNetwork() async {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let first = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        let first = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
         await Self.bringIn([Self.square], from: Self.library(first, directory: directory))
 
-        let second = StubTrailCellDatabase()
+        let second = StubSquareServer()
         let relaunched = Self.library(second, directory: directory)
         await Self.bringIn([Self.square], from: relaunched)
 
@@ -165,37 +165,37 @@ struct HikingRouteSquaresTests {
     @Test("where the server lists no squares nothing is drawn, and they are not asked about again until later")
     func noListedArchiveDrawsNothing() async {
         let clock = TestClock()
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .absent,
             cells: [Self.name(Self.square): .found(Self.file.encoded())]
         )
-        let library = Self.library(database, clock: clock.read)
+        let library = Self.library(server, clock: clock.read)
         await Self.bringIn([Self.square], from: library)
 
         #expect(library.drawable([Self.square]).isEmpty)
         #expect(library.request([Self.square], for: Self.tile) { /* kept until the wait is over */ })
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
 
         clock.advance(by: HikingRouteSquares.unavailableRetry + 1)
         await Self.bringIn([Self.square], from: library)
-        #expect(database.requests.count == 2)
+        #expect(server.requests.count == 2)
     }
 
     @Test("a request that fails is not repeated until the failure is a minute old")
     func failureBacksOff() async {
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
-        database.fail(with: URLError(.notConnectedToInternet))
-        let library = Self.library(database, clock: clock.read)
+        let server = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        server.fail(with: URLError(.notConnectedToInternet))
+        let library = Self.library(server, clock: clock.read)
         await Self.bringIn([Self.square], from: library)
 
         #expect(library.drawable([Self.square]).isEmpty)
         #expect(library.request([Self.square], for: Self.tile) { /* kept until the back-off lapses */ })
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
 
         clock.advance(by: HikingRouteSquares.failedRetry + 1)
         await Self.bringIn([Self.square], from: library)
-        #expect(database.requests.count == 2)
+        #expect(server.requests.count == 2)
     }
 
     /// The valley seen yesterday draws at once, beside one still on its way.
@@ -203,10 +203,10 @@ struct HikingRouteSquaresTests {
     func diskDoesNotWaitForTheNetwork() async {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let answers = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        let answers = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
         await Self.bringIn([Self.square], from: Self.library(answers, directory: directory))
 
-        let slow = HeldBackDatabase(answers: answers)
+        let slow = HeldBackSquareServer(answers: answers)
         let library = Self.library(slow, directory: directory)
         await Self.bringIn([Self.square, Self.neighbor], from: library)
 
@@ -223,18 +223,18 @@ struct HikingRouteSquaresTests {
     func refusedWhereTilesAre() async {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Self.file.encoded())])
-        await Self.bringIn([Self.square], from: Self.library(database, directory: directory))
+        let server = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
+        await Self.bringIn([Self.square], from: Self.library(server, directory: directory))
 
-        let library = Self.library(database, directory: directory, allowsFetching: { false })
+        let library = Self.library(server, directory: directory, allowsFetching: { false })
         await Self.bringIn([Self.square], from: library)
         await Self.bringIn([Self.neighbor], from: library)
 
-        #expect(database.requests.count == 1, "only the first launch's request was made")
+        #expect(server.requests.count == 1, "only the first launch's request was made")
         #expect(library.drawable([Self.square]).count == 1)
         #expect(!library.holdsAll([Self.neighbor]))
         #expect(library.request([Self.neighbor], for: Self.tile) { /* kept: refused a moment ago */ })
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 
     /// Nothing else would ask again on a map nobody is moving — and a tile
@@ -243,16 +243,16 @@ struct HikingRouteSquaresTests {
     @Test("when a failure's back-off lapses, the tiles it refused are drawn again, and no other")
     func refusedTilesAreDrawnAgainWhenABackOffLapses() async {
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.neighbor): .found(Self.file.encoded())])
+        let server = StubSquareServer(cells: [Self.name(Self.neighbor): .found(Self.file.encoded())])
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            server: database,
+            server: server,
             directory: nil,
             clock: clock.read,
             pause: { delay in await backOff.wait(delay) }
         )
         await Self.bringIn([Self.neighbor], from: library)
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
         await Self.bringIn([Self.square], from: library)
         await settleDelegateHop(until: "the back-off is being waited out") { backOff.gate.isHolding }
 
@@ -268,7 +268,7 @@ struct HikingRouteSquaresTests {
         await settleDelegateHop(until: "the refused tile is told") { refused.withLock { $0 } == 1 }
         #expect(backOff.waited == [HikingRouteSquares.failedRetry])
         #expect(whole.withLock { $0 } == 0, "a tile that has its squares is left as it is")
-        #expect(database.requests.count == 2, "nothing was asked for during the back-off")
+        #expect(server.requests.count == 2, "nothing was asked for during the back-off")
     }
 
     /// Built, never asked: nothing here reaches the tile server, which only a
@@ -284,7 +284,7 @@ struct HikingRouteSquaresTests {
     /// MapKit asks about a waiting tile on every region change.
     @Test("a tile asked about twice while its square is on its way is told once")
     func oneRedrawATile() async {
-        let slow = HeldBackDatabase(answers: StubTrailCellDatabase())
+        let slow = HeldBackSquareServer(answers: StubSquareServer())
         let library = Self.library(slow)
         let told = Mutex(0)
         #expect(library.request([Self.square], for: Self.tile) { told.withLock { $0 += 1 } })
@@ -299,7 +299,7 @@ struct HikingRouteSquaresTests {
 
     @Test("past its limit the library lets go of the squares drawn longest ago, not the ones still in use")
     func leastRecentlyDrawnGoFirst() async {
-        let library = Self.library(StubTrailCellDatabase())
+        let library = Self.library(StubSquareServer())
         let row = (0..<HikingRouteSquares.maximumHeldSquares).map { column in
             RouteSquare(level: .detail, row: Self.square.row, column: column)
         }
@@ -322,8 +322,8 @@ struct HikingRouteSquaresTests {
 
     @Test("bytes that are not a square are not drawn")
     func corruptSquareIsNotDrawn() async {
-        let database = StubTrailCellDatabase(cells: [Self.name(Self.square): .found(Data("not a square".utf8))])
-        let library = Self.library(database)
+        let server = StubSquareServer(cells: [Self.name(Self.square): .found(Data("not a square".utf8))])
+        let library = Self.library(server)
         await Self.bringIn([Self.square], from: library)
 
         #expect(library.drawable([Self.square]).isEmpty)

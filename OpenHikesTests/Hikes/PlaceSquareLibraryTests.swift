@@ -119,8 +119,8 @@ struct PlaceSquareLibraryTests {
 
     /// - Parameter directory: Where the library keeps squares. `nil`, the
     ///   default, keeps none, so every search is a request.
-    static func makeLibrary(_ database: StubTrailCellDatabase, directory: URL? = nil) -> PlaceSquareLibrary {
-        PlaceSquareLibrary(server: database, directory: directory, clock: TestClock().read)
+    static func makeLibrary(_ server: StubSquareServer, directory: URL? = nil) -> PlaceSquareLibrary {
+        PlaceSquareLibrary(server: server, directory: directory, clock: TestClock().read)
     }
 
     /// The OpenStreetMap ids an answer offers, in id order, or a recorded
@@ -139,13 +139,13 @@ struct PlaceSquareLibraryTests {
 
     @Test("a search asks once, for the squares its map touches, and offers the places on the map")
     func aSearchIsAnswered() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.summit, Self.spring, Self.hut, Self.carPark, Self.farFall]),
         ])
 
-        let answer = try await Self.makeLibrary(database).places(in: [Self.valley], showing: Self.everything)
+        let answer = try await Self.makeLibrary(server).places(in: [Self.valley], showing: Self.everything)
 
-        #expect(database.requests == [[Self.valleySquare]])
+        #expect(server.requests == [[Self.valleySquare]])
         #expect(Self.offered(answer) == [1, 2, 3, 4], "the waterfall is in the square, and not on the map")
         guard case .places(let places) = answer,
               let watzmann = places.first(where: { $0.osm?.elementID == 1 })
@@ -160,14 +160,14 @@ struct PlaceSquareLibraryTests {
 
     @Test("a map across two squares reads both, in one request")
     func twoSquaresAreOneRequest() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.spring, Self.hut]),
             Self.eastSquare: Self.found([Self.eastViewpoint]),
         ])
 
-        let answer = try await Self.makeLibrary(database).places(in: [Self.straddling], showing: Self.everything)
+        let answer = try await Self.makeLibrary(server).places(in: [Self.straddling], showing: Self.everything)
 
-        #expect(database.requests == [[Self.valleySquare, Self.eastSquare]])
+        #expect(server.requests == [[Self.valleySquare, Self.eastSquare]])
         #expect(Self.offered(answer) == [2, 3, 6])
     }
 
@@ -183,14 +183,14 @@ struct PlaceSquareLibraryTests {
             radiusMeters: 3000
         )
         let halves = TrailPointQuery.searchBoxes(for: taveuni)
-        let database = StubTrailCellDatabase()
-        let library = Self.makeLibrary(database)
+        let server = StubSquareServer()
+        let library = Self.makeLibrary(server)
 
         _ = try await library.places(in: [eastOfTheLine, Self.straddling], showing: Self.everything)
         _ = try await library.places(in: halves, showing: Self.everything)
 
         #expect(halves.count == 2)
-        #expect(database.requests == [
+        #expect(server.requests == [
             [Self.eastSquare, Self.valleySquare],
             ["places1_73_359", "places1_73_0"],
         ])
@@ -213,9 +213,9 @@ struct PlaceSquareLibraryTests {
             radiusMeters: 100,
             visibleSpan: CommunitySearchArea.Span(latitudeDelta: 0.001, longitudeDelta: 0.001)
         )
-        let database = StubTrailCellDatabase(cells: [Self.valleySquare: Self.found([campsite])])
+        let server = StubSquareServer(cells: [Self.valleySquare: Self.found([campsite])])
 
-        let answer = try await Self.makeLibrary(database).places(
+        let answer = try await Self.makeLibrary(server).places(
             in: TrailPointQuery.searchBoxes(for: corner),
             showing: Self.everything
         )
@@ -234,11 +234,11 @@ struct PlaceSquareLibraryTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let eastOfTheLine = TrailCellBounds(south: 47.69, west: 13.005, north: 47.72, east: 13.05)
         let acrossTheLine = TrailCellBounds(south: 47.69, west: 12.95, north: 47.72, east: 13.05)
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.spring, Self.acrossCampsite]),
             Self.eastSquare: Self.found([Self.acrossCampsite, Self.eastViewpoint]),
         ])
-        let library = Self.makeLibrary(database, directory: directory)
+        let library = Self.makeLibrary(server, directory: directory)
 
         let east = try await library.places(in: [eastOfTheLine], showing: Self.everything)
         let across = try await library.places(in: [acrossTheLine], showing: Self.everything)
@@ -251,7 +251,7 @@ struct PlaceSquareLibraryTests {
             limit: 10
         )
 
-        #expect(database.requests == [[Self.eastSquare], [Self.valleySquare]])
+        #expect(server.requests == [[Self.eastSquare], [Self.valleySquare]])
         #expect(Self.offered(east) == [9])
         #expect(Self.offered(across) == [9])
         #expect(kept.compactMap(\.osm?.elementID) == [9])
@@ -261,11 +261,11 @@ struct PlaceSquareLibraryTests {
     /// request: the kind is not offered.
     @Test("a kind switched off is not offered")
     func aSwitchedOffKindIsLeftOut() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.summit, Self.spring, Self.hut, Self.carPark]),
         ])
 
-        let answer = try await Self.makeLibrary(database).places(in: [Self.valley], showing: [.summit, .shelter])
+        let answer = try await Self.makeLibrary(server).places(in: [Self.valley], showing: [.summit, .shelter])
 
         #expect(Self.offered(answer) == [1, 3])
     }
@@ -277,9 +277,9 @@ struct PlaceSquareLibraryTests {
     func aWayIsOnlyAnArea() async throws {
         let parkingLot = Self.place(.way, 7, 47.62, 12.90, ["amenity": "parking"])
         let roofOverSpring = Self.place(.way, 8, 47.62, 12.90, ["natural": "spring", "amenity": "shelter"])
-        let database = StubTrailCellDatabase(cells: [Self.valleySquare: Self.found([parkingLot, roofOverSpring])])
+        let server = StubSquareServer(cells: [Self.valleySquare: Self.found([parkingLot, roofOverSpring])])
 
-        let answer = try await Self.makeLibrary(database).places(in: [Self.valley], showing: Self.everything)
+        let answer = try await Self.makeLibrary(server).places(in: [Self.valley], showing: Self.everything)
 
         guard case .places(let places) = answer else {
             Issue.record("the squares gave no answer: \(answer)")
@@ -295,28 +295,28 @@ struct PlaceSquareLibraryTests {
     func anAbsentSquareIsEmptyGround() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase()
-        let library = Self.makeLibrary(database, directory: directory)
+        let server = StubSquareServer()
+        let library = Self.makeLibrary(server, directory: directory)
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
         let second = try await library.places(in: [Self.valley], showing: Self.everything)
 
         #expect(Self.offered(first).isEmpty)
         #expect(Self.offered(second).isEmpty)
-        #expect(database.requests.count == 1, "the empty square is kept as one")
+        #expect(server.requests.count == 1, "the empty square is kept as one")
     }
 
     @Test("a square kept on the device is read from it, and nothing is asked")
     func aKeptSquareIsNotAskedAgain() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [Self.valleySquare: Self.found([Self.summit])])
-        let library = Self.makeLibrary(database, directory: directory)
+        let server = StubSquareServer(cells: [Self.valleySquare: Self.found([Self.summit])])
+        let library = Self.makeLibrary(server, directory: directory)
 
         _ = try await library.places(in: [Self.valley], showing: Self.everything)
         let again = try await library.places(in: [Self.valley], showing: [.summit])
 
-        #expect(database.requests == [[Self.valleySquare]])
+        #expect(server.requests == [[Self.valleySquare]])
         #expect(Self.offered(again) == [1])
     }
 
@@ -326,8 +326,8 @@ struct PlaceSquareLibraryTests {
     func noListedArchiveIsNoAnswer() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(manifest: .absent, cells: [Self.valleySquare: Self.found([Self.summit])])
-        let library = Self.makeLibrary(database, directory: directory)
+        let server = StubSquareServer(manifest: .absent, cells: [Self.valleySquare: Self.found([Self.summit])])
+        let library = Self.makeLibrary(server, directory: directory)
 
         let first = try await library.places(in: [Self.valley], showing: Self.everything)
         _ = try await library.places(in: [Self.valley], showing: Self.everything)
@@ -337,7 +337,7 @@ struct PlaceSquareLibraryTests {
             Issue.record("squares out of no listed archive answered: \(first)")
             return
         }
-        #expect(database.requests.count == 2, "nothing out of no listed archive is kept")
+        #expect(server.requests.count == 2, "nothing out of no listed archive is kept")
         #expect(kept.isEmpty)
     }
 
@@ -345,9 +345,9 @@ struct PlaceSquareLibraryTests {
     /// as one, it would send a request to Overpass for nobody.
     @Test("a cancelled search throws rather than giving no answer")
     func aCancelledSearchThrows() async {
-        let database = StubTrailCellDatabase(cells: [Self.valleySquare: Self.found([Self.summit])])
-        database.cancelCallers()
-        let library = Self.makeLibrary(database)
+        let server = StubSquareServer(cells: [Self.valleySquare: Self.found([Self.summit])])
+        server.cancelCallers()
+        let library = Self.makeLibrary(server)
 
         // A task of its own, because it is the one the stub cancels: the
         // case's own would end cancelled, and be reported as skipped.
@@ -360,16 +360,16 @@ struct PlaceSquareLibraryTests {
 
     @Test("a search that would need more squares than one request names asks nothing")
     func tooManySquaresIsUncovered() async throws {
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         let wide = TrailCellBounds(south: 40, west: 0, north: 50, east: 10)
 
-        let answer = try await Self.makeLibrary(database).places(in: [wide], showing: Self.everything)
+        let answer = try await Self.makeLibrary(server).places(in: [wide], showing: Self.everything)
 
         guard case .uncovered = answer else {
             Issue.record("a search past the limit answered: \(answer)")
             return
         }
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 }
 
@@ -382,10 +382,10 @@ extension PlaceSquareLibraryTests {
     func keptPlacesAreOfferedNearestFirst() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.valleySquare: Self.found([Self.summit, Self.spring, Self.hut, Self.carPark, Self.farFall]),
         ])
-        let library = Self.makeLibrary(database, directory: directory)
+        let library = Self.makeLibrary(server, directory: directory)
         let nothingYet = await library.keptPlaces(near: Self.valleyArea, showing: Self.everything, limit: 10)
         _ = try await library.places(in: [Self.valley], showing: [.summit])
 
@@ -396,6 +396,6 @@ extension PlaceSquareLibraryTests {
             kept.compactMap(\.osm?.elementID) == [3, 2],
             "the hut in the middle, then the spring: a switch is no filter here"
         )
-        #expect(database.requests.count == 1)
+        #expect(server.requests.count == 1)
     }
 }

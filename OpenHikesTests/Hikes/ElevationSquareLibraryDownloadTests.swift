@@ -33,66 +33,66 @@ struct ElevationSquareLibraryDownloadTests {
     }
 
     private static func library(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         downloads: StubDownloadedSquares
     ) -> ElevationSquareLibrary {
-        ElevationSquareLibrary(server: database, downloads: downloads, directory: nil)
+        ElevationSquareLibrary(server: server, downloads: downloads, directory: nil)
     }
 
     @Test("a line the download covers asks the server nothing, and is given its heights with no signal")
     func coveredWithNoSignal() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
-        let heights = try await Self.library(database, downloads: downloads)
+        let heights = try await Self.library(server, downloads: downloads)
             .heights(at: [Alps.point(row: 10.5, column: 20.75), Alps.point(row: 90.5, column: 90.25)])
 
         #expect(Alps.agree(heights, [1000 + 10.5 + 2 * 20.75, 1000 + 90.5 + 2 * 90.25]))
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     @Test("a line that reaches past the download asks only for the squares it does not hold")
     func reachingPast() async throws {
-        let database = StubTrailCellDatabase(cells: [Self.southName: .found(Self.level(2000).encoded())])
+        let server = StubSquareServer(cells: [Self.southName: .found(Self.level(2000).encoded())])
         let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
-        let heights = try await Self.library(database, downloads: downloads).heights(at: [Self.acrossTheEdge])
+        let heights = try await Self.library(server, downloads: downloads).heights(at: [Self.acrossTheEdge])
 
         // Halfway between the posts of the row above, then halfway down to
         // the next square's first row.
         let expected: Double = ((1000 + 449 + 1) + 2000) / 2
         #expect(Alps.agree(heights, [expected]))
-        #expect(database.requests == [[Self.southName]])
+        #expect(server.requests == [[Self.southName]])
     }
 
     /// Heights for some points and not others would pair up wrongly, so a
     /// line the download covers only in part has none until the rest comes.
     @Test("with no signal, a line that reaches past the download has no heights")
     func pastWithNoSignal() async {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Alps.alps: Alps.plane().encoded()])
 
         await #expect(throws: CuratedElevationFailure.unreachable) {
-            try await Self.library(database, downloads: downloads).heights(at: [Self.acrossTheEdge])
+            try await Self.library(server, downloads: downloads).heights(at: [Self.acrossTheEdge])
         }
-        #expect(database.requests == [[Self.southName]])
+        #expect(server.requests == [[Self.southName]])
     }
 
     /// The download holds sea as a square of posts at 0 m, where the server
     /// has no tile at all.
     @Test("a downloaded square of sea reads sea level, with no signal")
     func downloadedSea() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: NoSignal())
+        let server = StubSquareServer()
+        server.fail(with: NoSignal())
         let downloads = StubDownloadedSquares([Alps.alps: Self.level(0).encoded()])
 
-        let heights = try await Self.library(database, downloads: downloads)
+        let heights = try await Self.library(server, downloads: downloads)
             .heights(at: [Alps.point(row: 100.5, column: 100.5)])
 
         #expect(heights == [0])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// A file of another size would put every height on the wrong post.
@@ -100,13 +100,13 @@ struct ElevationSquareLibraryDownloadTests {
         Data("not a square".utf8), Self.level(700, columns: 300).encoded(),
     ])
     func unreadableDownload(bytes: Data) async throws {
-        let database = StubTrailCellDatabase(cells: [Alps.alpsName: .found(Alps.plane().encoded())])
+        let server = StubSquareServer(cells: [Alps.alpsName: .found(Alps.plane().encoded())])
         let downloads = StubDownloadedSquares([Alps.alps: bytes])
 
-        let heights = try await Self.library(database, downloads: downloads)
+        let heights = try await Self.library(server, downloads: downloads)
             .heights(at: [Alps.point(row: 1.5, column: 1.5)])
 
         #expect(Alps.agree(heights, [1000 + 1.5 + 3]))
-        #expect(database.requests == [[Alps.alpsName]])
+        #expect(server.requests == [[Alps.alpsName]])
     }
 }

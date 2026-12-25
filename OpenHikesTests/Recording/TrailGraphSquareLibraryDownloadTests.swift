@@ -28,62 +28,62 @@ struct TrailGraphSquareLibraryDownloadTests {
     static let served = TrailGraphSquareLibraryTests.found([TrailGraphSquareLibraryTests.localPath])
 
     private static func library(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         downloading regions: [String: Data]
     ) -> TrailGraphSquareLibrary {
-        TrailGraphSquareLibrary(server: database, downloads: StubDownloadedSquares(regions))
+        TrailGraphSquareLibrary(server: server, downloads: StubDownloadedSquares(regions))
     }
 
     @Test("a region a download covers is read out of it, and the server is asked nothing")
     func downloadAnswers() async {
-        let database = StubTrailCellDatabase(cells: [Self.name: .failed])
-        let library = Self.library(database, downloading: [Self.name: Self.square])
+        let server = StubSquareServer(cells: [Self.name: .failed])
+        let library = Self.library(server, downloading: [Self.name: Self.square])
 
         let answer = await library.graph(for: Self.region)
 
         #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     @Test("an empty region a download covers is ground with nothing on it, not a question for the server")
     func emptyRegion() async {
-        let database = StubTrailCellDatabase(cells: [Self.name: Self.served])
-        let library = Self.library(database, downloading: [Self.name: TrailGraphSquareFile(ways: []).encoded()])
+        let server = StubSquareServer(cells: [Self.name: Self.served])
+        let library = Self.library(server, downloading: [Self.name: TrailGraphSquareFile(ways: []).encoded()])
 
         let answer = await library.graph(for: Self.region)
 
         #expect(answer?.edges.isEmpty == true)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     /// Here and not the reader's to hold: this library goes from a download to
     /// the server itself, and not through ``SquareReader/read(_:)``.
     @Test("a downloaded region this build cannot read is asked of the server instead")
     func unreadableDownload() async {
-        let database = StubTrailCellDatabase(cells: [Self.name: Self.served])
-        let library = Self.library(database, downloading: [Self.name: Data("not a region".utf8)])
+        let server = StubSquareServer(cells: [Self.name: Self.served])
+        let library = Self.library(server, downloading: [Self.name: Data("not a region".utf8)])
 
         let answer = await library.graph(for: Self.region)
 
         #expect(answer?.edges.map(\.hikingRouteName) == ["Alpine Route"])
-        #expect(database.requests == [[Self.name]])
+        #expect(server.requests == [[Self.name]])
     }
 
     @Test("a region read off the device alone asks the server nothing, and is nothing where no download holds it")
     func downloadedGraphAlone() async {
-        let database = StubTrailCellDatabase(cells: [Self.name: Self.served])
-        let library = Self.library(database, downloading: [Self.name: Self.square])
+        let server = StubSquareServer(cells: [Self.name: Self.served])
+        let library = Self.library(server, downloading: [Self.name: Self.square])
         let elsewhere = TrailGraphRegion(zoom: 12, x: Self.region.x + 1, y: Self.region.y)
 
         #expect(await library.downloadedGraph(for: Self.region)?.edges.map(\.hikingRouteName) == ["Alpine Route"])
         #expect(await library.downloadedGraph(for: elsewhere) == nil)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 
     @Test("a copy asked for before a download that holds its region came is superseded, and one since is not")
     func supersededByALaterDownload() {
         let downloads = StubDownloadedSquares()
-        let library = TrailGraphSquareLibrary(server: StubTrailCellDatabase(), downloads: downloads)
+        let library = TrailGraphSquareLibrary(server: StubSquareServer(), downloads: downloads)
         let arrival = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(!library.downloadSupersedes(Self.region, readOver: nil), "no download yet")
 

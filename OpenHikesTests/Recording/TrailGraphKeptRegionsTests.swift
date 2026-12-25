@@ -38,7 +38,7 @@ struct TrailGraphKeptRegionsTests {
 
     /// The regions of ``route``, the middle one with a graded gravel path
     /// that forks, as the tile server holds them.
-    private static func server() -> StubTrailCellDatabase {
+    private static func server() -> StubSquareServer {
         let west = Fixture.node(1, JunctionFixture.inRegion(0, -300))
         let middle = Fixture.node(2, JunctionFixture.inRegion(0))
         let east = Fixture.node(3, JunctionFixture.inRegion(0, 300))
@@ -52,7 +52,7 @@ struct TrailGraphKeptRegionsTests {
             ),
             TrailGraphSquareFile.Way(id: 2, highway: "path", tags: [:], nodes: [middle, arm]),
         ]).encoded()
-        return StubTrailCellDatabase(cells: [
+        return StubSquareServer(cells: [
             Fixture.name(-1): .found(Fixture.trailSquare(inRegion: -1)),
             Fixture.name(0): .found(fork),
             Fixture.name(1): .found(Fixture.trailSquare(inRegion: 1)),
@@ -61,7 +61,7 @@ struct TrailGraphKeptRegionsTests {
 
     private static func provider(
         in directory: URL,
-        database: StubTrailCellDatabase,
+        server: StubSquareServer,
         overpass: CountedOverpass,
         downloads: StubDownloadedSquares = StubDownloadedSquares(),
         clock: TestClock = TestClock()
@@ -69,7 +69,7 @@ struct TrailGraphKeptRegionsTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary(server: database, downloads: downloads, clock: clock.read),
+            squares: TrailGraphSquareLibrary(server: server, downloads: downloads, clock: clock.read),
             transport: { _ in try overpass.respond() }
         )
     }
@@ -78,9 +78,9 @@ struct TrailGraphKeptRegionsTests {
     func everyReaderAsksForNothing() async throws {
         let directory = Fixture.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = Self.server()
+        let server = Self.server()
         let overpass = CountedOverpass()
-        let provider = Self.provider(in: directory, database: database, overpass: overpass)
+        let provider = Self.provider(in: directory, server: server, overpass: overpass)
         let profile = Fixture.line
         let junctions = try await TrailJunctionFinder.find(along: profile, from: provider)
         let passes = try await TrailJunctionFinder.passDistances(along: profile, from: provider)
@@ -90,23 +90,23 @@ struct TrailGraphKeptRegionsTests {
         try #require(passes.count == 1)
         try #require((breakdowns.surface?.meters(for: .gravel) ?? 0) > 0)
         try #require(!runs.isEmpty)
-        #expect(database.requests.count == 3, "each region is fetched once, whichever reader is first")
+        #expect(server.requests.count == 3, "each region is fetched once, whichever reader is first")
 
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
 
         let found = try await TrailJunctionFinder.find(along: profile, from: provider)
-        #expect(database.requests.count == 3)
+        #expect(server.requests.count == 3)
         #expect(found.junctions == junctions.junctions)
         #expect(!found.isPartial)
         #expect(!found.awaitsNetwork)
         #expect(try await TrailJunctionFinder.passDistances(along: profile, from: provider) == passes)
-        #expect(database.requests.count == 3)
+        #expect(server.requests.count == 3)
         let again = await HikeTrailAnalysis.breakdowns(route: Self.route, provider: provider)
         #expect(again.surface?.meters(for: .gravel) == breakdowns.surface?.meters(for: .gravel))
         #expect(again.difficulty?.meters(for: .hiking) == breakdowns.difficulty?.meters(for: .hiking))
-        #expect(database.requests.count == 3)
+        #expect(server.requests.count == 3)
         #expect(await HikeTrailAnalysis.difficultyRuns(route: Self.route, provider: provider).count == runs.count)
-        #expect(database.requests.count == 3)
+        #expect(server.requests.count == 3)
         #expect(overpass.requests == 0)
     }
 
@@ -119,7 +119,7 @@ struct TrailGraphKeptRegionsTests {
         let clock = TestClock()
         let overpass = CountedOverpass()
         let corridor = Self.route.map(\.clCoordinate)
-        let filling = Self.provider(in: directory, database: Self.server(), overpass: overpass, clock: clock)
+        let filling = Self.provider(in: directory, server: Self.server(), overpass: overpass, clock: clock)
         let kept = try #require(try await filling.assembledGraph(covering: corridor).graph)
         let deadline = OverpassRetryDeadline()
         deadline.refuse(for: 600, at: clock.now)
@@ -167,23 +167,23 @@ struct TrailGraphKeptRegionsTests {
         let last = try #require(middles.last)
         let lastName = OverpassTrailGraphDownloadsTests.name(of: try #require(regions.last))
         let clock = TestClock()
-        let database = StubTrailCellDatabase()
+        let server = StubSquareServer()
         let downloads = StubDownloadedSquares()
         downloads.install(Self.square(around: last, naming: "Newer"), as: lastName, at: clock.now)
         let overpass = CountedOverpass()
         let provider = Self.provider(
-            in: directory, database: database, overpass: overpass, downloads: downloads, clock: clock
+            in: directory, server: server, overpass: overpass, downloads: downloads, clock: clock
         )
         for middle in middles { try await provider.prefetch(around: middle) }
         downloads.install(Self.square(around: last, naming: "Earlier"), as: lastName, at: .distantPast)
-        let (requests, reads) = (database.requests.count, downloads.reads)
+        let (requests, reads) = (server.requests.count, downloads.reads)
 
         let assembled = try await provider.assembledGraph(covering: middles)
 
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Newer"])
         #expect(!assembled.isPartial)
         #expect(downloads.reads == reads)
-        #expect(database.requests.count == requests)
+        #expect(server.requests.count == requests)
         #expect(overpass.requests == 0)
     }
 }

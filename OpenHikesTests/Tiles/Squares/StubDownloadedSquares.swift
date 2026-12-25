@@ -15,7 +15,7 @@ import Synchronization
 /// coming down would.
 ///
 /// `final class` behind a `Mutex` rather than an actor, for the reason
-/// ``StubTrailCellDatabase`` gives: the libraries ask it synchronously.
+/// ``StubSquareServer`` gives: the libraries ask it synchronously.
 nonisolated final class StubDownloadedSquares: DownloadedSquares {
     private struct State {
         var squares: [String: Data]

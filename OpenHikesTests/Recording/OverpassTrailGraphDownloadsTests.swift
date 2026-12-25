@@ -61,7 +61,7 @@ struct OverpassTrailGraphDownloadsTests {
 
     private static func provider(
         in directory: URL,
-        database: StubTrailCellDatabase,
+        server: StubSquareServer,
         downloads: StubDownloadedSquares,
         overpass: UnreachableOverpass,
         clock: TestClock = TestClock()
@@ -70,7 +70,7 @@ struct OverpassTrailGraphDownloadsTests {
             directory: directory,
             clock: clock.read,
             squares: TrailGraphSquareLibrary(
-                server: database,
+                server: server,
                 downloads: downloads,
                 clock: clock.read
             ),
@@ -85,12 +85,12 @@ struct OverpassTrailGraphDownloadsTests {
     func providerWithNoSignal() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
             in: directory,
-            database: database,
+            server: server,
             downloads: StubDownloadedSquares([Self.name: Self.square]),
             overpass: overpass
         )
@@ -100,7 +100,7 @@ struct OverpassTrailGraphDownloadsTests {
         #expect(assembled.failure == nil, "no region went unread")
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Alpine Route"])
         #expect(await provider.isKept(around: Self.hut))
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
         #expect(overpass.requests == 0)
     }
 
@@ -113,11 +113,11 @@ struct OverpassTrailGraphDownloadsTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [Self.name: .found(Self.empty)])
+        let server = StubSquareServer(cells: [Self.name: .found(Self.empty)])
         let downloads = StubDownloadedSquares()
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: downloads, overpass: overpass, clock: clock
+            in: directory, server: server, downloads: downloads, overpass: overpass, clock: clock
         )
         try await provider.prefetch(around: Self.hut)
         #expect(try await provider.cachedGraph(covering: [Self.hut])?.edges.isEmpty == true)
@@ -125,9 +125,9 @@ struct OverpassTrailGraphDownloadsTests {
         clock.advance(by: 60)
         downloads.install(Self.square, as: Self.name, at: clock.now)
         clock.advance(by: 60)
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
         let nextLaunch = Self.provider(
-            in: directory, database: database, downloads: downloads, overpass: overpass, clock: clock
+            in: directory, server: server, downloads: downloads, overpass: overpass, clock: clock
         )
 
         #expect(await !provider.isKept(around: Self.hut), "the kept copy is the server's")
@@ -138,7 +138,7 @@ struct OverpassTrailGraphDownloadsTests {
         #expect(await provider.isKept(around: Self.hut), "read since the download came")
         _ = try await provider.assembledGraph(covering: [Self.hut])
         #expect(downloads.reads == 1, "the copy read out of the download is kept")
-        #expect(database.requests.count == 1, "the server was asked only before the download came")
+        #expect(server.requests.count == 1, "the server was asked only before the download came")
         #expect(overpass.requests == 0)
     }
 
@@ -169,11 +169,11 @@ struct OverpassTrailGraphDownloadsTests {
         let middles = regions.map(Self.middle(of:))
         var held = Dictionary(uniqueKeysWithValues: regions.map { (Self.name(of: $0), Self.empty) })
         held[Self.name(of: try #require(regions.last))] = Self.farSquare(around: try #require(middles.last))
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: middles)
@@ -182,7 +182,7 @@ struct OverpassTrailGraphDownloadsTests {
         #expect(!assembled.isPartial)
         #expect(assembled.missingRegions.isEmpty)
         #expect(assembled.graph?.edges.map(\.hikingRouteName) == ["Far Route"])
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
         #expect(overpass.requests == 0)
     }
 
@@ -198,11 +198,11 @@ struct OverpassTrailGraphDownloadsTests {
             TrailGraphRegion(zoom: 12, x: Self.region.x + step, y: Self.region.y)
         }
         let held = Dictionary(uniqueKeysWithValues: regions.dropLast().map { (Self.name(of: $0), Self.empty) })
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
 
         let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
@@ -228,13 +228,13 @@ struct OverpassTrailGraphDownloadsTests {
         let lastRegion = try #require(regions.last)
         let last = Self.middle(of: lastRegion)
         let held = Dictionary(uniqueKeysWithValues: regions.dropLast().map { (Self.name(of: $0), Self.empty) })
-        let database = StubTrailCellDatabase(cells: [Self.name(of: lastRegion): .found(Self.farSquare(around: last))])
+        let server = StubSquareServer(cells: [Self.name(of: lastRegion): .found(Self.farSquare(around: last))])
         let overpass = UnreachableOverpass()
         let provider = Self.provider(
-            in: directory, database: database, downloads: StubDownloadedSquares(held), overpass: overpass
+            in: directory, server: server, downloads: StubDownloadedSquares(held), overpass: overpass
         )
         try await provider.prefetch(around: last)
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
 
         let assembled = try await provider.assembledGraph(covering: regions.map(Self.middle(of:)))
 

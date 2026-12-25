@@ -16,7 +16,7 @@ extension MapCoordinatorTests {
     /// Squares from a stub and kept nowhere: a map under test may ask for
     /// them as it lays out, and must reach neither the tile server nor the app's
     /// `Caches`.
-    static let routeSquares = HikingRouteSquares(server: StubTrailCellDatabase(), directory: nil)
+    static let routeSquares = HikingRouteSquares(server: StubSquareServer(), directory: nil)
 
     func layeredMapView(route: DisplayedRoute? = nil, base: MapBase = .tiles(osm)) -> MapView {
         mapView(route: route, base: base, showsHikingRoutes: true, hikingRouteSquares: Self.routeSquares)

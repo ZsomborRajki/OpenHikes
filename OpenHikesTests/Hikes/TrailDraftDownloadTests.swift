@@ -33,7 +33,7 @@ struct TrailDraftDownloadTests {
         private let clock = TestClock()
         private let directory = Scratch.path()
 
-        init(server: any TrailCellFetching = StubTrailCellDatabase()) {
+        init(server: any TrailCellFetching = StubSquareServer()) {
             provider = OverpassTrailGraphProvider(
                 directory: directory,
                 clock: clock.read,

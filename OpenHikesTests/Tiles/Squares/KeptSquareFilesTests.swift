@@ -49,7 +49,7 @@ struct KeptSquareFilesTests {
 
         /// Whether the set's library, launched anew over `directory`, answers
         /// with what the square holds rather than with an empty one.
-        func isRead(from directory: URL, server: StubTrailCellDatabase, clock: TestClock) async throws -> Bool {
+        func isRead(from directory: URL, server: StubSquareServer, clock: TestClock) async throws -> Bool {
             switch self {
             case .elevation:
                 let library = ElevationSquareLibrary(server: server, directory: directory, clock: clock.read)
@@ -100,7 +100,7 @@ struct KeptSquareFilesTests {
         let square = set.base64.replacing("/", with: #"\/"#)
         let file = #"{"\#(key)":"\#(square)","fetchedAt":\#(clock.now.timeIntervalSinceReferenceDate)}"#
         try Self.lay(set.square, file, in: directory, usedAt: clock.now)
-        let server = StubTrailCellDatabase()
+        let server = StubSquareServer()
 
         clock.advance(by: 30 * 24 * 60 * 60)
         #expect(try await set.isRead(from: directory, server: server, clock: clock))
@@ -124,7 +124,7 @@ struct KeptSquareFilesTests {
             }
         }
         let bytes = try #require(Data(base64Encoded: set.base64))
-        let server = StubTrailCellDatabase(cells: [set.square: .found(bytes)])
+        let server = StubSquareServer(cells: [set.square: .found(bytes)])
 
         #expect(try await set.isRead(from: directory, server: server, clock: clock))
 

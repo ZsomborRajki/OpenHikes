@@ -20,7 +20,7 @@ import Testing
 /// it first.
 ///
 /// `final class` behind a `Mutex` rather than an actor, for the reason
-/// ``StubTrailCellDatabase`` gives.
+/// ``StubSquareServer`` gives.
 nonisolated final class HeldTrailGraphServer: TrailCellFetching, Sendable {
     private let name: String
     private let gate = TestGate()

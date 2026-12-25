@@ -58,11 +58,11 @@ struct OfflineCountriesElevationTests {
             try harness.land([.basemap: basemap, .elevation: elevation])
             await settleDelegateHop(until: "the map has the area") { !harness.archives.isEmpty }
 
-            let database = StubTrailCellDatabase()
-            database.fail(with: URLError(.notConnectedToInternet))
-            let library = ElevationSquareLibrary(server: database, downloads: harness.archives, directory: nil)
+            let server = StubSquareServer()
+            server.fail(with: URLError(.notConnectedToInternet))
+            let library = ElevationSquareLibrary(server: server, downloads: harness.archives, directory: nil)
             #expect(try await library.heights(at: [Self.ljubljana]) == [295])
-            #expect(database.requests.isEmpty)
+            #expect(server.requests.isEmpty)
         }
     }
 

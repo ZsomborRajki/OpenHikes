@@ -94,9 +94,9 @@ struct OfflineCountriesElevationSwitchTests {
             #expect(try harness.store.indexedRecords().first?.hasElevation == true)
             #expect(harness.fileExists(heights))
             #expect(harness.countries.addition(to: "SI") == nil)
-            let database = StubTrailCellDatabase()
-            database.fail(with: URLError(.notConnectedToInternet))
-            let library = ElevationSquareLibrary(server: database, downloads: harness.archives, directory: nil)
+            let server = StubSquareServer()
+            server.fail(with: URLError(.notConnectedToInternet))
+            let library = ElevationSquareLibrary(server: server, downloads: harness.archives, directory: nil)
             #expect(try await library.heights(at: [Heights.ljubljana]) == [295])
         }
     }

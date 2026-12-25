@@ -1,5 +1,5 @@
 //
-//  StubTrailCellDatabase.swift
+//  StubSquareServer.swift
 //  OpenHikesTests
 //
 //  What a suite's pre-built squares are fetched from instead of the tile
@@ -24,7 +24,7 @@ import Synchronization
 /// stub gives: the requirement is `@concurrent`, so calls arrive off the main
 /// actor, and an actor would make every read of what was asked a suspension
 /// the next request could overtake.
-nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
+nonisolated final class StubSquareServer: TrailCellFetching, Sendable {
     private struct State {
         var requests: [[String]] = []
         var manifest: TrailCellFetch.Manifest
@@ -108,7 +108,7 @@ nonisolated final class StubTrailCellDatabase: TrailCellFetching, Sendable {
     }
 }
 
-/// Squares for a suite to hand ``StubTrailCellDatabase``.
+/// Squares for a suite to hand ``StubSquareServer``.
 nonisolated enum TrailCellFixture {
     /// A point as a square stores one, from degrees.
     static func point(_ latitude: Double, _ longitude: Double) -> TrailCellFile.Point {

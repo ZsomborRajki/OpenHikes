@@ -77,10 +77,10 @@ extension HikingRouteSquaresTests {
         let waves = 32
         let kept = Self.row(of: waves)
         let missing = Self.row(of: waves, rowsAway: 1)
-        await Self.bringIn(kept, from: Self.library(StubTrailCellDatabase(), directory: directory))
+        await Self.bringIn(kept, from: Self.library(StubSquareServer(), directory: directory))
 
-        let database = HeldRequests()
-        let library = Self.library(database, directory: directory)
+        let server = HeldRequests()
+        let library = Self.library(server, directory: directory)
         for wave in 0..<waves {
             // Told once the kept square is in, which is before the network
             // has answered anything: every request is still held.
@@ -88,21 +88,21 @@ extension HikingRouteSquaresTests {
             await Self.bringIn([kept[wave], missing[wave]], from: library, for: tile)
             #expect(library.holdsAll([kept[wave]]), "a kept square is drawn while a request is out")
         }
-        #expect(database.mostAtOnce == 1)
+        #expect(server.mostAtOnce == 1)
 
         for _ in 0..<waves where !library.holdsAll(missing) {
             await settleDelegateHop(until: "a request is out, or every square is in") {
-                database.gate.isHolding || library.holdsAll(missing)
+                server.gate.isHolding || library.holdsAll(missing)
             }
-            database.gate.releaseOne()
+            server.gate.releaseOne()
         }
         await settleDelegateHop(until: "every square is in") { library.holdsAll(missing) }
 
-        #expect(database.mostAtOnce == 1, "no request went out while another was")
-        let asked = database.asked.flatMap(\.self)
+        #expect(server.mostAtOnce == 1, "no request went out while another was")
+        let asked = server.asked.flatMap(\.self)
         #expect(asked.count == waves, "no square was asked for twice")
         #expect(Set(asked) == Set(missing.map(Self.name)))
-        #expect(database.asked.count < waves, "what queued while a request was out went out together")
+        #expect(server.asked.count < waves, "what queued while a request was out went out together")
     }
 
     /// Low Data Mode turned on while the first of three requests is out.
@@ -112,11 +112,11 @@ extension HikingRouteSquaresTests {
     )
     func networkIsAskedBeforeEachRequest() async {
         let clock = TestClock()
-        let database = HeldRequests()
+        let server = HeldRequests()
         let isAllowed = Mutex(true)
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            server: database,
+            server: server,
             directory: nil,
             clock: clock.read,
             allowsFetching: { isAllowed.withLock { $0 } },
@@ -124,14 +124,14 @@ extension HikingRouteSquaresTests {
         )
         let squares = Self.row(of: 2 * HikingRouteSquares.squaresPerRequest + 1)
         #expect(library.request(squares, for: Self.tile) { /* told after the first request */ })
-        await settleDelegateHop(until: "the first request is out") { database.gate.waiting == 1 }
+        await settleDelegateHop(until: "the first request is out") { server.gate.waiting == 1 }
 
         isAllowed.withLock { $0 = false }
-        database.gate.releaseOne()
+        server.gate.releaseOne()
         await settleDelegateHop(until: "the squares not yet asked for wait out a back-off") { backOff.gate.isHolding }
 
-        #expect(database.asked.count == 1, "no request went out once the network was refused")
-        let first = Set(database.asked.first ?? [])
+        #expect(server.asked.count == 1, "no request went out once the network was refused")
+        let first = Set(server.asked.first ?? [])
         let brought = squares.filter { first.contains(Self.name($0)) }
         let refused = squares.filter { !first.contains(Self.name($0)) }
         #expect(brought.count == HikingRouteSquares.squaresPerRequest)
@@ -140,16 +140,16 @@ extension HikingRouteSquaresTests {
         let other = HikingRouteSquares.Tile(x: 1, y: 0, zoomScale: 1)
         let told = Mutex(0)
         #expect(library.request(refused, for: other) { told.withLock { $0 += 1 } })
-        #expect(database.asked.count == 1, "nothing is asked for during the back-off")
+        #expect(server.asked.count == 1, "nothing is asked for during the back-off")
 
         isAllowed.withLock { $0 = true }
         clock.advance(by: HikingRouteSquares.failedRetry)
         backOff.gate.open()
         await settleDelegateHop(until: "the refused tile is told") { told.withLock { $0 } == 1 }
-        database.gate.open()
+        server.gate.open()
         await Self.bringIn(refused, from: library, for: other)
         await settleDelegateHop(until: "the refused squares are in") { library.holdsAll(squares) }
-        #expect(database.asked.count == 3, "the rest went out once the network could be asked again")
+        #expect(server.asked.count == 3, "the rest went out once the network could be asked again")
     }
 
     /// The first of two requests learns that the server lists no squares,
@@ -160,11 +160,11 @@ extension HikingRouteSquaresTests {
     )
     func nothingQueuedIsSentOnceNoSquaresAreListed() async {
         let clock = TestClock()
-        let database = HeldRequests(manifest: .absent)
+        let server = HeldRequests(manifest: .absent)
         let turns = Mutex(0)
         let backOff = HeldBackPause()
         let library = HikingRouteSquares(
-            server: database,
+            server: server,
             directory: nil,
             clock: clock.read,
             allowsFetching: {
@@ -175,9 +175,9 @@ extension HikingRouteSquaresTests {
         )
         let squares = Self.row(of: HikingRouteSquares.squaresPerRequest + 1)
         #expect(library.request(squares, for: Self.tile) { /* told after the first request */ })
-        await settleDelegateHop(until: "the first request is out") { database.gate.waiting == 1 }
+        await settleDelegateHop(until: "the first request is out") { server.gate.waiting == 1 }
 
-        database.gate.releaseOne()
+        server.gate.releaseOne()
         await settleDelegateHop(until: "the square left behind has its turn") { turns.withLock { $0 } == 2 }
         // That turn is decided with the squares' state locked, and asking
         // takes the same lock, so this tile asks once the turn is decided.
@@ -189,7 +189,7 @@ extension HikingRouteSquaresTests {
         await settleDelegateHop(until: "the wait for squares is being waited out") { backOff.gate.isHolding }
         backOff.gate.open()
         await settleDelegateHop(until: "the tile is told") { told.withLock { $0 } == 1 }
-        #expect(database.asked.count == 1, "nothing queued went out")
+        #expect(server.asked.count == 1, "nothing queued went out")
         #expect(backOff.waited == [HikingRouteSquares.unavailableRetry])
     }
 }

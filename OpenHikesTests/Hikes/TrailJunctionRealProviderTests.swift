@@ -63,7 +63,7 @@ struct TrailJunctionRealProviderTests {
 
     static func provider(
         in directory: URL,
-        database: StubTrailCellDatabase,
+        server: StubSquareServer,
         downloads: StubDownloadedSquares
     ) -> OverpassTrailGraphProvider {
         let clock = TestClock()
@@ -71,7 +71,7 @@ struct TrailJunctionRealProviderTests {
             directory: directory,
             clock: clock.read,
             squares: TrailGraphSquareLibrary(
-                server: database,
+                server: server,
                 downloads: downloads,
                 clock: clock.read
             ),
@@ -87,10 +87,10 @@ struct TrailJunctionRealProviderTests {
     func noSignalMiddleDownloaded() async throws {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares([Self.name(0): Self.forkSquare(inRegion: 0)])
-        let provider = Self.provider(in: directory, database: database, downloads: downloads)
+        let provider = Self.provider(in: directory, server: server, downloads: downloads)
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 
@@ -107,20 +107,20 @@ struct TrailJunctionRealProviderTests {
     func noSignalAllDownloaded() async throws {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares([
             Self.name(-1): Self.trailSquare(inRegion: -1),
             Self.name(0): Self.forkSquare(inRegion: 0),
             Self.name(1): Self.trailSquare(inRegion: 1),
         ])
-        let provider = Self.provider(in: directory, database: database, downloads: downloads)
+        let provider = Self.provider(in: directory, server: server, downloads: downloads)
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 
         #expect(found.junctions.map(\.towardsEnd) == [.keepRight])
         #expect(!found.isPartial)
-        #expect(database.requests.isEmpty)
+        #expect(server.requests.isEmpty)
         // And a second read goes by the cache, whole.
         let corridor = TrailJunctionFinder.corridor(along: Self.line, for: provider)
         #expect(!corridor.isEmpty)
@@ -133,17 +133,17 @@ struct TrailJunctionRealProviderTests {
     func withSignal() async throws {
         let directory = Self.scratch()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.name(-1): .found(Self.trailSquare(inRegion: -1)),
             Self.name(0): .found(Self.forkSquare(inRegion: 0)),
             Self.name(1): .found(Self.trailSquare(inRegion: 1)),
         ])
-        let provider = Self.provider(in: directory, database: database, downloads: StubDownloadedSquares())
+        let provider = Self.provider(in: directory, server: server, downloads: StubDownloadedSquares())
 
         let found = try await TrailJunctionFinder.find(along: Self.line, from: provider)
 
         #expect(found.junctions.map(\.towardsEnd) == [.keepRight])
         #expect(!found.isPartial)
-        #expect(database.requests == [[Self.name(-1)], [Self.name(0)], [Self.name(1)]])
+        #expect(server.requests == [[Self.name(-1)], [Self.name(0)], [Self.name(1)]])
     }
 }

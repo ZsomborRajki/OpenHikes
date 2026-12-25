@@ -13,7 +13,7 @@ import Synchronization
 
 /// The tile server as a suite scripts it.
 ///
-/// `final class` behind a `Mutex`, for the reason ``StubTrailCellDatabase``
+/// `final class` behind a `Mutex`, for the reason ``StubSquareServer``
 /// gives: the reader's requirement is `@concurrent`, so requests arrive off
 /// the main actor.
 nonisolated final class StubTileServer: Sendable {

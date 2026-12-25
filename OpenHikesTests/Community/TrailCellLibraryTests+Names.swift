@@ -70,18 +70,18 @@ extension TrailCellLibraryTests {
 
     private func answer(
         _ query: String,
-        in database: StubTrailCellDatabase,
+        in server: StubSquareServer,
         limit: Int = CommunityQueryPolicy.resultLimit
     ) async throws -> TrailCellNameAnswer {
-        try await Self.makeLibrary(database).trails(named: query, around: Self.aroundTheValley, limit: limit)
+        try await Self.makeLibrary(server).trails(named: query, around: Self.aroundTheValley, limit: limit)
     }
 
     private func named(
         _ query: String,
-        in database: StubTrailCellDatabase,
+        in server: StubSquareServer,
         limit: Int = CommunityQueryPolicy.resultLimit
     ) async throws -> [CuratedTrail] {
-        try await answer(query, in: database, limit: limit).trails
+        try await answer(query, in: server, limit: limit).trails
     }
 
     // MARK: - A name
@@ -90,26 +90,26 @@ extension TrailCellLibraryTests {
     /// it, and is the start of a name that goes on.
     @Test("a name typed in the field is found in the squares of the area, with its line")
     func aNameIsFound() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop, Self.oregTolgy, Self.sisakvirag]),
         ])
 
-        let trails = try await named("sisakvirag tanosveny", in: database)
+        let trails = try await named("sisakvirag tanosveny", in: server)
 
         #expect(trails.map(\.relationID) == [Self.sisakvirag.id])
         #expect(trails.first?.name == Self.sisakvirag.tags["name"])
         #expect(trails.first?.route.count == 2, "a route out of a square comes with its line")
-        #expect(database.requests == [[Self.westSquare, Self.eastSquare]])
+        #expect(server.requests == [[Self.westSquare, Self.eastSquare]])
     }
 
     @Test("a name that starts with what was typed leads, then the nearest of those that hold it")
     func aPrefixLeads() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.sisakvirag, Self.oregTolgy, Self.kisHegy]),
         ])
 
-        let trails = try await named("Tanösvény", in: database)
-        let first = try await named("Tanösvény", in: database, limit: 1)
+        let trails = try await named("Tanösvény", in: server)
+        let first = try await named("Tanösvény", in: server, limit: 1)
 
         #expect(trails.map(\.relationID) == [Self.kisHegy.id, Self.oregTolgy.id, Self.sisakvirag.id])
         #expect(first.map(\.relationID) == [Self.kisHegy.id], "no more than the limit")
@@ -119,24 +119,24 @@ extension TrailCellLibraryTests {
     /// kilometres north of it.
     @Test("a route by that name outside the area is not offered")
     func aNameOutsideTheArea() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.nearLoop]),
             Self.eastSquare: TrailCellFixture.found([Self.farPath]),
         ])
 
-        #expect(try await named("far path", in: database).isEmpty)
-        #expect(try await named("near loop", in: database).map(\.relationID) == [Self.nearLoop.id])
+        #expect(try await named("far path", in: server).isEmpty)
+        #expect(try await named("near loop", in: server).map(\.relationID) == [Self.nearLoop.id])
     }
 
     /// The squares are found from the box round the circle, and a route is
     /// offered only once a point of it is inside the circle.
     @Test("a route by that name in the corner of the circle's box is not offered")
     func aNameInTheBoxCorner() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.corner, Self.oregTolgy]),
         ])
 
-        let trails = try await named("tanösvény", in: database)
+        let trails = try await named("tanösvény", in: server)
 
         #expect(trails.map(\.relationID) == [Self.oregTolgy.id])
     }
@@ -148,12 +148,12 @@ extension TrailCellLibraryTests {
     /// what the square that was read holds.
     @Test("a square that could not be read leaves out only its own matches")
     func anUnreadSquare() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.oregTolgy]),
             Self.eastSquare: .failed,
         ])
 
-        let answer = try await answer("tanösvény", in: database)
+        let answer = try await answer("tanösvény", in: server)
 
         #expect(answer.trails.map(\.relationID) == [Self.oregTolgy.id])
         #expect(answer.isMissingSquares, "so the same text can ask again")
@@ -161,12 +161,12 @@ extension TrailCellLibraryTests {
 
     @Test("a square of the area that is read offers its own matches beside the other's")
     func bothSquares() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.oregTolgy]),
             Self.eastSquare: TrailCellFixture.found([Self.eastTrail]),
         ])
 
-        let answer = try await answer("tanösvény", in: database)
+        let answer = try await answer("tanösvény", in: server)
 
         #expect(Set(answer.trails.map(\.relationID)) == [Self.oregTolgy.id, Self.eastTrail.id])
         #expect(!answer.isMissingSquares)
@@ -174,12 +174,12 @@ extension TrailCellLibraryTests {
 
     @Test("squares out of no listed archive give no names")
     func noListedArchive() async throws {
-        let database = StubTrailCellDatabase(
+        let server = StubSquareServer(
             manifest: .absent,
             cells: [Self.westSquare: TrailCellFixture.found([Self.oregTolgy])]
         )
 
-        let answer = try await answer("tanösvény", in: database)
+        let answer = try await answer("tanösvény", in: server)
 
         #expect(answer.trails.isEmpty)
         #expect(!answer.isMissingSquares, "asking again would not change what the server lists")
@@ -187,12 +187,12 @@ extension TrailCellLibraryTests {
 
     @Test("a blank name asks for no square")
     func aBlankName() async throws {
-        let database = StubTrailCellDatabase(cells: [
+        let server = StubSquareServer(cells: [
             Self.westSquare: TrailCellFixture.found([Self.oregTolgy]),
         ])
 
-        #expect(try await named(" \n ", in: database).isEmpty)
-        #expect(database.requests.isEmpty)
+        #expect(try await named(" \n ", in: server).isEmpty)
+        #expect(server.requests.isEmpty)
     }
 }
 

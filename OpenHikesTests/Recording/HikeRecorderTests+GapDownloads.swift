@@ -146,21 +146,21 @@ extension HikeRecorderTests {
         let crossed = [CornerGap.northWest, CornerGap.southWest, CornerGap.southEast]
         try #require(Set(crossed).count == 3, "three regions, and neither fix in the south-west one")
         try #require(TrailGraphCorridor.regions(from: CornerGap.before, to: CornerGap.after, limit: 4) == crossed)
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let overpass = GapOverpass()
         let provider = cornerGapProvider(
-            database: database,
+            server: server,
             downloads: StubDownloadedSquares([CornerGap.southWestName: CornerGap.pathSquare]),
             overpass: overpass
         )
         let recorder = try await recordCornerGap(over: provider)
 
-        let asked = (server: database.requests.count, overpass: overpass.requests)
+        let asked = (server: server.requests.count, overpass: overpass.requests)
         let hike = try await recorder.stop()
 
         #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path through the south-west region")
-        #expect(database.requests.count == asked.server, "Stop asked the tile server nothing")
+        #expect(server.requests.count == asked.server, "Stop asked the tile server nothing")
         #expect(overpass.requests == asked.overpass, "Stop asked Overpass nothing")
     }
 
@@ -170,16 +170,16 @@ extension HikeRecorderTests {
     /// from the two merged.
     @Test("Stop bridges a lost stretch from a download, not from a copy of the region kept from before it came")
     func stopBridgesAGapFromADownloadOverAKeptCopy() async throws {
-        let database = StubTrailCellDatabase(cells: [CornerGap.southWestName: .found(CornerGap.shortcutSquare)])
+        let server = StubSquareServer(cells: [CornerGap.southWestName: .found(CornerGap.shortcutSquare)])
         let downloads = StubDownloadedSquares()
-        let provider = cornerGapProvider(database: database, downloads: downloads, overpass: GapOverpass())
+        let provider = cornerGapProvider(server: server, downloads: downloads, overpass: GapOverpass())
         try await provider.prefetch(around: CornerGap.southWestCenter)
         let kept = try await provider.cachedGraph(covering: [CornerGap.southWestCenter])
         try #require(kept?.edges.map(\.name) == ["Old Shortcut"])
         clock.advance(by: 60)
         downloads.install(CornerGap.pathSquare, as: CornerGap.southWestName, at: clock.now)
         clock.advance(by: 60)
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
         let recorder = try await recordCornerGap(over: provider)
 
         let hike = try await recorder.stop()
@@ -197,16 +197,16 @@ extension HikeRecorderTests {
         let northWestName = RoutingGraphArchive.squareName(
             for: TrailGraphSquare(x: CornerGap.northWest.x, y: CornerGap.northWest.y)
         )
-        let database = StubTrailCellDatabase(cells: [northWestName: .found(CornerGap.firstWayAsStreetSquare)])
+        let server = StubSquareServer(cells: [northWestName: .found(CornerGap.firstWayAsStreetSquare)])
         let provider = cornerGapProvider(
-            database: database,
+            server: server,
             downloads: StubDownloadedSquares([CornerGap.southWestName: CornerGap.pathSquare]),
             overpass: GapOverpass()
         )
         try await provider.prefetch(around: CornerGap.before)
         let kept = try await provider.cachedGraph(covering: [CornerGap.before])
         try #require(kept?.edges.map(\.highway) == ["residential"])
-        database.fail(with: URLError(.notConnectedToInternet))
+        server.fail(with: URLError(.notConnectedToInternet))
         let recorder = try await recordCornerGap(over: provider)
 
         let hike = try await recorder.stop()
@@ -220,10 +220,10 @@ extension HikeRecorderTests {
     /// the area holding the path comes to be read.
     @Test("A Stop the launch's recovery saves waits for the downloads to open, and bridges the stretch from them")
     func recoveredStopWaitsForTheDownloads() async throws {
-        let database = StubTrailCellDatabase()
-        database.fail(with: URLError(.notConnectedToInternet))
+        let server = StubSquareServer()
+        server.fail(with: URLError(.notConnectedToInternet))
         let downloads = StubDownloadedSquares()
-        let provider = cornerGapProvider(database: database, downloads: downloads, overpass: GapOverpass())
+        let provider = cornerGapProvider(server: server, downloads: downloads, overpass: GapOverpass())
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: UUID(), startedAt: clock.now)
         for (index, end) in [CornerGap.before, CornerGap.after].enumerated() {
@@ -295,7 +295,7 @@ extension HikeRecorderTests {
     // MARK: Harness
 
     private func cornerGapProvider(
-        database: StubTrailCellDatabase,
+        server: StubSquareServer,
         downloads: StubDownloadedSquares,
         overpass: GapOverpass
     ) -> OverpassTrailGraphProvider {
@@ -303,7 +303,7 @@ extension HikeRecorderTests {
             directory: directory.appendingPathComponent("TrailGraphs", isDirectory: true),
             clock: clock.read,
             squares: TrailGraphSquareLibrary(
-                server: database,
+                server: server,
                 downloads: downloads,
                 clock: clock.read
             ),

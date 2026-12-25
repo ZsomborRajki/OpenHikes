@@ -38,7 +38,7 @@ struct OverpassTrailGraphSquaresTests {
     static let square = TrailGraphSquareLibraryTests.found([TrailGraphSquareLibraryTests.localPath])
 
     private static func makeProvider(
-        _ database: StubTrailCellDatabase,
+        _ server: StubSquareServer,
         overpass: CountingOverpass,
         directory: URL,
         clock: TestClock = TestClock()
@@ -46,7 +46,7 @@ struct OverpassTrailGraphSquaresTests {
         OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
-            squares: TrailGraphSquareLibrary(server: database, clock: clock.read),
+            squares: TrailGraphSquareLibrary(server: server, clock: clock.read),
             transport: { _ in await overpass.respond() }
         )
     }
@@ -59,9 +59,9 @@ struct OverpassTrailGraphSquaresTests {
     func squaresAnswerWithoutOverpass() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
+        let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
         let overpass = CountingOverpass()
-        let provider = Self.makeProvider(database, overpass: overpass, directory: directory)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: directory)
 
         try await provider.prefetch(around: Self.hut)
         let graph = try #require(try await provider.cachedGraph(covering: [Self.hut]))
@@ -76,8 +76,8 @@ struct OverpassTrailGraphSquaresTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let overpass = CountingOverpass()
-        let database = StubTrailCellDatabase(manifest: .absent)
-        let provider = Self.makeProvider(database, overpass: overpass, directory: directory)
+        let server = StubSquareServer(manifest: .absent)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: directory)
 
         try await provider.prefetch(around: Self.hut)
         let graph = try #require(try await provider.cachedGraph(covering: [Self.hut]))
@@ -95,9 +95,9 @@ struct OverpassTrailGraphSquaresTests {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let clock = TestClock()
-        let database = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+        let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
         let overpass = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
-        let provider = Self.makeProvider(database, overpass: overpass, directory: directory, clock: clock)
+        let provider = Self.makeProvider(server, overpass: overpass, directory: directory, clock: clock)
 
         await #expect(throws: TrailGraphProviderError.self) {
             try await provider.prefetch(around: Self.hut)
@@ -106,7 +106,7 @@ struct OverpassTrailGraphSquaresTests {
             try await provider.prefetch(around: Self.hut)
         }
         let refusedWithoutAsking = await overpass.requests
-        database.hold(Self.square, as: TrailGraphSquareLibraryTests.squareName)
+        server.hold(Self.square, as: TrailGraphSquareLibraryTests.squareName)
         clock.advance(by: TrailGraphSquareLibrary.failedRetry + 1)
         try await provider.prefetch(around: Self.hut)
 
@@ -125,10 +125,10 @@ struct OverpassTrailGraphSquaresTests {
         let clock = TestClock()
         let name = TrailGraphSquareLibraryTests.squareName
         let bytes = TrailGraphSquareFile(ways: [TrailGraphSquareLibraryTests.localPath]).encoded()
-        let database = StubTrailCellDatabase(cells: downloaded ? [:] : [name: .found(bytes)])
+        let server = StubSquareServer(cells: downloaded ? [:] : [name: .found(bytes)])
         let overpass = CountingOverpass()
         let library = TrailGraphSquareLibrary(
-            server: database,
+            server: server,
             downloads: StubDownloadedSquares(downloaded ? [name: bytes] : [:]),
             clock: clock.read
         )
@@ -152,7 +152,7 @@ struct OverpassTrailGraphSquaresTests {
         #expect(readBackOnItsLastDay, "by the next launch, from disk")
         #expect(await !provider.isKept(around: Self.hut))
         #expect(await !launch().isKept(around: Self.hut))
-        #expect(database.requests.count == (downloaded ? 0 : 1))
+        #expect(server.requests.count == (downloaded ? 0 : 1))
         #expect(await overpass.requests == 0)
     }
 
@@ -173,7 +173,7 @@ struct OverpassTrailGraphSquaresTests {
         let trails = OverpassTrailGraphProvider(
             directory: directory.appendingPathComponent("trails"),
             squares: TrailGraphSquareLibrary(
-                server: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+                server: StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await answering.respond() }
@@ -199,7 +199,7 @@ struct OverpassTrailGraphSquaresTests {
         let clock = TestClock()
         let deadline = OverpassRetryDeadline()
         let overpass = CountingOverpass(statusCode: 429, body: "", headers: ["retry-after": "120"])
-        let failing = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+        let failing = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
         let provider = OverpassTrailGraphProvider(
             directory: directory,
             clock: clock.read,
@@ -241,7 +241,7 @@ struct OverpassTrailGraphSquaresTests {
                 return clock.now
             },
             squares: TrailGraphSquareLibrary(
-                server: StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
+                server: StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: .failed])
             ),
             retryDeadline: deadline,
             transport: { _ in await overpass.respond() }
@@ -259,8 +259,8 @@ struct OverpassTrailGraphSquaresTests {
     func regionsAreNotBackedUp() async throws {
         let directory = Self.scratchDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let database = StubTrailCellDatabase(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
-        let provider = Self.makeProvider(database, overpass: CountingOverpass(), directory: directory)
+        let server = StubSquareServer(cells: [TrailGraphSquareLibraryTests.squareName: Self.square])
+        let provider = Self.makeProvider(server, overpass: CountingOverpass(), directory: directory)
 
         try await provider.prefetch(around: Self.hut)
 
