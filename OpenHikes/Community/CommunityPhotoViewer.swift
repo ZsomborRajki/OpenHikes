@@ -64,7 +64,7 @@ struct CommunityPhotoViewer: View {
         ) {
             pages(shown)
         } actions: {
-            toolbarContent(current)
+            toolbarContent(current, in: shown)
         }
         .onAppear {
             // A scroll position set before the scroll view exists is ignored,
@@ -112,7 +112,10 @@ struct CommunityPhotoViewer: View {
     // MARK: - Controls
 
     @ToolbarContentBuilder
-    private func toolbarContent(_ current: CommunityGalleryPhoto?) -> some ToolbarContent {
+    private func toolbarContent(
+        _ current: CommunityGalleryPhoto?,
+        in shown: [CommunityGalleryPhoto]
+    ) -> some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             if let current, let coordinate = current.coordinate {
                 ShowPhotoSpotButton(identifier: "community-photo-show-on-map-button") {
@@ -136,7 +139,8 @@ struct CommunityPhotoViewer: View {
                     blockList: actions.blockList,
                     review: actions.review,
                     isTakingDown: $isTakingDown,
-                    gallery: gallery
+                    gallery: gallery,
+                    photographs: Set(shown.lazy.filter { $0.contribution == contribution }.map { .file($0.fileURL) })
                 )
             }
         }
