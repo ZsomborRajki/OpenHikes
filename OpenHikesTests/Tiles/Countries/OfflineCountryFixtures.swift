@@ -245,13 +245,9 @@ nonisolated enum OfflineCountryFixture {
         return try opened(country(bytes: bytes), holding: [.basemap: bytes], in: directory)
     }
 
-    /// A directory of the calling suite's own, gone when `body` returns.
+    /// A directory of the calling suite's own.
     static func withDirectory<Result>(_ body: (URL) async throws -> Result) async throws -> Result {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "offline-countries-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        return try await body(directory)
+        try await body(Scratch.folder())
     }
 }
 

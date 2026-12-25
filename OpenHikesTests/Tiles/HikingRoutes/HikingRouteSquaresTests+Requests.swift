@@ -68,8 +68,7 @@ extension HikingRouteSquaresTests {
         .timeLimit(.minutes(1))
     )
     func oneRequestAtATime() async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let waves = 32
         let kept = Self.row(of: waves)
         let missing = Self.row(of: waves, rowsAway: 1)

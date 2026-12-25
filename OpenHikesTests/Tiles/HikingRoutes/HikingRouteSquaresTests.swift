@@ -92,10 +92,6 @@ struct HikingRouteSquaresTests {
         RouteSquareGrid.recordName(for: square)
     }
 
-    static func scratchDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("route-squares-\(UUID().uuidString)")
-    }
-
     /// Asks for `squares` and waits until the library calls back — once
     /// they are in when one request carries them all — or records an issue
     /// when it says it will not.
@@ -145,8 +141,7 @@ struct HikingRouteSquaresTests {
 
     @Test("a square fetched once is read from the disk by the next launch")
     func diskBeforeNetwork() async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let first = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
         await Self.bringIn([Self.square], from: Self.library(first, directory: directory))
 
@@ -198,8 +193,7 @@ struct HikingRouteSquaresTests {
     /// The valley seen yesterday draws at once, beside one still on its way.
     @Test("a square on disk is drawn while the request for another is still out")
     func diskDoesNotWaitForTheNetwork() async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let answers = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
         await Self.bringIn([Self.square], from: Self.library(answers, directory: directory))
 
@@ -218,8 +212,7 @@ struct HikingRouteSquaresTests {
     /// then, and neither are the layer's squares.
     @Test("nothing is asked for where the network may not be, and what is on disk is still drawn")
     func refusedWhereTilesAre() async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let server = StubSquareServer(cells: [Self.name(Self.square): .found(Self.file.encoded())])
         await Self.bringIn([Self.square], from: Self.library(server, directory: directory))
 
