@@ -22,10 +22,8 @@ struct OpenHikesShortcutsTests {
         #expect(OpenHikesShortcuts.appShortcuts.count <= Self.systemCeiling)
     }
 
-    @Test("every intent in the folder is reachable by voice")
-    func everyIntentIsOffered() {
-        // One shortcut to an intent. One without can only be reached by
-        // building a shortcut for it by hand.
+    @Test("the app offers ten shortcuts")
+    func allActionsAreOffered() {
         #expect(OpenHikesShortcuts.appShortcuts.count == 10)
     }
 }

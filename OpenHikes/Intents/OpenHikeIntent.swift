@@ -2,9 +2,9 @@
 //  OpenHikeIntent.swift
 //  OpenHikes
 //
-//  Opens a saved hike, by asking the view tree for it. The view tree does the
-//  rest, by the path the widget's own link takes. That path already opens the
-//  recording screen for a hike being recorded, so nothing here asks about one.
+//  Spotlight fills in an OpenIntent's target with the indexed hike. The
+//  coordinator hands its id to HikeOpenRequests, which can wait for a scene
+//  and uses the widget's route for a deleted hike or a recording.
 //
 
 import AppIntents
@@ -13,22 +13,37 @@ import OpenHikesShared
 
 /// Not `nonisolated`, because `@Parameter` and `@Dependency` wrap mutable
 /// stored properties, and it cannot be applied to one.
-struct OpenHikeIntent: AppIntent, HikeCoordinatingIntent {
+struct OpenSavedHikeIntent: OpenIntent, HikeCoordinatingIntent {
     static let title: LocalizedStringResource = "Open Hike"
-    // periphery:ignore - an optional `AppIntent` requirement, read through
-    // the AppIntents metadata rather than by any call site.
+    // periphery:ignore - optional AppIntent metadata.
     static let description = IntentDescription(
         "Opens a saved hike in OpenHikes, with its route on the map.",
         categoryName: "Hikes"
     )
-    static let openAppWhenRun = true
 
-    @Parameter(title: "Hike") var hike: HikeEntity
-
+    @Parameter(title: "Hike") var target: HikeEntity
     @Dependency var appCoordinator: HikeIntentCoordinator
 
-    /// `async` with nothing awaited, because the hop onto the main actor, where
-    /// the coordinator lives, is the suspension.
+    @MainActor
+    func perform() async -> some IntentResult { // swiftlint:disable:this async_without_await
+        coordinator.openHike(withID: target.id)
+        return .result()
+    }
+}
+
+/// Saved shortcuts identify both `OpenHikeIntent` and its `hike` parameter by
+/// name. Spotlight requires a wrapped `target`, so a computed alias cannot
+/// serve both.
+struct OpenHikeIntent: DeprecatedAppIntent, HikeCoordinatingIntent {
+    static let title: LocalizedStringResource = "Open Hike"
+    static let openAppWhenRun = true
+    static var deprecation: IntentDeprecation<OpenSavedHikeIntent> {
+        IntentDeprecation(replacedBy: OpenSavedHikeIntent.self)
+    }
+
+    @Parameter(title: "Hike") var hike: HikeEntity
+    @Dependency var appCoordinator: HikeIntentCoordinator
+
     @MainActor
     func perform() async -> some IntentResult { // swiftlint:disable:this async_without_await
         coordinator.openHike(withID: hike.id)

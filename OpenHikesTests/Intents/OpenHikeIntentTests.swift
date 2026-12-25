@@ -8,6 +8,7 @@
 //  promises a reader is `EventFeedTests`'.
 //
 
+import AppIntents
 import Foundation
 @testable import OpenHikes
 import OpenHikesShared
@@ -154,27 +155,71 @@ struct OpenHikeIntentTests {
 
     // MARK: - From an intent
 
-    /// No store holds this one: a hike deleted since the shortcut was built is
-    /// the view tree's to ignore.
-    @Test("Open Hike asks for the hike it names, whether or not there still is one")
-    func openHikeAsksForItsHike() async throws {
-        let requests = HikeOpenRequests()
-        let container = try Fixture.modelContainer()
-        let coordinator = HikeIntentCoordinator(
-            recorder: Fixture.recorder(in: container),
-            container: container,
-            openRequests: requests
-        )
-        let id = UUID()
-        let intent = OpenHikeIntent()
-        intent.hike = HikeEntity(
-            SharedHikeSummary(id: id, name: "Rennsteig", date: .now, distanceMeters: 0, durationSeconds: nil)
-        )
+    /// Set the indexed entity through OpenIntent, then call perform through
+    /// AppIntent as the system does.
+    private func spotlightIntent<Intent: OpenIntent>(
+        _ type: Intent.Type,
+        target: HikeEntity
+    ) -> some AppIntent where Intent.Value == HikeEntity {
+        #expect(type.isDiscoverable)
+        var intent = type.init()
+        intent.target = target
+        return intent
+    }
 
+    @Test("a Spotlight result reaches the first scene once, even when the intent runs before launch finishes")
+    func spotlightOpensItsTarget() async throws {
+        let requests = HikeOpenRequests()
+        let coordinator = try coordinator(opening: requests)
+        let entity = hike()
+        try await HikeIntentContext.$override.withValue(coordinator) {
+            _ = try await spotlightIntent(OpenSavedHikeIntent.self, target: entity).perform()
+        }
+
+        #expect(await handedOver(by: requests) == [.hike(entity.id)])
+        #expect(await handedOver(by: requests).isEmpty)
+    }
+
+    @Test("Spotlight opens the requested hike while a scene is already listening")
+    func spotlightWithAListener() async throws {
+        let requests = HikeOpenRequests()
+        let coordinator = try coordinator(opening: requests)
+        let scene = reader(of: requests)
+        let entity = hike()
+        try await HikeIntentContext.$override.withValue(coordinator) {
+            _ = try await spotlightIntent(OpenSavedHikeIntent.self, target: entity).perform()
+        }
+
+        #expect(await destinations(scene) == [.hike(entity.id)])
+    }
+
+    @Test("a saved Open Hike shortcut keeps its hike parameter")
+    func savedShortcutOpensItsHike() async throws {
+        let requests = HikeOpenRequests()
+        let coordinator = try coordinator(opening: requests)
+        let intent = OpenHikeIntent()
+        let entity = hike()
+        intent.hike = entity
         await HikeIntentContext.$override.withValue(coordinator) {
             _ = await intent.perform()
         }
 
-        #expect(await handedOver(by: requests) == [.hike(id)])
+        #expect(await handedOver(by: requests) == [.hike(entity.id)])
+    }
+
+    private func coordinator(opening requests: HikeOpenRequests) throws -> HikeIntentCoordinator {
+        let container = try Fixture.modelContainer()
+        return HikeIntentCoordinator(
+            recorder: Fixture.recorder(in: container),
+            container: container,
+            openRequests: requests
+        )
+    }
+
+    /// The view tree decides whether the hike still exists.
+    private func hike() -> HikeEntity {
+        HikeEntity(
+            SharedHikeSummary(id: UUID(), name: "Rennsteig", date: .now, distanceMeters: 0, durationSeconds: nil)
+        )
     }
 }
