@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import OpenHikes
+import Synchronization
 import Testing
 
 /// When the reviewer's queue asks, and what it does with the answer. Every
@@ -253,27 +254,31 @@ struct CommunityReviewQueueTests {
         #expect(queue.waiting.hikes.map(\.id) == ["notice-1", "notice-2"], "the server's answer, not ours")
     }
 
-    /// A cancelled task still runs to its end, and without the generation it
-    /// would clear ``isLoading`` for the request that replaced it.
+    /// A cancelled task still runs to its end.
     @Test("a superseded request does not clear the flag for the one that replaced it")
     func aSupersededRequestLeavesTheFlagAlone() async {
         let transport = StubCommunityTransport()
         transport.pendingResult = .success(.hikes([.stub()]))
         let queue = CommunityReviewQueue(transport: transport)
         let gate = TestGate()
-        transport.beforeQueueReturns = { await gate.wait() }
+        let returned = Mutex(0)
+        transport.beforeQueueReturns = {
+            await gate.wait()
+            returned.withLock { $0 += 1 }
+        }
 
         queue.startBrowsing()
-        // Not waited for, so that the second is in flight when this one comes
-        // back.
+        await settleDelegateHop(until: "the first request to be out") { gate.waiting == 1 }
         queue.stopBrowsing()
         queue.refresh()
-        // Both held at the transport before either may answer. They are counted
-        // off the main actor, so the second could otherwise settle the queue
-        // before the first had been asked.
-        await settleDelegateHop(until: "both requests reached the transport") {
-            transport.recording.queueRequests == 2
-        }
+        await settleDelegateHop(until: "the second to be out beside it") { gate.waiting == 2 }
+        gate.releaseOne()
+        await settleDelegateHop(until: "the first to come back") { returned.withLock { $0 } == 1 }
+        // And its answer to reach the queue, behind it on the main actor.
+        await settleDelegateHop()
+        #expect(queue.isLoading, "the second is still out")
+        #expect(queue.waiting.isEmpty)
+
         gate.open()
         await settle(queue)
 
