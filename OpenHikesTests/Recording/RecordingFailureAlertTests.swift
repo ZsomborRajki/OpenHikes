@@ -77,8 +77,9 @@ struct RecordingFailureAlertTests {
     /// Stop can save it or throw it away.
     private func expectOKLeavesTheRecordingPaused(in window: HostedWindow) async throws {
         let session = try #require(recorder.sessionID)
-        try await window.pressOK(on: Self.preciseLocationNeeded)
-        #expect(recorder.phase == .paused)
+        try await window.pressOK(on: Self.preciseLocationNeeded, until: "the recording is paused") {
+            recorder.phase == .paused
+        }
         #expect(recorder.sessionID == session)
         #expect(recorder.isStoppable)
     }
