@@ -58,3 +58,27 @@ public extension HapticWalkState {
         interruption == nil ? .idle : .failed
     }
 }
+
+/// Why a Continue could not start.
+public struct WatchContinueRefusal: Equatable, Sendable {
+    public let words: String
+    /// Each refusal is its own, so that a second press refused for the same
+    /// reason is news as well.
+    private let id = UUID()
+
+    public init(_ words: String) {
+        self.words = words
+    }
+}
+
+public extension HapticMoment {
+    /// What a Continue that could not start feels like. Not left to
+    /// ``walk(from:to:)``: a refusal can come in the same turn as the press,
+    /// and the walk is then seen going from interrupted to interrupted.
+    static func refusedContinue(
+        from old: WatchContinueRefusal?,
+        to new: WatchContinueRefusal?
+    ) -> HapticMoment? {
+        new == nil || new == old ? nil : .walkFailed
+    }
+}

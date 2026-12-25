@@ -4,11 +4,8 @@
 //
 //  Starting, pausing and stopping a walk, and the figures while it runs.
 //
-//  The screen shows the phone's recording or the watch's own. The phone's comes
-//  before an idle watch, or a Start button would invite a second hike. The
-//  watch's own comes before both, because this screen is the only place it can
-//  be paused or stopped. The two can overlap: the phone is never told of a
-//  watch recording, so nothing stops it from starting one of its own.
+//  Whether the phone's recording, the watch's own or both are here is
+//  ``WatchRecordPanels``' answer.
 //
 //  Double Tap pauses and resumes either recording. It never stops, because a
 //  hand closing on a pole can fire it, and never starts, because a mistaken
@@ -28,18 +25,23 @@ struct WatchRecordingView: View {
     @Environment(WatchModel.self) private var model
 
     var body: some View {
+        let panels = WatchRecordPanels(
+            isPhoneRecording: model.isPhoneRecording,
+            isWatchRecording: model.recorder.phase.isActive,
+            holdsUnkeptWalk: model.recorder.phase.holdsUnkeptWalk
+        )
         ScrollView {
             VStack(spacing: 10) {
-                if let phone = model.phoneRecording,
-                   phone.isActive,
-                   !model.recorder.phase.isActive {
+                if panels.showsPhone, let phone = model.phoneRecording {
                     PhoneRecordingPanel(recording: phone)
-                } else {
-                    watchRecording
+                    // The phone's answer stays with the phone's buttons.
+                    commandRefusal
+                    if panels.showsWatch { Divider() }
                 }
-                if let refusal = model.commandRefusal {
-                    RefusalNote(text: refusal) { model.acknowledgeRefusal() }
-                }
+                // One place for it, whatever the phone does: a move would close
+                // an open Discard question.
+                if panels.showsWatch { watchRecording(offersContinue: panels.offersContinue) }
+                if !panels.showsPhone { commandRefusal }
             }
             .padding(.horizontal, 4)
         }
@@ -52,7 +54,13 @@ struct WatchRecordingView: View {
         }
     }
 
-    @ViewBuilder private var watchRecording: some View {
+    @ViewBuilder private var commandRefusal: some View {
+        if let refusal = model.commandRefusal {
+            RefusalNote(text: refusal) { model.acknowledgeRefusal() }
+        }
+    }
+
+    private func watchRecording(offersContinue: Bool) -> some View {
         VStack(spacing: 10) {
             switch model.recorder.phase {
             case .idle:
@@ -74,7 +82,8 @@ struct WatchRecordingView: View {
                 InterruptedWalkPanel(
                     recovered: recovered,
                     interruption: interruption,
-                    continueRefusal: continueRefusal
+                    continueRefusal: continueRefusal,
+                    offersContinue: offersContinue
                 )
             case .unreadableJournal:
                 UnreadableJournalPanel()
@@ -268,7 +277,7 @@ private struct HeartRateFigure: View {
 }
 
 /// The phone's recording, shown and driven from the wrist, and the only view
-/// that reads ``WatchModel/phoneRecording`` and the pending command.
+/// that reads the pending command.
 private struct PhoneRecordingPanel: View {
     let recording: WatchPhoneRecording
 

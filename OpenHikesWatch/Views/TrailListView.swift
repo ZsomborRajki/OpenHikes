@@ -115,11 +115,9 @@ private struct InterruptedHikeRow: View {
         }
     }
 
-    /// Not while the phone records: the Record tab shows that recording, and
-    /// not the question.
     private var isAsked: Bool {
         switch model.recorder.phase {
-        case .interrupted, .unreadableJournal: !model.isPhoneRecording
+        case .interrupted, .unreadableJournal: true
         case .idle, .preparing, .recording, .paused, .saving, .checkingJournal, .saved, .unsaved, .failed: false
         }
     }

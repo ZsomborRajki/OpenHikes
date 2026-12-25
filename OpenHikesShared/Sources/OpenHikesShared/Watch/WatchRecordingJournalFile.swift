@@ -125,6 +125,11 @@ public struct WatchRecordingJournalWriter: Sendable {
     /// as ``WatchRecoveredRecording/lastRecordedAt``. `nil` before the first.
     private var lastRecordedAt: Date?
 
+    /// Whether no line has come from this process, so that a walk in the journal
+    /// is one it was found with. The last Stop may have queued that walk and
+    /// lost only the journal's removal, and the phone may have it by now.
+    public var isAsFound: Bool { lastRecordedAt == nil }
+
     public init(file: WatchRecordingJournalFile) {
         self.file = file
     }
