@@ -16,9 +16,9 @@ import LinkPresentation
 import UIKit
 
 @MainActor
-final class HikeLinkPresenter {
+enum HikeLinkPresenter {
     /// The request is told when the hiker closes it.
-    func show(_ request: HikeLinkRequest) {
+    static func show(_ request: HikeLinkRequest) {
         switch request.stage {
         case .ready:
             // Only to a hiker still here: a link that lands in the background
@@ -31,13 +31,13 @@ final class HikeLinkPresenter {
             }
             present(shareSheet(for: url, titled: request.linkTitle, anchor: request.anchor) { request.close() })
         case .failed(let failure):
-            present(Self.failureAlert(failure) { request.close() })
+            present(failureAlert(failure) { request.close() })
         case .idle, .creating, .confirmingStop:
             break
         }
     }
 
-    private func shareSheet(
+    private static func shareSheet(
         for url: URL,
         titled title: String,
         anchor: CGRect,
@@ -65,10 +65,10 @@ final class HikeLinkPresenter {
     }
 
     /// Over whatever is on top, once nothing is coming or going there.
-    private func present(_ controller: UIViewController) {
-        guard let top = Self.topViewController() else { return }
+    private static func present(_ controller: UIViewController) {
+        guard let top = topViewController() else { return }
         if let coordinator = top.transitionCoordinator {
-            coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.present(controller) }
+            coordinator.animate(alongsideTransition: nil) { _ in present(controller) }
             return
         }
         controller.popoverPresentationController?.sourceView = top.view

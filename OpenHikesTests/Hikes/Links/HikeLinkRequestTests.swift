@@ -51,7 +51,7 @@ struct HikeLinkRequestTests {
         await request.share(hike, source: source(), through: sharing(publisher)).value
 
         let linkID = try #require(publisher.published.first)
-        #expect(request.stage == .ready)
+        #expect(request.stage == .ready("https://openhikes.app/\(linkID)"))
         #expect(request.linkTitle == hike.displayTitle)
         #expect(copies.values.isEmpty, "nothing is copied before the share sheet comes up")
         #expect(request.handOut() == "https://openhikes.app/\(linkID)")
@@ -68,7 +68,7 @@ struct HikeLinkRequestTests {
         await request.share(hike, source: source(), through: sharing).value
 
         #expect(request.stage == .failed(.notSignedIn))
-        #expect(request.failure == .notSignedIn)
+        #expect(request.handOut() == nil)
         #expect(copies.values.isEmpty)
     }
 

@@ -77,7 +77,7 @@ nonisolated extension CloudKitCommunityTransport {
         )
         do {
             _ = try await database.save(notice)
-        } catch where Self.isAlreadySaved(error, recordID: noticeID) {
+        } catch where CKError.isAlreadySaved(error, recordID: noticeID) {
             Self.logger.info(
                 "The notice for a submission was already saved: \(submissionID, privacy: .private)"
             )

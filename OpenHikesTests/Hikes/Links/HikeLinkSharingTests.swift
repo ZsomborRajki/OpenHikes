@@ -188,22 +188,33 @@ struct HikeLinkSharingTests {
         #expect(try rows().isEmpty)
     }
 
-    @Test("a hike deleted while its link saved has the record taken back, and its name let go")
-    func hikeDeletedDuringTheSave() async throws {
+    @Test(
+        "a deleted hike's link is taken back as soon as the save lands, even if it takes a retry",
+        arguments: [nil, HikeLinkFailure.unreachable]
+    )
+    func hikeDeletedDuringTheSave(withdrawFailure: HikeLinkFailure?) async throws {
         let gate = TestGate()
-        let publisher = StubHikeLinkPublisher(gate: gate)
+        defer { gate.open() }
+        let publisher = StubHikeLinkPublisher(gate: gate, withdrawFailure: withdrawFailure)
         let sharing = sharing(publisher)
-        let hikeID = hike.id
         let share = Task { await sharing.share(hike, source: source()) }
         await settleDelegateHop(until: "the save is held") { gate.isHolding }
-        context.delete(hike)
-        try context.save()
+        let hikeID = try deleteHike()
         gate.open()
         let result = await share.value
 
         #expect(throws: HikeLinkFailure.unavailable) { try result.get() }
         #expect(publisher.withdrawn == [publisher.published])
-        #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
+        if withdrawFailure != nil {
+            let fresh = ModelContext(context.container)
+            #expect(try HikeShareLink.links(of: hikeID, in: fresh).map(\.isConfirmed) == [true])
+            let retry = StubHikeLinkPublisher()
+            await self.sharing(retry).sweep(in: fresh)
+            #expect(retry.withdrawn == [publisher.published])
+            #expect(try HikeShareLink.links(of: hikeID, in: fresh).isEmpty)
+        } else {
+            #expect(try HikeShareLink.links(of: hikeID, in: context).isEmpty)
+        }
     }
 
     // MARK: Stopping
@@ -233,7 +244,9 @@ struct HikeLinkSharingTests {
     @Test("a stop asked for while a save runs waits for it, so the record it deletes is the one that landed")
     func stopWaitsForTheSave() async throws {
         let gate = TestGate()
-        let publisher = StubHikeLinkPublisher(gate: gate)
+        let withdrawGate = TestGate()
+        defer { withdrawGate.open() }
+        let publisher = StubHikeLinkPublisher(gate: gate, withdrawGate: withdrawGate)
         let sharing = sharing(publisher)
         // Two screens of the hike: the one that asked for the link, and the
         // one opened after it, which asks for the stop.
@@ -241,11 +254,15 @@ struct HikeLinkSharingTests {
         await settleDelegateHop(until: "the save is held") { gate.isHolding }
         #expect(sharing.activity(of: hike.id) == .sharing)
         let stop = Task { await sharing.stop(hike) }
-        await settleDelegateHop(until: "the stop is queued behind the save") { sharing.operations(for: hike.id) == 2 }
-        #expect(sharing.activity(of: hike.id) == .stopping)
+        await settleDelegateHop(until: "the stop is queued behind the save") {
+            sharing.activity(of: hike.id) == .stopping
+        }
         gate.open()
         let linkID = try linkID(await share.value)
-        _ = await stop.value
+        await settleDelegateHop(until: "the stop is held") { withdrawGate.isHolding }
+        #expect(sharing.activity(of: hike.id) == .stopping)
+        withdrawGate.open()
+        #expect(await stop.value == nil)
 
         #expect(publisher.events == [.published(linkID), .withdrew([linkID])])
         #expect(try rows().isEmpty)

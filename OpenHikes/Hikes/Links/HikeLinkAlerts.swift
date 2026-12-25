@@ -22,10 +22,6 @@ private struct HikeLinkAlerts: ViewModifier {
     @Bindable var request: HikeLinkRequest
     let stop: () -> Void
 
-    #if canImport(UIKit)
-    @State private var presenter = HikeLinkPresenter()
-    #endif
-
     func body(content: Content) -> some View {
         content
             .alert("Stop Sharing Link?", isPresented: $request.isConfirmingStop) {
@@ -36,7 +32,7 @@ private struct HikeLinkAlerts: ViewModifier {
             }
             #if canImport(UIKit)
             .onChange(of: request.stage) {
-                presenter.show(request)
+                HikeLinkPresenter.show(request)
             }
             #endif
     }
