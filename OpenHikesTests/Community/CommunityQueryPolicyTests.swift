@@ -33,13 +33,9 @@ struct CommunityQueryPolicyTests {
 
     // MARK: - How long a page is
 
-    /// Twice the page past the width Overpass is asked about, where the
-    /// OpenStreetMap rows come out of the squares with their lines. The line
-    /// itself belongs to the ordinary page: Overpass may still be what
-    /// answers there, and its page is no longer.
-    @Test("a search wider than Overpass is asked about asks for a longer page")
+    @Test("a search reaching past forty kilometers asks for a longer page")
     func aWideSearchAsksForALongerPage() throws {
-        let line = CuratedTrailQuery.maximumOverpassRadiusMeters * 2
+        let line = 80_000.0
         let valley = try #require(CommunityQueryPolicy.searchArea(for: communityRegion()))
         let atTheLine = try #require(CommunityQueryPolicy.searchArea(for: communityRegion(spanMeters: line * 0.999)))
         let wide = try #require(CommunityQueryPolicy.searchArea(for: communityRegion(spanMeters: line * 1.01)))

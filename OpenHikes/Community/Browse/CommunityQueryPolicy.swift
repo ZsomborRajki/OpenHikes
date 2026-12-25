@@ -38,15 +38,12 @@ enum CommunityQueryPolicy {
     /// around Stuttgart and 66 km around Bergen.
     static let wideResultLimit = 50
 
-    /// How many rows a search of `area` asks for: ``wideResultLimit`` where it
-    /// is wider than Overpass is asked about, and ``resultLimit`` everywhere
-    /// else.
-    ///
-    /// Only past that line is the longer page affordable. The routes there come
-    /// out of the squares with their lines, where an Overpass answer draws no
-    /// more than ``CuratedTrailQuery/geometryBatchLimit``.
+    /// Half the longer edge of the map, in meters, up to which an ordinary
+    /// page is offered. Independent of what Overpass may be asked.
+    private static let ordinaryPageRadiusMeters: Double = 40_000
+
     static func resultLimit(for area: CommunitySearchArea) -> Int {
-        CuratedTrailQuery.isWithinOverpassCeiling(area) ? resultLimit : wideResultLimit
+        CuratedTrailQuery.reachMeters(of: area) <= ordinaryPageRadiusMeters ? resultLimit : wideResultLimit
     }
 
     /// The area a search of `region` asks about, or `nil` for a map zoomed out

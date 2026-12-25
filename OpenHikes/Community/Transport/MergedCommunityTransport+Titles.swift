@@ -18,9 +18,6 @@ nonisolated extension MergedCommunityTransport {
         excluding: Set<String>,
         firstHalf: @Sendable ([CommunityListing]) async -> Void
     ) async throws -> CommunityNearbyAnswer {
-        // Every route may go up early, with or without its line: a match is a
-        // row in the search results, and the map draws none until one is
-        // opened.
         let (publishedAnswer, curatedAnswer) = await race(
             published: {
                 await attempt {
@@ -41,12 +38,11 @@ nonisolated extension MergedCommunityTransport {
             },
             firstHalf: { await firstHalf($0.listings) }
         )
-        let (rows, failure) = merge(
+        let (rows, _) = try merge(
             published: publishedAnswer,
             curated: curatedAnswer.trails,
             limit: limit
         )
-        if let failure { throw failure }
         // Not sorted again: the published half is newest first and the curated
         // half best match first, which is also the order the limit was spent
         // in.

@@ -114,8 +114,7 @@ nonisolated enum CuratedTrailNotice: Equatable, Sendable {
     case incomplete(CuratedTrailOutage)
     /// OpenStreetMap answered, and there are no waymarked day hikes here.
     case noTrailsHere
-    /// OpenStreetMap could not be reached, or asked us to wait: for the area's
-    /// trails, or for the lines of the ones it listed.
+    /// OpenStreetMap could not be reached or asked us to wait.
     case outage(CuratedTrailOutage)
 
     /// The line itself. A part says *some*, because the list under it has
@@ -176,8 +175,7 @@ nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     /// routes, already merged and in order. See ``MergedCommunityTransport``.
     var listings: [CommunityListing]
     /// The curated rows' lines by listing, thinned by
-    /// ``CommunityRouteOutline``. A route whose line was refused has none. Nor
-    /// has a published hike, whose line is on another record and takes a
+    /// ``CommunityRouteOutline``. A published hike's is on another record and takes a
     /// request of its own (``CommunityReading/outlines(for:)``).
     var outlines: [String: [RouteCoordinate]]
     /// `nil` when the trails arrived, and also when the question did not ask for

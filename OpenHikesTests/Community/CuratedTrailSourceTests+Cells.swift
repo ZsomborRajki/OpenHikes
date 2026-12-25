@@ -68,7 +68,7 @@ extension CuratedTrailSourceTests {
             ways: [way("", [(47.6, 12.94), (49, 15)])]
         )
 
-        /// More routes than one geometry pass draws, each a step further
+        /// More routes than an ordinary page holds, each a step further
         /// east of the valley's middle than the one before.
         static let crowd: [TrailCellFile.Relation] = (0..<30).map { index in
             let longitude = 12.97 + Double(index) * 0.001
@@ -144,11 +144,11 @@ extension CuratedTrailSourceTests {
         let server = Self.squaresOfTheValley
         let (source, overpass) = Self.makeSource(squares: server)
 
-        let completion = try await Self.completion(source, area: Self.visibleArea)
+        let listing = try await source.listings(near: Self.visibleArea, limit: 25)
 
-        #expect(completion.trails.map(\.relationID) == [11])
-        #expect(completion.trails.allSatisfy { $0.route.count > 1 }, "the rows arrive with their lines")
-        #expect(completion.notice == nil)
+        #expect(listing.trails.map(\.relationID) == [11])
+        #expect(listing.trails.allSatisfy { $0.route.count > 1 }, "the rows arrive with their lines")
+        #expect(listing.notice == nil)
         #expect(server.requests == [[Squares.west, Squares.east]])
         #expect(await overpass.requestCount == 0)
     }
@@ -166,22 +166,15 @@ extension CuratedTrailSourceTests {
         #expect(await overpass.requestCount == 0)
     }
 
-    /// The wait the squares are for is longest here: a wide search is two
-    /// turns in Overpass's queue.
-    @Test("a wide search the squares answer comes with its lines, and makes no second pass")
-    func aWideSearchNeedsNoGeometryPass() async throws {
+    @Test("a county-sized map draws its routes from the squares alone")
+    func aCountyUsesTheSquares() async throws {
         let server = Self.squaresOfTheValley
         let (source, overpass) = Self.makeSource(squares: server)
-        let wide = CommunitySearchArea(
-            coordinate: Self.visibleArea.coordinate,
-            radiusMeters: CommunityQueryPolicy.minimumRadiusMeters * 2,
-            visibleSpan: CommunitySearchArea.Span(latitudeDelta: 0.36, longitudeDelta: 0.4)
-        )
 
-        let completion = try await Self.completion(source, area: wide)
+        let listing = try await source.listings(near: Self.county, limit: 25)
 
-        #expect(completion.trails.map(\.relationID) == [11, 22], "nearest first, as an Overpass answer is")
-        #expect(completion.trails.allSatisfy { $0.route.count > 1 })
+        #expect(listing.trails.map(\.relationID) == [11, 22], "nearest first, as an Overpass answer is")
+        #expect(listing.trails.allSatisfy { $0.route.count > 1 })
         #expect(server.requests.count == 1)
         #expect(await overpass.requestCount == 0)
     }
@@ -201,36 +194,20 @@ extension CuratedTrailSourceTests {
 
     // MARK: - A search only the squares can answer
 
-    /// The squares' rows come with their lines, so their page is as long as
-    /// was asked for. Overpass's is one geometry pass's worth: see
-    /// ``anOverpassPageIsOneBatch()``.
     @Test("a wide search the squares answer offers as many rows as it was asked for")
     func aWideSearchOffersAsManyRowsAsWereAskedFor() async throws {
         let server = StubSquareServer(cells: [Squares.west: TrailCellFixture.found(Squares.crowd)])
         let (source, overpass) = Self.makeSource(squares: server)
         let page = CommunityQueryPolicy.resultLimit(for: Self.regionArea)
 
-        let completion = try await Self.completion(source, area: Self.regionArea, limit: page)
+        let listing = try await source.listings(near: Self.regionArea, limit: page)
 
-        #expect(page > CuratedTrailQuery.geometryBatchLimit, "precondition: a wide page is longer than a batch")
-        #expect(completion.trails.map(\.relationID) == Squares.crowd.map(\.id), "all thirty, nearest first")
-        #expect(completion.trails.allSatisfy { $0.route.count > 1 })
-        #expect(completion.notice == nil)
+        #expect(listing.trails.map(\.relationID) == Squares.crowd.map(\.id), "all thirty, nearest first")
+        #expect(listing.trails.allSatisfy { $0.route.count > 1 })
+        #expect(listing.notice == nil)
         #expect(await overpass.requestCount == 0)
     }
 
-    @Test("an Overpass answer is no longer than one geometry pass draws, however many rows were asked for")
-    func anOverpassPageIsOneBatch() async throws {
-        let batch = CuratedTrailQuery.geometryBatchLimit
-        let (source, _) = Self.makeSource([Self.ok(Self.crowd(of: batch + 5))])
-
-        let listed = try await source.listings(near: Self.visibleArea, limit: batch * 2).trails
-
-        #expect(listed.count == batch)
-    }
-
-    /// The box the old ceiling was drawn to keep away from Overpass. The
-    /// search fails as one, for ``MergedCommunityTransport`` to report.
     @Test(
         "a wide search the squares cannot answer fails, and Overpass is asked nothing",
         arguments: [TrailCellFetch.Manifest.absent, .unread]

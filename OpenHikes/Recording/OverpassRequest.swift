@@ -21,9 +21,7 @@ nonisolated enum OverpassRequest {
     /// seconds, by its own documentation. It sends nothing meanwhile.
     static let queueAllowance: TimeInterval = 15
 
-    /// What the answer itself may take once the query is done, in seconds: up
-    /// to 1.4 MB for a geometry page
-    /// (``CuratedTrailQuery/geometryBatchLimit``), on one bar of signal.
+    /// Seconds allowed for the answer itself once the query is done.
     static let transferAllowance: TimeInterval = 20
 
     /// How long to leave a request that has gone quiet, for a query that asked

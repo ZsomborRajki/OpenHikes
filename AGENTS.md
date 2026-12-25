@@ -1551,10 +1551,10 @@ measurements.
 - **The tools compile the app's grid, file and archive files as they stand**
   (`tool_sources` in `Scripts/trail-cells.sh` and
   `Scripts/offline-countries.sh`), so those import nothing of the app's.
-- **The day hikes' squares reach further than Overpass is asked**
-  (`CuratedTrailQuery.maximumRadiusMeters` against
-  `maximumOverpassRadiusMeters`), and that query's figures are the grid's:
-  raising them without rebuilding the squares would offer nothing more.
+- **Day hikes over a large area come from the squares alone**
+  (`CuratedTrailQuery.maximumOverpassAreaSquareMeters`). The day-hike filters
+  are the grid's, so raising them without rebuilding the squares would offer
+  nothing more.
 - **A square holds relations as OpenStreetMap has them**, not assembled
   lines. Which ways are the route stays `CuratedTrailDecoding`'s, for a square
   as for an Overpass answer.

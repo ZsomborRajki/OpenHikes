@@ -7,7 +7,7 @@
 //  not, and a memory of what either answered.
 //
 //  The squares are asked first, because Overpass's answer is a wait. A search
-//  wider than ``CuratedTrailQuery/maximumOverpassRadiusMeters`` is the squares'
+//  wider than ``CuratedTrailQuery/maximumOverpassAreaSquareMeters`` is the squares'
 //  alone, and fails with ``CuratedTrailSearchRefusal`` where they have no
 //  answer for it.
 //
@@ -25,55 +25,26 @@ import OrderedCollections
 /// Thrown rather than answered as `[]`, because an empty answer says there are
 /// no waymarked day hikes here.
 nonisolated enum CuratedTrailSearchRefusal: Error, Equatable {
-    /// The area is wider than ``CuratedTrailQuery/maximumOverpassRadiusMeters``.
+    /// The area is wider than ``CuratedTrailQuery/maximumOverpassAreaSquareMeters``.
     case widerThanOverpassIsAsked
 }
 
-/// What a pass over the curated hikes came back with, the listing pass and the
-/// geometry pass alike.
+/// The routes in the order offered. Only the merged answer can say there
+/// were no trails here.
 nonisolated struct CuratedListing: Equatable, Sendable {
-    /// The routes in the order they are offered, without a line where one was
-    /// not asked for or was refused.
     var trails: [CuratedTrail]
-    /// What ``trails`` lack, or `nil` when they are the whole answer:
-    /// - ``CuratedTrailNotice/incomplete(_:)`` when routes may be missing,
-    ///   because a square could not be read and Overpass did not make up for it.
-    /// - ``CuratedTrailNotice/outage(_:)`` when the routes, or the lines of some,
-    ///   were refused.
-    ///
-    /// Never ``CuratedTrailNotice/noTrailsHere`` from a source: whether an empty
-    /// listing is worth a caption is ``MergedCommunityTransport``'s to say.
+    /// A gap in the squares or a refusal of the whole search.
     var notice: CuratedTrailNotice?
 }
 
 /// Where the community list's curated hikes come from. A protocol, because the
 /// conformance below reaches a public API and no suite may.
 nonisolated protocol CuratedTrailSourcing: Sendable {
-    /// Waymarked day hikes in `area`, nearest its center first. They carry
-    /// their lines when they came out of the squares or from one small Overpass
-    /// request (``CuratedTrailQuery/areaRequest(in:)``), and not otherwise.
-    ///
-    /// Lines a listing lacks are asked for afterwards, through
-    /// ``completed(_:)``, about only the rows a page has room for: a page of
-    /// them is 420 KB to 1.4 MB.
-    ///
-    /// - Answers no rows, rather than throwing, for an area wider than
-    ///   ``CuratedTrailQuery/maximumRadiusMeters``.
-    /// - Returns part of an answer with its ``CuratedListing/notice`` rather than
-    ///   throwing.
-    /// - Keeps to `limit` in full only from the squares. An Overpass answer is
-    ///   never longer than ``CuratedTrailQuery/geometryBatchLimit``.
+    /// Waymarked day hikes with their lines, nearest the center first.
+    /// A partial answer carries a notice. A search past the map's own
+    /// ceiling returns no rows.
     @concurrent
     func listings(near area: CommunitySearchArea, limit: Int) async throws -> CuratedListing
-
-    /// The routes in `listed` with their lines filled in, in the order they
-    /// were listed. A row that has its line costs no request.
-    ///
-    /// A route Overpass has nothing to draw for is left out. A route whose line
-    /// was refused keeps its row, without the line, and the refusal is reported
-    /// beside the rows.
-    @concurrent
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing
 
     /// Curated hikes whose name matches `query`, from the squares around `area`
     /// alone.
@@ -107,34 +78,12 @@ actor CuratedTrailSource: CuratedTrailSourcing {
     private static let maximumCachedTrails = 100
 
     /// What the cache knows about one relation. An absence is cached too, or
-    /// *Try Again* on a hike that can no longer be drawn would run the geometry
-    /// pass on every tap.
+    /// *Try Again* on a hike that can no longer be drawn would ask Overpass
+    /// on every tap.
     private enum CachedTrail {
         case trail(CuratedTrail)
         /// Asked about, and Overpass had nothing to draw.
         case absent
-    }
-
-    /// What a listing pass brought, before it is cut to a page.
-    private struct ListedPage {
-        /// The rows, with their lines where they came with them.
-        var trails: [CuratedTrail]
-        /// How many rows the page may hold: all that were asked for from the
-        /// squares, one geometry pass's worth from Overpass.
-        var limit: Int
-
-        /// This page with each row that has no line replaced by the same
-        /// relation as a square read it. So a part the squares answered costs
-        /// no geometry request, and is drawn whether or not Overpass answers
-        /// the next one.
-        func drawing(from squares: [CuratedTrail]) -> Self {
-            let read = Dictionary(squares.map { ($0.relationID, $0) }) { first, _ in first }
-            var page = self
-            page.trails = trails.map { trail in
-                trail.route.isEmpty ? read[trail.relationID] ?? trail : trail
-            }
-            return page
-        }
     }
 
     /// Overpass's rate-limit gate and its one busy retry, shared with every
@@ -146,10 +95,6 @@ actor CuratedTrailSource: CuratedTrailSourcing {
 
     /// What is known about each relation in this session, least recently used
     /// first.
-    ///
-    /// Least recently *used*, not first inserted: a search that finds five
-    /// routes here and fetches twenty would otherwise evict the five it is
-    /// about to answer with.
     private var cachedTrails: OrderedDictionary<Int64, CachedTrail> = [:]
 
     /// - Parameter retryDeadline: The launch's one Overpass deadline, which a
@@ -187,14 +132,13 @@ actor CuratedTrailSource: CuratedTrailSourcing {
         }
     }
 
-    /// Moves `relationID` to the newest end, if the cache holds it.
+    /// Moves `relationID` to the newest end.
     private func touch(_ relationID: Int64) {
-        guard cachedTrails[relationID] != nil else { return }
         cachedTrails.move(keys: CollectionOfOne(relationID), to: cachedTrails.count)
     }
 
     private func remember(_ trails: [CuratedTrail]) {
-        for trail in trails where !trail.route.isEmpty {
+        for trail in trails {
             cache(.trail(trail), for: trail.relationID)
         }
     }
@@ -206,36 +150,34 @@ extension CuratedTrailSource {
     func listings(near area: CommunitySearchArea, limit: Int) async throws -> CuratedListing {
         let boxes = CuratedTrailQuery.searchBoxes(for: area)
         guard limit > 0, !boxes.isEmpty else { return CuratedListing(trails: []) }
-        let page: ListedPage
+        let listed: [CuratedTrail]
         var notice: CuratedTrailNotice?
         let center = area.coordinate
         switch try await cells?.trails(in: boxes, nearest: center, limit: limit) ?? .uncovered {
         case .trails(let prebuilt):
             // An empty answer included: asking Overpass to confirm it would
             // bring the wait back for every search beside a lake.
-            page = ListedPage(trails: prebuilt, limit: limit)
+            listed = prebuilt
 
         case .partial(let prebuilt):
             // Overpass can still make it whole where it may be asked.
             do {
-                page = try await askOverpass(about: area, in: boxes, limit: limit)
-                    .drawing(from: prebuilt)
+                listed = try await askOverpass(in: boxes)
             } catch {
                 guard let outage = CuratedTrailOutage(error) else { throw error }
-                page = ListedPage(trails: prebuilt, limit: limit)
+                listed = prebuilt
                 notice = .incomplete(outage)
             }
 
         case .uncovered, .unreachable:
-            page = try await askOverpass(about: area, in: boxes, limit: limit)
+            listed = try await askOverpass(in: boxes)
         }
-        let listed = page.trails
         // By the measure the published half is sorted by, so a merged list
         // keeps one order. Measured once a relation, never inside a comparator:
         // one Alpine box answers with over a hundred.
         let nearest = listed
             .map { (trail: $0, distance: RouteGeometry.distanceMeters(from: center, to: $0.coordinate)) }
-            .min(count: page.limit) { $0.distance < $1.distance }
+            .min(count: limit) { $0.distance < $1.distance }
             .map(\.trail)
         // Only the page's. The rest of the box would evict routes somebody was
         // offered.
@@ -243,59 +185,13 @@ extension CuratedTrailSource {
         return CuratedListing(trails: nearest, notice: notice)
     }
 
-    /// The listing pass put to Overpass, or ``CuratedTrailSearchRefusal`` for
-    /// an area wider than Overpass is asked about.
-    private func askOverpass(
-        about area: CommunitySearchArea,
-        in boxes: [TrailCellBounds],
-        limit: Int
-    ) async throws -> ListedPage {
-        guard CuratedTrailQuery.isWithinOverpassCeiling(area),
-              let request = CuratedTrailQuery.areaRequest(in: boxes)
-        else { throw CuratedTrailSearchRefusal.widerThanOverpassIsAsked }
-        let listed = try await conversation.fetch(
-            request.query,
-            awaiting: request.timeoutSeconds
-        ) { body in
-            try request.drawsLines
-                ? CuratedTrailDecoding.trails(fromListingWithLines: body)
-                : CuratedTrailDecoding.trails(fromListing: body)
+    private func askOverpass(in boxes: [TrailCellBounds]) async throws -> [CuratedTrail] {
+        guard let query = CuratedTrailQuery.listingWithLinesQuery(in: boxes) else {
+            throw CuratedTrailSearchRefusal.widerThanOverpassIsAsked
         }
-        return ListedPage(trails: listed, limit: min(limit, CuratedTrailQuery.geometryBatchLimit))
-    }
-
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing {
-        let gathered = await gather(listed.filter(\.route.isEmpty).map(\.relationID))
-        // A superseded search is neither an outage nor an answer. A pan during
-        // the geometry pass arrives as `URLError(.cancelled)`, which this
-        // covers.
-        if let refusal = gathered.refusal, RequestCancellation.covers(refusal) {
-            throw refusal
+        return try await conversation.fetch(query, awaiting: CuratedTrailQuery.geometryTimeoutSeconds) { body in
+            try CuratedTrailDecoding.trails(fromListingWithLines: body)
         }
-        // From what the fetch answered, not from the cache, which may have
-        // evicted some of it during this call.
-        let answer = listed.compactMap { trail -> CuratedTrail? in
-            if !trail.route.isEmpty { return trail }
-            if let drawn = gathered.found[trail.relationID] { return drawn }
-            // A relation with nothing to draw stays out even when the rest of
-            // the page was refused.
-            guard gathered.refusal != nil, !isKnownAbsent(trail.relationID) else { return nil }
-            return trail
-        }
-        // While CloudKit was answering, another search may have evicted
-        // the lines that came with this listing.
-        remember(answer)
-        return CuratedListing(
-            trails: answer,
-            notice: gathered.refusal.flatMap(CuratedTrailOutage.init).map(CuratedTrailNotice.outage)
-        )
-    }
-
-    /// Whether Overpass has said, in this session, that it has nothing to draw
-    /// for `relationID`.
-    private func isKnownAbsent(_ relationID: Int64) -> Bool {
-        if case .absent = cachedTrails[relationID] { return true }
-        return false
     }
 
     func trails(matching query: String, near area: CommunitySearchArea?, limit: Int) async -> CuratedListing {
@@ -311,70 +207,20 @@ extension CuratedTrailSource {
     }
 
     func trail(of relationID: Int64) async throws -> CuratedTrail? {
-        let gathered = await gather([relationID])
-        if let refusal = gathered.refusal { throw refusal }
-        return gathered.found[relationID]
-    }
-
-    /// Every route of `relationIDs` memory or Overpass can produce, and the
-    /// refusal that stopped the rest, which ``completed(_:)`` reports beside
-    /// the rows. Never throws: a cancellation comes back as the refusal.
-    private func gather(
-        _ relationIDs: [Int64]
-    ) async -> (found: [Int64: CuratedTrail], refusal: (any Error)?) {
-        var found: [Int64: CuratedTrail] = [:]
-        var missing: [Int64] = []
-        for relationID in relationIDs.uniqued() {
-            switch cachedTrails[relationID] {
-            case .trail(let trail):
-                found[relationID] = trail
-                touch(relationID)
-            case .absent:
-                touch(relationID)
-            case nil:
-                missing.append(relationID)
+        if let cached = cachedTrails[relationID] {
+            touch(relationID)
+            switch cached {
+            case .trail(let trail): return trail
+            case .absent: return nil
             }
         }
-        guard !missing.isEmpty else { return (found, nil) }
-        do {
-            try conversation.checkRateLimit()
-        } catch {
-            return (found, error)
-        }
-
-        // ``CuratedTrailQuery/geometryQuery(ids:)`` names one batch at most and
-        // drops the rest.
-        for chunk in missing.chunks(ofCount: CuratedTrailQuery.geometryBatchLimit) {
-            do {
-                found.merge(try await fetch(Array(chunk))) { _, fetched in fetched }
-            } catch {
-                // The refusal is about the address, so the chunks after it
-                // would be refused too.
-                return (found, error)
-            }
-        }
-        return (found, nil)
-    }
-
-    /// One geometry pass over `ids`. Answers only what Overpass drew.
-    private func fetch(_ ids: [Int64]) async throws -> [Int64: CuratedTrail] {
-        guard let query = CuratedTrailQuery.geometryQuery(ids: ids) else { return [:] }
-        let decoded = try await conversation.fetch(
-            query,
+        let trail = try await conversation.fetch(
+            CuratedTrailQuery.geometryQuery(id: relationID),
             awaiting: CuratedTrailQuery.geometryTimeoutSeconds
         ) { body in
-            try CuratedTrailDecoding.trails(fromGeometry: body)
+            try CuratedTrailDecoding.trails(fromGeometry: body)[relationID]
         }
-        var found: [Int64: CuratedTrail] = [:]
-        for relationID in ids {
-            // Not in the response: deleted, or too fragmented to assemble.
-            guard let trail = decoded[relationID] else {
-                cache(.absent, for: relationID)
-                continue
-            }
-            found[relationID] = trail
-            cache(.trail(trail), for: relationID)
-        }
-        return found
+        cache(trail.map(CachedTrail.trail) ?? .absent, for: relationID)
+        return trail
     }
 }

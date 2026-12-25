@@ -170,8 +170,8 @@ extension MapCoordinatorTests {
     }
 
     /// MapKit hands a marker on from one hike to the next.
-    @Test("a marker reused for a hike with nothing for a second line loses the last one's")
-    func aReusedMarkerDropsTheLastCalloutLine() throws {
+    @Test("a reused marker takes on the new hike’s distance and drops the previous author")
+    func aReusedMarkerUpdatesTheCalloutLine() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
         let map = ReusingMapView()
@@ -180,13 +180,13 @@ extension MapCoordinatorTests {
         )
         #expect(spare.detailCalloutAccessoryView != nil, "precondition: the last hike had a line")
         map.spare = spare
-        var lineless = CommunityListing.stub(authorName: "", distanceMeters: 0)
-        lineless.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts())
-
-        let view = coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: lineless))
+        let listing = CommunityListing.stub(authorName: "", distanceMeters: 1000)
+        let view = coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: listing))
 
         #expect(view === spare)
-        #expect(spare.detailCalloutAccessoryView == nil)
+        let line = try #require(spare.detailCalloutAccessoryView as? UILabel)
+        #expect(line.text == HikeFormat.length(listing.distanceMeters))
+        #expect(line.accessibilityLabel == HikeFormat.spokenLength(listing.distanceMeters))
         #endif
     }
 

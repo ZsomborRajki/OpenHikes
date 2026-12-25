@@ -5,14 +5,6 @@
 //  A search of the map above the sheet: one request, and the rows arrive with
 //  their lines.
 //
-//  The suite's own fixtures are areas that are only circles, ten kilometres
-//  out, so every case next door still exercises the two passes a wide search
-//  makes. What is here is the other side of ``CuratedTrailQuery/areaRequest(in:)``
-//  — the side a hiker meets at an ordinary zoom — and like the rest of the
-//  suite it is asserted on requests: how many, and what was in them. A version
-//  that quietly went back to two would draw exactly these rows, half a minute
-//  later.
-//
 
 import CoreLocation
 import Foundation
@@ -37,6 +29,17 @@ extension CuratedTrailSourceTests {
                 latitudeDelta: Valley.latitudeDelta,
                 longitudeDelta: Valley.longitudeDelta
             )
+        )
+    }
+
+    /// A map about forty by thirty kilometers, still on an ordinary page.
+    static var county: CommunitySearchArea {
+        let latitudeDelta = 0.36
+        let longitudeDelta = 0.4
+        return CommunitySearchArea(
+            coordinate: visibleArea.coordinate,
+            radiusMeters: CommunityQueryPolicy.minimumRadiusMeters * 2,
+            visibleSpan: CommunitySearchArea.Span(latitudeDelta: latitudeDelta, longitudeDelta: longitudeDelta)
         )
     }
 
@@ -69,19 +72,17 @@ extension CuratedTrailSourceTests {
     func aSmallAreaIsOneRequest() async throws {
         let (source, stub) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
 
-        let completion = try await Self.completion(source, area: Self.visibleArea)
+        let listing = try await source.listings(near: Self.visibleArea, limit: 25)
 
         let bodies = await stub.bodies
         #expect(bodies.count == 1, "the lines came with the list, so there is no second request")
         #expect(bodies.first?.contains("out geom") == true)
         #expect(bodies.first?.contains("count_members()") == true)
-        #expect(completion.trails.map(\.relationID) == [11, 22])
-        #expect(completion.trails.allSatisfy { $0.route.count > 1 })
-        #expect(completion.notice == nil)
+        #expect(listing.trails.map(\.relationID) == [11, 22])
+        #expect(listing.trails.allSatisfy { $0.route.count > 1 })
+        #expect(listing.notice == nil)
     }
 
-    /// The day-hike filter is the listing pass's, and asking for both at once
-    /// does not take it away: the box still decides what is offered.
     @Test("one request still offers only day hikes")
     func oneRequestKeepsTheDayHikeFilter() async throws {
         let (source, _) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
@@ -91,8 +92,6 @@ extension CuratedTrailSourceTests {
         #expect(!listed.map(\.relationID).contains(33))
     }
 
-    /// Where the two passes ended up as well, one request later: listed, then
-    /// dropped when the geometry had nothing to draw.
     @Test("a route that cannot be drawn is not offered at all")
     func anUndrawableRouteIsNotOffered() async throws {
         let (source, _) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
@@ -115,23 +114,6 @@ extension CuratedTrailSourceTests {
         #expect(await stub.requestCount == 1)
     }
 
-    @Test("a row that lost its line from memory while waiting for CloudKit still opens without a request")
-    func completingAPageRestoresItsLines() async throws {
-        let (source, stub) = Self.makeSource(
-            [Self.ok(Self.areaWithLinesBody)] + Self.crowdResponses(of: Self.cacheCapacity)
-        )
-        let listed = try await source.listings(near: Self.visibleArea, limit: 1).trails
-        let first = try #require(listed.first)
-        _ = try await source.completed(Self.listedCrowd(Self.cacheCapacity))
-        let requests = await stub.requestCount
-
-        _ = try await source.completed(listed)
-        let opened = try await source.trail(of: first.relationID)
-
-        #expect(opened == first)
-        #expect(await stub.requestCount == requests)
-    }
-
     /// Only the page is kept: the rest of the box was measured and thrown away,
     /// and a route nobody was offered must not take a cache slot from one
     /// somebody was.
@@ -142,31 +124,19 @@ extension CuratedTrailSourceTests {
             Self.ok(Self.geometryBody),
         ])
 
-        _ = try await Self.search(source, area: Self.visibleArea, limit: 1)
+        let page = try await Self.search(source, area: Self.visibleArea, limit: 1)
+        #expect(page.map(\.relationID) == [11])
         _ = try await source.trail(of: 22)
 
         #expect(await stub.requestCount == 2, "the second row was not on the page, so its line was not kept")
     }
 
-    /// The other side of the threshold, so the two passes are not merely what
-    /// the suite's circles happen to get.
-    @Test("a search wider than one request carries lines for keeps the two passes")
-    func aWideAreaKeepsTwoPasses() async throws {
-        let (source, stub) = Self.makeSource([
-            Self.ok(Self.listingBody),
-            Self.ok(Self.geometryBody),
-        ])
-        let wide = CommunitySearchArea(
-            coordinate: CLLocationCoordinate2D(latitude: 47.62, longitude: 12.97),
-            radiusMeters: CommunityQueryPolicy.minimumRadiusMeters * 2,
-            visibleSpan: CommunitySearchArea.Span(latitudeDelta: 0.36, longitudeDelta: 0.4)
-        )
-
-        _ = try await Self.search(source, area: wide)
-
-        let bodies = await stub.bodies
-        #expect(bodies.count == 2)
-        #expect(bodies.first?.contains("out tags bb") == true)
-        #expect(bodies.last?.contains("out geom") == true)
+    @Test("a county-sized map without squares reports unavailable and asks Overpass nothing")
+    func aCountyIsSquaresOnly() async {
+        let (source, stub) = Self.makeSource([])
+        await #expect(throws: CuratedTrailSearchRefusal.widerThanOverpassIsAsked) {
+            try await Self.search(source, area: Self.county)
+        }
+        #expect(await stub.requestCount == 0)
     }
 }

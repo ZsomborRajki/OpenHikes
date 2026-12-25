@@ -223,8 +223,6 @@ struct CuratedTrailFactsTests {
         #expect(shape == .pointToPoint)
     }
 
-    /// The listing pass brings tags and no line. A guess here would change on
-    /// screen when the line lands.
     @Test("no tag and no line is no answer")
     func nothingToGoOnIsNil() {
         #expect(CuratedTrailFacts.trailShape(roundtrip: nil, route: []) == nil)

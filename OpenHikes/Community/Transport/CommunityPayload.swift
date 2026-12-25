@@ -242,14 +242,6 @@ nonisolated struct CommunityListing: CommunityBlockableRow, Identifiable, Hashab
 
     /// What OpenStreetMap says about this route, or `nil` for a published hike.
     var curatedFacts: CuratedTrailFacts? { origin.curatedFacts }
-
-    /// How long this hike is, or `nil` while there is no line to measure.
-    ///
-    /// Only a curated row whose line has not come is `nil`: it stays in the
-    /// list (``CuratedTrailSourcing/completed(_:)``) and fetches its line when
-    /// it is opened. Its ``distanceMeters`` is zero until then, so a reader
-    /// that shows a length reads this and never says *0 m*.
-    var drawnDistanceMeters: Double? { distanceMeters > 0 ? distanceMeters : nil }
 }
 
 nonisolated extension CommunityListing {

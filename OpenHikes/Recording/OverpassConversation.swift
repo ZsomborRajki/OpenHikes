@@ -59,9 +59,7 @@ nonisolated struct OverpassConversation: Sendable {
         self.transport = transport ?? OverpassRequest.liveTransport()
     }
 
-    /// Throws while a `429`'s `Retry-After` is still running. Callable on its
-    /// own, for a caller with a loop to get out of.
-    func checkRateLimit() throws {
+    private func checkRateLimit() throws {
         guard let delay = retryDeadline.delay(at: clock()) else { return }
         throw TrailGraphProviderError.rateLimited(retryAfter: delay)
     }

@@ -2,16 +2,10 @@
 //  CuratedTrailQuery.swift
 //  OpenHikes
 //
-//  What the app asks OpenStreetMap for when a hiker searches an area: one
-//  Overpass request for the map most searches cover, two for a wide one.
-//
-//  **The lines come with the list only when the area is small.** Over one
-//  Berchtesgaden box `out geom` returned 7.0 MB for 105 route relations, and
-//  `out tags bb` 43.7 KB. So a wide area is asked for tags and bounding boxes,
-//  and then for the lines of the page by id. But `overpass-api.de` held every
-//  request it admitted for 25 to 52 seconds whatever it asked (2026-10-21), so
-//  where the lines are small one request beats two: a median of 37 seconds to a
-//  drawn list against 68. ``areaRequest(in:)`` decides.
+//  When the squares cannot answer a small search, Overpass returns the
+//  routes with their lines. One request took a median of 37 seconds and two
+//  took 68, because the server held each for 25 to 52 seconds regardless of
+//  how much it was asked for.
 //
 //  **The bounding box is the day-hike filter.** `route=hiking` relations
 //  include paths of 57 to 531 km, and only 2% state a `distance`. The box comes
@@ -38,12 +32,6 @@ nonisolated enum CuratedTrailQuery {
     /// asked.
     static let maximumRadiusMeters: Double = 100_000
 
-    /// The widest search Overpass is asked about, in meters of radius. The
-    /// listing pass grows with the box's area: 44 KB over a 17 × 28 km box in
-    /// dense Alpine mapping, so about 350 KB at this ceiling and megabytes at
-    /// ``maximumRadiusMeters``. Between the two only the squares are asked.
-    static let maximumOverpassRadiusMeters: Double = 40_000
-
     /// The longest bounding-box diagonal a curated route may have, in meters.
     /// The longest kept route's box is 18.9 km across and the shortest rejected
     /// one's 55.9 km.
@@ -58,24 +46,13 @@ nonisolated enum CuratedTrailQuery {
     /// is.
     static let maximumMemberCount = TrailCellGrid.maximumMemberCount
 
-    /// The widest search, in square meters of box, whose lines are asked for
-    /// with its list: the map above a half-height sheet, up to about seventeen
-    /// kilometers across. The densest box measured, 141 km² of the Pilis hills,
-    /// carried 55 day hikes in 2.9 MB of JSON, 0.4 MB gzipped.
-    static let maximumOneRequestAreaSquareMeters: Double = 300_000_000
+    /// A square about seventeen kilometers across. The densest box measured,
+    /// 141 km² of the Pilis hills, carried 55 day hikes in 2.9 MB of JSON,
+    /// 0.4 MB gzipped.
+    static let maximumOverpassAreaSquareMeters: Double = 300_000_000
 
-    /// The most routes a geometry pass names, and the most a search Overpass
-    /// answers keeps. One the squares answer keeps up to
-    /// ``CommunityQueryPolicy/wideResultLimit``. The pass is about 420 KB for
-    /// routes of median size and 1.4 MB for the largest twenty-five in one box.
-    static let geometryBatchLimit = 25
-
-    /// How long Overpass may spend on each pass, in seconds. A one-request
-    /// search draws every line in its box, so it takes the geometry pass's
-    /// figure. The client waits longer than either
-    /// (``OverpassRequest/idleTimeout(forServerTimeout:)``), so that the server
-    /// gives up first and says why.
-    static let listingTimeoutSeconds = 25
+    /// The client waits longer so the server can say why it gave up
+    /// (``OverpassRequest/idleTimeout(forServerTimeout:)``).
     static let geometryTimeoutSeconds = 30
 }
 
@@ -136,16 +113,10 @@ nonisolated extension CuratedTrailQuery {
         return max(halfHeight, halfWidth)
     }
 
-    /// Whether Overpass may be asked about `area`. An area whose reach is not a
-    /// number is refused.
-    static func isWithinOverpassCeiling(_ area: CommunitySearchArea) -> Bool {
-        reachMeters(of: area) <= maximumOverpassRadiusMeters
-    }
-
     /// The boxes a search of `area` asks about: one, two where it crosses the
     /// antimeridian, or none where there is nothing to ask. Split rather than
     /// clamped, or the far side of the date line goes missing from the answer.
-    /// Two boxes are still one request: see ``areaRequest(in:)``.
+    /// Two boxes are still one request: see ``listingWithLinesQuery(in:)``.
     static func searchBoxes(for area: CommunitySearchArea) -> [TrailCellBounds] {
         guard let box = box(for: area) else { return [] }
         if box.west < -180 {
@@ -167,28 +138,9 @@ nonisolated extension CuratedTrailQuery {
 // MARK: - The queries
 
 nonisolated extension CuratedTrailQuery {
-    /// What one area search sends.
-    struct AreaRequest: Equatable, Sendable {
-        let query: String
-        let timeoutSeconds: Int
-        /// Whether the answer carries every route's line, or is the listing a
-        /// second request completes.
-        let drawsLines: Bool
-    }
-
-    /// The request a search of `boxes` makes: with the lines up to
-    /// ``maximumOneRequestAreaSquareMeters`` of box, the listing alone beyond
-    /// it, and `nil` for no boxes.
-    static func areaRequest(in boxes: [TrailCellBounds]) -> AreaRequest? {
-        let area = boxes.reduce(0) { $0 + areaSquareMeters(of: $1) }
-        guard area <= maximumOneRequestAreaSquareMeters else {
-            return listingQuery(in: boxes).map { query in
-                AreaRequest(query: query, timeoutSeconds: listingTimeoutSeconds, drawsLines: false)
-            }
-        }
-        return listingWithLinesQuery(in: boxes).map { query in
-            AreaRequest(query: query, timeoutSeconds: geometryTimeoutSeconds, drawsLines: true)
-        }
+    /// Both sides of a search crossing the date line count toward the ceiling.
+    static func isWithinOverpassCeiling(_ boxes: [TrailCellBounds]) -> Bool {
+        !boxes.isEmpty && boxes.reduce(0) { $0 + areaSquareMeters(of: $1) } <= maximumOverpassAreaSquareMeters
     }
 
     /// How much ground a search box covers, in square meters, on flat ground.
@@ -201,25 +153,9 @@ nonisolated extension CuratedTrailQuery {
         return height * width
     }
 
-    /// Every named hiking route that touches `boxes`, tags and bounding box
-    /// only. `bb` and not `center`: the box decides whether a route is a day
-    /// hike. A union, so that two boxes are one request.
-    static func listingQuery(in boxes: [TrailCellBounds]) -> String? {
-        guard !boxes.isEmpty else { return nil }
-        return """
-        [out:json][timeout:\(listingTimeoutSeconds)];
-        (
-        \(boxes.map(routeFilter(in:)).joined(separator: "\n"))
-        );
-        out tags bb;
-        """
-    }
-
-    /// The same routes as ``listingQuery(in:)``, each with its line. By box
-    /// rather than by id, so only for the small boxes ``areaRequest(in:)``
-    /// gives it.
+    /// Every named hiking route that touches the search area, with its line.
     static func listingWithLinesQuery(in boxes: [TrailCellBounds]) -> String? {
-        guard !boxes.isEmpty else { return nil }
+        guard isWithinOverpassCeiling(boxes) else { return nil }
         return """
         [out:json][timeout:\(geometryTimeoutSeconds)];
         (
@@ -229,27 +165,18 @@ nonisolated extension CuratedTrailQuery {
         """
     }
 
-    /// The one filter both shapes of search use. Testing the member count here
-    /// takes the continental paths out before Overpass measures a box from
-    /// every member, which was half the listing pass's time. 103 of 106
-    /// measured relations have a name.
+    /// Testing the member count leaves out continental paths before Overpass
+    /// gathers their geometry. 103 of 106 measured relations have a name.
     private static func routeFilter(in box: TrailCellBounds) -> String {
         "  rel[\"route\"=\"hiking\"][\"name\"](\(box.overpassLiteral))"
             + "(if: count_members() < \(maximumMemberCount));"
     }
 
-    /// The member geometry of the relations `ids` names, at most
-    /// ``geometryBatchLimit`` of them, or `nil` for none. `out geom` puts the
-    /// coordinates inline on each member way, so node ids need no request of
-    /// their own.
-    static func geometryQuery(ids: [Int64]) -> String? {
-        guard !ids.isEmpty else { return nil }
-        let list = ids.prefix(geometryBatchLimit)
-            .map(String.init)
-            .joined(separator: ",")
-        return """
+    /// For opening a route after it has left memory.
+    static func geometryQuery(id: Int64) -> String {
+        """
         [out:json][timeout:\(geometryTimeoutSeconds)];
-        rel(id:\(list));
+        rel(id:\(id));
         out geom;
         """
     }

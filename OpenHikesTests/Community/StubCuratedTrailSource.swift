@@ -20,14 +20,10 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
         var titleAreas: [CommunitySearchArea?] = []
         /// The relations each lookup asked about, in order.
         var trailRequests: [Int64] = []
-        /// How many routes each geometry pass was asked to complete.
-        var completionSizes: [Int] = []
-
         /// Whether this source was asked nothing, which a published-only path
         /// has to leave true.
         var isQuiet: Bool {
             areaRequests.isEmpty && titleQueries.isEmpty && trailRequests.isEmpty
-                && completionSizes.isEmpty
         }
     }
 
@@ -37,21 +33,6 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     /// Why a successful area search is only part of the area's answer, or `nil`
     /// for a whole one. See ``CuratedTrailNotice/incomplete(_:)``.
     var listingGap: CuratedTrailOutage?
-
-    /// What the geometry pass does. Armed apart from ``nearbyResult``, because
-    /// the case worth testing is the cheap pass getting through and the
-    /// expensive one not.
-    enum GeometryResult: Sendable {
-        /// The rows come back as they are, because the stub's trails have their
-        /// lines already.
-        case drawn
-        /// The rows come back without their lines, and the refusal beside them.
-        case refused(CuratedTrailOutage)
-        /// Nothing comes back, as after a cancellation.
-        case thrown(any Error)
-    }
-
-    var geometryResult: GeometryResult = .drawn
 
     /// Held open so that a suite can watch the published half arrive first.
     var beforeListingsReturn: (@Sendable () async -> Void)?
@@ -87,27 +68,6 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
             trails: Array(answer.prefix(max(0, limit))),
             notice: listingGap.map(CuratedTrailNotice.incomplete)
         )
-    }
-
-    @concurrent
-    func completed(_ listed: [CuratedTrail]) async throws -> CuratedListing {
-        state.withLock { $0.completionSizes.append(listed.count) }
-        await Task.yield()
-        switch geometryResult {
-        case .drawn:
-            return CuratedListing(trails: listed)
-        case .refused(let outage):
-            return CuratedListing(
-                trails: listed.map { trail in
-                    var lineless = trail
-                    lineless.route = []
-                    return lineless
-                },
-                notice: .outage(outage)
-            )
-        case .thrown(let error):
-            throw error
-        }
     }
 
     /// Filters by name as the real source does, or a merge that never passed

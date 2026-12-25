@@ -118,9 +118,8 @@ struct CommunityBrowserRowSketchTests {
         let ridge = browser.rowSketch(of: "ridge")
         #expect(ridge != nil)
 
-        // The second time the ridge's line was refused.
         transport.listingsResult = .success([.curatedStub(id: "ridge"), .curatedStub(id: "lake")])
-        transport.broughtOutlines = ["lake": Self.outline]
+        transport.broughtOutlines = ["ridge": Self.outline, "lake": Self.outline]
         browser.searchVisibleArea()
         await settleRequests(of: browser)
 

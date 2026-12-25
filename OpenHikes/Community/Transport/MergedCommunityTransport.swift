@@ -13,8 +13,7 @@
 //  - **OpenStreetMap is asked only when the question covers it**
 //    (``CommunityNearbyScope``). A refill the app makes for itself does not.
 //  - **Whichever half lands first with rows goes up early**, and the merged
-//    answer replaces it. A curated route goes early only if it came with its
-//    line, because fetching one waits until the page's room is known.
+//    answer replaces it.
 //  - **A curated listing never reaches CloudKit.** A call about one listing
 //    routes on its ``CommunityOrigin``, not on how its id is spelled.
 //
@@ -63,23 +62,11 @@ nonisolated extension MergedCommunityTransport {
                 await firstHalf(half)
             }
         )
-        let room = max(0, limit - publishedAnswer.rows.count)
-        // Lines are fetched only for the rows that fit beside the published
-        // ones, whichever half landed first.
-        let curatedRows = scope == .publishedOnly || room == 0
-            ? CuratedListing(trails: [])
-            : await complete(Array(listed.trails.prefix(room)))
-
-        let (rows, failure) = merge(
-            published: publishedAnswer,
-            curated: curatedRows.trails,
-            limit: limit
-        )
-        if let failure { throw failure }
+        let (rows, trails) = try merge(published: publishedAnswer, curated: listed.trails, limit: limit)
         return CommunityNearbyAnswer(
             listings: nearestFirst(rows, to: area.coordinate),
-            outlines: await outlines(of: curatedRows.trails),
-            curatedNotice: notice(listed: listed, completed: curatedRows, for: scope)
+            outlines: await outlines(of: trails),
+            curatedNotice: notice(listed: listed, for: scope)
         )
     }
 
@@ -179,14 +166,10 @@ nonisolated private extension MergedCommunityTransport {
         }
     }
 
-    /// The trails worth drawing while CloudKit is still out: a whole page of
-    /// them, less any row still waiting for its line.
-    ///
-    /// A row in hand costs no request to complete and is never followed by a
-    /// thrown answer. Some may leave the list when the merged answer lands,
-    /// because the limit goes to published hikes first.
+    /// Some routes may leave the list when CloudKit answers because the
+    /// published hikes have first claim on the page.
     func drawnEarly(_ trails: [CuratedTrail], limit: Int) async -> CommunityNearbyAnswer {
-        let drawn = trails.prefix(max(0, limit)).filter { !$0.route.isEmpty }
+        let drawn = trails.prefix(max(0, limit))
         return CommunityNearbyAnswer(
             listings: drawn.map { CommunityListing(curated: $0, editedAt: .now) },
             outlines: await outlines(of: drawn)
@@ -196,9 +179,9 @@ nonisolated private extension MergedCommunityTransport {
     /// The lines the rows of `trails` draw: see
     /// ``CommunityNearbyAnswer/outlines``. Thinned side by side, because the
     /// rows wait for them.
-    func outlines(of trails: [CuratedTrail]) async -> [String: [RouteCoordinate]] {
+    func outlines(of trails: ArraySlice<CuratedTrail>) async -> [String: [RouteCoordinate]] {
         await withTaskGroup(of: (id: String, line: [RouteCoordinate]).self) { group in
-            for trail in trails where !trail.route.isEmpty {
+            for trail in trails {
                 group.addTask {
                     (
                         id: CommunityIdentity.curated(relationID: trail.relationID),
@@ -210,11 +193,6 @@ nonisolated private extension MergedCommunityTransport {
         }
     }
 
-    /// The listing pass, or nothing for a question that did not ask for it.
-    ///
-    /// It runs beside CloudKit, before anybody knows which rows will fit, so
-    /// for a wide area it brings no lines: a page of them is 420 KB to 1.4 MB
-    /// (``CuratedTrailQuery/areaRequest(in:)``).
     func listCurated(
         near area: CommunitySearchArea,
         limit: Int,
@@ -234,58 +212,12 @@ nonisolated private extension MergedCommunityTransport {
         }
     }
 
-    /// The geometry pass, with its refusal reported and not raised. A refused
-    /// line does not cost its row (``CuratedTrailSourcing/completed(_:)``).
-    ///
-    /// The `catch` is for a superseded search: ``CuratedTrailOutage/init(_:)``
-    /// refuses a `CancellationError`, so it leaves with no rows and no outage.
-    func complete(_ listed: [CuratedTrail]) async -> CuratedListing {
-        let completion: CuratedListing
-        do {
-            completion = try await curated.completed(listed)
-        } catch {
-            let outage = CuratedTrailOutage(error)
-            if outage != nil {
-                Self.logger.error(
-                    "Curated geometry unavailable: \(error.publicLogText, privacy: .public)"
-                )
-            }
-            return CuratedListing(trails: [], notice: outage.map(CuratedTrailNotice.outage))
-        }
-        if completion.notice != nil {
-            let drawn = completion.trails.count { !$0.route.isEmpty }
-            Self.logger.notice(
-                """
-                Overpass drew \(drawn, privacy: .public) lines of \
-                \(listed.count, privacy: .public); the rest are offered without one.
-                """
-            )
-        }
-        return completion
-    }
-
-    /// What to say about the OpenStreetMap half, or `nil` when its trails
-    /// arrived.
-    ///
-    /// The listing pass's outage comes first, because it explains an answer
-    /// with no trails, and a part comes before an empty area, because a square
-    /// that was not read can hold some. An area is empty by what was listed near
-    /// it, not by the rows: published hikes can fill the page of an area full of
-    /// trails.
-    ///
-    /// The scope is asked, because a pass that was never made and an empty area
-    /// hold the same values.
-    func notice(
-        listed: CuratedListing,
-        completed: CuratedListing,
-        for scope: CommunityNearbyScope
-    ) -> CuratedTrailNotice? {
+    /// An empty area is decided before the merge. Published hikes can
+    /// fill the page in an area full of trails.
+    func notice(listed: CuratedListing, for scope: CommunityNearbyScope) -> CuratedTrailNotice? {
         guard scope == .withCuratedTrails else { return nil }
-        return switch (listed.notice, completed.notice) {
-        case (.outage(let outage), _), (_, .outage(let outage)): .outage(outage)
-        case (let part?, _): part
-        case (nil, _): listed.trails.isEmpty ? .noTrailsHere : nil
-        }
+        if let notice = listed.notice { return notice }
+        return listed.trails.isEmpty ? .noTrailsHere : nil
     }
 
     /// `rows` nearest `coordinate` first, each measured once and not twice in
@@ -383,22 +315,17 @@ nonisolated extension MergedCommunityTransport {
         }
     }
 
-    /// The two halves as one page, the published half first. The failure is
-    /// returned for the caller to throw.
+    /// Return the routes that fit as well, so only those get outlines.
     func merge(
         published: PublishedAttempt,
         curated: [CuratedTrail],
         limit: Int
-    ) -> (rows: [CommunityListing], failure: (any Error)?) {
-        let room = max(0, limit - published.rows.count)
-        let curatedRows = curated.prefix(room).map { trail in
-            CommunityListing(curated: trail, editedAt: .now)
+    ) throws -> (rows: [CommunityListing], trails: ArraySlice<CuratedTrail>) {
+        let trails = curated.prefix(max(0, limit - published.rows.count))
+        if published.rows.isEmpty, trails.isEmpty, let failure = published.failure {
+            throw failure
         }
-        guard !published.rows.isEmpty || !curatedRows.isEmpty else {
-            // Nothing from either. With no failure that is a real answer:
-            // nothing near there.
-            return ([], published.failure)
-        }
-        return (published.rows + curatedRows, nil)
+        let rows = published.rows + trails.map { CommunityListing(curated: $0, editedAt: .now) }
+        return (rows, trails)
     }
 }

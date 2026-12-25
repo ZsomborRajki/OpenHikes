@@ -21,8 +21,8 @@ struct OverpassRequestTests {
     @Test("the client outwaits the queue and the query together")
     func theClientOutwaitsTheServer() {
         for serverTimeout in [
-            CuratedTrailQuery.listingTimeoutSeconds,
             CuratedTrailQuery.geometryTimeoutSeconds,
+            TrailPointQuery.timeoutSeconds,
             OverpassTrailGraphProvider.queryTimeoutSeconds,
         ] {
             let patience = OverpassRequest.idleTimeout(forServerTimeout: serverTimeout)

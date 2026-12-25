@@ -30,7 +30,6 @@ nonisolated struct CuratedTrail: Hashable, Sendable {
     var name: String
     var tags: [String: String]
     var box: TrailCellBounds
-    /// The assembled line, or empty until the geometry pass has run.
     var route: [RouteCoordinate]
 
     /// Where this route's pin stands: see ``TrailCellBounds/centerCoordinate``.
@@ -38,9 +37,7 @@ nonisolated struct CuratedTrail: Hashable, Sendable {
         box.centerCoordinate
     }
 
-    /// The length of the line that is drawn, in meters, and zero until there is
-    /// one. Never the `distance` tag, which 2% of relations carry, sometimes as
-    /// `"4.6 km"`.
+    /// The line's length in meters. Only 2% of relations carry a distance tag.
     var distanceMeters: Double {
         route.lengthMeters
     }
@@ -76,33 +73,9 @@ nonisolated enum CuratedTrailDecoding {
     static let mainRoles: Set<String> = ["", "forward", "backward", "main"]
 }
 
-// MARK: - The listing pass
+// MARK: - Area searches
 
 nonisolated extension CuratedTrailDecoding {
-    /// The routes in an `out tags bb` response worth offering: those with a
-    /// name to show and a box a day hike can have.
-    static func trails(fromListing data: Data) throws -> [CuratedTrail] {
-        let response = try OverpassRequest.decode(Response.self, from: data)
-        return response.elements.compactMap { element -> CuratedTrail? in
-            guard element.type == "relation",
-                  let box = element.bounds?.box,
-                  let name = BoundedText.bounded(element.tags["name"], to: .title),
-                  box.isDayHike
-            else { return nil }
-            return CuratedTrail(
-                relationID: element.id,
-                name: name,
-                tags: element.tags,
-                box: box,
-                route: []
-            )
-        }
-    }
-
-    /// The routes in an area's `out geom` response worth offering, each with
-    /// its line: both passes of a small search in one request. The rules and
-    /// their order are the two passes', so a route is offered and drawn the
-    /// same either way.
     static func trails(fromListingWithLines data: Data) throws -> [CuratedTrail] {
         let response = try OverpassRequest.decode(Response.self, from: data)
         return response.elements.compactMap(offered)
@@ -120,7 +93,7 @@ nonisolated extension CuratedTrailDecoding {
     }
 }
 
-// MARK: - The geometry pass
+// MARK: - Opening a route
 
 nonisolated extension CuratedTrailDecoding {
     /// Each relation in an `out geom` response, complete, keyed by relation id.
