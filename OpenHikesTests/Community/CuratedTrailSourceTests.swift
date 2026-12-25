@@ -217,6 +217,43 @@ struct CuratedTrailSourceTests {
         #expect(await stub.requestCount == afterBrowse + 1, "the one that was not did not")
     }
 
+    @Test("another search while CloudKit is pending cannot evict the final page", .timeLimit(.minutes(1)))
+    func mergingAPageRestoresItsLines() async throws {
+        let (source, stub) = Self.makeSource([
+            Self.ok(Self.areaWithLinesBody),
+            Self.ok(Self.crowd(of: Self.cacheCapacity)),
+        ])
+        let published = StubCommunityTransport()
+        let merged = MergedCommunityTransport(published: published, curated: source)
+        let gate = TestGate()
+        published.beforeListingsReturn = { await gate.wait() }
+        let request = Task {
+            try await merged.listings(
+                near: Self.visibleArea,
+                limit: 1,
+                excluding: [],
+                scope: .withCuratedTrails,
+                firstHalf: { _ in await gate.wait() }
+            )
+        }
+        await settleDelegateHop(until: "the routes to land while CloudKit is still pending") {
+            gate.waiting == 2
+        }
+        do {
+            defer { gate.open() }
+            let page = try await Self.search(source, limit: Self.cacheCapacity)
+            #expect(page.count == Self.cacheCapacity)
+        }
+
+        let answer = try await request.value
+        let row = try #require(answer.listings.first)
+        let detail = try await merged.detail(for: row, downloadingInto: Scratch.path())
+
+        #expect(row.relationID == 11)
+        #expect(detail.route == answer.outlines[row.id])
+        #expect(await stub.requestCount == 2, "opening a result needs no third request")
+    }
+
     // MARK: - Rate limiting
 
     @Test("a refused lookup is retried once the deadline expires")
