@@ -10,6 +10,7 @@
 #
 #   - a file with no suite in it stays, whatever it is;
 #   - a suite's `Suite+Something.swift` files go or stay with the suite;
+#   - a suite nested in another type goes by that type's name;
 #   - a file comes back when one that stays names what it declares, such as a
 #     stub written beside another suite. Its tests are compiled and not run.
 #
@@ -131,7 +132,7 @@ decided="$(
                     declares[FILENAME] = declares[FILENAME] " " name
                 }
             }
-            if (/^[ \t]+@Test/ && type != "") suite[type] = 1
+            if (/^[ \t]+@(Test|Suite)/ && type != "") suite[type] = 1
             if (/^}/) type = ""
             next
         }
