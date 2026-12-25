@@ -202,24 +202,17 @@ struct WatchRecordingRecoveryTests {
         }
     }
 
-    @Test(
-        "A file named for the walk that is not one leaves the journal offered",
-        arguments: [false, true]
-    )
-    func undecodableQueuedWalkIsOffered(namedBeforeTheIndex: Bool) async throws {
+    @Test("A queued walk that does not decode leaves the journal offered")
+    func undecodableQueuedWalkIsOffered() async throws {
         try await withStore { journal, queue in
             try Fixture.write(steps: 3, to: journal)
             let recovered = try #require(try journal.recover())
             let walk = try #require(recovered.finishedWalk())
-            let fileName = if namedBeforeTheIndex {
-                "\(walk.sessionID.uuidString).json"
-            } else {
-                "\(Int64(walk.endedAt.timeIntervalSince1970 * 1000))_\(walk.sessionID.uuidString).json"
-            }
-            try FileManager.default.createDirectory(at: queue.directory, withIntermediateDirectories: true)
-            try Data("{".utf8).write(to: queue.directory.appending(path: fileName))
+            let file = try #require(await queue.enqueue(walk)?.written)
+            try Data("{".utf8).write(to: file)
 
-            let recovery = await WatchRecordingRecovery.checking(journal, against: queue)
+            let relaunched = WatchWalkQueue(directory: queue.directory)
+            let recovery = await WatchRecordingRecovery.checking(journal, against: relaunched)
             guard case .offer(let recovered) = recovery else {
                 Issue.record("Expected an offer, got \(recovery)")
                 return

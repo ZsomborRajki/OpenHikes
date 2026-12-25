@@ -8,8 +8,7 @@
 //
 //  The count and the order come from the file names, which carry when a walk
 //  ended and its session. A walk is a whole recording, up to twelve thousand
-//  fixes, so it is read only when it is about to be sent. An older file,
-//  `<session>.json`, is decoded once to learn when it ended, and renamed.
+//  fixes, so it is read only when it is about to be sent.
 //
 //  An actor, because writing and reading a walk encodes and decodes every fix,
 //  and so that a receipt's removal can never land under the write it confirms.
@@ -135,59 +134,27 @@ public actor WatchWalkQueue {
     // MARK: The index
 
     private struct Entry {
-        struct Name {
-            let sessionID: UUID
-            let endedAt: Date?
-
-            /// `<milliseconds since 1970>_<session>.json`, or the older
-            /// `<session>.json`.
-            init?(parsing fileName: String) {
-                guard fileName.hasSuffix(".json") else { return nil }
-                let stem = fileName.dropLast(".json".count)
-                let parts = stem.split(separator: "_", maxSplits: 1)
-                switch parts.count {
-                case 1:
-                    guard let parsed = UUID(uuidString: String(parts[0])) else { return nil }
-                    sessionID = parsed
-                    endedAt = nil
-                case 2:
-                    guard let milliseconds = Int64(parts[0]),
-                          let parsed = UUID(uuidString: String(parts[1]))
-                    else { return nil }
-                    sessionID = parsed
-                    endedAt = Entry.date(milliseconds: milliseconds)
-                default:
-                    return nil
-                }
-            }
-        }
-
         let sessionID: UUID
-        /// To the millisecond the name carries, so a walk sorts the same
-        /// whether it was enqueued in this process or listed from disk.
-        let endedAt: Date
-        /// The name its session was first written under, or an older file's
-        /// whose rename failed or that would not decode.
-        var fileName: String
-        /// Read, and found not to be a walk.
+        let endMilliseconds: Int64
+        let fileName: String
         var isUndecodable = false
 
         init(sessionID: UUID, endedAt: Date) {
-            let milliseconds = Int64((endedAt.timeIntervalSince1970 * 1000).rounded(.down))
             self.sessionID = sessionID
-            self.endedAt = Self.date(milliseconds: milliseconds)
-            fileName = "\(milliseconds)_\(sessionID.uuidString).json"
+            endMilliseconds = Int64((endedAt.timeIntervalSince1970 * 1000).rounded(.down))
+            fileName = "\(endMilliseconds)_\(sessionID.uuidString).json"
         }
 
-        init(undecodable fileName: String, sessionID: UUID) {
-            self.sessionID = sessionID
-            endedAt = .distantPast
+        init?(parsing fileName: String) {
+            guard fileName.hasSuffix(".json") else { return nil }
+            let stem = fileName.dropLast(".json".count)
+            let parts = stem.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, let milliseconds = Int64(parts[0]),
+                  let session = UUID(uuidString: String(parts[1]))
+            else { return nil }
+            sessionID = session
+            endMilliseconds = milliseconds
             self.fileName = fileName
-            isUndecodable = true
-        }
-
-        static func date(milliseconds: Int64) -> Date {
-            Date(timeIntervalSince1970: Double(milliseconds) / 1000)
         }
     }
 
@@ -204,15 +171,7 @@ public actor WatchWalkQueue {
         }
         var built: [UUID: Entry] = [:]
         for fileName in fileNames {
-            guard let name = Entry.Name(parsing: fileName) else { continue }
-            let entry = if let endedAt = name.endedAt {
-                Entry(sessionID: name.sessionID, endedAt: endedAt)
-            } else {
-                adopt(olderFile: fileName, sessionID: name.sessionID)
-            }
-            // A walk beside an undecodable file of its session is the one to
-            // keep.
-            guard let entry, built[entry.sessionID]?.isUndecodable ?? true else { continue }
+            guard let entry = Entry(parsing: fileName), built[entry.sessionID] == nil else { continue }
             built[entry.sessionID] = entry
         }
         entries = built
@@ -222,26 +181,10 @@ public actor WatchWalkQueue {
         return built
     }
 
-    /// Reads a file in the older naming once, and renames it. One that cannot
-    /// be read is left out.
-    private func adopt(olderFile fileName: String, sessionID: UUID) -> Entry? {
-        guard let data = try? Data(contentsOf: url(of: fileName)) else { return nil }
-        guard let walk = Self.decode(data, named: fileName) else {
-            return Entry(undecodable: fileName, sessionID: sessionID)
-        }
-        var entry = Entry(sessionID: walk.sessionID, endedAt: walk.endedAt)
-        do {
-            try FileManager.default.moveItem(at: url(of: fileName), to: url(of: entry.fileName))
-        } catch {
-            entry.fileName = fileName
-        }
-        return entry
-    }
-
     private func snapshot(of entries: [UUID: Entry]) -> WatchQueuedWalks {
         let ordered = entries.values.filter { !$0.isUndecodable }.sorted { lhs, rhs in
-            lhs.endedAt != rhs.endedAt
-                ? lhs.endedAt < rhs.endedAt
+            lhs.endMilliseconds != rhs.endMilliseconds
+                ? lhs.endMilliseconds < rhs.endMilliseconds
                 : lhs.sessionID.uuidString < rhs.sessionID.uuidString
         }
         return WatchQueuedWalks(sessionIDs: ordered.map(\.sessionID), revision: revision)
