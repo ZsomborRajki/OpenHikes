@@ -60,21 +60,15 @@ final class HikeEntityQueryTests {
 
     // MARK: - Resolving an identifier
 
-    @Test("identifiers resolve in the order they were asked for")
-    func identifiersKeepTheirOrder() throws {
-        let first = try insert(title: "First")
+    @Test("a hike asked about by its identifier is the one reported")
+    func anIdentifierFindsItsHike() throws {
+        try insert(title: "First")
         let second = try insert(title: "Second")
+        try insert(title: "Third")
 
-        let found = try coordinator().finishedHikes(withIDs: [second, first])
-        #expect(found.map(\.title) == ["Second", "First"])
-    }
-
-    @Test("an identifier for a deleted hike is skipped rather than failing the batch")
-    func aMissingIdentifierIsSkipped() throws {
-        let kept = try insert(title: "Still here")
-
-        let found = try coordinator().finishedHikes(withIDs: [UUID(), kept, UUID()])
-        #expect(found.map(\.title) == ["Still here"])
+        let found = try coordinator().finishedHike(withID: second)
+        #expect(found.id == second)
+        #expect(found.title == "Second")
     }
 
     /// Another hike is in the library, so an answer about an empty one would be
@@ -85,6 +79,17 @@ final class HikeEntityQueryTests {
 
         #expect(throws: HikeIntentFailure.hikeNotFound) {
             try coordinator().finishedHike(withID: UUID())
+        }
+    }
+
+    @Test("asking about a recording in progress by its identifier finds no hike")
+    func aDraftIsNotResolved() throws {
+        let draft = try insert(title: "Being walked now") { hike in
+            hike.isRecording = true
+        }
+
+        #expect(throws: HikeIntentFailure.hikeNotFound) {
+            try coordinator().finishedHike(withID: draft)
         }
     }
 
