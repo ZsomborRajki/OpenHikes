@@ -106,12 +106,21 @@ struct CommunityReportTests {
 
     // MARK: - The mailto:
 
-    @Test("the composed mail goes to the published address")
-    func mailIsAddressedToTheReviewer() throws {
-        let url = try #require(Self.report().mailURL)
+    /// The note needs escaping, or a mail put together without it would be the
+    /// same.
+    @Test("the report's mail carries its own subject and body")
+    func mailIsTheReports() {
+        let report = Self.report(note: "Photo 2 & photo 3 = the same house")
 
-        #expect(url.scheme == "mailto")
-        #expect(url.absoluteString.hasPrefix("mailto:\(CommunityReport.recipient)?"))
+        #expect(report.mailURL == CommunityReport.mailURL(subject: report.subject, body: report.body))
+    }
+
+    /// ``CommunityWithdrawal`` goes out through the same function.
+    @Test("a composed mail goes to the published address, with its subject and its body")
+    func mailIsAddressedToTheReviewer() throws {
+        let url = try #require(CommunityReport.mailURL(subject: "subject-1", body: "body-1"))
+
+        #expect(url.absoluteString == "mailto:\(CommunityReport.recipient)?subject=subject-1&body=body-1")
     }
 
     /// Why the URL is built by hand: `URLComponents` leaves `&` and `=` alone
@@ -119,32 +128,36 @@ struct CommunityReportTests {
     @Test("a note containing & or = does not truncate the body")
     func queryDelimitersInTheNoteAreEscaped() throws {
         let note = "Photo 2 & photo 3 = the same house"
-        let url = try #require(Self.report(reason: .privacy, note: note).mailURL)
-        // Through `URLComponents`: below iOS 26, `URL` keeps no query for an
-        // opaque URL such as a `mailto:`.
-        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.query)
+        let url = try #require(CommunityReport.mailURL(subject: "subject-1", body: note))
 
         #expect(url.absoluteString.contains("%26"))
-        #expect(query.contains(note))
+        #expect(url.absoluteString.contains("%3D"))
+        #expect(try Self.query(of: url).contains(note))
     }
 
     /// Several mail clients still decode `+` in a query as a space.
     @Test("a plus sign survives the trip")
     func plusSignIsEscaped() throws {
-        let url = try #require(Self.report(note: "3+ hours out").mailURL)
+        let url = try #require(CommunityReport.mailURL(subject: "subject-1", body: "3+ hours out"))
 
         #expect(url.absoluteString.contains("%2B"))
         #expect(!url.absoluteString.contains("3+ hours"))
     }
 
     /// A title is somebody else's typing. With no URL, the hiker would be left
-    /// to copy the report out by hand.
-    @Test("an awkward title still composes a mail")
+    /// to copy the message out by hand.
+    @Test("an awkward title still composes a mail, and arrives whole")
     func awkwardTitleStillComposes() throws {
-        let listing = CommunityListing.stub(title: "Ridge #4 — 100% up & over?")
-        let url = try #require(Self.report(listing: listing).mailURL)
+        let title = "Ridge #4 — 100% up & over?"
+        let url = try #require(CommunityReport.mailURL(subject: "subject-1", body: title))
 
-        #expect(url.scheme == "mailto")
+        #expect(try Self.query(of: url).hasSuffix("&body=\(title)"))
+    }
+
+    /// Through `URLComponents`: below iOS 26, `URL` keeps no query for an
+    /// opaque URL such as a `mailto:`.
+    private static func query(of url: URL) throws -> String {
+        try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.query)
     }
 
     // MARK: - The fallback

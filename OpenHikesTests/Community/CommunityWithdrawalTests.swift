@@ -110,36 +110,14 @@ struct CommunityWithdrawalTests {
 
     // MARK: - The mailto:
 
-    @Test("the composed mail goes to the published address")
-    func mailIsAddressedToTheReviewer() throws {
-        let url = try #require(Self.withdrawal().mailURL)
+    /// The address and the escaping are held on that function, in
+    /// `CommunityReportTests`. The note needs escaping, or a mail put together
+    /// without it would be the same.
+    @Test("the request's mail is composed as a report's is, of its own subject and body")
+    func mailIsTheRequests() {
+        let request = Self.withdrawal(note: "Photo 2 & photo 3 = my front door")
 
-        #expect(url.scheme == "mailto")
-        #expect(url.absoluteString.hasPrefix("mailto:\(CommunityReport.recipient)?"))
-    }
-
-    /// ``CommunityReport`` escapes for both. Left alone, `&` or `=` would end
-    /// the body early.
-    @Test("a note containing & or = does not truncate the body")
-    func queryDelimitersInTheNoteAreEscaped() throws {
-        let note = "Photo 2 & photo 3 = my front door"
-        let url = try #require(Self.withdrawal(note: note).mailURL)
-        // Through `URLComponents`: below iOS 26, `URL` keeps no query for an
-        // opaque URL such as a `mailto:`.
-        let query = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.query)
-
-        #expect(url.absoluteString.contains("%26"))
-        #expect(query.contains(note))
-    }
-
-    /// With no URL, the hiker would be left to copy the request out by hand.
-    @Test("an awkward title still composes a mail")
-    func awkwardTitleStillComposes() throws {
-        let url = try #require(
-            Self.withdrawal(title: "Ridge #4 — 100% up & over?").mailURL
-        )
-
-        #expect(url.scheme == "mailto")
+        #expect(request.mailURL == CommunityReport.mailURL(subject: request.subject, body: request.body))
     }
 
     // MARK: - The fallback
