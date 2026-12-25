@@ -2,17 +2,9 @@
 //  MovementReminderControllerTests.swift
 //  OpenHikesTests
 //
-//  What the controller decides, given what the policy says: which subject a
-//  reminder belongs to, when one is worth sending, when it is taken back down,
-//  and the two switches that stop it happening at all.
-//
-//  The paused *recording* here; the paused walk is
-//  ``MovementReminderControllerTests`` extended in
-//  `MovementReminderControllerTests+Walk.swift`, split off for the reason the
-//  walk session's own suites are — one subject per file.
-//
-//  The notifier is a stub, because the framework half is unreachable from a
-//  hosted test and uninteresting anyway — see ``MovementReminderNotifying``.
+//  What ``MovementReminderController`` decides about a recording, paused or
+//  running, and the hiker's switch. The other subjects are in the extensions
+//  beside this file.
 //
 
 import CoreLocation
@@ -27,8 +19,7 @@ struct MovementReminderControllerTests {
 
     // MARK: A paused recording
 
-    /// The recorder asks this question to decide whether to keep a location
-    /// feed alive, so the answer is the whole energy argument for the feature.
+    /// The recorder keeps a location feed alive on this answer.
     @Test("a pause with an anchor is worth watching, and asks for permission")
     func pauseArmsTheWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -67,8 +58,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.authorizationRequests == 0)
     }
 
-    /// A pause taken before the first fix landed. There is nothing to measure
-    /// a departure from, and a watch would answer a question nobody can ask.
     @Test("a pause with no anchor is not watched")
     func pauseWithoutAnAnchorIsNotWatched() {
         let harness = MovementReminderHarness.harness()
@@ -103,9 +92,6 @@ struct MovementReminderControllerTests {
         )
     }
 
-    /// A significant-location-change delivery can be five hundred metres wide,
-    /// which is the same figure the rule is written against. Measuring one
-    /// against the other would be a coin toss.
     @Test("a fix too loose to measure with is dropped")
     func looseFixesAreDropped() async {
         let harness = MovementReminderHarness.harness()
@@ -123,9 +109,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// Core Location's first significant-change event is commonly a cached
-    /// one, and a cached fix from before the pause is a statement about where
-    /// the hiker set off from — not about anything they have done since.
     @Test("a fix taken before the pause is not evidence of leaving it")
     func cachedFixesFromBeforeThePauseAreDropped() async {
         let harness = MovementReminderHarness.harness()
@@ -142,10 +125,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// Significant-change delivery batches. Two fixes twenty minutes apart on
-    /// the ground, handed over in the same breath, are not a hiker moving at
-    /// cycling pace — and the pace rule is the one that would say so if the
-    /// watch were stamped with the delivery instead of the fix.
     @Test("a batch of delayed fixes is not a burst of speed")
     func batchedFixesAreNotAPaceBurst() async {
         let harness = MovementReminderHarness.harness()
@@ -188,8 +167,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// The hiker has just said they do not want this. Everything armed goes,
-    /// including whatever the recorder is spending to feed it.
     @Test("turning the switch off mid-pause disarms the watch and the banners")
     func disablingMidPauseDisarmsEverything() async {
         let harness = MovementReminderHarness.harness()
@@ -211,10 +188,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// The suite is written on every matched fix of a walk, and each write
-    /// reconciles. With the switch off, only the write that turned it off
-    /// may take the banners down; the rest would withdraw nothing, at a task
-    /// and two notification-centre calls a kind, every fix.
     @Test("the switch staying off withdraws each reminder once, not on every write")
     func switchStayingOffWithdrawsOnce() async {
         let harness = MovementReminderHarness.harness()
@@ -232,8 +205,7 @@ struct MovementReminderControllerTests {
         #expect(unasked == 1)
     }
 
-    /// Off at launch, nothing was armed and nothing is owed; turning the
-    /// switch on and off again is the move that owes a sweep.
+    /// Off at launch, nothing was armed.
     @Test("a switch off at launch sweeps only once it has been on again")
     func switchOffAtLaunchSweepsAfterBeingOn() async {
         let harness = MovementReminderHarness.harness(remindersEnabled: false)
@@ -320,8 +292,6 @@ struct MovementReminderControllerTests {
         #expect(harness.notifier.withdrawn.contains(.pauseRecording))
     }
 
-    /// Pausing answers the question the suggestion asked, and a suggestion
-    /// left up beside a paused recording is the app contradicting itself.
     @Test("pausing takes the pause suggestion down")
     func pausingWithdrawsTheSuggestion() async {
         let harness = MovementReminderHarness.harness()

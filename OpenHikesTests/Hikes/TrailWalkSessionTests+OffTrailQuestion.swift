@@ -2,14 +2,11 @@
 //  TrailWalkSessionTests+OffTrailQuestion.swift
 //  OpenHikesTests
 //
-//  A hiker who has left the trail they are walking is asked whether to go on
-//  following it or to record instead — see ``OffTrailQuestion``.
-//
-//  When to ask is the reminder controller's, and its own suite holds that.
-//  These hold the session's half: that the question is about the walk under
-//  way and stands only while that walk is following off its trail, that
-//  *Keep Following* changes nothing but the question, and what *Record
-//  Instead* takes from the walk on its way out.
+//  The session's half of the question asked off the trail: that it is about
+//  the walk under way and stands only while that walk is following, that *Keep
+//  Following* changes nothing else, and what *Record Instead* takes from the
+//  walk on its way out. When to ask is
+//  `MovementReminderControllerTests+OffTrailQuestion`'s.
 //
 
 import Foundation
@@ -28,14 +25,12 @@ extension TrailWalkSessionTests {
         TrailWalkSession(context: context, reminders: harness.controller, clock: clock.read)
     }
 
-    /// A walk under way along seven points of the trail, as a hiker makes
-    /// one: a minute a point.
+    /// A walk under way along seven points of the trail, a minute a point.
     private func walking(_ session: TrailWalkSession, along walked: Hike) {
         walk(session, hike: walked, profile: RouteProfile(route: walked.route), from: 0, through: 6)
     }
 
-    /// Two fixes well off the route, the dwell apart: a departure worth
-    /// saying.
+    /// Two fixes well off the route, the dwell apart.
     private func leaveTheTrail(_ session: TrailWalkSession, hike: Hike) {
         session.recordRouteDistance(hikeID: hike.id, offRouteMeters: Self.wellOff, at: clock.now)
         clock.advance(by: MovementReminderPolicy.offTrailDwell)
@@ -215,9 +210,6 @@ extension TrailWalkSessionTests {
 
     // MARK: Recording instead
 
-    /// The question can wait for as long as the phone is in a pocket. The
-    /// walk along the trail was over when its hiker left the trail, and what
-    /// the recording is handed is clocked over exactly that walk.
     @Test("handing the walk to a recording ends it where it left the trail, and hands over what it covered")
     func handOffEndsTheWalkWhereItLeftTheTrail() async throws {
         let session = session()
@@ -245,9 +237,7 @@ extension TrailWalkSessionTests {
         #expect(seed.points.last?.timestamp == row.endedAt)
     }
 
-    /// *Record Instead* closes the walk as an End does, for a recording that
-    /// is starting: no finish, however much of the trail the walk covered,
-    /// and no rating prompt over the recording's start. See
+    /// No finish, however much of the trail the walk covered: see
     /// ``AppReviewPrompt``, wired here as ``OpenHikesModel`` wires it.
     @Test("handing a walk that covered its trail to a recording asks for no rating")
     func handOffAsksForNoRating() async throws {
@@ -270,9 +260,8 @@ extension TrailWalkSessionTests {
         #expect(prompts == 0)
     }
 
-    /// A walk adopted at launch has no profile until its hike's screen feeds
-    /// it one, and the question can be answered before that: from the banner,
-    /// straight into the app.
+    /// The question can be answered from the banner, before the hike's screen
+    /// has fed the walk a profile.
     @Test("a walk with no profile in hand reads its line to hand over")
     func aWalkAdoptedAtLaunchReadsItsLine() async throws {
         let walked = hike()

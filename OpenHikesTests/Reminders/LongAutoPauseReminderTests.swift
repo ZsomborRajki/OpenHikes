@@ -2,11 +2,9 @@
 //  LongAutoPauseReminderTests.swift
 //  OpenHikesTests
 //
-//  The banner a long auto-pause is owed (#1470): a recording Auto-Pause has
-//  held paused for half an hour may have outlived its hike, and is still
-//  spending location. Posted when the pause begins and shown when the half
-//  hour is up, because the phone it is for — on a table at home — delivers
-//  no fix to decide anything by. Taken back down by whatever ends the pause.
+//  The banner a long auto-pause is owed.
+//  ``MovementReminderController/recordingDidAutoPause(since:)`` says why it is
+//  posted as the pause begins, and only then.
 //
 
 import Foundation
@@ -56,8 +54,6 @@ struct LongAutoPauseReminderTests {
         #expect(harness.notifier.withdrawn.last == .longAutoPause)
     }
 
-    /// A pause by hand, Resume and Stop each answer the question, whichever
-    /// way the hiker took.
     @Test("a pause, a resume or the end of the recording takes the banner down", arguments: [0, 1, 2])
     func everyEndWithdraws(way: Int) async {
         let harness = MovementReminderHarness.harness()
@@ -86,8 +82,6 @@ struct LongAutoPauseReminderTests {
         #expect(harness.notifier.authorizationRequests == 0)
     }
 
-    /// The hiker walked on while the permission prompt was up: the answer
-    /// arrives for a pause that is over.
     @Test("an auto-pause that ended while permission was asked posts nothing")
     func endedDuringThePrompt() async {
         let harness = MovementReminderHarness.harness()
@@ -102,9 +96,6 @@ struct LongAutoPauseReminderTests {
         #expect(!harness.notifier.postedKinds.contains(.longAutoPause))
     }
 
-    /// The stop is the one moment the banner can be scheduled from, so one the
-    /// system refuses is not posted again, not even on the way back into the
-    /// app. The next stop still has its own.
     @Test("a banner the system refuses is not posted again, and the next stop has its own")
     func aRefusedBannerIsNotRetried() async {
         let harness = MovementReminderHarness.harness()

@@ -2,20 +2,9 @@
 //  MovementReminderControllerTests+OffTrail.swift
 //  OpenHikesTests
 //
-//  The reminder that the hiker has left the trail.
-//
-//  Not bookkeeping, where the app and the hiker disagree about whether a walk
-//  is happening and a button settles it. This one tells a
-//  hiker walking a route that they are no longer on it, which is worth the
-//  most at the moment the phone is in a pocket and nobody is looking at a
-//  Lock Screen status word.
-//
-//  What these pin is the half that decides *when* to say it. Both feeds
-//  already computed "is the hiker on the route" before this existed; nothing
-//  told them, and the risk in telling them is a banner that cries wolf. So
-//  the threshold, the dwell, the once-per-departure rule and what re-arms it
-//  are the whole of the feature, and every one of them is a function of what
-//  the watch has been told.
+//  When the hiker is told of having left the trail, given the distances.
+//  ``MovementReminderPolicy/offTrailMeters`` and ``OffTrailWatch`` argue the
+//  rules.
 //
 
 import Foundation
@@ -56,9 +45,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.first?.body.contains(Self.trail) == true)
     }
 
-    /// The dwell is the half a distance cannot do. One fix at 400 m is as
-    /// likely to be a bad fix as a wrong turn, and a banner for it is the app
-    /// crying wolf at somebody standing on the path.
     @Test("one fix off the line says nothing")
     func aSingleFixSaysNothing() async {
         let harness = MovementReminderHarness.harness()
@@ -69,9 +55,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// `offTrailMeters` is its own number rather than the tracker's display
-    /// threshold, and this is the gap between them: a hiker on a switchback
-    /// or a parallel forest road is legitimately this far off the line.
     @Test("a hiker inside the off-trail threshold is not told")
     func staysQuietInsideTheThreshold() async {
         let harness = MovementReminderHarness.harness()
@@ -86,9 +69,6 @@ extension MovementReminderControllerTests {
 
     // MARK: Saying it once
 
-    /// A hiker off the route for an hour has either noticed or chosen it. The
-    /// opposite rule to a paused walk's, which repeats up to
-    /// ``MovementReminderPolicy/maximumReminders`` times — and deliberately so.
     @Test("one departure is reported once, however long it lasts")
     func reportsADepartureOnce() async {
         let harness = MovementReminderHarness.harness()
@@ -102,8 +82,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.postedKinds == [.leftTheTrail])
     }
 
-    /// Rejoining is the only thing that re-arms it, which is what makes a
-    /// second wrong turn news again.
     @Test("rejoining the trail re-arms the reminder")
     func rejoiningReArmsTheReminder() async {
         let harness = MovementReminderHarness.harness()
@@ -119,8 +97,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.postedKinds == [.leftTheTrail, .leftTheTrail])
     }
 
-    /// A standing "Off the trail" is a claim about *now*. A hiker who has
-    /// walked back onto the route should not find it on the Lock Screen.
     @Test("rejoining takes the banner back down")
     func rejoiningWithdrawsTheBanner() async {
         let harness = MovementReminderHarness.harness()
@@ -135,10 +111,6 @@ extension MovementReminderControllerTests {
 
     // MARK: What it refuses to conclude
 
-    /// An unmatched fix is absence of evidence, not evidence of absence — a
-    /// hiker on a path the route does not describe, or a fix the matcher
-    /// could make nothing of. The tracker's own comment makes the same
-    /// distinction about `recordOffRoute`.
     @Test("an unmatched fix leaves the watch exactly as it was")
     func anUnmatchedFixConcludesNothing() async {
         let harness = MovementReminderHarness.harness()
@@ -151,16 +123,11 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty, "nothing said the hiker was still off it")
     }
 
-    /// The same precedence every other surface applies. A hiker recording
-    /// their own track is not following somebody else's line, and two banners
-    /// about one walk is the app arguing with itself in a pocket.
     @Test("a recording suppresses the off-trail reminder")
     func recordingOutranksTheOffTrailReminder() async {
         let harness = MovementReminderHarness.harness()
-        // The closure rather than a paused recording, which is a different
-        // thing: `recordingDidPause` arms the *pause* watch, and
-        // `hasActiveRecording` is what the precedence rule actually asks.
-        // The same setup `recordingOutranksTheWalk` uses.
+        // The closure and not a paused recording, which would arm the pause's
+        // own watch: this is what the precedence asks.
         harness.controller.hasActiveRecording = { true }
 
         observe(harness, offRouteMeters: Self.wellOff, after: 0)
@@ -170,8 +137,6 @@ extension MovementReminderControllerTests {
         #expect(!harness.notifier.postedKinds.contains(.leftTheTrail))
     }
 
-    /// It rides ``SettingsSwitch/movementReminders`` with the rest of what
-    /// this controller sends. A hiker who turned reminders off gets none.
     @Test("the hiker's switch governs it with the rest")
     func respectsTheSwitch() async {
         let harness = MovementReminderHarness.harness()
@@ -185,7 +150,6 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.posted.isEmpty)
     }
 
-    /// A walk that is over is not a trail anybody is on.
     @Test("ending the walk clears the watch and the banner")
     func endingTheWalkClearsIt() async {
         let harness = MovementReminderHarness.harness()

@@ -2,15 +2,10 @@
 //  TrailWalkSessionTests+Reminders.swift
 //  OpenHikesTests
 //
-//  That a paused walk still hears the fixes that keep arriving, and that
-//  walking the trail with the walk paused is noticed.
-//
-//  The walk's half of this feature costs no sensor at all: the matched fixes
-//  the detail screen and the background tracker were already feeding in are
-//  the measurement — see ``MovementReminderController/walkDidPause(trailTitle:atDistance:on:)``.
-//  What these pin is that the paused branch of `recordMatch` really does hand
-//  them on, and that a pause restored from the sidecar arms the same reminder
-//  a tapped one does.
+//  That a paused walk hands on the matched fixes that keep arriving, which are
+//  all it is watched by, and that a pause restored from the sidecar arms the
+//  same reminder a tapped one does. See
+//  ``MovementReminderController/walkDidPause(trailTitle:atDistance:on:)``.
 //
 
 import Foundation
@@ -48,10 +43,6 @@ extension TrailWalkSessionTests {
         #expect(session.phase == .paused, "the reminder asks; it does not resume anything")
     }
 
-    /// The hiker went out to the summit, came back down, and paused at the
-    /// hut on the way. Anchoring at the coverage *maximum* rather than at
-    /// where they stopped told them, on the very next fix and while standing
-    /// still, that they had covered the distance back down the hill.
     @Test("a walk that backtracked before pausing is anchored where it stopped")
     func backtrackedWalkIsAnchoredAtThePausePosition() async {
         let harness = MovementReminderHarness.harness()
@@ -59,7 +50,7 @@ extension TrailWalkSessionTests {
         let walked = hike()
         let profile = RouteProfile(route: walked.route)
         // Out to the far end of the outbound leg, then back down to near the
-        // trailhead — the same trail, walked the way it is not stored.
+        // trailhead.
         walk(session, hike: walked, profile: profile, from: 0, through: 19)
         walk(session, hike: walked, profile: profile, from: 18, through: 6)
         #expect(session.pause())
@@ -94,9 +85,6 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.withdrawn.contains(.resumeWalk))
     }
 
-    /// The pause a hiker actually forgets is the one their phone has been in
-    /// a pocket through — which, across a background relaunch, is a pause this
-    /// process never saw happen.
     @Test("a paused walk restored at launch is watched too")
     func restoredPauseIsArmed() async {
         let harness = MovementReminderHarness.harness()
@@ -115,10 +103,6 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.postedKinds.contains(.resumeWalk))
     }
 
-    /// A walk the launch finds too old to be the same walk is restored only
-    /// to be closed. Taking it up armed a paused walk's reminder, whose
-    /// permission prompt ran after the walk was already closed, and told the
-    /// recorder a walk had started.
     @Test("a stale paused walk closed at launch asks nothing and starts nothing")
     func stalePauseClosedAtLaunchIsNotTakenUp() async throws {
         let harness = MovementReminderHarness.harness()
@@ -146,11 +130,6 @@ extension TrailWalkSessionTests {
         #expect(starts == 0, "a walk closed at launch never started")
     }
 
-    /// The bug this pins: the background feed matches asynchronously, so a
-    /// fix taken before a newer foreground one can be handed over after it —
-    /// and after the Pause it happened before. Delivered as evidence, it says
-    /// the hiker covered the distance back to where they were half a walk
-    /// ago, and it drags the walk's last-seen time backwards with it.
     @Test("a match overtaken by a newer one reminds nobody and does not age the walk")
     func overtakenMatchIsRejected() async {
         let harness = MovementReminderHarness.harness()
@@ -184,10 +163,9 @@ extension TrailWalkSessionTests {
         )
     }
 
-    /// The foreground loop's own version of the same hazard, and the one the
-    /// clock cannot see: a fix is accepted for matching up to
-    /// ``LocationFixPolicy/foregroundMaximumAge`` after it was taken, so the
-    /// loop can read a pre-pause fix a second after the hiker tapped Pause.
+    /// A fix is accepted for matching up to
+    /// ``LocationFixPolicy/foregroundMaximumAge`` after it was taken, so after
+    /// the Pause the follow loop can still read one from before it.
     @Test("a foreground fix taken before the pause is not movement since it")
     func prePauseForegroundFixIsRejected() async {
         let harness = MovementReminderHarness.harness()

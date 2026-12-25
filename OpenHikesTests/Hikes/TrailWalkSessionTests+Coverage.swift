@@ -2,11 +2,9 @@
 //  TrailWalkSessionTests+Coverage.swift
 //  OpenHikesTests
 //
-//  What a walk's coverage union is allowed to claim while the walk is under
-//  way. The gap bound bridges a lost signal on purpose; these are the cases
-//  where something positively says the hiker did not walk the stretch in
-//  between, and the union has to say so too — it is what History, Show on
-//  Map and the completion rule read.
+//  What a walk's coverage union may claim while the walk is under way. The gap
+//  bound bridges a lost signal on purpose, and these are the cases where
+//  something says that the hiker did not walk the stretch in between.
 //
 
 import Foundation
@@ -16,10 +14,6 @@ import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
-    /// The matcher can make the same statement a pause does. A fix accepted
-    /// and found off the route is positive evidence that the hiker left the
-    /// trail, so the stretch they rejoin at is not walked route — however
-    /// bridgeable the gap looks.
     @Test("a confirmed off-route excursion is not saved as walked")
     func offRouteBreaksCoverage() throws {
         let session = session()
@@ -44,11 +38,9 @@ extension TrailWalkSessionTests {
         #expect(row.coverage.furthestDistanceMeters == 450, "the hiker did reach there")
     }
 
-    /// The break has to reach the sidecar, not only the record. An excursion
-    /// accrues nothing of its own, so the fixes that keep arriving while the
-    /// hiker is off the route are the only thing that can carry a write the
-    /// cadence deferred — and a relaunch mid-excursion is exactly when the
-    /// old anchor would come back.
+    /// An excursion accrues nothing of its own, so the fixes off the route are
+    /// the only ones that can carry a write the cadence deferred. Otherwise a
+    /// relaunch mid-excursion would bring the old anchor back.
     @Test("a continuity break deferred by the cadence still reaches the sidecar")
     func offRouteBreakSurvivesARelaunch() throws {
         let session = session()
@@ -82,8 +74,6 @@ extension TrailWalkSessionTests {
         #expect(row.coverage.coveredMeters == 200, "the shortcut is not walked route on this launch either")
     }
 
-    /// And a write the store refused is retried the same way, rather than
-    /// left behind by the fix that happened to make the break.
     @Test("a continuity break the store refused is retried by a later off-route fix")
     func refusedBreakIsRetried() throws {
         var refusing = false
@@ -113,9 +103,6 @@ extension TrailWalkSessionTests {
         #expect(try #require(hike.walkInProgress).coverage.lastMatchedDistance == nil, "the prompt retry carries it")
     }
 
-    /// The other half of the rule: nothing said the hiker left the route, so
-    /// a re-acquisition inside the gap bound is still the lost signal it has
-    /// always been.
     @Test("an ordinary signal gap is still bridged")
     func signalGapIsStillBridged() throws {
         let session = session()
@@ -134,8 +121,7 @@ extension TrailWalkSessionTests {
         #expect(try #require(session.record).coverage.coveredMeters == 570)
     }
 
-    /// An off-route fix along a trail nobody is walking says nothing about
-    /// the walk under way — the hiker can have another trail on screen.
+    /// The hiker can have another trail on screen.
     @Test("an off-route report for another hike leaves the walk's coverage alone")
     func offRouteForAnotherHikeIsIgnored() throws {
         let session = session()

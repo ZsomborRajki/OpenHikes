@@ -3,11 +3,8 @@
 //  OpenHikesTests
 //
 //  A once-only warning the notification centre refuses after permission was
-//  given. The watch is committed only once the banner is posted. Nobody heard
-//  this one, and the departure, the late finish or the stop it was about is
-//  still under way, so the warning stays pending, for the next observation
-//  that qualifies and for the way back into the app. A refusal that lands
-//  after its condition ended leaves the next one's warning to it.
+//  given. ``MovementWarningState`` says why it stays pending, for the next
+//  observation that qualifies and for the way back into the app.
 //
 
 import Foundation
@@ -15,8 +12,6 @@ import Foundation
 import Testing
 
 extension MovementWarningAuthorizationTests {
-    /// The issue's reproduction, for each warning: refused once, then the next
-    /// observation that still qualifies says it, and only once.
     @Test("a warning the system refuses is posted by the next observation that qualifies", arguments: Warning.allCases)
     func aRefusedWarningIsSaidAgain(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -35,9 +30,6 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind], "and once said, it is said once")
     }
 
-    /// A refusal that arrives after the walk or the recording it was about
-    /// has ended, and another has become eligible behind it. The new one's
-    /// banner goes out, and the old refusal does not un-say it.
     @Test("a refusal that lands after its subject ended leaves the next warning", arguments: Warning.allCases)
     func aLateRefusalLeavesTheNextWarning(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -65,8 +57,6 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind], "the new warning stays said")
     }
 
-    /// Owed as a warning held back by a refused permission is owed, so the
-    /// way back into the app says it.
     @Test("a warning the system refuses is still owed on the way back to the app", arguments: Warning.allCases)
     func aRefusedWarningIsStillOwed(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -81,8 +71,6 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind])
     }
 
-    /// Back inside the band that holds a departure without maturing one. The
-    /// departure is still under way, so its refused warning still stands.
     @Test("a refused Left the Trail warning stands while the hiker is in the band")
     func aRefusedDepartureStandsInTheBand() async {
         let harness = MovementReminderHarness.harness()
@@ -103,9 +91,8 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.leftTheTrail])
     }
 
-    /// The app came to the front while the banner was on its way, and the
-    /// system then refused it. The check runs after that answer, and says
-    /// the warning the refusal left pending.
+    /// The check runs after the refusal, and finds the warning it left
+    /// pending.
     @Test("coming back to the app while a refused warning is out says it", arguments: Warning.allCases)
     func aForegroundCheckDuringARefusedWarning(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -121,10 +108,6 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind])
     }
 
-    /// The walk was paused while the banner was out, which cancels what was
-    /// pending. The refusal leaves the warning unsaid, as that cancel left
-    /// it, but not pending: after the walk resumes, only a new observation
-    /// that qualifies says it, never the way back into the app alone.
     @Test("a refusal after the walk was paused leaves nothing pending", arguments: [Warning.offTrail, .dusk])
     func aRefusalAfterAPauseLeavesNothingPending(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -145,9 +128,7 @@ extension MovementWarningAuthorizationTests {
         #expect(harness.notifier.postedKinds == [warning.kind])
     }
 
-    /// The condition cleared while the banner was out: a rejoin, an estimate
-    /// back before dusk, moving again. Nothing it was about is true any
-    /// more, so the refusal leaves nothing for the way back into the app.
+    /// Cleared by a rejoin, an estimate back before dusk, or moving again.
     @Test("a refusal after its condition cleared leaves nothing pending", arguments: Warning.allCases)
     func aRefusalAfterTheConditionClearedLeavesNothingPending(_ warning: Warning) async {
         let harness = MovementReminderHarness.harness()
@@ -170,8 +151,8 @@ extension MovementWarningAuthorizationTests {
         (MovementReminderPolicy.onTrailAgainMeters + MovementReminderPolicy.offTrailMeters) / 2
     }
 
-    /// Further off the line than the walk ``makeEligible(_:in:after:trailTitle:)``
-    /// left, so a fix there is still off it.
+    /// Further off the line than ``makeEligible(_:in:after:trailTitle:)``
+    /// leaves the walk.
     private var stillOffTrailMeters: Double { MovementReminderPolicy.offTrailMeters + 100 }
 
     /// Another observation of the condition ``makeEligible(_:in:after:trailTitle:)``

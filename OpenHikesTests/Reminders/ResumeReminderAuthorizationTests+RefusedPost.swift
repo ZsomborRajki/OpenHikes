@@ -3,13 +3,9 @@
 //  OpenHikesTests
 //
 //  A Resume reminder the notification centre refuses after permission was
-//  given. A reminder is counted only once its banner is posted, so the pause
-//  is left as a refused permission leaves it, with the reminder still owed
-//  and all of its allowance. What the hiker did while the banner was out
-//  still counts, a reading a recording kept from a paused walk meanwhile
-//  still lets go of what the walk owed, the way back into the app still says
-//  what a refusal left owed, and a refusal that lands after the pause was
-//  replaced leaves the new one alone.
+//  given. ``PausedMovement`` counts a reminder only once its banner is posted,
+//  so the pause is left as a refused permission leaves it, but for what the
+//  hiker did while the banner was out.
 //
 
 import Foundation
@@ -42,8 +38,7 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == allReminders(subject), "the cap counts what reached the hiker")
     }
 
-    /// Owed as a reminder held back by a refused permission is owed, so the
-    /// way back into the app says it without waiting out the quiet period.
+    /// Without waiting out the quiet period.
     @Test("a refused Resume reminder is still owed on the way back to the app", arguments: Subject.allCases)
     func aRefusedPostIsStillOwed(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -58,9 +53,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// The hiker went back to where they paused while the refused banner was
-    /// on its way. Nothing is owed, and nothing was spent, so a departure
-    /// that holds is still told.
     @Test("a hiker who walked back while a refused banner was out is owed nothing", arguments: Subject.allCases)
     func walkingBackDuringARefusedPost(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -81,7 +73,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// And one who walked on is told how far they have come by now.
     @Test("a hiker who walked on while a refused banner was out is told how far", arguments: Subject.allCases)
     func walkingOnDuringARefusedPost(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -102,9 +93,7 @@ extension ResumeReminderAuthorizationTests {
         #expect(body.contains(HikeFormat.length(2000)), "\(body)")
     }
 
-    /// The app came to the front while the banner was on its way, and the
-    /// system then refused it. The check runs after that answer, and says
-    /// the reminder the refusal left owed.
+    /// The check runs after the refusal, and finds the reminder it left owed.
     @Test("coming back to the app while a refused banner is out says it", arguments: Subject.allCases)
     func aForegroundCheckDuringARefusedPost(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()
@@ -122,10 +111,8 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind])
     }
 
-    /// A recording took over while the walk's refused banner was out, and
-    /// kept a fix back at the pause from the walk. What the walk owed was
-    /// worked out without that fix, so the refusal leaves the pause its
-    /// allowance and nothing stale to say once the recording is over.
+    /// What the walk owed was worked out without the fix the recording kept
+    /// from it.
     @Test("a recording during a refused walk banner leaves nothing stale owed")
     func aRecordingDuringARefusedWalkPost() async {
         let harness = MovementReminderHarness.harness()
@@ -150,8 +137,6 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [.resumeWalk], "the next reading decides afresh")
     }
 
-    /// The refusal arrives after the hiker resumed and paused again. It was
-    /// the old pause's reminder, and the new pause keeps all of its own.
     @Test("a refusal that lands after the pause was replaced leaves the new pause alone", arguments: Subject.allCases)
     func aLateRefusalLeavesTheNewPause(_ subject: Subject) async {
         let harness = MovementReminderHarness.harness()

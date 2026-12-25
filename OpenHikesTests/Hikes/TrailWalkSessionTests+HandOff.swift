@@ -2,12 +2,10 @@
 //  TrailWalkSessionTests+HandOff.swift
 //  OpenHikesTests
 //
-//  *Record Instead* while the walk's line is being read — see *Recording
-//  instead* in `TrailWalkSession+OffTrail.swift`. A walk adopted at launch
-//  has no profile until its hike's screen feeds it one, so the hand-off reads
-//  the line first, and the walk goes on while it does: a fix matches, the
-//  walk ends, another begins, or the read fails. Each read here is held open
-//  by the stub until the test has done what it is about.
+//  *Record Instead* while the walk's line is being read. A walk adopted at
+//  launch has no profile until its hike's screen feeds it one, so the hand-off
+//  reads the line first, and the walk goes on while it does. Each read here is
+//  held open by the stub until the test has done what it is about.
 //
 
 import Foundation
@@ -54,8 +52,8 @@ extension TrailWalkSessionTests {
         return handOff
     }
 
-    /// The points and the row have to describe one walk, to the instant at
-    /// both ends, or the library counts part of it twice.
+    /// The two have to agree to the instant at both ends, or the library
+    /// counts part of the walk twice.
     @Test("a fix matched while the walk's line is read is in what is handed over, and in the row alike")
     func aFixDuringTheReadIsInBoth() async throws {
         let walked = hike()
@@ -81,8 +79,6 @@ extension TrailWalkSessionTests {
         #expect(RouteGeometry.distanceMeters(from: last.coordinate, to: walked.route[7].clCoordinate) < 0.5)
     }
 
-    /// The walk went into its trail's History by its own end, and the hiker
-    /// still asked to record.
     @Test("a walk that ended while its line was read hands nothing over")
     func aWalkThatEndedMeanwhileHandsNothingOver() async throws {
         let walked = hike()
@@ -103,9 +99,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: walked).count == 1, "the one row its own end left")
     }
 
-    /// A walk and a recording never run together: the next walk, started in
-    /// the moment the line took to read, is not the walk the hiker answered
-    /// about, and is neither ended nor recorded beside.
     @Test("a walk another took the place of while its line was read starts nothing, and the other goes on")
     func aReplacedWalkStartsNothing() async throws {
         let walked = hike()
@@ -131,9 +124,8 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: other).isEmpty)
     }
 
-    /// A read that fails says nothing about the line, and a walk ended for it
-    /// would have its ground in the recording only — or, under the History's
-    /// minimum, nowhere.
+    /// A walk ended for it would have its ground in the recording only or,
+    /// under the History's minimum, nowhere.
     @Test("a line that cannot be read ends nothing, asks again, and the walk can be handed over then")
     func anUnreadableLineEndsNothing() async throws {
         let walked = hike()

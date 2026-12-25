@@ -2,10 +2,8 @@
 //  TrailWalkSessionTests+EndQuestion.swift
 //  OpenHikesTests
 //
-//  The question End asks, from the walked trail's bar or from the map's
-//  capsule, read off a real walk: it asks only while there is a walk, a walk
-//  it keeps goes out to open its summary, and the Pause and Resume both places
-//  share move the walk, or say that the store refused. See ``WalkEndQuestion``.
+//  ``WalkEndQuestion`` read off a real walk, with the Pause and Resume that
+//  share its two places.
 //
 
 import Foundation
@@ -45,10 +43,10 @@ extension TrailWalkSessionTests {
         #expect(!question.isRefused)
     }
 
-    /// The rating prompt is wired as ``OpenHikesModel`` wires it. A walk one
-    /// step short of the end has covered the trail without reaching it, and
-    /// only *End and Save Hike* finishes it there: *End Hike and Record*
-    /// calls the session's End directly, for a recording that is starting.
+    /// One step short of the end, the walk has covered the trail without
+    /// reaching it, and only *End and Save Hike* finishes it there. *End Hike
+    /// and Record* calls the session's End directly. The prompt is wired as
+    /// ``OpenHikesModel`` wires it.
     @Test("End and Save Hike asks for a rating once the walk covered its trail, and the record button's End does not")
     func endQuestionAsksForARatingAtTheTrailsEnd() throws {
         let session = session()
@@ -84,8 +82,6 @@ extension TrailWalkSessionTests {
         #expect(prompts == 1)
     }
 
-    /// Too short to keep is an end all the same, with nothing to open and
-    /// nothing to apologise for.
     @Test("a walk too short to keep ends without a summary or a refusal")
     func endQuestionDropsAShortWalk() async {
         let session = session()
@@ -99,9 +95,8 @@ extension TrailWalkSessionTests {
 
         question.ask()
         question.end()
-        // Nothing is sent for a dropped walk. A marker sent after `end()`
-        // returns arrives after anything `end()` sent, so the reader holding
-        // the marker alone is the proof.
+        // A marker sent after `end()` returns arrives after anything `end()`
+        // sent, so a reader holding the marker alone proves that nothing was.
         let marker = ActivityEnding.recordingDiscarded(hikeID: nil)
         endings.send(marker)
         await settleDelegateHop(until: "the marker to be read") { !sent.received.isEmpty }
@@ -111,9 +106,6 @@ extension TrailWalkSessionTests {
         #expect(!question.isRefused)
     }
 
-    /// The capsule asks on another hike's screen, and a fix can end the walk
-    /// it asked about and start one along the trail on screen while the
-    /// alert is up. The answer was for the first, and the second goes on.
     @Test("End given for a walk that has since ended leaves the next one alone")
     func endQuestionDropsAStaleAnswer() {
         let session = session()
@@ -148,8 +140,6 @@ extension TrailWalkSessionTests {
         #expect(question.refusedPhase == nil)
     }
 
-    /// The alert reads the phase held here, so a refusal nobody held would be
-    /// a button that does nothing.
     @Test("a Pause or a Resume the store refused is held for its alert, and the next one that is kept is not")
     func endQuestionHoldsARefusedPhase() {
         var refusing = false

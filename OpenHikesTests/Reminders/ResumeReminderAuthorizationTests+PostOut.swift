@@ -31,8 +31,8 @@ extension ResumeReminderAuthorizationTests {
         #expect(harness.notifier.postedKinds == [subject.kind, subject.kind])
     }
 
-    /// A phone suspended with the post out hands over its next fix before
-    /// the answer. The quiet period is long over, and the ground is new.
+    /// A phone suspended with the post out hands over its next fix before the
+    /// answer.
     @Test(
         "a reminder earned while another is out follows it, within the cap",
         arguments: Subject.allCases, [true, false]
@@ -55,8 +55,7 @@ extension ResumeReminderAuthorizationTests {
     }
 
     /// The recording kept a fix from the walk while the banner was out, so
-    /// what the walk owed may be untrue. The reading after it decides, and a
-    /// reading before it does not.
+    /// what the walk owed may be untrue.
     @Test("a fix a recording kept decides nothing, and the next reading does", arguments: [true, false])
     func aRecordingWhileAWalkBannerIsOut(readsAfterwards: Bool) async {
         let harness = MovementReminderHarness.harness()

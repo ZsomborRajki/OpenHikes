@@ -2,20 +2,13 @@
 //  MovementReminderControllerTests+Authorization.swift
 //  OpenHikesTests
 //
-//  The switch the hiker never sees in this app: iOS's own permission.
+//  What the controller gives back when iOS will not show a reminder: the
+//  location feed, with its background activity session and its indicator, that
+//  the recorder holds open for one.
 //
-//  ``MovementReminderControllerTests`` covers what the controller decides when
-//  a reminder *can* be delivered. These cover what it gives back when one
-//  cannot — which for a paused recording is not a nicety but the location feed
-//  the recorder is holding open on its behalf, complete with a background
-//  activity session and the location indicator, for a banner the system will
-//  never show.
-//
-//  The awkward half is time. The answer comes from a prompt the hiker reads
-//  at their own pace, so it can land after they have tapped Resume, or after
-//  they have resumed, walked on and paused again — and a refusal applied to
-//  the wrong one of those would park the sensors of a running recording. Every
-//  test here that holds the prompt is about that.
+//  The answer comes in the hiker's own time. A refusal applied after Resume,
+//  or to a later pause, would park the sensors of a running recording, which
+//  is what the held prompts here are for.
 //
 
 import Foundation
@@ -24,10 +17,6 @@ import Testing
 import UIKit
 
 extension MovementReminderControllerTests {
-    /// The switch is not the only thing that can silence a reminder, and the
-    /// other one costs the hiker battery until it is heard: a paused
-    /// recording is watched by a location feed the recorder keeps alive, and
-    /// under a refusal there is nothing for that feed to produce.
     @Test("a refused permission gives the recording's watch back")
     func refusedPermissionEndsTheWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -45,10 +34,6 @@ extension MovementReminderControllerTests {
         )
     }
 
-    /// The hiker left the prompt on screen and tapped Resume before reading
-    /// it. Acting on the answer now would park the sensors of a recording
-    /// that is running — the walk would stop being recorded because of a
-    /// question about a pause that is over.
     @Test("a refusal that lands after Resume ends no watch")
     func lateRefusalAfterResumeEndsNoWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -65,9 +50,6 @@ extension MovementReminderControllerTests {
         #expect(endedWatches == 0)
     }
 
-    /// The same late answer, arriving at a hiker who resumed, walked on and
-    /// paused again. "Is a recording paused" is not the question — *this*
-    /// pause is — and the second one was never refused.
     @Test("a refusal does not take the next pause's watch")
     func lateRefusalLeavesALaterPauseWatched() async {
         let harness = MovementReminderHarness.harness()
@@ -89,11 +71,9 @@ extension MovementReminderControllerTests {
         #expect(harness.controller.isWatchingPausedRecording)
     }
 
-    /// Permission is not a default and taking it away means leaving for iOS
-    /// Settings, so a pause that was watched when the hiker left can be
-    /// unwatchable by the time they come back. Driven through the reconcile
-    /// call, which is the policy; ``theAppBecomingActiveRechecksPermission()``
-    /// is the registration that reaches it.
+    /// Through the reconcile call alone:
+    /// ``theAppBecomingActiveRechecksPermission()`` holds the registration
+    /// that reaches it.
     @Test("permission revoked during a pause stops the watch on the way back")
     func revokedPermissionEndsTheWatchOnReturn() async {
         let harness = MovementReminderHarness.harness()
@@ -115,20 +95,9 @@ extension MovementReminderControllerTests {
         #expect(harness.notifier.silentChecks == 1)
     }
 
-    /// The registration the case above cannot see. `observePreferences` asks
-    /// for `UIApplication.DidBecomeActiveMessage`, and a wrong message type, a
-    /// dropped token or a legacy post that no longer bridges into a typed
-    /// observer would leave every test here green while a paused recording
-    /// went on holding a location feed for a banner iOS will never show.
-    ///
-    /// Posted on the controller's own centre rather than the process-wide one,
-    /// which is what makes this testable at all: the test host is a running
-    /// app, and posting `UIApplication.didBecomeActiveNotification` on
-    /// `.default` would reach into every other controller alive in it.
-    ///
-    /// Goes red if the lifecycle observer is deleted, if its token is dropped
-    /// instead of appended to `lifecycleObservers`, or if it is registered for
-    /// a different message.
+    /// The registration the case above skips. The wrong message, a dropped
+    /// token or an untyped post that no longer bridges would leave every other
+    /// test here green.
     @Test("the app becoming active is what re-checks the permission")
     func theAppBecomingActiveRechecksPermission() async {
         let harness = MovementReminderHarness.harness()
@@ -150,16 +119,10 @@ extension MovementReminderControllerTests {
         )
     }
 
-    /// Teardown. The recorder builds one of these per launch and the
-    /// app-hosted bundles build one per test, so an observer that outlived its
-    /// controller would either keep the controller alive with it or go on
-    /// asking a stub some earlier test has finished with.
-    ///
-    /// Two assertions rather than one, because they fail for different
-    /// reasons. That the controller is gone at all is the `[weak self]` in the
-    /// handler — a strong capture makes the centre the controller's owner. That
-    /// nothing was asked afterwards is the token's own lifetime, pinned
-    /// against Foundation in `LifecycleObservationTokenTests`.
+    /// Two assertions, because they fail for different reasons: a strong
+    /// capture in the handler keeps the controller alive, and an observation
+    /// that outlives it goes on asking. `LifecycleObservationTokenTests` holds
+    /// the second against Foundation.
     @Test("a released controller is not kept alive by its own observer")
     func aReleasedControllerObservesNothing() {
         let notifier = StubMovementReminderNotifier()
@@ -186,9 +149,8 @@ extension MovementReminderControllerTests {
         #expect(notifier.authorizationRequests == 0)
     }
 
-    /// The other half of that: a return to the foreground with nothing paused
-    /// runs on every app activation, and must not become a cross-process call
-    /// per activation.
+    /// Every app activation runs this, so it must not make a cross-process
+    /// call each time.
     @Test("returning to the foreground with nothing watched asks nothing")
     func foregroundWithNothingWatchedAsksNothing() async {
         let harness = MovementReminderHarness.harness()

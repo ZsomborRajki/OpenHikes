@@ -2,10 +2,9 @@
 //  TrailWalkSessionTests+Recording.swift
 //  OpenHikesTests
 //
-//  A hiker walks a trail or records one, never both. While a recording is
-//  under way nothing starts a walk; and the holds an End and a saved
-//  recording each leave on auto-start are kept side by side rather than one
-//  replacing the other.
+//  A hiker walks a trail or records one, never both: nothing starts a walk
+//  during a recording, and the holds an End and a saved recording leave on the
+//  automatic start stand side by side.
 //
 
 import Foundation
@@ -44,9 +43,6 @@ extension TrailWalkSessionTests {
         #expect(session.walkUnderWayTitle == nil)
     }
 
-    /// The order exclusivity allows: a walk ended, then a recording made and
-    /// saved. The hiker has just finished both trails, and saving the second
-    /// must not let a walk start on the first.
     @Test("an ended walk and a saved recording are both held")
     func endAndSaveAreBothHeld() {
         let session = session()

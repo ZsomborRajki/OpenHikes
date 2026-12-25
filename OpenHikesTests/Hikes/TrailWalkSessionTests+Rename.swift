@@ -177,8 +177,8 @@ extension TrailWalkSessionTests {
         #expect(session.walkUnderWayTitle == "Hike")
     }
 
-    /// The walk outlives its hike until a fix or an End closes it, and nothing
-    /// records beside it meanwhile, so the question has to go on naming it.
+    /// The walk outlives its hike until something ends it, and nothing records
+    /// beside it meanwhile, so the question has to go on naming it.
     @Test("a renamed trail deleted during its walk is still named, until the walk ends")
     func aDeletedHikeIsNamedUntilItsWalkEnds() throws {
         let session = session()

@@ -4,11 +4,12 @@
 //
 //  The session's feeds and Start as most suites call them: with a fix that
 //  says nothing of its accuracy, which leaves a turn at
-//  `TrailWalkPolicy.minimumTurnMeters`, and along the line the hike has as
-//  the call is made, named by the function the app names it by. The app's own
-//  entry points take no default, so the compiler holds each feed to handing
-//  over the fix's real accuracy (#1307) and the line it was matched against;
-//  a suite about either names one.
+//  `TrailWalkPolicy.minimumTurnMeters`, and along the line the hike has as the
+//  call is made.
+//
+//  The app's own entry points take no default, so that the compiler holds each
+//  feed to handing over the fix's real accuracy and the line it was matched
+//  against. A suite about either names one.
 //
 
 import Foundation
@@ -16,9 +17,6 @@ import Foundation
 import OpenHikesData
 
 extension TrailWalkSession {
-    /// ``recordForegroundMatch(hike:profile:distance:accuracy:revision:at:)``
-    /// for a fix that reports no uncertainty, taken now, along the hike's own
-    /// line.
     @discardableResult func recordForegroundMatch(
         hike: Hike,
         profile: RouteProfile,
@@ -39,8 +37,6 @@ extension TrailWalkSession {
         )
     }
 
-    /// ``recordBackgroundMatch(hikeID:distance:accuracy:at:revision:)`` for a
-    /// fix that reports no uncertainty, along the hike's own line.
     @discardableResult func recordBackgroundMatch(
         hike: Hike,
         distance: Double,
@@ -56,7 +52,6 @@ extension TrailWalkSession {
         )
     }
 
-    /// ``start(hike:profile:revision:)`` along the hike's own line.
     @discardableResult func start(hike: Hike, profile: RouteProfile) -> Bool {
         start(hike: hike, profile: profile, revision: TrailWalkRecord.routeRevision(of: hike.route))
     }

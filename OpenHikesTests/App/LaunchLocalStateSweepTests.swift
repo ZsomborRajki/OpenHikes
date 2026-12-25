@@ -2,24 +2,10 @@
 //  LaunchLocalStateSweepTests.swift
 //  OpenHikesTests
 //
-//  The launch sweep that collects `HikeLocalState` rows whose hike is gone.
-//
-//  The companion to `LaunchSweepFailureTests`, whose two sweeps collect files;
-//  this one collects a row, and it exists because a sidecar is the one thing
-//  in the app nothing else can reach. The stores cannot be related, so nothing
-//  cascades, and `Hike.deleteLocalState()` — the only thing that removes one —
-//  runs on the local deletion path alone. A hike deleted on the hiker's other
-//  device arrives as a mirrored row deletion that cannot touch this store, and
-//  what it leaves behind carries a `walkInProgress` that `openWalkAtLaunch` then
-//  prefers over every real one, launch after launch.
-//
-//  The rule is the one both file sweeps follow, and the stake is higher here
-//  than the wording suggests: a `Hike` fetch that came back empty because it
-//  *failed* makes every sidecar on the device an orphan, and a sidecar is
-//  where this device's whole record of what it has downloaded lives. So the
-//  fetch is a closure, for the reason spelled out in the other file — nothing
-//  makes a `ModelContext` throw on demand, and without the seam the `guard`
-//  could be rewritten as `?? []` with every test still green.
+//  The launch sweep of the `HikeLocalState` rows whose hike is gone. A hike
+//  fetch that failed must sweep nothing: read as an empty library, it would
+//  make every row on the device an orphan. `OpenHikesModel+LaunchSweeps.swift`
+//  says why the rows are left behind, and why the sweep is handed its fetches.
 //
 
 import Foundation
@@ -40,9 +26,8 @@ struct LaunchLocalStateSweepTests {
         with no signal, and the walk it has under way.
         """
 
-    /// A live hike with a sidecar, and an orphaned sidecar beside it: the row
-    /// left behind when a hike goes without `deleteLocalState()`, which is
-    /// every way a hike can go except the swipe in `MapSheet`.
+    /// A live hike with a sidecar, and an orphaned one beside it: the row a
+    /// deletion on another device leaves behind.
     private struct Fixtures {
         let context: ModelContext
         let live: Hike

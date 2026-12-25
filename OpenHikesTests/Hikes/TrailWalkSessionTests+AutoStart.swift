@@ -2,8 +2,7 @@
 //  TrailWalkSessionTests+AutoStart.swift
 //  OpenHikesTests
 //
-//  The automatic start as the session holds it: a matched fix proposes a
-//  walk and moving along the route starts it — see `PendingWalkStart`. What
+//  The automatic start as the session holds it: see ``PendingWalkStart``. What
 //  a proposal must not do is show: no walk, no pill, nothing written, and
 //  nothing standing in another trail's way.
 //
@@ -14,9 +13,6 @@ import OpenHikesData
 import Testing
 
 extension TrailWalkSessionTests {
-    /// The trail that passes the front door. Opening it at home used to
-    /// start a walk there and then — controls, pill, Lock Screen panel — and
-    /// one that held every other trail's start back until it was abandoned.
     @Test("an hour of fixes on one spot of the route starts nothing")
     func standingOnTheRouteStartsNothing() {
         let session = session()
@@ -80,10 +76,8 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil, "112 m from a spot left half an hour ago is a fresh start")
     }
 
-    /// The trailhead and the pocket: the trail is opened, one fix proposes,
-    /// the phone goes away, and the significant-change feed is the one that
-    /// sees the hiker walk off — in two deliveries, because one is a place
-    /// and two going outwards are a walk.
+    /// The trail is opened at the trailhead and the phone goes into a pocket,
+    /// so the significant-change feed alone sees the hiker walk off.
     @Test("background matches confirm a walk the foreground proposed")
     func backgroundConfirmsAProposal() {
         let session = session()
@@ -118,8 +112,6 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
     }
 
-    /// Asked again at the confirmation, because the background feed confirms
-    /// with no hike in hand and following can be switched off in between.
     @Test("a proposal confirmed after following was switched off starts nothing")
     func confirmationAsksAgain() {
         let session = session()
@@ -136,8 +128,8 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil)
     }
 
-    /// The jump the coverage would bridge, seen by the session: one fix
-    /// landing 224 m along, a second after the one that proposed.
+    /// 224 m along, a second after the fix that proposed: a jump the coverage
+    /// would bridge.
     @Test("one fix jumping along the route starts nothing")
     func oneJumpedFixStartsNothing() {
         let session = session()

@@ -36,8 +36,6 @@ struct DuskWatchTests {
         #expect(!said4)
     }
 
-    /// The estimate swinging back and forth across dusk as the hiker speeds
-    /// up and slows down is not news each time.
     @Test("an estimate that crosses back and forth is said once")
     func swingingEstimateIsSaidOnce() {
         var watch = DuskWatch()
@@ -59,7 +57,6 @@ struct DuskWatchTests {
         #expect(!said5)
     }
 
-    /// A polar-summer day has no dusk, and that is a fact rather than a gap.
     @Test("no dusk is no warning")
     func noDuskIsQuiet() {
         var watch = DuskWatch()

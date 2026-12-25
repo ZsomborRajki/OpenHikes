@@ -2,12 +2,9 @@
 //  TrailWalkSessionTests+StartNotice.swift
 //  OpenHikesTests
 //
-//  The news that a walk has started, for the pill on the map.
-//
-//  A walk begins without a tap, so something has to say it did. These pin
-//  when that is said and when it stops being said: on a start and not on
-//  every fix after it, not for a walk a relaunch adopts, and not a moment
-//  past the walk it was about.
+//  The news that a walk has started, for the pill on the map: on a start and
+//  not on every fix after it, not for a walk a relaunch adopts, and not past
+//  the walk it was about.
 //
 
 import Foundation
@@ -45,8 +42,6 @@ extension TrailWalkSessionTests {
         #expect(session.phase == .following)
     }
 
-    /// A pill still up after End would announce a walk that is over — and
-    /// the next start has to be able to say so again.
     @Test("ending the walk takes the notice down, and the next walk puts it back")
     func endClearsTheNotice() {
         let session = session()
@@ -62,8 +57,6 @@ extension TrailWalkSessionTests {
         #expect(session.startNotice?.hikeID == hike.id)
     }
 
-    /// The walk was announced by the launch that started it. A relaunch that
-    /// finds it open is not news.
     @Test("a walk adopted at launch is not announced again")
     func adoptedWalkIsNotAnnounced() {
         let hike = hike()

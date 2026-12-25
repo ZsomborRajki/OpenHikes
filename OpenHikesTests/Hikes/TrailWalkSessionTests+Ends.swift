@@ -2,14 +2,8 @@
 //  TrailWalkSessionTests+Ends.swift
 //  OpenHikesTests
 //
-//  What an end has to be, and what it must not quietly undo.
-//
-//  Split from `TrailWalkSessionTests` because that suite had reached its
-//  length, and because these ask a different question from the rest of it.
-//  That one asks what a walk *does*; these ask whether an end is one. An End
-//  the next matched fix undoes is not a boundary, a commit the store refused
-//  is not a record, and the fix that completed a walk is not a fix to publish
-//  as a fresh follow.
+//  What makes an end one: the next matched fix does not undo it, the store has
+//  it, and the fix that completed a walk is not published as a fresh follow.
 //
 
 import Foundation
@@ -19,9 +13,7 @@ import SwiftData
 import Testing
 
 extension TrailWalkSessionTests {
-    /// Every row the store kept is told once it is kept, whatever ended it,
-    /// and a walk too short to keep is not: the rating prompt reads it there
-    /// — see ``AppReviewPrompt``.
+    /// The rating prompt hears of a kept walk here: see ``AppReviewPrompt``.
     @Test("a walk kept by End or by the trail's end is told, and one too short to keep is not")
     func keptWalksAreTold() throws {
         let session = session()
@@ -46,10 +38,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).map(\.id).sorted() == told.map(\.id).sorted())
     }
 
-    /// End has to be an end. Without a boundary the next accepted on-route
-    /// fix finds no record and simply starts another walk — most visibly for
-    /// a walk under the minimum, where End keeps nothing, the detail is still
-    /// on screen, and the controls come back on the hiker's next step.
     @Test("End does not auto-start another walk on the next fix")
     func endIsAStableBoundary() {
         let session = session()
@@ -64,15 +52,13 @@ extension TrailWalkSessionTests {
         #expect(session.walkedHikeID == nil, "standing on the route it just ended on is not a new walk")
         #expect(!session.canStart(hike))
 
-        // Leaving the route rearms it: coming back to the trail is a walk of
-        // its own.
+        // Coming back to the trail is a walk of its own.
         session.recordOffRoute(hikeID: hike.id)
         #expect(session.canStart(hike))
         walk(session, hike: hike, profile: profile, from: 7, through: 9)
         #expect(session.walkedHikeID == hike.id)
     }
 
-    /// The other way back: asking to follow this trail again.
     @Test("turning following off and on rearms a walk that was ended")
     func followingRearmsAfterAnEnd() {
         let session = session()
@@ -90,9 +76,6 @@ extension TrailWalkSessionTests {
         #expect(session.canStart(hike))
     }
 
-    /// A saved recording is an end too. The hiker is standing on the last
-    /// point of the line they just drew, so without the hold the saved hike's
-    /// detail matches the next fix and starts a second walk along it.
     @Test("a just-saved recording does not auto-start a walk until the hiker leaves it")
     func savedRecordingHoldsTheStart() {
         let session = session()
@@ -125,10 +108,6 @@ extension TrailWalkSessionTests {
         #expect(session.canStart(hike))
     }
 
-    /// A commit the store refuses is not an end. Cleared state and a returned
-    /// row would both be lies: the row and the cleared column exist only as
-    /// pending edits, so a process that exits there finds a sidecar still
-    /// describing an open walk and no row at all.
     @Test("a refused commit leaves the walk under way and says so")
     func refusedCommitKeepsTheWalk() throws {
         let hike = hike()
@@ -155,10 +134,7 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).isEmpty, "with no row left behind")
     }
 
-    /// Nor is it the end of the walk's reminders. Told before the commit that
-    /// nobody was following any more, a refused End took down the warnings
-    /// standing over a walk that was still under way, and re-armed the
-    /// once-per-walk after-dark warning, which the next estimate then said a
+    /// The after-dark warning stays spent, or the next estimate would say it a
     /// second time.
     @Test("a refused commit leaves the walk's reminders standing")
     func refusedCommitKeepsTheReminders() async throws {
@@ -204,10 +180,7 @@ extension TrailWalkSessionTests {
         #expect(harness.notifier.withdrawn.contains(.afterDark), "the end that lands takes the warning down")
     }
 
-    /// The other once-only warning. Told before the commit that nobody was
-    /// following any more, a refused End also forgot a departure the walk
-    /// had already been warned about, so a hiker still off the line was told
-    /// "Off the trail" again one dwell later.
+    /// Forgotten, the departure would be told a second time, one dwell later.
     @Test("a refused commit leaves an off-trail warning spent")
     func refusedCommitKeepsTheOffTrailWarningSpent() async {
         let harness = MovementReminderHarness.harness(clock: clock)
@@ -250,13 +223,6 @@ extension TrailWalkSessionTests {
         }
     }
 
-    /// An end at the other end. The direction a GPX stores its points in is
-    /// the importer's, not the hiker's, so a hiker who covers the route
-    /// from its stored end to its stored start has walked the trail — and
-    /// what that has to leave behind is everything a forward walk leaves: a
-    /// row that reads Completed rather than Left open, and a
-    /// ``TrailWalkSession/lastEndedWalk`` for the summary to be pushed from
-    /// and the closing panel to linger on.
     @Test("a walk in the route's reverse direction ends as completed")
     func reverseWalkReachesTheEnd() throws {
         let session = session()
@@ -276,10 +242,6 @@ extension TrailWalkSessionTests {
         #expect(try walks(of: hike).count == 1)
     }
 
-    /// The fix that completes a walk has to say so. With the record cleared,
-    /// `publishes` says yes and `payload` says nothing, so a caller that went
-    /// on to publish would start a fresh plain follow over the finished panel
-    /// the end has just queued.
     @Test("the fix that completes a walk reports it to its caller")
     func completingFixReportsTheEnd() {
         let session = session()

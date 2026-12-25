@@ -2,9 +2,8 @@
 //  TrailWalkSessionTests+ClimbAhead.swift
 //  OpenHikesTests
 //
-//  The climb still ahead of a walk, as the session hands it to the widget:
-//  the figure the time left is worked out from, so the two cannot describe
-//  two different ways ahead.
+//  The climb still ahead of a walk, as the session hands it to the widget: the
+//  figure the time left is worked out from.
 //
 
 import Foundation
