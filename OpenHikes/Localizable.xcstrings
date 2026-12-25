@@ -32296,118 +32296,6 @@
         }
       }
     },
-    "Check that the app has storage available, then try again." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zkontrolujte, zda má aplikace k dispozici úložiště, a zkuste to znovu."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfe, ob der App Speicherplatz zur Verfügung steht, und versuche es dann erneut."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Βεβαιωθείτε ότι η εφαρμογή έχει διαθέσιμο χώρο αποθήκευσης και δοκιμάστε ξανά."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comprueba que la app tenga espacio de almacenamiento y vuelve a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifiez que l’app dispose d’espace de stockage, puis réessayez."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Provjerite ima li aplikacija dostupne memorije, a zatim pokušajte ponovno."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ellenőrizze, hogy az appnak van-e elérhető tárhelye, majd próbálja újra."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifica che l’app abbia spazio disponibile, poi riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アプリが使用できるストレージがあることを確認してから、もう一度お試しください。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Controleer of de app opslagruimte beschikbaar heeft en probeer het opnieuw."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sprawdź, czy aplikacja ma dostępne miejsce, i spróbuj ponownie."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifique se o app tem armazenamento disponível e tente novamente."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verifique se a aplicação tem armazenamento disponível e volte a tentar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificați dacă aplicația are spațiu de stocare disponibil, apoi reîncercați."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Убедитесь, что у приложения есть свободное место, и повторите попытку."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kontrollera att appen har lagringsutrymme tillgängligt och försök sedan igen."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uygulamanın kullanabileceği saklama alanı olduğunu denetleyin, sonra yeniden deneyin."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переконайтеся, що програма має вільне місце в сховищі, а тоді спробуйте ще раз."
-          }
-        }
-      }
-    },
     "Check that the device has storage available, then try again." : {
       "localizations" : {
         "cs" : {
@@ -64144,6 +64032,118 @@
         }
       }
     },
+    "Keep recording and try again in a moment. The recorded track cannot be recovered after it is discarded." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokračujte v záznamu a zkuste to za chvíli znovu. Zaznamenanou stopu po zahození nelze obnovit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeichne weiter auf und versuche es gleich noch einmal. Der aufgezeichnete Track kann nach dem Verwerfen nicht wiederhergestellt werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συνεχίστε την εγγραφή και δοκιμάστε ξανά σε λίγο. Το καταγεγραμμένο ίχνος δεν μπορεί να ανακτηθεί μετά την απόρριψή του."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue grabando y vuelve a intentarlo dentro de un momento. El track grabado no se puede recuperar después de descartarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuez à enregistrer et réessayez dans un instant. La trace enregistrée ne peut pas être récupérée une fois supprimée."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavite snimati i pokušajte ponovno za trenutak. Snimljeni trag ne može se vratiti nakon što se odbaci."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folytassa a rögzítést, és próbálja újra egy pillanat múlva. A rögzített nyomvonal elvetés után nem állítható vissza."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua a registrare e riprova tra poco. La traccia registrata non può essere recuperata dopo essere stata scartata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を続けて、少ししてからもう一度お試しください。記録したトラックは、破棄すると復元できません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blijf opnemen en probeer het zo opnieuw. De opgenomen track kan niet worden hersteld nadat hij is verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nagrywaj dalej i spróbuj ponownie za chwilę. Nagranego śladu nie da się odzyskać po odrzuceniu."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue gravando e tente novamente em instantes. O traçado gravado não pode ser recuperado depois de descartado."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue a gravar e volte a tentar daqui a pouco. O traçado gravado não pode ser recuperado depois de eliminado."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuați înregistrarea și reîncercați în câteva momente. Traseul înregistrat nu mai poate fi recuperat după ce este abandonat."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжайте запись и повторите попытку чуть позже. После удаления записанный трек восстановить нельзя."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fortsätt spela in och försök igen om en stund. Det inspelade spåret kan inte återställas när det har kastats."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayda devam edin ve birazdan yeniden deneyin. Kaydedilen iz, silindikten sonra kurtarılamaz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продовжуйте запис і спробуйте ще раз трохи згодом. Після видалення записаний трек неможливо відновити."
+          }
+        }
+      }
+    },
     "Keep right at the fork" : {
       "localizations" : {
         "cs" : {
@@ -77473,118 +77473,6 @@
         }
       }
     },
-    "No active recording is ready to stop." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Není spuštěný žádný záznam, který by šel zastavit."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es gibt keine aktive Aufzeichnung, die beendet werden kann."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν υπάρχει ενεργή εγγραφή έτοιμη για διακοπή."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay ninguna grabación activa que detener."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun enregistrement actif à arrêter."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nema aktivnog snimanja koje bi se moglo zaustaviti."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nincs leállítható aktív rögzítés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna registrazione attiva da interrompere."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止できる進行中の記録はありません。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er is geen actieve opname die kan worden gestopt."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie ma aktywnego nagrywania, które można zatrzymać."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma gravação ativa está pronta para ser parada."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma gravação ativa está pronta para ser parada."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu există nicio înregistrare activă de oprit."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет активной записи, которую можно остановить."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det finns ingen aktiv inspelning att stoppa."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durdurulmaya hazır etkin bir kayıt yok."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Немає активного запису, який можна зупинити."
-          }
-        }
-      }
-    },
     "No Apple Account" : {
       "localizations" : {
         "cs" : {
@@ -78029,118 +77917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Немає даних про висоту для цього походу"
-          }
-        }
-      }
-    },
-    "No failed recording save is ready to retry." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Není žádné neúspěšné uložení záznamu, které by šlo zopakovat."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es gibt kein fehlgeschlagenes Speichern einer Aufzeichnung, das wiederholt werden kann."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν υπάρχει αποτυχημένη αποθήκευση εγγραφής έτοιμη για νέα δοκιμή."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay ningún guardado de grabación fallido que reintentar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune sauvegarde d’enregistrement en échec à réessayer."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nema neuspjelog spremanja snimke koje bi se moglo ponoviti."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nincs újrapróbálható sikertelen rögzítésmentés."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun salvataggio di registrazione non riuscito da riprovare."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再試行できる、保存に失敗した記録はありません。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er is geen mislukte opslag van een opname die opnieuw kan worden geprobeerd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie ma nieudanego zapisu nagrania, który można ponowić."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não há nenhuma gravação com falha ao salvar pronta para tentar novamente."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não há nenhuma gravação com falha ao guardar pronta para voltar a tentar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu există nicio salvare eșuată a unei înregistrări care să poată fi reîncercată."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет неудавшегося сохранения записи, которое можно повторить."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det finns ingen misslyckad sparning av en inspelning att försöka igen."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yeniden denenmeye hazır başarısız bir kayıt kaydetme işlemi yok."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Немає невдалого збереження запису, яке можна повторити."
           }
         }
       }
@@ -80381,118 +80157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Для цього облікового запису Apple не знайдено попередніх покупок. Якщо ви купили Pro, використовуючи інший обліковий запис, увійдіть у нього й спробуйте ще раз."
-          }
-        }
-      }
-    },
-    "No recording session is open." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Není otevřená žádná relace záznamu."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es ist keine Aufzeichnung geöffnet."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν υπάρχει ανοιχτή περίοδος εγγραφής."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay ninguna sesión de grabación abierta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune session d’enregistrement n’est ouverte."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nijedna sesija snimanja nije otvorena."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nincs megnyitott rögzítési munkamenet."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessuna sessione di registrazione aperta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開いている記録セッションはありません。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Er is geen opnamesessie geopend."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Żadna sesja nagrywania nie jest otwarta."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhuma sessão de gravação está aberta."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não há nenhuma sessão de gravação aberta."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu este deschisă nicio sesiune de înregistrare."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нет открытого сеанса записи."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ingen inspelning är öppen."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Açık bir kayıt oturumu yok."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Немає відкритого сеансу запису."
           }
         }
       }
@@ -139260,118 +138924,6 @@
         }
       }
     },
-    "The recording has not been finished yet." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Záznam ještě nebyl dokončen."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Aufzeichnung ist noch nicht abgeschlossen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Η εγγραφή δεν έχει ολοκληρωθεί ακόμη."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La grabación aún no ha terminado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’enregistrement n’est pas encore terminé."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snimanje još nije dovršeno."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A rögzítés még nem fejeződött be."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La registrazione non è ancora terminata."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記録はまだ完了していません。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De opname is nog niet voltooid."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nagrywanie nie zostało jeszcze zakończone."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A gravação ainda não foi concluída."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A gravação ainda não foi concluída."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Înregistrarea nu a fost încă finalizată."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Запись еще не завершена."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inspelningen har inte avslutats än."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kayıt henüz tamamlanmadı."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Запис ще не завершено."
-          }
-        }
-      }
-    },
     "The recording journal couldn’t be created." : {
       "localizations" : {
         "cs" : {
@@ -139480,118 +139032,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося створити журнал запису."
-          }
-        }
-      }
-    },
-    "The recording journal is closed." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deník záznamu je uzavřený."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Aufzeichnungsprotokoll ist geschlossen."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το ημερολόγιο εγγραφής είναι κλειστό."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El diario de grabación está cerrado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le journal d’enregistrement est fermé."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dnevnik snimanja je zatvoren."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A rögzítési napló le van zárva."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il diario di registrazione è chiuso."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記録ジャーナルは閉じられています。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het opnamelogboek is gesloten."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dziennik nagrywania jest zamknięty."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O diário de gravação está fechado."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O diário de gravação está fechado."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jurnalul înregistrării este închis."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Журнал записи закрыт."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inspelningsjournalen är stängd."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kayıt günlüğü kapalı."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Журнал запису закрито."
           }
         }
       }
@@ -164044,6 +163484,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Надсилання фото не завершено, тому на цій стежці вони поки не зʼявляться. «Завершити надсилання» перевіряє, чи їх закачано, і просить про їхню перевірку, не закачуючи їх знову."
+          }
+        }
+      }
+    },
+    "Your recording can’t be read right now." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Váš záznam teď nelze načíst."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Aufzeichnung kann gerade nicht gelesen werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν είναι δυνατή η ανάγνωση της εγγραφής σας αυτήν τη στιγμή."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu grabación no se puede leer en este momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire votre enregistrement pour le moment."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaša se snimka trenutačno ne može pročitati."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rögzítését most nem lehet beolvasni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la tua registrazione in questo momento."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を現在読み込めません。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je opname kan nu niet worden gelezen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można teraz odczytać Twojego nagrania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler sua gravação agora."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler a sua gravação neste momento."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Înregistrarea dvs. nu poate fi citită acum."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас не удается прочитать вашу запись."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Din inspelning kan inte läsas just nu."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydınız şu anda okunamıyor."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зараз не вдається прочитати ваш запис."
           }
         }
       }

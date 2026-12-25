@@ -38,9 +38,9 @@ extension TrackJournalWriteFailureTests {
         faults.refuseWrites()
 
         try await journal.append(point(4))
-        await #expect(throws: TrackJournalError.self) { try await journal.pause(at: time(5)) }
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.pause(at: time(5)) }
         #expect(try await recoveredPauses(in: directory).isEmpty, "no pause ahead of the point it follows")
-        await #expect(throws: TrackJournalError.self) { try await journal.resume(at: time(8)) }
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.resume(at: time(8)) }
         try await journal.append(point(9))
         #expect(await journal.writeFailure == .storageFull)
 
@@ -66,7 +66,7 @@ extension TrackJournalWriteFailureTests {
         try await journal.append(point(4))
         faults.failTruncations(1)
 
-        await #expect(throws: TrackJournalError.self) { try await journal.pause(backdatedTo: time(1)) }
+        await #expect(throws: CocoaError(.fileWriteUnknown)) { try await journal.pause(backdatedTo: time(1)) }
         let open = try #require(try await journal.loadSession())
         expectSameFixes(open.points, [point(0), point(1)])
         #expect(open.metadata.pausedIntervals == [RecordingPauseInterval(startedAt: time(1), endedAt: nil)])
@@ -88,7 +88,7 @@ extension TrackJournalWriteFailureTests {
         let journal = try await journalOnDisk(in: directory, faults: JournalFaults())
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
 
-        await #expect(throws: TrackJournalError.self) { try await journal.pause(at: time(5)) }
+        await #expect(throws: CocoaError.self) { try await journal.pause(at: time(5)) }
         #expect(await journal.writeFailure == .other)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         #expect(try await recoveredPauses(in: directory).isEmpty)
@@ -109,7 +109,7 @@ extension TrackJournalWriteFailureTests {
         let widgetFixes = [point(30), point(60)]
 
         #expect(try await journal.mergeWidgetFixes(widgetFixes) == 2)
-        await #expect(throws: TrackJournalError.self) { try await journal.flush() }
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) { try await journal.flush() }
         #expect(try await journal.mergeWidgetFixes(widgetFixes) == 0)
         try await journal.append(point(70))
         faults.refuseWrites(nil)
@@ -155,7 +155,7 @@ extension TrackJournalWriteFailureTests {
 
         try await journal.reopenForAppending()
         try await journal.append(point(4))
-        await #expect(throws: TrackJournalError.self) { try await journal.flush() }
+        await #expect(throws: CocoaError(.fileWriteUnknown)) { try await journal.flush() }
         expectSameFixes(try #require(try await journal.loadSession()).points, (0...4).map(point))
         try await journal.close()
 
@@ -170,7 +170,9 @@ extension TrackJournalWriteFailureTests {
         faults.refuseWrites()
         try await journal.append(point(4))
 
-        await #expect(throws: TrackJournalError.self) { try await journal.finish(at: time(5), customName: "Ridge") }
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
+            try await journal.finish(at: time(5), customName: "Ridge")
+        }
         faults.refuseWrites(nil)
         try await journal.finish(at: time(6), customName: "Summit")
 

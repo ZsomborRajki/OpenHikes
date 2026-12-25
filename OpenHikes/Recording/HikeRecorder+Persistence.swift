@@ -26,9 +26,10 @@ extension HikeRecorder {
     func prepareForSave(
         _ session: TrackJournalSession
     ) async throws(RecordingFailure) -> PreparedRecording {
-        guard session.metadata.endedAt != nil else { throw .save(String(
-            localized: "The recording has not been finished yet."
-        )) }
+        guard session.metadata.endedAt != nil else {
+            Self.logger.error("A recording was to be saved before its journal was finished")
+            throw .save
+        }
 
         let (normalized, graph, gapEvidence) = await normalizeSession(session)
         let prepared = try await RecordingPreparation.forSave(
@@ -245,7 +246,7 @@ extension HikeRecorder {
             firstWrite?.rollBack(in: container.mainContext)
             discardRecordedWalk(walk)
             container.mainContext.delete(hike)
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -366,7 +367,7 @@ extension HikeRecorder {
             existing.customName = previousCustomName
             existing.title = previousTitle
             existing.isRecording = true
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -415,7 +416,7 @@ extension HikeRecorder {
         do {
             return try container.mainContext.fetch(descriptor).first
         } catch {
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -443,7 +444,7 @@ extension HikeRecorder {
             Self.logger.error(
                 """
                 Saved hike but could not settle its finished journal: \
-                \(error.localizedDescription, privacy: .public)
+                \(error.publicLogText, privacy: .public)
                 """
             )
         }
@@ -457,9 +458,6 @@ extension HikeRecorder {
         endLocationUpdates: Bool = true,
         endsActivity: Bool = true
     ) {
-        if let diagnostic = failure.diagnostic {
-            Self.logger.error("The recording failed: \(diagnostic, privacy: .public)")
-        }
         cancelLiveMatching(clearWindow: false)
         cancelTrailGraphPrefetches()
         resetAutoPause()

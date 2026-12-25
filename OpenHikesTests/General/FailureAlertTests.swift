@@ -39,7 +39,7 @@ struct FailureAlertTests {
 
     @Test("a recording that failed says how to try again", arguments: [
         RecordingFailure.locationDenied,
-        .storage("Disk full"),
+        .storage,
     ])
     func aFailedRecording(failure: RecordingFailure) async throws {
         let container = try Fixture.modelContainer()

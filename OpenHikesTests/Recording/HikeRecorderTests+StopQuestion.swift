@@ -34,6 +34,26 @@ extension HikeRecorderTests {
         #expect(sent.received == [.recordingDiscarded(hikeID: draftID)])
     }
 
+    @Test("Stop on a recording that cannot be read says so and ends nothing, and the next one ends it")
+    func stopQuestionSaysItCouldNotRead() async throws {
+        let recorder = makeRecorder()
+        let question = RecordingStopQuestion(recorder: recorder, endings: EventFeed())
+        await recorder.start()
+        let journal = try #require(recorder.journal)
+        try setPermissions(0, at: journal.journalURL)
+
+        await question.ask()
+        #expect(question.isConfirmingDiscard)
+        #expect(question.couldNotRead)
+        #expect(recorder.phase == .waitingForFix)
+
+        question.isConfirmingDiscard = false
+        try setPermissions(0o600, at: journal.journalURL)
+        await question.ask()
+        #expect(!question.couldNotRead)
+        #expect(recorder.phase == .idle, "read, it has nothing in it")
+    }
+
     @Test("Stop asks a recording with a line for its name, offering one in the field")
     func stopQuestionAsksForAName() async {
         let recorder = makeRecorder()

@@ -108,6 +108,24 @@ extension HikeIntentCoordinatorTests {
         #expect(source.stopCount == 0, "the GPS is still on")
     }
 
+    @Test("a recording that cannot be read is left running, and the next Stop ends it")
+    func stoppingKeepsARecordingThatCannotBeRead() async throws {
+        let coordinator = makeCoordinator()
+        _ = try await coordinator.startRecording()
+        source.deliver(Fixture.fix(latitude: 47.63, at: clock.now))
+        let path = try #require(recorder?.journal).journalURL.path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+
+        await #expect(throws: HikeIntentFailure.couldNotReadRecording) {
+            try await coordinator.stopRecording()
+        }
+        #expect(recorder?.phase == .recording)
+        #expect(source.stopCount == 0, "the GPS is still on")
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+        #expect(try await coordinator.stopRecording() == .endedEmpty)
+    }
+
     @Test("a Stop while another is counting the walk's fixes is told to wait")
     func stoppingWhileAnotherStopCountsIsRefused() async throws {
         let coordinator = makeCoordinator()

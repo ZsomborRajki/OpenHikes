@@ -142,8 +142,8 @@ struct TrackJournalLostMetadataTests {
         let journal = laterLaunch()
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: journal.metadataURL.path)
 
-        await #expect(throws: TrackJournalError.self) { _ = try await journal.loadSession() }
-        await #expect(throws: TrackJournalError.self) { try await journal.reopenForAppending() }
+        await #expect(throws: CocoaError.self) { _ = try await journal.loadSession() }
+        await #expect(throws: CocoaError.self) { try await journal.reopenForAppending() }
 
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: journal.metadataURL.path)
         #expect(try await journal.loadSession() == saved)
@@ -189,7 +189,7 @@ struct TrackJournalLostMetadataTests {
         try await journal.reopenForAppending()
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
 
-        await #expect(throws: TrackJournalError.self) { try await journal.resume(at: time(1001)) }
+        await #expect(throws: CocoaError.self) { try await journal.resume(at: time(1001)) }
         #expect(await journal.writeFailure == .other)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         #expect(!FileManager.default.fileExists(atPath: journal.metadataURL.path))
@@ -230,7 +230,7 @@ struct TrackJournalLostMetadataTests {
         faults.failOpens(1)
         let journal = TrackJournal(directory: directory, openHandle: faults.open)
 
-        await #expect(throws: TrackJournalError.self) {
+        await #expect(throws: CocoaError(.fileReadUnknown)) {
             try await journal.start(sessionID: Self.sessionID, startedAt: start, carrying: [point(0)])
         }
 

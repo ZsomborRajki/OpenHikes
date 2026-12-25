@@ -226,7 +226,8 @@ extension HikeIntentCoordinator {
     /// walk with a line is saved. A recording with nothing in it ends, leaving no
     /// draft. One with no line that holds photographs or places is left as it
     /// was, because only the screen can ask whether they go with it. Going
-    /// straight to the save would fail the last two and leave them running.
+    /// straight to the save would fail the last two and leave them running. One
+    /// that cannot be read is left as it was too.
     ///
     /// A stretch trail matching could not decide does not hold the save up:
     /// *Edit Route* asks about it later (``RouteAssembly``). A walk whose resume
@@ -242,6 +243,7 @@ extension HikeIntentCoordinator {
         case .askName: return .saved(try await saveStoppedRecording())
         case .endEmpty: return try await endEmptyRecording()
         case .confirmDiscard: throw .recordingNeedsDiscardChoice
+        case .couldNotRead: throw .couldNotReadRecording
         case nil:
             // The recording ended while its fixes were counted, or another Stop is
             // counting them now.

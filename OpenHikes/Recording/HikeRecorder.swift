@@ -486,7 +486,7 @@ extension HikeRecorder {
             return isResumeWanted(attempt, of: session) ? resumedAt : nil
         } catch {
             guard isResumeWanted(attempt, of: session) else { return nil }
-            fail(error as? RecordingFailure ?? .storage(error.publicLogText))
+            fail(error as? RecordingFailure ?? .storage.logging(error))
             return nil
         }
     }
@@ -607,9 +607,10 @@ extension HikeRecorder {
     ) async throws -> Hike {
         // Nor while a Discard is taking the journal: the walk would be reported
         // as saved, and on temporary storage have nothing left to save it from.
-        guard isStoppable, !isDiscarding else { throw RecordingFailure.save(String(
-            localized: "No active recording is ready to stop."
-        )) }
+        guard isStoppable, !isDiscarding else {
+            Self.logger.error("No recording under way to stop")
+            throw RecordingFailure.save
+        }
         self.offeredTitle = HikeTitle.bounded(offeredTitle)
         // A Resume waiting is no longer wanted. Before any wait.
         resumeID = nil
@@ -649,7 +650,7 @@ extension HikeRecorder {
         } catch {
             // The journal keeps what it could not write, for the next Stop.
             await readJournalWriteFailure()
-            let failure = error as? RecordingFailure ?? .storage(error.publicLogText)
+            let failure = error as? RecordingFailure ?? .storage.logging(error)
             fail(failure)
             throw failure
         }
@@ -709,7 +710,7 @@ extension HikeRecorder {
         } catch let failure as RecordingFailure {
             fail(failure, endLocationUpdates: false)
         } catch {
-            fail(.storage(error.publicLogText), endLocationUpdates: false)
+            fail(.storage.logging(error), endLocationUpdates: false)
         }
     }
 

@@ -22,7 +22,7 @@ extension HikeRecorder {
     /// the widget holds of it is left alone, because a later read merges that.
     func holdUnreadableJournal(_ error: any Error) {
         Self.logger.error(
-            "An interrupted recording could not be read back: \(error.localizedDescription, privacy: .public)"
+            "An interrupted recording could not be read back: \(error.publicLogText, privacy: .public)"
         )
         let readSession = sessionID
         // Whatever the attempt had read.
@@ -55,7 +55,7 @@ extension HikeRecorder {
             try await journal.discard()
         } catch {
             Self.logger.error(
-                "An unreadable recording could not be discarded: \(error.localizedDescription, privacy: .public)"
+                "An unreadable recording could not be discarded: \(error.publicLogText, privacy: .public)"
             )
             phase = .unreadableJournal(discardRefused: true)
             return

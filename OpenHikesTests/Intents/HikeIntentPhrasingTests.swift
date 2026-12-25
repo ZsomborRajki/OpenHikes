@@ -154,6 +154,14 @@ struct HikeIntentPhrasingTests {
         #expect(storage.recoverySuggestion == "Open OpenHikes to check on your hikes.")
     }
 
+    @Test("a recording that could not be read is not called too short to save")
+    func anUnreadRecordingIsSpokenAsOne() {
+        let failure = HikeIntentFailure.couldNotReadRecording
+
+        #expect(failure.errorDescription == "Your recording can’t be read right now.")
+        #expect(failure.recoverySuggestion == "Try again in a moment.")
+    }
+
     @Test("a recorder failure is passed through in the recorder's own words")
     func aRecorderFailureKeepsItsWording() {
         let failure = HikeIntentFailure.recording(.locationDenied)

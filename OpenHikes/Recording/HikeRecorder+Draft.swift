@@ -42,7 +42,7 @@ extension HikeRecorder {
         } catch {
             hike.deleteLocalState()
             container.mainContext.delete(hike)
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -65,7 +65,7 @@ extension HikeRecorder {
                 throw error
             }
         } catch {
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -84,7 +84,7 @@ extension HikeRecorder {
         do {
             try HikeDeletion.delete([hike], store: photoStore, save: saveModelContext)
         } catch {
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -101,7 +101,7 @@ extension HikeRecorder {
                 .fetch(FetchDescriptor<Hike>(predicate: #Predicate { $0.isRecording }))
                 .filter { ownedIDs.contains($0.id) }
         } catch {
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 
@@ -119,7 +119,7 @@ extension HikeRecorder {
         do {
             try HikeDeletion.delete(orphans, store: photoStore, save: saveModelContext)
         } catch {
-            throw .save(error.publicLogText)
+            throw .save.logging(error)
         }
     }
 

@@ -381,31 +381,30 @@ extension HikeRecorderTests {
         RecordingFailure.locationDenied,
         .preciseLocationRequired,
         .storageUnavailable,
-        .storage("Disk full"),
+        .storage,
         .tooShort,
-        .save("Store unavailable"),
+        .save,
     ])
     func failuresAreExplained(_ failure: RecordingFailure) throws {
         #expect(!(try #require(failure.errorDescription)).isEmpty)
         #expect(!(try #require(failure.recoverySuggestion)).isEmpty)
     }
 
-    /// The system's own words are a developer's, and Siri reads the suggestion
-    /// out.
-    @Test("what the system says of a refused write is not what the hiker is told", arguments: [
-        RecordingFailure.storage("Disk full"),
-        .save("Disk full"),
+    @Test("a refused write sends the hiker to the device's storage", arguments: [
+        RecordingFailure.save,
+        .storage,
+        .storageUnavailable,
     ])
-    func theSystemsWordsAreNotShown(_ failure: RecordingFailure) {
-        #expect(failure.recoverySuggestion == RecordingFailure.storageUnavailable.recoverySuggestion)
+    func refusedWritesNameTheStorage(_ failure: RecordingFailure) {
+        #expect(failure.recoverySuggestion == "Check that the device has storage available, then try again.")
     }
 
-    @Test("a journal the disk refuses leaves the file's own error for the log")
-    func aRefusedJournalKeepsItsDiagnostic() async {
+    @Test("a Start whose journal the disk refuses fails as a recording that could not be written")
+    func aRefusedJournalFailsTheStart() async {
         let hikeRecorder = makeRecorder(openJournalHandle: { _ in throw CocoaError(.fileWriteOutOfSpace) })
 
         await hikeRecorder.start()
 
-        #expect(hikeRecorder.phase == .failed(.storage("io(\"NSCocoaErrorDomain 640\")")))
+        #expect(hikeRecorder.phase == .failed(.storage))
     }
 }

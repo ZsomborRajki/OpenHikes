@@ -79,8 +79,8 @@ struct RecordingFailureAlertTests {
         RecordingFailure.lastRecordingUnsaved,
         .locationDenied,
         .preciseLocationRequired,
-        .save("Disk full"),
-        .storage("Disk full"),
+        .save,
+        .storage,
         .storageUnavailable,
         .tooShort,
     ])
@@ -108,6 +108,23 @@ struct RecordingFailureAlertTests {
         if window.frontAlert?.title != Self.preciseLocationNeeded { question.isConfirmingDiscard = false }
 
         try await expectOKLeavesTheRecordingPaused(in: window)
+    }
+
+    @Test("a Stop that could not read the recording says so, and offers to keep recording")
+    func stopThatCouldNotRead() async throws {
+        await recorder.start()
+        let journal = try #require(recorder.journal)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: journal.journalURL.path)
+        let window = try openScreen()
+        defer { window.dismiss() }
+
+        await question.ask()
+
+        await window.settle(until: "the question is up") { window.shownAlert != nil }
+        let alert = try #require(window.shownAlert)
+        #expect(alert.title == "Your recording can’t be read right now.")
+        #expect(alert.message?.hasPrefix("Keep recording and try again in a moment.") == true)
+        #expect(Set(alert.actions.compactMap(\.title)) == ["Discard Recording", "Keep Recording"])
     }
 
     @Test("a failure under a screen opened over the recording's has its alert on the way back")

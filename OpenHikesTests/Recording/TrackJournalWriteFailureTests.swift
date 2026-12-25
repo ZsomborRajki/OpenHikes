@@ -63,6 +63,14 @@ struct TrackJournalWriteFailureTests {
         #expect(actual.map(\.flags) == expected.map(\.flags), sourceLocation: sourceLocation)
     }
 
+    @Test("a journal that is not open takes neither a pause nor a fix")
+    func notOpen() async throws {
+        let journal = journal(in: try Scratch.folder(), faults: JournalFaults())
+
+        await #expect(throws: TrackJournalError.notOpen) { try await journal.pause(at: start) }
+        await #expect(throws: TrackJournalError.notOpen) { try await journal.append(point(0)) }
+    }
+
     @Test("a short write is cut back, so its retry and later fixes read back intact")
     func shortWriteRollsBack() async throws {
         let directory = try Scratch.folder()
@@ -74,7 +82,7 @@ struct TrackJournalWriteFailureTests {
 
         // One whole record and 13 bytes of the next, then the disk refuses.
         faults.shortenNextWrite(keeping: TrackJournal.recordByteCount + 13)
-        await #expect(throws: TrackJournalError.self) {
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
             try await journal.flush()
         }
         #expect(
@@ -104,7 +112,7 @@ struct TrackJournalWriteFailureTests {
         try await journal.append(point(2))
 
         faults.failNextSynchronize()
-        await #expect(throws: TrackJournalError.self) {
+        await #expect(throws: CocoaError(.fileWriteUnknown)) {
             try await journal.flush()
         }
         #expect(
@@ -132,13 +140,13 @@ struct TrackJournalWriteFailureTests {
         let tornSize = TrackJournal.headerByteCount + TrackJournal.recordByteCount + 13
         faults.shortenNextWrite(keeping: TrackJournal.recordByteCount + 13)
         faults.failTruncations(2)
-        await #expect(throws: TrackJournalError.self) {
+        await #expect(throws: CocoaError(.fileWriteOutOfSpace)) {
             try await journal.flush()
         }
         #expect(try fileSize(journal) == tornSize)
 
         try await journal.append(point(2))
-        await #expect(throws: TrackJournalError.self) {
+        await #expect(throws: CocoaError(.fileWriteUnknown)) {
             try await journal.flush()
         }
         #expect(
