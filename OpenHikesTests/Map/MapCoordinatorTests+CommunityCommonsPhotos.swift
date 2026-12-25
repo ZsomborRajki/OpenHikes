@@ -26,6 +26,7 @@ extension MapCoordinatorTests {
         static let step: Double = 0.001
         static let takenTimestamp: TimeInterval = 1_600_000_000
         static let takenAt = Date(timeIntervalSince1970: takenTimestamp)
+        static let downloads = Scratch.path()
         /// A year after ``takenAt``.
         static let laterTimestamp: TimeInterval = 1_631_536_000
         static let takenLater = Date(timeIntervalSince1970: laterTimestamp)
@@ -40,7 +41,7 @@ extension MapCoordinatorTests {
                     longitude: CommunityCamera.longitude
                 )
             ),
-            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("community-\(index).jpeg"),
+            fileURL: CommunityCamera.downloads.appendingPathComponent("community-\(index).jpeg"),
             credit: CommonsPhotoCredit(
                 author: nil,
                 license: HikePhotoLicense(

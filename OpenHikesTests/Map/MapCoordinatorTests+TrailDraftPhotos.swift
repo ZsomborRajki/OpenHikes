@@ -22,6 +22,7 @@ extension MapCoordinatorTests {
         static let step: Double = 0.001
         static let takenTimestamp: TimeInterval = 1_600_000_000
         static let takenAt = Date(timeIntervalSince1970: takenTimestamp)
+        static let downloads = Scratch.path()
     }
 
     private static func commonsPhoto(_ index: Int) -> CommonsPhoto {
@@ -33,7 +34,7 @@ extension MapCoordinatorTests {
                     longitude: Camera.longitude
                 )
             ),
-            fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("commons-\(index).jpeg"),
+            fileURL: Camera.downloads.appendingPathComponent("commons-\(index).jpeg"),
             credit: CommonsPhotoCredit(
                 author: "Hiker \(index)",
                 license: HikePhotoLicense(

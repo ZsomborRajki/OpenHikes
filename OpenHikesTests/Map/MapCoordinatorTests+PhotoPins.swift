@@ -397,10 +397,7 @@ extension MapCoordinatorTests {
         #if os(iOS)
         // Its own directory, never `HikePhotoStore.shared`: the host app
         // writes into that one while this suite runs.
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-callout-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = HikePhotoStore(storageRoot: root)
+        let store = HikePhotoStore(storageRoot: Scratch.path())
         // A row with no file behind it, as for a photo added on another
         // device.
         let pin = try #require(
@@ -421,10 +418,7 @@ extension MapCoordinatorTests {
     @Test("a load that lands after the pin's count changed speaks the new count")
     func aLateLoadSpeaksTheNewCount() async {
         #if os(iOS)
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-callout-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let store = HikePhotoStore(storageRoot: root)
+        let store = HikePhotoStore(storageRoot: Scratch.path())
         let photos = [Self.photo(at: Self.bend, offset: 0), Self.photo(at: Self.bend, offset: 60)]
         let preview = PhotoCalloutPreview()
 
@@ -444,9 +438,7 @@ extension MapCoordinatorTests {
     @Test("reselecting a pin whose Commons copy did not download asks for it again")
     func aReselectedPinAsksAgainForADownload() async throws {
         #if os(iOS)
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("photo-callout-\(UUID().uuidString)", isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
+        let root = Scratch.path()
         let commons = CommonsRefetchStub()
         commons.refuseQuestions(true)
         let store = HikePhotoStore(storageRoot: root, commons: CommonsPhotoRefetch(transport: commons.transport))
