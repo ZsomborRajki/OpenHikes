@@ -204,7 +204,7 @@ extension CommunityUITests {
     }
 
     /// A walk of a trail already sent keeps the offer to add its photographs,
-    /// and the notes it had.
+    /// and the notes it had, and offers the photographs' removal once they went.
     ///
     /// This refusal needs the other hikes' lines, so it can arrive after the
     /// form has been drawn.
@@ -267,6 +267,38 @@ extension CommunityUITests {
         XCTAssertTrue(
             scrollIntoView(description, in: app),
             "closing a refused form should leave the hike's notes as they were"
+        )
+        sendThePhotographsAndAskForThemBack(in: app)
+    }
+
+    /// A hike that was never sent itself has nothing to ask back but its
+    /// photographs, and its button opens the form until some have gone.
+    @MainActor
+    private func sendThePhotographsAndAskForThemBack(in app: XCUIApplication) {
+        scrollToTap(element("community-share-button", in: app), in: app)
+        tapWhenReady(element("community-share-contribute", in: app))
+        let count = element("community-photos-count", in: app)
+        XCTAssertTrue(
+            waitUntil(timeout: UITestTimeout.existence) { count.exists && count.value as? String == "2" },
+            "both of the hike's photographs should be going"
+        )
+        tapWhenReady(element("community-photos-confirm", in: app))
+        let sent = element("community-photos-sent", in: app)
+        XCTAssertTrue(sent.waitForExistence(timeout: UITestTimeout.existence))
+        app.buttons["community-send-dismiss"].firstMatch.tap()
+        XCTAssertTrue(waitUntil(timeout: UITestTimeout.navigation) { !sent.exists })
+        assertTheFormIsRefused(in: app)
+        app.buttons["community-send-dismiss"].tap()
+
+        tapWhenReady(element("community-share-button", in: app))
+        XCTAssertTrue(
+            element("community-form-button", in: app).waitForExistence(timeout: UITestTimeout.navigation),
+            "the form should still be one tap away"
+        )
+        tapWhenReady(element("community-photo-withdraw-button", in: app))
+        XCTAssertTrue(
+            app.navigationBars["Ask for Photo Removal"].waitForExistence(timeout: UITestTimeout.navigation),
+            "the photographs should have a way back while the hike is in the library"
         )
     }
 
