@@ -330,7 +330,7 @@
     "path": "OpenHikes/Recording/OverpassTrailGraphProvider.swift",
     "reason": "Overpass query syntax sent over the wire.",
     "literals": [
-      "\"\"\"\n        [out:json][timeout:\\(queryTimeoutSeconds)];\n        way[\"highway\"~\"^(\\(TrailGraphHighway.all.joined(separator: \"|\")))$\"](\\(bounds))->.ways;\n        rel(bw.ways)[\"route\"=\"hiking\"]->.routes;\n        node(w.ways)->.wayNodes;\n        (.ways;.routes;.wayNodes;);\n        out body;\n        \"\"\""
+      "\"\"\"\n        [out:json][timeout:\\(queryTimeoutSeconds)];\n        way[\"highway\"~\"^(\\(TrailGraphHighway.all.joined(separator: \"|\")))$\"](\\(box.overpassLiteral))->.ways;\n        rel(bw.ways)[\"route\"=\"hiking\"]->.routes;\n        node(w.ways)->.wayNodes;\n        (.ways;.routes;.wayNodes;);\n        out body;\n        \"\"\""
     ]
   },
   {
