@@ -303,11 +303,14 @@ final class WatchModel {
         )
     }
 
-    /// Carries on recording a walk the last process never finished. Refused
-    /// while the phone is recording, as ``startRecording(alongTrail:)`` is.
+    /// Carries on recording an interrupted walk. Refused while the phone is
+    /// recording, as ``startRecording(alongTrail:)`` is.
     func continueInterruptedRecording() async {
         guard !isPhoneRecording else { return }
         await recorder.continueInterrupted()
+        // As ``resumeRecording()`` does: a recording interrupted in this process
+        // left the position it ended at.
+        if recorder.phase.isActive { forgetPosition() }
     }
 
     /// Offers a walk the recorder has just put on the disk queue. At once

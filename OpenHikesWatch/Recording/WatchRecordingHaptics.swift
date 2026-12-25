@@ -29,8 +29,9 @@ extension WatchRecorder.Phase {
         // The watch stops on a screen showing the walk, which the phone never
         // does.
         case .saved: .finished
+        case .interrupted(_, let interruption, _): .interrupted(by: interruption)
         // Found at launch, so there is no moment to feel.
-        case .interrupted, .unreadableJournal: .idle
+        case .unreadableJournal: .idle
         // A walk that could not be written is still on the screen, and a hiker
         // who pressed Stop and dropped their wrist has to go back to it.
         case .unsaved, .failed: .failed

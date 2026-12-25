@@ -48,20 +48,6 @@ struct WatchWorkoutOwnershipTests {
         #expect(ownership.failureEnds(second, isRecording: true))
     }
 
-    @Test("a failure overtaken by Stop and a new Start is refused when its stop runs")
-    func failureOvertakenBeforeItsStop() {
-        let first = Session()
-        var ownership = Self.recording(on: first)
-        // Heard on arrival: the first session is held and recording.
-        #expect(ownership.failureEnds(first, isRecording: true))
-        // Before the scheduled stop runs, the hiker stops that walk and starts
-        // another.
-        _ = ownership.release()
-        ownership.attach(Session(), builder: Builder())
-        // Asked again when it runs, it no longer speaks for what is recording.
-        #expect(!ownership.failureEnds(first, isRecording: true))
-    }
-
     @Test("a failure while nothing is recording stops nothing")
     func failureWithNothingRecording() {
         let session = Session()

@@ -103,6 +103,9 @@ public struct WatchRecordingJournalWriter: Sendable {
     private var buffer = WatchRecordingJournalBuffer()
     /// The header of a recording whose journal is not on disk yet.
     private var waitingHeader: WatchRecordingJournalHeader?
+    /// What a replay of every line so far, on disk or still waiting, would give
+    /// as ``WatchRecoveredRecording/lastRecordedAt``. `nil` before the first.
+    public private(set) var lastRecordedAt: Date?
 
     public init(file: WatchRecordingJournalFile) {
         self.file = file
@@ -112,6 +115,7 @@ public struct WatchRecordingJournalWriter: Sendable {
     public mutating func begin(_ header: WatchRecordingJournalHeader) throws {
         buffer = WatchRecordingJournalBuffer()
         waitingHeader = header
+        lastRecordedAt = header.startedAt
         try flush()
     }
 
@@ -124,6 +128,7 @@ public struct WatchRecordingJournalWriter: Sendable {
         var isDue = false
         for entry in entries {
             isDue = buffer.add(entry, at: date) || isDue
+            lastRecordedAt = max(lastRecordedAt ?? entry.date, entry.date)
         }
         if isDue { try flush() }
     }
