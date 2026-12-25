@@ -172,12 +172,20 @@ final class RecordingEntry {
     ///   see ``HikeRecorder/unclaimedSeed``. Every other request begins with
     ///   nothing.
     func requestRecording(fromRecordingScreen: Bool = false) {
-        takeUpOwedWalk()
+        Task {
+            takeUpOwedWalk()
+            await askOrRecord(fromRecordingScreen: fromRecordingScreen)
+        }
+    }
+
+    /// Runs in one turn from the look at the walk to the recorder's claim, so
+    /// that no fix takes a walk up in between.
+    private func askOrRecord(fromRecordingScreen: Bool = false) async {
         if let trail = walkToEnd {
             walkAskedAbout = AskedWalk(trail: trail, walk: walkIdentity())
             return
         }
-        Task { await record(carrying: fromRecordingScreen ? unclaimedSeed() : nil) }
+        await record(carrying: fromRecordingScreen ? unclaimedSeed() : nil)
     }
 
     /// Starts a recording when none is under way, then asks for its screen.
@@ -215,7 +223,7 @@ final class RecordingEntry {
             }
             takeUpOwedWalk()
             guard walkToEnd == nil || !(isAlertUp || isOffTrailAsked()) else { return }
-            requestRecording()
+            await askOrRecord()
         }
     }
 

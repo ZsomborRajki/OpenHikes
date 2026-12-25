@@ -144,6 +144,7 @@ struct RecordingEntryTests {
         #expect(entry.walkToEnd == "Ridge Loop")
 
         entry.requestRecording(fromRecordingScreen: fromRecordingScreen)
+        await settleDelegateHop(until: "the walk to be asked about") { entry.walkAskedAbout != nil }
         #expect(entry.walkAskedAbout?.trail == "Ridge Loop")
         // The answer is let through, and anything the refused tap had begun
         // would come before it.

@@ -189,6 +189,22 @@ final class BackgroundTrackingRegionGateTests {
         #expect(await regionMonitor.observerCount == 1)
     }
 
+    @Test("a trail selected before that removal has run keeps its own region")
+    func aSelectionOutrunsTheRemoval() async throws {
+        defaults.set(true, forKey: SettingsSwitch.backgroundTracking.key)
+        let regionMonitor = await inheritedCondition()
+        let registrationsBefore = await regionMonitor.setRegionCount
+        let hike = try fixture.saveHike()
+
+        let tracker = fixture.launch(regionMonitor: regionMonitor)
+        tracker.hikeSelectionChanged(to: hike)
+        await tracker.waitForTrailRegionWatch()
+        await tracker.waitForSelectionPublish()
+
+        #expect(await regionMonitor.registeredRegion != nil)
+        #expect(await regionMonitor.setRegionCount == registrationsBefore + 1, "registered, and nothing removed")
+    }
+
     /// The same twice-per-launch pair on the other branch. Asking the system
     /// where the phone is costs a round trip, and the answer to the second
     /// question is the answer to the first.
