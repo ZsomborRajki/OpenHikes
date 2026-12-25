@@ -53,6 +53,22 @@ final class HikeLinkRequest {
         }
     }
 
+    /// Leaving the row cancels the presentation, while the link's save runs on.
+    func leaveScreen() {
+        generation += 1
+        stage = .idle
+    }
+
+    /// The transition must neither keep this row's request alive nor present
+    /// a later request, even one for the same link.
+    func afterTransition(_ show: @escaping @MainActor (HikeLinkRequest) -> Void) -> @MainActor () -> Void {
+        let request = generation
+        return { [weak self] in
+            guard let self, request == generation else { return }
+            show(self)
+        }
+    }
+
     var isConfirmingStop: Bool {
         get { stage == .confirmingStop }
         set { if !newValue, stage == .confirmingStop { stage = .idle } }
