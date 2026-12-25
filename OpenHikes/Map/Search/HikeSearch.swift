@@ -37,7 +37,7 @@ final class HikeSearch {
         // Nothing is kept for an empty field, or a deleted hike's model would
         // live as long as the sheet is on screen.
         guard !trimmedQuery.isEmpty else {
-            reset()
+            clear()
             return []
         }
 
@@ -52,9 +52,7 @@ final class HikeSearch {
     }
 
     /// Drops the ranking and every hike it holds.
-    func clear() { reset() }
-
-    private func reset() {
+    func clear() {
         query = ""
         inputs = []
         results = []
