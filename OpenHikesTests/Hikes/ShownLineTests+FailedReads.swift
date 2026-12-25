@@ -114,6 +114,30 @@ extension ShownLineTests {
         #expect(await waiting.value == Self.movedRoute)
     }
 
+    /// A wait that asked again whenever its own look failed would read the store
+    /// without end.
+    @Test("a store that goes on failing is read once for a wait and once for settling, and no more")
+    func aFailingStoreIsNotReadWithoutEnd() async throws {
+        let stage = try await stage("Failing")
+        let (shown, lines, fetch) = (stage.shown, stage.selection.lines, stage.fetch)
+        fetch.fail(true)
+        lines.refresh()
+        await settleFailure(in: stage.selection, "the look has failed") { shown.isOwed }
+        let reads = fetch.count
+
+        let waiting = Task { await shown.landedLine()?.route }
+        defer { waiting.cancel() }
+        await settleFailure(in: stage.selection, "the wait's own look has failed") { fetch.count > reads }
+        await shown.settle()
+        #expect(fetch.count == reads + 2)
+
+        fetch.fail(false)
+        lines.refresh()
+        await settleDelegateHop(until: "the next ask has read the line") { shown.isSettled }
+        try #require(shown.lineToHandOn != nil)
+        #expect(await waiting.value == Fixture.ridgeRoute, "the wait hears it without asking")
+    }
+
     /// Both have no points, and only one of them is an answer.
     @Test("a line with no points that is read after a read that failed is owed no longer")
     func anEmptyLineReadAfterAFailureIsSettled() async throws {
@@ -154,6 +178,58 @@ extension ShownLineTests {
         #expect(shown.isSettled, "the same line")
         #expect(shown.lineToHandOn?.route == Fixture.ridgeRoute)
         #expect(shown.revision == 0)
+    }
+
+    /// The look that finds the edited line is over before that line is on screen.
+    @Test("the line from before an edit is not handed on between the look that finds the edited one and its landing")
+    func aReplacedLineIsNotHandedOn() async throws {
+        let stage = try await stage("Trimmed Elsewhere")
+        let (shown, lines) = (stage.shown, stage.selection.lines)
+        let replacement = Self.movedRoute
+        stage.fetch.fail(true)
+        try await SelectedLineStoreWatchTests.saveElsewhere(stage.hike.id, in: container) { hike in
+            hike.replaceRoute(with: replacement)
+        }
+        await settleFailure(in: stage.selection, "the look at the save has failed") { lines.owesLine }
+
+        stage.fetch.fail(false)
+        lines.refresh()
+        await lines.refreshing?.value
+        #expect(!lines.owesLine)
+        #expect(shown.lineToHandOn?.route != Fixture.ridgeRoute)
+        await landed(on: replacement, shown, "the other device's line is shown")
+        #expect(shown.lineToHandOn?.route == replacement)
+    }
+
+    /// The selection's reader answers for the other hike then, and says nothing
+    /// of what this one is owed.
+    @Test("a line that is owed stays so when the selection moves on, until the screen's own reader has read it")
+    func anOwedLineOutlivesTheSelection() async throws {
+        let hike = try await saved("Edited")
+        let next = try await saved("Imported", route: Fixture.loopRoute)
+        let fetch = FailingLineFetch(failing: [])
+        let own = FailingLineFetch(failing: [])
+        let selection = Self.selection(fetch: fetch.fetch)
+        try await select(hike, in: selection)
+        let shown = ShownLine(fetch: own.fetch)
+        shown.show(hike, selection: selection.lines, followedBy: selection.watch)
+        await shown.landing?.value
+        fetch.fail(true)
+        selection.lines.refresh()
+        await settleFailure(in: selection, "the look has failed") { shown.isOwed }
+
+        fetch.fail(false)
+        own.fail(true)
+        try await select(next, in: selection)
+        #expect(!shown.isSettled)
+        #expect(shown.lineToHandOn == nil)
+        await shown.settle()
+        #expect(!shown.isSettled, "the screen's own look has failed as well")
+
+        own.fail(false)
+        await shown.settle()
+        #expect(shown.isSettled)
+        #expect(shown.lineToHandOn?.route == Fixture.ridgeRoute)
     }
 
     /// With the selection on another hike, the screen's own reader has no line

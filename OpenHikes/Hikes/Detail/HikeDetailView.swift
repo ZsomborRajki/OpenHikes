@@ -623,6 +623,9 @@ private extension HikeDetailView {
         //
         // An abandoned walk is ended first, or this fix would extend it.
         walkSession.endIfAbandoned()
+        // Every fix is off a line that was never read, which says nothing of a
+        // walk along the hike.
+        guard content.line.route.count > 1 else { return }
         let fix: RouteFix?
         if matchesFixes {
             fix = locationManager.routeFix(

@@ -81,9 +81,12 @@ struct HikeActionRow<OfflineTile: View>: View {
     }
 
     private var hasRoute: Bool { line.pointCount > 1 }
-    /// For what sends the line out: see ``ShownLine/lineToHandOn``. Not for the
-    /// whole menu, where a link can also be taken back.
-    private var hasRouteToShare: Bool { hasRoute && !line.isOwed }
+    /// For what sends the line out: see ``ShownLine/lineToHandOn``.
+    private var hasRouteToShare: Bool { hasRoute && line.lineToHandOn != nil }
+    /// A link and the copy on the watch can be taken back whatever the line.
+    private var canTakeBack: Bool {
+        (hikeLinks != nil && !links.isEmpty) || sendingWatch?.sentHikeIDs.contains(hike.id) == true
+    }
 
     /// `nil` without a paired watch that has OpenHikes, or on a store that is
     /// not durable: see ``WatchSessionCoordinator/offersSending``.
@@ -181,7 +184,7 @@ struct HikeActionRow<OfflineTile: View>: View {
             // would say so, is hidden.
             .accessibilityAddTraits(isLinking ? .updatesFrequently : [])
             .accessibilityIdentifier("hike-share-menu")
-            .disabled(!hasRoute || isLinking)
+            .disabled(!(hasRoute || canTakeBack) || isLinking)
             // Where the share sheet points as a popover, on an iPad or a Mac.
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 linkRequest.anchor = frame
@@ -241,13 +244,13 @@ struct HikeActionRow<OfflineTile: View>: View {
     @ViewBuilder
     private func linkButtons(through sharing: HikeLinkSharing) -> some View {
         Button {
-            let shared = line.lineToHandOn
-            let route = shared?.route ?? []
+            // The line can have been replaced since the menu was drawn.
+            guard let shared = line.lineToHandOn else { return }
             let source = HikeLinkDocument.Source(
                 hike: hike,
-                route: route,
-                distanceMeters: shared?.distanceMeters ?? hike.distanceMeters,
-                placeAnchors: hike.placeAnchors(along: route, preparedBy: placeRows)
+                route: shared.route,
+                distanceMeters: shared.distanceMeters,
+                placeAnchors: hike.placeAnchors(along: shared.route, preparedBy: placeRows)
             )
             linkRequest.share(hike, source: source, through: sharing)
         } label: {
@@ -290,6 +293,7 @@ struct HikeActionRow<OfflineTile: View>: View {
                 Image(systemName: "applewatch")
             }
         }
+        .disabled(!hasRoute)
         .accessibilityIdentifier("hike-send-to-watch")
         if watch.sentHikeIDs.contains(hike.id) {
             Button(role: .destructive) {

@@ -192,8 +192,23 @@ extension WidgetFeedSuites.SelectedLineTests {
             fetch.count == 3 && lines.refreshing == nil
         }
         await tracker.followedLine?.check?.value
-        try #require(!Self.isOnMovedRoute(Self.start(of: SharedStore.load())))
+        try await expectAFixPutsTheMovedLineUnderIt(tracker)
+    }
 
+    /// The tracker is told of no failure then: only the reader knows of it.
+    @Test("a fix that comes while another device's line is owed puts that line under it on the widget")
+    func aFixRebuildsATrailSavedElsewhere() async throws {
+        let fetch = FailingLineFetch(failing: [2, 3])
+        let selected = try await selection(fetching: fetch)
+        try saveMovedLineElsewhere(of: selected.hike)
+        selected.lines.refresh()
+        await selected.lines.refreshing?.value
+        try #require(selected.lines.owesLine)
+        try await expectAFixPutsTheMovedLineUnderIt(selected.readers.tracker)
+    }
+
+    private func expectAFixPutsTheMovedLineUnderIt(_ tracker: BackgroundTrailTracker) async throws {
+        try #require(!Self.isOnMovedRoute(Self.start(of: SharedStore.load())))
         let spot = Self.movedRoute[3]
         tracker.handleBackgroundFix(CLLocation(latitude: spot.latitude, longitude: spot.longitude))
         await tracker.waitForLiveFixPublish()
@@ -217,6 +232,11 @@ extension WidgetFeedSuites.SelectedLineTests {
         let relaunched = readers(reading: lines)
         await select(hike, into: relaunched, from: lines)
         #expect(SharedStore.load()?.hikeID == hike.id)
+
+        // As its screen does for a fix, with *Follow* on and no line read.
+        relaunched.tracker.publishLiveFix(hike: hike, profile: RouteProfile(route: []), match: nil, line: .nothing)
+        await relaunched.tracker.waitForLiveFixPublish()
+        #expect(SharedStore.load()?.polyline.isEmpty == false)
 
         await select(next, into: relaunched, from: lines)
         #expect(SharedStore.load() == nil, "the trail on it is not the one selected")
