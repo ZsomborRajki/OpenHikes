@@ -2,8 +2,8 @@
 //  HikingRoutesStyle.swift
 //  OpenHikes
 //
-//  How the hiking-routes layer looks at each zoom. **The look is Waymarked
-//  Trails'**, figure for figure, read out of the style the project publishes
+//  How the hiking-routes layer looks at each zoom. The linework follows
+//  the style published by **Waymarked Trails**
 //  (`wmt_db/data/map-styles` in `waymarkedtrails-backend`, and
 //  `waymarkedtrails-shields`), and *Map Modes* credits it
 //  (``HikingRoutesPicker``):
@@ -189,15 +189,17 @@ nonisolated private extension HikingRoutesStyle {
     static let regionalLight = color("#FFCC00")
     static let regionalPale = color("#FDB23A")
     static let regionalShadow = translucent("#A76F0F")
-    static let local = color("#7D31C6")
-    static let localLight = color("#AF64F8")
-    static let localBand = color("#C19AE6")
+    // Teal separates local routes from national blue under red-green deficiencies.
+    // Android measures the shared palette under both protanopia and deuteranopia.
+    static let local = color("#006666")
+    static let localLight = color("#37B6B0")
+    static let localBand = color("#8DB9B6")
     static let localShadow = translucent("#565256")
 
     static let internationalFrame = color("#B20303")
     static let nationalFrame = color("#142EEB")
     static let regionalFrame = color("#FCA305")
-    static let localFrame = color("#8C00DB")
+    static let localFrame = local
 
     static let shadowAlpha: CGFloat = 0.5
 
