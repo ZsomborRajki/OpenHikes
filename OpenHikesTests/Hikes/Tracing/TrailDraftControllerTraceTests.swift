@@ -190,6 +190,26 @@ struct TrailDraftControllerTraceTests {
         tracer.release()
     }
 
+    /// The line's leg is drawn as waiting too, and the reader is at work on the
+    /// one before it.
+    @Test("a reader passes over a line whose paths are still being found")
+    func readerPassesOverAHeldLine() async {
+        let tracer = StubTrailStrokeTracer(holding: true)
+        let router = StubTrailLegRouter(answering: .snapped)
+        let maker = Self.maker(tracer: tracer, router: router)
+        maker.appendWaypoint(at: Self.south)
+        maker.appendWaypoint(at: Self.middle)
+
+        maker.trace(Self.stroke([Self.middle, Self.north]))
+        await settleDelegateHop(until: "the reader to be done") { maker.routingReader == nil }
+
+        #expect(maker.draft.legs.map(\.snap) == [.snapped, .routing])
+        #expect(await router.askedEnds() == maker.draft.legs.prefix(1).map(\.ends))
+        tracer.release()
+        await settleDelegateHop(until: "the line's paths to be found") { maker.draft.heldLines.isEmpty }
+        #expect(maker.draft.legs.map(\.snap) == [.snapped, .snapped])
+    }
+
     @Test("a route saved while a line's paths are being found has the line")
     func saveKeepsALineStillBeingRead() async throws {
         let tracer = StubTrailStrokeTracer(holding: true)

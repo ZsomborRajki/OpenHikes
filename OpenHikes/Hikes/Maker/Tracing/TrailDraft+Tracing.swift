@@ -178,12 +178,22 @@ extension TrailDraft {
         return line.ways.allSatisfy { way in stoodOn.contains { $0.ends == way } }
     }
 
-    /// Whether a leg between these ends is waiting for the router. One drawn
-    /// with a finger waits for its paths instead, and an answer asked for
-    /// before it was drawn is not about it.
+    /// The leg the router is asked about next: the first in the drawing that
+    /// waits for it.
+    var nextAwaitedLeg: TrailLegEnds? {
+        legs.first(where: isAwaitingRoute)?.ends
+    }
+
+    /// Whether a leg between these ends is waiting for the router.
     func isAwaitingRoute(_ ends: TrailLegEnds) -> Bool {
-        legs.contains { $0.ends == ends && $0.snap.isRouting }
-            && !heldLines.contains { $0.ownsItsLegs && $0.ways.contains(ends) }
+        legs.contains { $0.ends == ends && isAwaitingRoute($0) }
+    }
+
+    /// Whether `leg` is waiting for the router. One drawn with a finger waits
+    /// for its paths instead, and an answer asked for before it was drawn is
+    /// not about it.
+    private func isAwaitingRoute(_ leg: TrailLeg) -> Bool {
+        leg.snap.isRouting && !heldLines.contains { $0.ownsItsLegs && $0.ways.contains(leg.ends) }
     }
 
     /// Hands the legs of every held line to the router: they are about to stop

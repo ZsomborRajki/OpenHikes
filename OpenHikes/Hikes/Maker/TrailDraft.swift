@@ -324,8 +324,9 @@ final class TrailDraft {
         }
     }
 
-    /// Marks these legs as waiting, in the same turn the question is asked, so
-    /// none is on screen as settled while its answer is in flight.
+    /// Marks these legs as waiting for the router, in the turn of the edit, so
+    /// none is on screen as settled before its answer has come.
+    /// ``nextAwaitedLeg`` goes by the mark.
     func beginRouting(_ pending: [TrailLegEnds]) {
         let wanted = Set(pending)
         mutateLegs { leg in
@@ -371,8 +372,8 @@ final class TrailDraft {
     }
 
     /// Gives up on one leg being asked about. Back to freehand, because
-    /// cancelling is no failure to draw, and a leg left waiting is never asked
-    /// about again.
+    /// cancelling is no failure to draw, and a leg left waiting is asked about
+    /// again at once.
     func abandonRouting(of ends: TrailLegEnds) {
         guard isAwaitingRoute(ends) else { return }
         mutateLegs { leg in
