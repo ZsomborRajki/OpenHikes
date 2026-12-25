@@ -43,20 +43,21 @@ extension HikeIntentCoordinatorTests {
         let coordinator = makeCoordinator()
         let report = try await coordinator.startRecording()
         source.walk(clock)
-        #expect(coordinator.isUnderWay(report))
         let instance = try #require(recorder)
+        #expect(instance.isUnderWay(report.sessionID))
         var sessionAtTheSave: UUID?
         var answers: [Bool] = []
         instance.recordingDidSave = { [weak instance] _ in
-            sessionAtTheSave = instance?.sessionID
-            answers.append(coordinator.isUnderWay(report))
+            guard let instance else { return }
+            sessionAtTheSave = instance.sessionID
+            answers.append(instance.isUnderWay(report.sessionID))
         }
 
         _ = try await coordinator.stopRecording()
 
         #expect(sessionAtTheSave == report.sessionID, "precondition: the recorder still held it")
         #expect(answers == [false])
-        #expect(!coordinator.isUnderWay(report))
+        #expect(!instance.isUnderWay(report.sessionID))
     }
 
     @Test("stopping nothing is refused")

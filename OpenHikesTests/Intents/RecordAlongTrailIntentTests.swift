@@ -160,6 +160,22 @@ struct RecordAlongTrailIntentTests {
         #expect(await opened(in: rootView()).isEmpty)
     }
 
+    /// The coordinator holds the requests, so one that held it back would keep
+    /// both until a view read it. Asked of the coordinator itself, because every
+    /// task the recorder starts inside `$override` holds the one set there.
+    @Test("a trail still waiting for a view does not hold the coordinator that asked for it")
+    func aWaitingTrailLetsGoOfTheCoordinator() async throws {
+        weak var asked: HikeIntentCoordinator?
+        do {
+            let coordinator = HikeIntentCoordinator(recorder: recorder, container: container, openRequests: requests)
+            asked = coordinator
+            _ = try await coordinator.startRecording(alongTrailWithID: trail.id)
+        }
+
+        #expect(asked == nil)
+        #expect(await opened(in: rootView()) == [.hike(trail.id)])
+    }
+
     // MARK: - What it says
 
     private static func report(trailName: String? = nil) -> LiveRecordingReport {
