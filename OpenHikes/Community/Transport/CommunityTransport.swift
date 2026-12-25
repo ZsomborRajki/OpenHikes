@@ -75,7 +75,7 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
         case .notPermitted:
             String(localized: "This account can’t review submissions.")
         case .noLongerAvailable:
-            String(localized: "This hike isn’t available any more.")
+            String(localized: "This hike isn’t available anymore.")
         case .submissionGone:
             String(localized: "This submission can’t be opened.")
         case .uploadGone:
@@ -91,7 +91,7 @@ nonisolated enum CommunityFailure: LocalizedError, Equatable, Sendable {
         switch self {
         case .alreadyShared:
             String(localized: """
-            To replace it, ask for its removal, then share the corrected walk once it’s been taken down.
+            To replace it, ask for its removal, then share the corrected hike once it’s been taken down.
             """)
         case .notSignedIn:
             String(

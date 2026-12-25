@@ -95,7 +95,7 @@ private struct WalkPhaseRefusalAlert: ViewModifier {
 
     func body(content: Content) -> some View {
         content.alert(
-            "Could not change this hike",
+            "Couldn’t change this hike",
             isPresented: $refused.isPresent()
         ) {
             Button("OK", role: .cancel) { /* no-op */ }
@@ -103,11 +103,11 @@ private struct WalkPhaseRefusalAlert: ViewModifier {
             Text(
                 refused == .paused
                     ? String(localized: """
-                        Pausing it could not be saved, so the hike is still under way. \
+                        Pausing it couldn’t be saved, so the hike is still under way. \
                         Try pausing it again.
                         """)
                     : String(localized: """
-                        Resuming it could not be saved, so the hike is still paused. \
+                        Resuming it couldn’t be saved, so the hike is still paused. \
                         Try resuming it again.
                         """)
             )

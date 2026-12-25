@@ -76,7 +76,7 @@ enum CommunityLivenessAnswer: Equatable, Sendable {
             // The hiker cannot ask for the hike back afterwards.
             String(
                 localized: """
-                This hike isn’t in the community list any more. Resetting lets you \
+                This hike isn’t in the community list anymore. Resetting lets you \
                 share it again, but forgets the details needed to ask for its removal.
                 """
             )

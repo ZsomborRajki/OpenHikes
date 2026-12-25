@@ -124,10 +124,10 @@ nonisolated enum RecordingEnergyPolicy {
         stationary: Bool
     ) -> String? {
         if lowPower, hot { return String(
-            localized: "Low Power Mode and heat — recording at ten-meter accuracy to save battery."
+            localized: "Low Power Mode and heat — recording less precisely to save battery."
         ) }
-        if lowPower { return String(localized: "Low Power Mode — recording at ten-meter accuracy to save battery.") }
-        if hot { return String(localized: "The device is warm — recording at ten-meter accuracy until it cools.") }
+        if lowPower { return String(localized: "Low Power Mode — recording less precisely to save battery.") }
+        if hot { return String(localized: "The device is warm — recording less precisely until it cools.") }
         if stationary { return String(localized: "You’ve stopped — checking position less often until you move on.") }
         return nil
     }

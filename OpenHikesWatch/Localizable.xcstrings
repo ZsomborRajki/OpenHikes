@@ -8741,7 +8741,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spustit"
+            "value" : "Start"
           }
         },
         "de" : {
@@ -8771,13 +8771,13 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pokreni"
+            "value" : "Početak"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indítás"
+            "value" : "Indulás"
           }
         },
         "it" : {
@@ -8831,13 +8831,13 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starta"
+            "value" : "Start"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Başlat"
+            "value" : "Başlangıç"
           }
         },
         "uk" : {

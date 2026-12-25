@@ -182,9 +182,9 @@ struct HikeDeletionPrompt: Equatable {
         }
     }
 
-    /// A plural variation in the catalog, which says "1 photograph".
+    /// A plural variation in the catalog, which says "1 photo".
     private static func photographs(_ count: Int) -> String {
-        String(localized: "\(count) photographs")
+        String(localized: "\(count) photos")
     }
 
     /// A plural variation in the catalog, which says "1 activity".

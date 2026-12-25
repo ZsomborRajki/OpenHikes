@@ -37,7 +37,7 @@ nonisolated enum RecordingFailure: LocalizedError, Equatable, Sendable {
         case .locationDenied: String(localized: "Location access is needed to record a hike.")
         case .preciseLocationRequired: String(localized: "Precise Location is needed to record a hike.")
         case .save: String(localized: "The recorded hike couldn’t be saved.")
-        case .storage: String(localized: "The recording could not be written safely.")
+        case .storage: String(localized: "The recording couldn’t be written safely.")
         case .storageUnavailable: String(localized: "The recording journal couldn’t be created.")
         case .tooShort: String(localized: "This recording has only one track point.")
         }

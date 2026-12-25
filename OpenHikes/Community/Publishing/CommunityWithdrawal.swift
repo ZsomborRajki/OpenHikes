@@ -245,8 +245,8 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
             ? "Deleting the \(kind.publishedType) record unlists it; deleting the"
             : "There is no \(kind.publishedType) record yet. Deleting the"
         let second = switch kind {
-        case .route: "\(kind.submissionType) record removes the route and photographs behind it."
-        case .photos: "\(kind.submissionType) record removes the photographs behind it."
+        case .route: "\(kind.submissionType) record removes the route and photos behind it."
+        case .photos: "\(kind.submissionType) record removes the photos behind it."
         }
         return [first, second]
     }

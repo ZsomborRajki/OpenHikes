@@ -11250,436 +11250,6 @@
         }
       }
     },
-    "%lld photographs" : {
-      "localizations" : {
-        "cs" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografie"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografie"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografie"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografií"
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Foto"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Fotos"
-                }
-              }
-            }
-          }
-        },
-        "el" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld φωτογραφία"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld φωτογραφίες"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photograph"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photographs"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografías"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografía"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografías"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photos"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photo"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld photos"
-                }
-              }
-            }
-          }
-        },
-        "hr" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografije"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografija"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografija"
-                }
-              }
-            }
-          }
-        },
-        "hu" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fénykép"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fénykép"
-                }
-              }
-            }
-          }
-        },
-        "it" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografie"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografia"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografie"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld枚の写真"
-                }
-              }
-            }
-          }
-        },
-        "nl" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld foto"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld foto’s"
-                }
-              }
-            }
-          }
-        },
-        "pl" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zdjęcia"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zdjęć"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zdjęcie"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld zdjęcia"
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografias"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografia"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografias"
-                }
-              }
-            }
-          }
-        },
-        "pt-PT" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografias"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografia"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografias"
-                }
-              }
-            }
-          }
-        },
-        "ro" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld poze"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld poză"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld de poze"
-                }
-              }
-            }
-          }
-        },
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              }
-            }
-          }
-        },
-        "sv" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografi"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotografier"
-                }
-              }
-            }
-          }
-        },
-        "tr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotoğraf"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld fotoğraf"
-                }
-              }
-            }
-          }
-        },
-        "uk" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld фото"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld photos" : {
       "localizations" : {
         "cs" : {
@@ -36894,230 +36464,6 @@
         }
       }
     },
-    "Could not change this hike" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuto túru se nepodařilo změnit"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Wanderung konnte nicht geändert werden"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν ήταν δυνατή η αλλαγή αυτής της πεζοπορίας"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido cambiar esta excursión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de modifier cette randonnée"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nije moguće promijeniti ovu turu"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nem sikerült módosítani a túrát"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile modificare questa escursione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このハイキングを変更できませんでした"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kon deze wandeling niet wijzigen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie udało się zmienić tej wędrówki"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível alterar esta trilha"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível alterar esta caminhada"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-a putut modifica această drumeție"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось изменить этот поход"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det gick inte att ändra den här vandringen"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu yürüyüş değiştirilemedi"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не вдалося змінити цей похід"
-          }
-        }
-      }
-    },
-    "Could not end this hike" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuto túru se nepodařilo ukončit"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Wanderung konnte nicht beendet werden"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν ήταν δυνατός ο τερματισμός αυτής της πεζοπορίας"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido terminar esta excursión"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de terminer cette randonnée"
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nije moguće završiti ovu turu"
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nem sikerült befejezni a túrát"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile terminare questa escursione"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このハイキングを終了できませんでした"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kon deze wandeling niet beëindigen"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie udało się zakończyć tej wędrówki"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível encerrar esta trilha"
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível terminar esta caminhada"
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-a putut încheia această drumeție"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось завершить этот поход"
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Det gick inte att avsluta den här vandringen"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu yürüyüş bitirilemedi"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не вдалося завершити цей похід"
-          }
-        }
-      }
-    },
     "Couldn’t Add Photo" : {
       "localizations" : {
         "cs" : {
@@ -37450,6 +36796,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося змінити іконку"
+          }
+        }
+      }
+    },
+    "Couldn’t change this hike" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuto túru se nepodařilo změnit"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Wanderung konnte nicht geändert werden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η αλλαγή αυτής της πεζοπορίας"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cambiar esta excursión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de modifier cette randonnée"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije moguće promijeniti ovu turu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem sikerült módosítani a túrát"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile modificare questa escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このハイキングを変更できませんでした"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kon deze wandeling niet wijzigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zmienić tej wędrówki"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível alterar esta trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível alterar esta caminhada"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a putut modifica această drumeție"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось изменить этот поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att ändra den här vandringen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yürüyüş değiştirilemedi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося змінити цей похід"
           }
         }
       }
@@ -38010,6 +37468,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося викачати. Спробуйте ще раз через Wi-Fi."
+          }
+        }
+      }
+    },
+    "Couldn’t end this hike" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuto túru se nepodařilo ukončit"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Wanderung konnte nicht beendet werden"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατός ο τερματισμός αυτής της πεζοπορίας"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido terminar esta excursión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de terminer cette randonnée"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nije moguće završiti ovu turu"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem sikerült befejezni a túrát"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile terminare questa escursione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このハイキングを終了できませんでした"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kon deze wandeling niet beëindigen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się zakończyć tej wędrówki"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível encerrar esta trilha"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível terminar esta caminhada"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a putut încheia această drumeție"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось завершить этот поход"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Det gick inte att avsluta den här vandringen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yürüyüş bitirilemedi"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося завершити цей похід"
           }
         }
       }
@@ -42046,12 +41616,12 @@
         }
       }
     },
-    "Delete this photograph?" : {
+    "Delete this photo?" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smazat tuto fotografii?"
+            "value" : "Smazat tuto fotku?"
           }
         },
         "de" : {
@@ -42069,7 +41639,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eliminar esta fotografía?"
+            "value" : "¿Eliminar esta foto?"
           }
         },
         "fr" : {
@@ -42087,13 +41657,13 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Törli ezt a fényképet?"
+            "value" : "Törli ezt a fotót?"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminare questa fotografia?"
+            "value" : "Eliminare questa foto?"
           }
         },
         "ja" : {
@@ -42117,7 +41687,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apagar esta fotografia?"
+            "value" : "Apagar esta foto?"
           }
         },
         "pt-PT" : {
@@ -42141,7 +41711,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vill du radera det här fotografiet?"
+            "value" : "Vill du radera den här bilden?"
           }
         },
         "tr" : {
@@ -61786,12 +61356,12 @@
         }
       }
     },
-    "It stops appearing for everybody, and the route and photographs behind it are deleted for good. This can’t be undone." : {
+    "It stops appearing for everybody, and the route and photos behind it are deleted for good. This can’t be undone." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Přestane se všem zobrazovat a jeho trasa a fotografie budou natrvalo smazány. Tuto akci nelze vrátit."
+            "value" : "Přestane se všem zobrazovat a jeho trasa a fotky budou natrvalo smazány. Tuto akci nelze vrátit."
           }
         },
         "de" : {
@@ -61809,7 +61379,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dejará de aparecer para todo el mundo, y la ruta y las fotografías que contiene se eliminarán para siempre. Esta acción no se puede deshacer."
+            "value" : "Dejará de aparecer para todo el mundo, y la ruta y las fotos que contiene se eliminarán para siempre. Esta acción no se puede deshacer."
           }
         },
         "fr" : {
@@ -61827,13 +61397,13 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Senkinek sem jelenik meg többé, és a mögötte álló útvonal és fényképek végleg törlődnek. Ez nem vonható vissza."
+            "value" : "Senkinek sem jelenik meg többé, és a mögötte álló útvonal és fotók végleg törlődnek. Ez nem vonható vissza."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smette di comparire per tutti, e il percorso e le fotografie collegati vengono eliminati definitivamente. L’operazione non può essere annullata."
+            "value" : "Smette di comparire per tutti, e il percorso e le foto collegati vengono eliminati definitivamente. L’operazione non può essere annullata."
           }
         },
         "ja" : {
@@ -61857,7 +61427,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deixa de aparecer para todos, e a rota e as fotografias por trás dela são apagadas para sempre. Não é possível desfazer."
+            "value" : "Deixa de aparecer para todos, e a rota e as fotos por trás dela são apagadas para sempre. Não é possível desfazer."
           }
         },
         "pt-PT" : {
@@ -61881,7 +61451,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Den slutar visas för alla, och rutten och fotografierna bakom den raderas permanent. Det går inte att ångra."
+            "value" : "Den slutar visas för alla, och rutten och bilderna bakom den raderas permanent. Det går inte att ångra."
           }
         },
         "tr" : {
@@ -62234,7 +61804,7 @@
         }
       }
     },
-    "Its record could not be saved, so the hike is still under way. Try ending it again." : {
+    "Its record couldn’t be saved, so the hike is still under way. Try ending it again." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -70193,226 +69763,226 @@
         }
       }
     },
-    "Low Power Mode — recording at ten-meter accuracy to save battery." : {
+    "Low Power Mode — recording less precisely to save battery." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Režim nízké spotřeby – záznam s přesností na deset metrů kvůli úspoře baterie."
+            "value" : "Režim nízké spotřeby – záznam s nižší přesností kvůli úspoře baterie."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stromsparmodus – Aufzeichnung mit zehn Metern Genauigkeit, um Akku zu sparen."
+            "value" : "Stromsparmodus – Aufzeichnung mit geringerer Genauigkeit, um Akku zu sparen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Λειτουργία χαμηλής ισχύος – εγγραφή με ακρίβεια δέκα μέτρων για εξοικονόμηση μπαταρίας."
+            "value" : "Λειτουργία χαμηλής ισχύος – εγγραφή με μικρότερη ακρίβεια για εξοικονόμηση μπαταρίας."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo de bajo consumo: grabando con una precisión de diez metros para ahorrar batería."
+            "value" : "Modo de bajo consumo: grabando con menos precisión para ahorrar batería."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode Économie d’énergie – enregistrement avec une précision de dix mètres pour préserver la batterie."
+            "value" : "Mode Économie d’énergie – enregistrement avec une précision réduite pour préserver la batterie."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mod slabog napajanja – snimanje s točnošću od deset metara radi uštede baterije."
+            "value" : "Mod slabog napajanja – snimanje s manjom točnošću radi uštede baterije."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alacsony fogyasztású mód – a rögzítés tízméteres pontossággal folyik az akkumulátor kímélése érdekében."
+            "value" : "Alacsony fogyasztású mód – a rögzítés kisebb pontossággal folyik az akkumulátor kímélése érdekében."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modalità risparmio energetico: registrazione con precisione di dieci metri per risparmiare batteria."
+            "value" : "Modalità risparmio energetico: registrazione con precisione ridotta per risparmiare batteria."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "低電力モードのため、バッテリーを節約するために10メートルの精度で記録しています。"
+            "value" : "低電力モードのため、バッテリーを節約するために精度を下げて記録しています。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Energiebesparingsmodus – opname met tien meter nauwkeurigheid om batterij te sparen."
+            "value" : "Energiebesparingsmodus – minder nauwkeurige opname om batterij te sparen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tryb „Niskie zużycie energii” – nagrywanie z dokładnością do dziesięciu metrów, aby oszczędzać baterię."
+            "value" : "Tryb „Niskie zużycie energii” – nagrywanie z mniejszą dokładnością, aby oszczędzać baterię."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo Pouca Energia — gravando com precisão de dez metros para poupar bateria."
+            "value" : "Modo Pouca Energia — gravando com menos precisão para poupar bateria."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo de baixo consumo — a gravar com precisão de dez metros para poupar bateria."
+            "value" : "Modo de baixo consumo — a gravar com menos precisão para poupar bateria."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mod Consum redus – înregistrare cu precizie de zece metri pentru a economisi bateria."
+            "value" : "Mod Consum redus – înregistrare cu precizie mai mică pentru a economisi bateria."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режим энергосбережения — запись идет с точностью до десяти метров, чтобы беречь аккумулятор."
+            "value" : "Режим энергосбережения — запись идет с меньшей точностью, чтобы беречь аккумулятор."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strömsparläge – spelar in med tio meters noggrannhet för att spara batteri."
+            "value" : "Strömsparläge – spelar in med lägre noggrannhet för att spara batteri."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Düşük Güç Modu – pil tasarrufu için on metre doğrulukla kaydediliyor."
+            "value" : "Düşük Güç Modu – pil tasarrufu için daha düşük doğrulukla kaydediliyor."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режим економії заряду — запис із точністю до десяти метрів, щоб заощадити заряд акумулятора."
+            "value" : "Режим економії заряду — запис із меншою точністю, щоб заощадити заряд акумулятора."
           }
         }
       }
     },
-    "Low Power Mode and heat — recording at ten-meter accuracy to save battery." : {
+    "Low Power Mode and heat — recording less precisely to save battery." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Režim nízké spotřeby a horko – záznam s přesností na deset metrů kvůli úspoře baterie."
+            "value" : "Režim nízké spotřeby a horko – záznam s nižší přesností kvůli úspoře baterie."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stromsparmodus und Hitze – Aufzeichnung mit zehn Metern Genauigkeit, um Akku zu sparen."
+            "value" : "Stromsparmodus und Hitze – Aufzeichnung mit geringerer Genauigkeit, um Akku zu sparen."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Λειτουργία χαμηλής ισχύος και ζέστη – εγγραφή με ακρίβεια δέκα μέτρων για εξοικονόμηση μπαταρίας."
+            "value" : "Λειτουργία χαμηλής ισχύος και ζέστη – εγγραφή με μικρότερη ακρίβεια για εξοικονόμηση μπαταρίας."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo de bajo consumo y calor: grabando con una precisión de diez metros para ahorrar batería."
+            "value" : "Modo de bajo consumo y calor: grabando con menos precisión para ahorrar batería."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mode Économie d’énergie et chaleur – enregistrement avec une précision de dix mètres pour préserver la batterie."
+            "value" : "Mode Économie d’énergie et chaleur – enregistrement avec une précision réduite pour préserver la batterie."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mod slabog napajanja i vrućina – snimanje s točnošću od deset metara radi uštede baterije."
+            "value" : "Mod slabog napajanja i vrućina – snimanje s manjom točnošću radi uštede baterije."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alacsony fogyasztású mód és melegedés – a rögzítés tízméteres pontossággal folyik az akkumulátor kímélése érdekében."
+            "value" : "Alacsony fogyasztású mód és melegedés – a rögzítés kisebb pontossággal folyik az akkumulátor kímélése érdekében."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modalità risparmio energetico e calore: registrazione con precisione di dieci metri per risparmiare batteria."
+            "value" : "Modalità risparmio energetico e calore: registrazione con precisione ridotta per risparmiare batteria."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "低電力モードと高温のため、バッテリーを節約するために10メートルの精度で記録しています。"
+            "value" : "低電力モードと高温のため、バッテリーを節約するために精度を下げて記録しています。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Energiebesparingsmodus en hitte – opname met tien meter nauwkeurigheid om batterij te sparen."
+            "value" : "Energiebesparingsmodus en hitte – minder nauwkeurige opname om batterij te sparen."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tryb „Niskie zużycie energii” i wysoka temperatura – nagrywanie z dokładnością do dziesięciu metrów, aby oszczędzać baterię."
+            "value" : "Tryb „Niskie zużycie energii” i wysoka temperatura – nagrywanie z mniejszą dokładnością, aby oszczędzać baterię."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo Pouca Energia e calor — gravando com precisão de dez metros para poupar bateria."
+            "value" : "Modo Pouca Energia e calor — gravando com menos precisão para poupar bateria."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modo de baixo consumo e calor — a gravar com precisão de dez metros para poupar bateria."
+            "value" : "Modo de baixo consumo e calor — a gravar com menos precisão para poupar bateria."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mod Consum redus și căldură – înregistrare cu precizie de zece metri pentru a economisi bateria."
+            "value" : "Mod Consum redus și căldură – înregistrare cu precizie mai mică pentru a economisi bateria."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режим энергосбережения и перегрев — запись идет с точностью до десяти метров, чтобы беречь аккумулятор."
+            "value" : "Режим энергосбережения и перегрев — запись идет с меньшей точностью, чтобы беречь аккумулятор."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Strömsparläge och värme – spelar in med tio meters noggrannhet för att spara batteri."
+            "value" : "Strömsparläge och värme – spelar in med lägre noggrannhet för att spara batteri."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Düşük Güç Modu ve sıcaklık – pil tasarrufu için on metre doğrulukla kaydediliyor."
+            "value" : "Düşük Güç Modu ve sıcaklık – pil tasarrufu için daha düşük doğrulukla kaydediliyor."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Режим економії заряду й перегрів — запис із точністю до десяти метрів, щоб заощадити заряд акумулятора."
+            "value" : "Режим економії заряду й перегрів — запис із меншою точністю, щоб заощадити заряд акумулятора."
           }
         }
       }
@@ -95312,118 +94882,6 @@
         }
       }
     },
-    "Pauses the hike being recorded, and turns the GPS off until you resume." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pozastaví zaznamenávanou túru a vypne GPS, dokud nebudete pokračovat."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausiert die aufgezeichnete Wanderung und schaltet GPS aus, bis du fortsetzt."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Θέτει σε παύση την πεζοπορία που καταγράφεται και απενεργοποιεί το GPS μέχρι να τη συνεχίσετε."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausa la excursión que se está grabando y apaga el GPS hasta que la reanudes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Met en pause la randonnée en cours d’enregistrement et désactive le GPS jusqu’à ce que vous la repreniez."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauzira turu koja se snima i isključuje GPS dok ne nastavite."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Szünetelteti a rögzítés alatt álló túrát, és a folytatásig kikapcsolja a GPS-t."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mette in pausa l’escursione in registrazione e spegne il GPS finché non riprendi."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記録中のハイキングを一時停止し、再開するまでGPSをオフにします。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pauzeert de wandeling die wordt opgenomen, en zet de GPS uit tot je hervat."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wstrzymuje nagrywaną wędrówkę i wyłącza GPS do chwili wznowienia."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausa a trilha que está sendo gravada e desliga o GPS até você retomar."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausa a caminhada que está a ser gravada e desliga o GPS até a retomar."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suspendă drumeția în curs de înregistrare și oprește GPS‑ul până când o continuați."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Приостанавливает запись похода и выключает GPS, пока вы ее не возобновите."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausar vandringen som spelas in och stänger av GPS tills du återupptar."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kaydedilen yürüyüşü duraklatır ve siz sürdürene kadar GPS’i kapatır."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Призупиняє запис походу й вимикає GPS, доки ви його не поновите."
-          }
-        }
-      }
-    },
     "Pauses the hike being recorded, from its Lock Screen panel." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -95537,7 +94995,119 @@
         }
       }
     },
-    "Pausing it could not be saved, so the hike is still under way. Try pausing it again." : {
+    "Pauses the hike being recorded, until you resume it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozastaví zaznamenávanou túru, dokud nebudete pokračovat."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert die aufgezeichnete Wanderung, bis du sie fortsetzt."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Θέτει σε παύση την πεζοπορία που καταγράφεται, μέχρι να τη συνεχίσετε."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa la excursión que se está grabando, hasta que la reanudes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met en pause la randonnée en cours d’enregistrement, jusqu’à ce que vous la repreniez."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzira turu koja se snima, sve dok je ne nastavite."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folytatásig szünetelteti a rögzítés alatt álló túrát."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mette in pausa l’escursione in registrazione, finché non la riprendi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録中のハイキングを、再開するまで一時停止します。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeert de wandeling die wordt opgenomen, tot je haar hervat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymuje nagrywaną wędrówkę do chwili wznowienia."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a trilha que está sendo gravada, até você retomá-la."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa a caminhada que está a ser gravada, até a retomar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suspendă drumeția în curs de înregistrare, până când o continuați."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостанавливает запись похода, пока вы ее не возобновите."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar vandringen som spelas in, tills du återupptar den."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilen yürüyüşü siz sürdürene kadar duraklatır."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Призупиняє запис походу, доки ви його не поновите."
+          }
+        }
+      }
+    },
+    "Pausing it couldn’t be saved, so the hike is still under way. Try pausing it again." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -104068,12 +103638,12 @@
         }
       }
     },
-    "Publishing waits for the description and photographs to load." : {
+    "Publishing waits for the description and photos to load." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se zveřejněním je třeba počkat, až se načte popis a fotografie."
+            "value" : "Se zveřejněním je třeba počkat, až se načte popis a fotky."
           }
         },
         "de" : {
@@ -104091,7 +103661,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para publicar hay que esperar a que se carguen la descripción y las fotografías."
+            "value" : "Para publicar hay que esperar a que se carguen la descripción y las fotos."
           }
         },
         "fr" : {
@@ -104109,13 +103679,13 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A közzététel megvárja, amíg a leírás és a fényképek betöltődnek."
+            "value" : "A közzététel megvárja, amíg a leírás és a fotók betöltődnek."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La pubblicazione attende il caricamento della descrizione e delle fotografie."
+            "value" : "La pubblicazione attende il caricamento della descrizione e delle foto."
           }
         },
         "ja" : {
@@ -104139,7 +103709,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A publicação aguarda o carregamento da descrição e das fotografias."
+            "value" : "A publicação aguarda o carregamento da descrição e das fotos."
           }
         },
         "pt-PT" : {
@@ -104163,7 +103733,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Publiceringen väntar på att beskrivningen och fotografierna läses in."
+            "value" : "Publiceringen väntar på att beskrivningen och bilderna läses in."
           }
         },
         "tr" : {
@@ -111916,7 +111486,7 @@
         }
       }
     },
-    "Resuming it could not be saved, so the hike is still paused. Try resuming it again." : {
+    "Resuming it couldn’t be saved, so the hike is still paused. Try resuming it again." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -133678,7 +133248,7 @@
         }
       }
     },
-    "That hike isn’t in OpenHikes any more." : {
+    "That hike isn’t in OpenHikes anymore." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -135004,114 +134574,114 @@
         }
       }
     },
-    "The device is warm — recording at ten-meter accuracy until it cools." : {
+    "The device is warm — recording less precisely until it cools." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zařízení je zahřáté – záznam s přesností na deset metrů, dokud nevychladne."
+            "value" : "Zařízení je zahřáté – záznam s nižší přesností, dokud nevychladne."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Gerät ist warm – Aufzeichnung mit zehn Metern Genauigkeit, bis es abkühlt."
+            "value" : "Das Gerät ist warm – Aufzeichnung mit geringerer Genauigkeit, bis es abkühlt."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Η συσκευή είναι ζεστή – εγγραφή με ακρίβεια δέκα μέτρων μέχρι να κρυώσει."
+            "value" : "Η συσκευή είναι ζεστή – εγγραφή με μικρότερη ακρίβεια μέχρι να κρυώσει."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dispositivo está caliente: grabando con una precisión de diez metros hasta que se enfríe."
+            "value" : "El dispositivo está caliente: grabando con menos precisión hasta que se enfríe."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’appareil chauffe – enregistrement avec une précision de dix mètres jusqu’à ce qu’il refroidisse."
+            "value" : "L’appareil chauffe – enregistrement avec une précision réduite jusqu’à ce qu’il refroidisse."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uređaj je topao – snimanje s točnošću od deset metara dok se ne ohladi."
+            "value" : "Uređaj je topao – snimanje s manjom točnošću dok se ne ohladi."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A készülék meleg – a rögzítés tízméteres pontossággal folyik, amíg le nem hűl."
+            "value" : "A készülék meleg – a rögzítés kisebb pontossággal folyik, amíg le nem hűl."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il dispositivo è caldo: registrazione con precisione di dieci metri finché non si raffredda."
+            "value" : "Il dispositivo è caldo: registrazione con precisione ridotta finché non si raffredda."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "デバイスが熱くなっているため、温度が下がるまで10メートルの精度で記録しています。"
+            "value" : "デバイスが熱くなっているため、温度が下がるまで精度を下げて記録しています。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Het apparaat is warm – opname met tien meter nauwkeurigheid tot het is afgekoeld."
+            "value" : "Het apparaat is warm – minder nauwkeurige opname tot het is afgekoeld."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Urządzenie jest ciepłe – nagrywanie z dokładnością do dziesięciu metrów, dopóki nie ostygnie."
+            "value" : "Urządzenie jest ciepłe – nagrywanie z mniejszą dokładnością, dopóki nie ostygnie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O dispositivo está quente — gravando com precisão de dez metros até esfriar."
+            "value" : "O dispositivo está quente — gravando com menos precisão até esfriar."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O dispositivo está quente — a gravar com precisão de dez metros até arrefecer."
+            "value" : "O dispositivo está quente — a gravar com menos precisão até arrefecer."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dispozitivul s-a încălzit – se înregistrează cu o precizie de zece metri până se răcește."
+            "value" : "Dispozitivul s-a încălzit – se înregistrează cu o precizie mai mică până se răcește."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Устройство нагрелось — запись идет с точностью до десяти метров, пока оно не остынет."
+            "value" : "Устройство нагрелось — запись идет с меньшей точностью, пока оно не остынет."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enheten är varm – spelar in med tio meters noggrannhet tills den svalnar."
+            "value" : "Enheten är varm – spelar in med lägre noggrannhet tills den svalnar."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aygıt ısındı – soğuyana kadar on metre doğrulukla kaydediliyor."
+            "value" : "Aygıt ısındı – soğuyana kadar daha düşük doğrulukla kaydediliyor."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пристрій нагрівся — запис іде з точністю до десяти метрів, доки він не охолоне."
+            "value" : "Пристрій нагрівся — запис іде з меншою точністю, доки він не охолоне."
           }
         }
       }
@@ -135900,7 +135470,7 @@
         }
       }
     },
-    "The hike could not be saved." : {
+    "The hike couldn’t be saved." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -138588,118 +138158,6 @@
         }
       }
     },
-    "The recording could not be written safely." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Záznam se nepodařilo bezpečně zapsat."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Aufzeichnung konnte nicht sicher geschrieben werden."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν ήταν δυνατή η ασφαλής εγγραφή της καταγραφής."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La grabación no se ha podido escribir de forma segura."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’enregistrement n’a pas pu être écrit en toute sécurité."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snimka se nije mogla sigurno zapisati."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A rögzítést nem sikerült biztonságosan kiírni."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile scrivere la registrazione in modo sicuro."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記録を安全に書き込めませんでした。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De opname kon niet veilig worden weggeschreven."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie udało się bezpiecznie zapisać nagrania."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível escrever a gravação com segurança."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível escrever a gravação com segurança."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-a putut scrie înregistrarea în siguranță."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось надежно сохранить запись."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inspelningen kunde inte skrivas på ett säkert sätt."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kayıt güvenli biçimde yazılamadı."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не вдалося надійно зберегти запис."
-          }
-        }
-      }
-    },
     "The recording couldn’t be discarded. Try again later." : {
       "localizations" : {
         "cs" : {
@@ -138808,6 +138266,118 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не вдалося видалити запис. Спробуйте ще раз пізніше."
+          }
+        }
+      }
+    },
+    "The recording couldn’t be written safely." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam se nepodařilo bezpečně zapsat."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufzeichnung konnte nicht sicher geschrieben werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η ασφαλής εγγραφή της καταγραφής."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación no se ha podido escribir de forma segura."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement n’a pas pu être écrit en toute sécurité."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snimka se nije mogla sigurno zapisati."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A rögzítést nem sikerült biztonságosan kiírni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere la registrazione in modo sicuro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "記録を安全に書き込めませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De opname kon niet veilig worden weggeschreven."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się bezpiecznie zapisać nagrania."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível escrever a gravação com segurança."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível escrever a gravação com segurança."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu s-a putut scrie înregistrarea în siguranță."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось надежно сохранить запись."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspelningen kunde inte skrivas på ett säkert sätt."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kayıt güvenli biçimde yazılamadı."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося надійно зберегти запис."
           }
         }
       }
@@ -139148,12 +138718,12 @@
         }
       }
     },
-    "The route and photographs are deleted for good. The hiker is not told, and their app goes on reading “waiting for review” until they check." : {
+    "The route and photos are deleted for good. The hiker is not told, and their app goes on reading “waiting for review” until they check." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Trasa a fotografie budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“, dokud si stav nezkontroluje."
+            "value" : "Trasa a fotky budou natrvalo smazány. Turista se to nedozví a jeho aplikace bude dál ukazovat „čeká na kontrolu“, dokud si stav nezkontroluje."
           }
         },
         "de" : {
@@ -139171,7 +138741,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ruta y las fotografías se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión» hasta que lo compruebe."
+            "value" : "La ruta y las fotos se eliminan para siempre. No se avisa a la persona, y su app sigue mostrando «Pendiente de revisión» hasta que lo compruebe."
           }
         },
         "fr" : {
@@ -139189,13 +138759,13 @@
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az útvonal és a fényképek végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik, amíg meg nem nézi."
+            "value" : "Az útvonal és a fotók végleg törlődnek. A túrázó nem kap értesítést, és az appjában továbbra is az „ellenőrzésre vár” felirat látszik, amíg meg nem nézi."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il percorso e le fotografie vengono eliminati definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione» finché non verifica."
+            "value" : "Il percorso e le foto vengono eliminati definitivamente. La persona non viene avvisata, e la sua app continua a mostrare «in attesa di revisione» finché non verifica."
           }
         },
         "ja" : {
@@ -139219,7 +138789,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A rota e as fotografias são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão” até ela verificar."
+            "value" : "A rota e as fotos são apagadas para sempre. A pessoa não é avisada, e o app dela continua mostrando “aguardando revisão” até ela verificar."
           }
         },
         "pt-PT" : {
@@ -139243,7 +138813,7 @@
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rutten och fotografierna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning” tills de kontrollerar."
+            "value" : "Rutten och bilderna raderas permanent. Vandraren meddelas inte, och deras app fortsätter att visa ”väntar på granskning” tills de kontrollerar."
           }
         },
         "tr" : {
@@ -142508,7 +142078,7 @@
         }
       }
     },
-    "This hike isn’t available any more." : {
+    "This hike isn’t available anymore." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -142620,7 +142190,7 @@
         }
       }
     },
-    "This hike isn’t in the community list any more. Resetting lets you share it again, but forgets the details needed to ask for its removal." : {
+    "This hike isn’t in the community list anymore. Resetting lets you share it again, but forgets the details needed to ask for its removal." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -143400,118 +142970,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Це фото зберігається на пристрої, на якому його було додано. Синхронізуються лише місце й час зйомки."
-          }
-        }
-      }
-    },
-    "This photograph couldn’t be opened." : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuto fotografii se nepodařilo otevřít."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Foto konnte nicht geöffnet werden."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Δεν ήταν δυνατό το άνοιγμα αυτής της φωτογραφίας."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido abrir esta fotografía."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’ouvrir cette photographie."
-          }
-        },
-        "hr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ova se fotografija nije mogla otvoriti."
-          }
-        },
-        "hu" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ezt a fényképet nem sikerült megnyitni."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile aprire questa fotografia."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この写真を開けませんでした。"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze foto kon niet worden geopend."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nie udało się otworzyć tego zdjęcia."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível abrir esta fotografia."
-          }
-        },
-        "pt-PT" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível abrir esta fotografia."
-          }
-        },
-        "ro" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nu s-a putut deschide această poză."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось открыть это фото."
-          }
-        },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fotografiet kunde inte öppnas."
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bu fotoğraf açılamadı."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не вдалося відкрити це фото."
           }
         }
       }
@@ -145980,7 +145438,7 @@
         }
       }
     },
-    "To replace it, ask for its removal, then share the corrected walk once it’s been taken down." : {
+    "To replace it, ask for its removal, then share the corrected hike once it’s been taken down." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
@@ -156307,114 +155765,114 @@
         }
       }
     },
-    "What it covered so far is kept as a record. A hike under 100 m is not." : {
+    "What it covered so far is kept as a record. A hike under %@ is not." : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To, co jste dosud ušli, se uchová jako záznam. Túra kratší než 100 m ne."
+            "value" : "To, co jste dosud ušli, se uchová jako záznam. Túra kratší než %@ ne."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Was bisher zurückgelegt wurde, bleibt als Eintrag erhalten. Eine Wanderung unter 100 m nicht."
+            "value" : "Was bisher zurückgelegt wurde, bleibt als Eintrag erhalten. Eine Wanderung unter %@ nicht."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ό,τι έχει διανυθεί μέχρι τώρα κρατιέται ως καταγραφή. Μια πεζοπορία κάτω των 100 m όχι."
+            "value" : "Ό,τι έχει διανυθεί μέχρι τώρα κρατιέται ως καταγραφή. Μια πεζοπορία κάτω των %@ όχι."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo recorrido hasta ahora se conserva como registro. Una excursión de menos de 100 m, no."
+            "value" : "Lo recorrido hasta ahora se conserva como registro. Una excursión de menos de %@, no."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce qui a été parcouru jusqu’ici est conservé. Ce n’est pas le cas d’une randonnée de moins de 100 m."
+            "value" : "Ce qui a été parcouru jusqu’ici est conservé. Ce n’est pas le cas d’une randonnée de moins de %@."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ono što je dosad prijeđeno čuva se kao zapis. Tura kraća od 100 m ne čuva se."
+            "value" : "Ono što je dosad prijeđeno čuva se kao zapis. Tura kraća od %@ ne čuva se."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az eddig bejárt rész rekordként megmarad. A 100 méternél rövidebb túra nem."
+            "value" : "Az eddig bejárt rész rekordként megmarad. A %@ alatti túra nem."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il tratto percorso finora viene conservato. Un’escursione di meno di 100 m no."
+            "value" : "Il tratto percorso finora viene conservato. Un’escursione di meno di %@ no."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これまでに歩いた分は記録として残ります。100 m未満のハイキングは残りません。"
+            "value" : "これまでに歩いた分は記録として残ります。%@未満のハイキングは残りません。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wat er tot nu toe is afgelegd, blijft bewaard als verslag. Een wandeling korter dan 100 m niet."
+            "value" : "Wat er tot nu toe is afgelegd, blijft bewaard als verslag. Een wandeling korter dan %@ niet."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To, co dotąd przebyto, zostaje zachowane w historii. Wędrówka krótsza niż 100 m – nie."
+            "value" : "To, co dotąd przebyto, zostaje zachowane w historii. Wędrówka krótsza niż %@ – nie."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que foi percorrido até agora fica registrado. Uma trilha com menos de 100 m não fica."
+            "value" : "O que foi percorrido até agora fica registrado. Uma trilha com menos de %@ não fica."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que foi percorrido até agora fica registado. Uma caminhada com menos de 100 m não fica."
+            "value" : "O que foi percorrido até agora fica registado. Uma caminhada com menos de %@ não fica."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Porțiunea parcursă până acum este păstrată ca parcurgere. O drumeție mai scurtă de 100 m nu este păstrată."
+            "value" : "Porțiunea parcursă până acum este păstrată ca parcurgere. O drumeție mai scurtă de %@ nu este păstrată."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пройденное до этого момента сохраняется в истории. Поход короче 100 м не сохраняется."
+            "value" : "Пройденное до этого момента сохраняется в истории. Поход короче %@ не сохраняется."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Det som har avverkats hittills sparas som en post. En vandring under 100 m sparas inte."
+            "value" : "Det som har avverkats hittills sparas som en post. En vandring under %@ sparas inte."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Şimdiye kadar katettiği kısım kayıt olarak saklanır. 100 m’nin altındaki bir yürüyüş saklanmaz."
+            "value" : "Şimdiye kadar katettiği kısım kayıt olarak saklanır. %@ altındaki bir yürüyüş saklanmaz."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пройдене до цього моменту буде збережено. Похід, коротший за 100 м, не зберігається."
+            "value" : "Пройдене до цього моменту буде збережено. Похід, коротший за %@, не зберігається."
           }
         }
       }

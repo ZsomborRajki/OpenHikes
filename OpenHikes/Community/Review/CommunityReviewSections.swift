@@ -151,7 +151,7 @@ struct CommunityHikeDecisionSection: View {
             // What the button is disabled by
             // (``CommunityHikeReviewSession/canPublish(_:)``). Declining stays
             // available.
-            Text("Publishing waits for the description and photographs to load.")
+            Text("Publishing waits for the description and photos to load.")
         } else if review.publishedTitle.isEmpty {
             Text("A hike needs a title. Put one back to publish this.")
         } else {

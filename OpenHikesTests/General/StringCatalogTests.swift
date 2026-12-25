@@ -102,6 +102,15 @@ struct StringCatalogTests {
         #expect(offenders.isEmpty, "British spellings in \(folder): \(offenders.sorted())")
     }
 
+    /// A distance is a placeholder, or a hiker who reads miles everywhere else
+    /// is told one in meters.
+    @Test("no English value has a second word for a thing, or a distance written out", arguments: Self.catalogFolders)
+    func catalogsKeepOneWording(folder: String) throws {
+        let stray = #/\bphotographs?\b|\bcould not\b|\bany more[.,]|\bmeters?\b|\d\s?(?:k?m|mi|ft|yd)\b/#.ignoresCase()
+        let offenders = try Self.englishStrings(in: folder).filter { $0.contains(stray) }
+        #expect(offenders.isEmpty, "wordings in \(folder) the app has another for: \(offenders.sorted())")
+    }
+
     @Test("no English value runs past a sentence or two", arguments: Self.catalogFolders)
     func catalogsKeepCopyShort(folder: String) throws {
         let long = try Self.englishStrings(in: folder).filter { $0.count > Self.longestCopy }

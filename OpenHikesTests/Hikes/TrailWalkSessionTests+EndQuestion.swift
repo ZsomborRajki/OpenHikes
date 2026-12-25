@@ -22,6 +22,14 @@ extension TrailWalkSessionTests {
         #expect(!question.isAsking)
     }
 
+    @Test("End says the shortest hike it keeps in the region's units", arguments: ["en_US", "en_GB", "en_DE"])
+    func endQuestionNamesTheShortestHikeKept(region: String) {
+        let locale = Locale(identifier: region)
+        let shortest = HikeFormat.length(TrailWalkPolicy.minimumCoverageMeters, locale: locale)
+
+        #expect(WalkEndQuestion.message(locale: locale).hasSuffix("A hike under \(shortest) is not."))
+    }
+
     @Test("a walk End keeps goes out with its trail and its record")
     func endQuestionSendsTheKeptWalk() async throws {
         let session = session()

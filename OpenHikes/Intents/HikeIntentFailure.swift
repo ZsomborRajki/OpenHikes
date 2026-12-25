@@ -86,7 +86,7 @@ nonisolated enum HikeIntentFailure: LocalizedError, Equatable, Sendable {
             localized: "Your interrupted recording can’t be read right now. Open OpenHikes to try again or discard it."
         )
         case .recording(let failure): failure.errorDescription
-        case .hikeNotFound: String(localized: "That hike isn’t in OpenHikes any more.")
+        case .hikeNotFound: String(localized: "That hike isn’t in OpenHikes anymore.")
         case .noHikesYet: String(localized: "There aren’t any hikes in OpenHikes yet.")
         case .nothingWalkedYet: String(localized: "You haven’t walked any of your hikes yet.")
         case .storage: String(localized: "Your hikes couldn’t be read.")

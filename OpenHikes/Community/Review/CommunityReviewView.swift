@@ -73,7 +73,7 @@ struct CommunityReviewView: View {
                 preview: preview,
                 declineQuestion: "Decline this submission?",
                 declineWarning: """
-                The route and photographs are deleted for good. \
+                The route and photos are deleted for good. \
                 The hiker is not told, and their app goes on reading \
                 “waiting for review” until they check.
                 """,
