@@ -80,15 +80,24 @@ struct StoredTileDeletionPlanTests {
         #expect(try await keysFreed(byDeleting: doomed, among: [bystander, doomed]) == [Self.near])
     }
 
+    @Test("a hike that is missing keeps the tiles it shares with a deleted one")
+    func missingHikesTilesSurvive() async throws {
+        let doomed = hike("Doomed", saving: Self.near, Self.shared)
+        let missing = hike("Taken away with iCloud", saving: Self.elsewhere, Self.shared)
+        context.delete(missing)
+        try context.save()
+
+        #expect(try await keysFreed(byDeleting: doomed, among: [doomed]) == [Self.near])
+    }
+
     @Test("a library's claims are every hike's")
-    func libraryClaimsAreEveryHikes() throws {
+    func libraryClaimsAreEveryHikes() {
         let hikes = [
             hike("Ridge", saving: Self.near, Self.shared),
             hike("Valley", saving: Self.elsewhere, Self.shared),
-            Fixture.hike(in: context, title: "Never saved"),
         ]
-        let claims = try OpenHikesModel.tileClaims { hikes }
-        #expect(claims == [[Self.near, Self.shared], [Self.elsewhere, Self.shared], []])
+        let claims = OpenHikesModel.tileClaims { hikes.compactMap(\.localState) }
+        #expect(claims == [[Self.near, Self.shared], [Self.elsewhere, Self.shared]])
     }
 
     /// The plan is made on the main actor and used off it — it has to keep

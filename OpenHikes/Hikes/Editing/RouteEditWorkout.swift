@@ -74,6 +74,10 @@ enum RouteEditWorkout {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
             return
         }
+        // With no suspension before the delete. A hike that is missing can come
+        // back with its row, and nothing could be written in the place of what
+        // is taken out.
+        guard isInLibrary(hikeID, of: health.container) else { return }
         if owed.healthWasAsked {
             do {
                 try await health.writer.deleteWorkoutToReplace(of: hikeID)
@@ -87,9 +91,17 @@ enum RouteEditWorkout {
                 return
             }
         }
-        if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed {
+        // A hike that went missing in the meantime was refused, and is owed yet.
+        if await !HikeWorkoutExport.write(request, with: health.writer, filingInto: health.container).isOwed,
+           isInLibrary(hikeID, of: health.container) {
             forgetOwed(owed.filing, of: hikeID, in: health.container)
         }
+    }
+
+    /// `false` where the store could not say, which leaves the line owed.
+    private static func isInLibrary(_ hikeID: UUID, of container: ModelContainer) -> Bool {
+        let hike = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })
+        return ((try? ModelContext(container).fetchCount(hike)) ?? 0) > 0
     }
 
     /// `nil` for a line with no clock, which is no workout.

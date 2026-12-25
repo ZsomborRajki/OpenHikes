@@ -2,10 +2,12 @@
 //  LaunchLocalStateSweepTests.swift
 //  OpenHikesTests
 //
-//  The launch sweep of the `HikeLocalState` rows whose hike is gone. A hike
-//  fetch that failed must sweep nothing: read as an empty library, it would
-//  make every row on the device an orphan. `OpenHikesModel+LaunchSweeps.swift`
-//  says why the rows are left behind, and why the sweep is handed its fetches.
+//  The sweep of the `HikeLocalState` rows whose hike is gone. A hike fetch that
+//  failed must sweep nothing, nor may a library with no hike in it: either
+//  would make every row on the device an orphan.
+//  `OpenHikesModel+LaunchSweeps.swift` says why the rows are left behind, and
+//  why the sweep is handed its fetches. When it runs is `LocalStateSweepRunTests`'
+//  subject.
 //
 
 import Foundation
@@ -17,12 +19,13 @@ import Testing
 /// The failure a `ModelContext` cannot be made to produce.
 private struct StoreFetchFailure: Error {}
 
+@MainActor
 @Suite("Launch orphaned local state sweep")
 struct LaunchLocalStateSweepTests {
     /// What a red run means, in the terms the user would meet it.
     private static let emptyClaimComment: Comment = """
         The failed fetch swept with an empty hike list. In the app this deletes every device-local \
-        sidecar there is, at launch — every hike's record of the map it downloaded for a valley \
+        sidecar there is — every hike's record of the map it downloaded for a valley \
         with no signal, and the walk it has under way.
         """
 
@@ -56,27 +59,11 @@ struct LaunchLocalStateSweepTests {
         (try? context.fetch(FetchDescriptor<HikeLocalState>())) ?? []
     }
 
-    /// The sweep as the app runs it, with both fetches and the deletion going
-    /// to the same context the instance method hands them.
-    @discardableResult private func sweep(
-        _ context: ModelContext,
-        fetchingHikes fetchHikes: (() throws -> [Hike])? = nil
-    ) -> [HikeLocalState] {
-        OpenHikesModel.reclaimOrphanedLocalStates(
-            fetchingHikes: fetchHikes ?? { try context.fetch(FetchDescriptor<Hike>()) },
-            fetchingLocalStates: { try context.fetch(FetchDescriptor<HikeLocalState>()) },
-            deleting: { orphans in
-                for orphan in orphans { context.delete(orphan) }
-                try context.save()
-            }
-        )
-    }
-
     @Test("the orphaned sidecar goes and a live hike's is left alone")
     func sweepsTheOrphanOnly() throws {
         let fixtures = try fixtures()
 
-        let swept = sweep(fixtures.context)
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context)
 
         #expect(swept.count == 1)
         #expect(swept.first?.hikeID == fixtures.orphanedHikeID)
@@ -93,14 +80,17 @@ struct LaunchLocalStateSweepTests {
     func failedHikeFetchSweepsNothing() throws {
         let fixtures = try fixtures()
 
-        let swept = sweep(fixtures.context) { throw StoreFetchFailure() }
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(
+            in: fixtures.context,
+            fetchingHikes: { _ in throw StoreFetchFailure() }
+        )
 
         #expect(swept.isEmpty, Self.emptyClaimComment)
         #expect(sidecars(in: fixtures.context).count == 2, Self.emptyClaimComment)
 
         // The control, in the same test: read healthily, the orphan was
         // sweepable all along.
-        #expect(sweep(fixtures.context).count == 1)
+        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context).count == 1)
         #expect(sidecars(in: fixtures.context).count == 1)
     }
 
@@ -109,45 +99,46 @@ struct LaunchLocalStateSweepTests {
         let fixtures = try fixtures()
 
         let swept = OpenHikesModel.reclaimOrphanedLocalStates(
-            fetchingHikes: { try fixtures.context.fetch(FetchDescriptor<Hike>()) },
-            fetchingLocalStates: { throw StoreFetchFailure() },
-            deleting: { _ in
-                Issue.record("a sidecar fetch that failed must not reach a deletion")
-            }
+            in: fixtures.context,
+            fetchingLocalStates: { _ in throw StoreFetchFailure() },
+            save: { _ in Issue.record("a sidecar fetch that failed must not reach a deletion") }
         )
 
         #expect(swept.isEmpty)
         #expect(sidecars(in: fixtures.context).count == 2)
     }
 
-    /// A commit the store refuses leaves the row for the next launch rather
-    /// than reporting it gone — the same answer a refused deletion gives in
-    /// `HikeDeletion`.
-    @Test("a deletion the store refuses is reported as nothing swept")
+    /// The context is the app's shared one, whose next save would otherwise
+    /// delete the row, by when the hike may be back. What the hiker had pending
+    /// there is not the sweep's to lose.
+    @Test("a deletion the store refuses is not left for the next save, and takes no edit with it")
     func refusedDeletionSweepsNothing() throws {
         let fixtures = try fixtures()
+        fixtures.live.customName = "Renamed"
+        var saves = 0
 
-        let swept = OpenHikesModel.reclaimOrphanedLocalStates(
-            fetchingHikes: { try fixtures.context.fetch(FetchDescriptor<Hike>()) },
-            fetchingLocalStates: { try fixtures.context.fetch(FetchDescriptor<HikeLocalState>()) },
-            deleting: { _ in throw StoreFetchFailure() }
-        )
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context, save: { context in
+            saves += 1
+            guard saves == 1 else { throw StoreFetchFailure() }
+            try context.save()
+        })
+        try #require(saves == 2, "the hiker's edit, then the deletion")
+        try fixtures.context.save()
 
         #expect(swept.isEmpty)
         #expect(sidecars(in: fixtures.context).count == 2)
+        #expect(fixtures.live.customName == "Renamed")
     }
 
-    /// A library with no hikes at all is an honest empty answer, and it
-    /// sweeps: every sidecar there is belongs to a hike that is gone.
-    @Test("an empty library is an honest answer, and sweeps every sidecar")
-    func emptyLibrarySweepsEverything() throws {
-        let context = try Fixture.modelContext()
-        let hike = Fixture.hike(in: context, title: "About to go")
-        hike.autoSavedTileKeys = ["osm/14/8724/5685@2.0"]
-        context.delete(hike)
-        try context.save()
+    /// What signing out of iCloud leaves, and what a launch after signing in
+    /// again begins with.
+    @Test("a library with no hike in it sweeps nothing")
+    func emptyLibrarySweepsNothing() throws {
+        let fixtures = try fixtures()
+        fixtures.context.delete(fixtures.live)
+        try fixtures.context.save()
 
-        #expect(sweep(context).count == 1)
-        #expect(sidecars(in: context).isEmpty)
+        #expect(OpenHikesModel.reclaimOrphanedLocalStates(in: fixtures.context).isEmpty)
+        #expect(sidecars(in: fixtures.context).count == 2)
     }
 }

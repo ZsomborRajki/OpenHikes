@@ -47,6 +47,11 @@ extension Hike {
 }
 
 extension HikeListOrder {
+    /// Whether the hiker has taken over the order.
+    static func isCustom(_ hikes: [Hike]) -> Bool {
+        !positions(of: hikes).isEmpty
+    }
+
     /// The order to draw, from positions read for this call. The app reads
     /// them once a pass and hands them on.
     static func arrangeAsStored(

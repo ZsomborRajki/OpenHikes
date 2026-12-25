@@ -101,6 +101,21 @@ struct HikeListOrderTests {
         #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
     }
 
+    @Test("resetting lets go of a missing hike's position, which would bring the order back with it")
+    func resetForgetsAMissingHikesPosition() throws {
+        let context = try Fixture.modelContext()
+        let hikes = try makeHikes(in: context)
+        // The hikes that are here were made since, and have no position.
+        let missing = HikeLocalState(hikeID: UUID())
+        missing.listOrder = 0
+        context.insert(missing)
+        try context.save()
+
+        HikeListOrder.reset(hikes)
+
+        #expect(missing.listOrder == nil)
+    }
+
     @Test("a position left by a hike that is not in the list does not take it over")
     func aStrayPositionIsNotAnOrder() throws {
         let context = try Fixture.modelContext()

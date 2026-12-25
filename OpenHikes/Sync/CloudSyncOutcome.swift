@@ -62,12 +62,15 @@ nonisolated enum CloudSyncOutcome: Equatable, Sendable {
     case began
     /// Something waiting will not fix.
     case failed(String)
+    /// An import finished, and nothing failed. One with nothing to carry
+    /// counts: this device and iCloud agreed when it ended.
+    case imported
     /// Setup finished, and nothing failed. Not a sync: it can finish before the
     /// first import begins, so it earns no "Last synced" time. An event of a
     /// kind this build does not know ends here too.
     case setUpFinished
-    /// An import or an export finished, and nothing failed. One with nothing to
-    /// carry counts: this device and iCloud agreed when it ended.
+    /// The same for an export, which says nothing of what iCloud holds and this
+    /// device does not.
     case succeeded
     /// Something that clears itself: see ``isTransient(_:)``.
     case transientFailure(String)
@@ -81,7 +84,8 @@ nonisolated enum CloudSyncOutcome: Equatable, Sendable {
         }
         guard let error else {
             switch type {
-            case .import, .export: self = .succeeded
+            case .import: self = .imported
+            case .export: self = .succeeded
             case .setup: self = .setUpFinished
             @unknown default: self = .setUpFinished
             }

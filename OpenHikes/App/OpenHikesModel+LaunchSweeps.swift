@@ -11,9 +11,11 @@
 //  `HikePhotoStore.reclaimOrphans(claimedBy:)` cannot tell it from an honestly
 //  empty one. So a fetch that fails sweeps nothing.
 //
-//  **A fetch that succeeds and finds no hike proves no deletion either.** So a
-//  photo file, which nothing can bring back, goes only after an
-//  ``UnclaimedWait``.
+//  **A fetch that succeeds and finds no hike proves no deletion either.**
+//  Signing out of iCloud takes the hikes off the device, and signing in again
+//  brings them back a while into a launch. So a photo file goes only after an
+//  ``UnclaimedWait``, a `HikeLocalState` row only once an import has gone
+//  through, and a tile is claimed by the row, whether or not its hike is here.
 //
 //  Each rule is `static` and is handed its fetch, because nothing makes a
 //  `ModelContext` throw on demand. Without that seam a `guard` here could
@@ -36,13 +38,13 @@ extension OpenHikesModel {
 /// What authorizes the two claim-based sweeps to delete anything. These throw
 /// rather than return an empty set, so a caller can only spend claims it has.
 extension OpenHikesModel {
-    /// The tiles each hike claims, for a trim to be measured against. Two reads
-    /// can fail here, the fetch and the device-local sidecar each claim is
-    /// stored in, and both are thrown.
+    /// The tiles each hike claims, one that is missing included: a key whose
+    /// tile is gone would still count against ``AutoSaveTileStore/tileCap``
+    /// when the hike is back.
     static func tileClaims(
-        fetchingHikes fetch: () throws -> [Hike]
-    ) throws -> [[String]] {
-        try fetch().map { try $0.claimedTileKeys() }
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
+    ) rethrows -> [[String]] {
+        try fetch().map(\.autoSavedTileKeys)
     }
 
     /// Every file name any hike's photos occupy, thumbnails included: one left
@@ -63,6 +65,13 @@ extension OpenHikesModel {
     func savedHikes(in modelContext: ModelContext) throws -> [Hike] {
         guard storageIsDurable else { throw SavedHikesUnavailable() }
         return try modelContext.fetch(FetchDescriptor<Hike>())
+    }
+
+    /// The same for what this device keeps of each hike, those of a hike that
+    /// is missing included.
+    func savedLocalStates(in modelContext: ModelContext) throws -> [HikeLocalState] {
+        guard storageIsDurable else { throw SavedHikesUnavailable() }
+        return try modelContext.fetch(FetchDescriptor<HikeLocalState>())
     }
 }
 
@@ -101,22 +110,20 @@ extension OpenHikesModel {
     ) -> Task<Void, Never>? {
         guard let files, storageIsDurable, !hasRunLaunchSweeps else { return nil }
         hasRunLaunchSweeps = true
-        // One read of each for all the sweeps, and one that failed refuses
-        // every sweep that spends it. A hike can be saved or imported at any
-        // moment, so its row must not look orphaned: the rows are read before
-        // the hikes and swept right after, and the tiles, whose claims take a
-        // read for every hike, go last.
-        let states = Result { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) }
-        Self.releaseClaimsOnRetiredMaps(fetchingLocalStates: states.get) { try modelContext.save() }
         // Auto-save can have tiles on disk that no manifest claims yet.
         autoSaveController.flushPendingKeys()
+        // One read of each for all the sweeps, and one that failed refuses
+        // every sweep that spends it.
+        let states = Result { try modelContext.fetch(FetchDescriptor<HikeLocalState>()) }
+        Self.releaseClaimsOnRetiredMaps(fetchingLocalStates: states.get) { try modelContext.save() }
         let hikes = Result { try modelContext.fetch(FetchDescriptor<Hike>()) }
-        Self.reclaimOrphanedLocalStates(fetchingHikes: hikes.get, fetchingLocalStates: states.get) { orphans in
-            for orphan in orphans { modelContext.delete(orphan) }
-            try modelContext.save()
+        // Not on a launch that began with no hike: it can be the first after
+        // signing in again, and nothing says that one import brings them all.
+        if (try? hikes.get())?.isEmpty == false {
+            cloudSync.afterNextImport { Self.reclaimOrphanedLocalStates(in: modelContext) }
         }
         let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
-        Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingHikes: hikes.get)
+        Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingLocalStates: states.get)
         if let hikeLinks {
             Task { await hikeLinks.sweep(in: modelContext) }
         }
@@ -163,9 +170,9 @@ extension OpenHikesModel {
     static func trimTileCache(
         _ cache: TileCache,
         limit: Int64,
-        fetchingHikes fetch: () throws -> [Hike]
+        fetchingLocalStates fetch: () throws -> [HikeLocalState]
     ) {
-        guard let claims = try? tileClaims(fetchingHikes: fetch) else { return }
+        guard let claims = try? tileClaims(fetchingLocalStates: fetch) else { return }
 
         TileCache.scheduleMaintenance {
             cache.trimCache(claimedBy: Set(claims.joined()), limit: limit)
@@ -197,26 +204,33 @@ extension OpenHikesModel {
     ///
     /// The two stores cannot be related, so nothing cascades, and only a
     /// deletion made on this device reaches ``Hike/deleteLocalState()``. A
-    /// hike deleted on another device leaves its row here, unreachable, with a
-    /// `walkInProgress` that ``openWalkAtLaunch(now:fetchingLocalStates:)``
-    /// would choose over every real one.
+    /// hike deleted on another device leaves its row here, unreachable, and its
+    /// tiles claimed. That deletion comes with an import, so the sweep waits
+    /// for one (``CloudSyncCoordinator/afterNextImport(_:)``).
     ///
-    /// - Returns: the rows deleted: none for a refused fetch, no orphans, or a
-    ///   commit the store would not take.
+    /// - Returns: the rows deleted: none for a refused fetch, a library with no
+    ///   hike in it, no orphans, or a commit the store would not take.
     @discardableResult static func reclaimOrphanedLocalStates(
-        fetchingHikes fetchHikes: () throws -> [Hike],
-        fetchingLocalStates fetchStates: () throws -> [HikeLocalState],
-        deleting delete: ([HikeLocalState]) throws -> Void
+        in context: ModelContext,
+        fetchingHikes hikes: (ModelContext) throws -> [Hike] = { try $0.fetch(FetchDescriptor()) },
+        fetchingLocalStates states: (ModelContext) throws -> [HikeLocalState] = { try $0.fetch(FetchDescriptor()) },
+        save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> [HikeLocalState] {
-        guard let hikes = try? fetchHikes(), let states = try? fetchStates() else { return [] }
-        let live = Set(hikes.map(\.id))
-        let orphans = states.filter { !live.contains($0.hikeID) }
-        guard !orphans.isEmpty else { return [] }
+        // The rows first: a hike can be saved or imported between the two, and
+        // its row must not look orphaned.
+        guard let found = try? states(context),
+              let live = try? Set(hikes(context).map(\.id)), !live.isEmpty else { return [] }
+        let orphans = found.filter { !live.contains($0.hikeID) }
+        // What the shared context already holds is committed first, so that a
+        // refusal rolls back the deletions alone.
+        guard !orphans.isEmpty, !context.hasChanges || (try? save(context)) != nil else { return [] }
+        for orphan in orphans { context.delete(orphan) }
         do {
-            try delete(orphans)
+            try save(context)
         } catch {
-            // Nothing is put back: an orphan is still an orphan, and the next
-            // launch sweeps it again.
+            // Left in the context, they would go with its next save, by when a
+            // hike may be back.
+            context.rollback()
             sweepLogger.error(
                 """
                 Kept \(orphans.count) orphaned local state row(s) the store would not delete: \

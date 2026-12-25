@@ -52,6 +52,8 @@ struct SettingsStorageFailureTests {
         return (sandbox, hike)
     }
 
+    private func rows(of hike: Hike) -> [HikeLocalState] { [hike.localState].compactMap(\.self) }
+
     /// The assertion the whole file exists for.
     @Test("a claim fetch that throws clears no tile, not even an unclaimed one")
     func failedClaimFetchClearsNothing() async throws {
@@ -69,7 +71,7 @@ struct SettingsStorageFailureTests {
         // The control, in the same test: the stray tile was deletable all
         // along, so the assertions above are about the refusal rather than
         // about a sandbox the sweep could never reach.
-        let healthy = try #require(OfflineStorageActions.clearMapCache(in: sandbox.cache) { [hike] })
+        let healthy = try #require(OfflineStorageActions.clearMapCache(in: sandbox.cache) { rows(of: hike) })
         await healthy.value
 
         #expect(!sandbox.isSaved(Self.strayKey))
@@ -87,42 +89,37 @@ struct SettingsStorageFailureTests {
         for key in claimedKeys + [Self.strayKey] { try sandbox.save(key: key) }
 
         let measurement = try #require(
-            OfflineStorageActions.measureDiskUsage(in: sandbox.cache) { hikes }
+            OfflineStorageActions.measureDiskUsage(in: sandbox.cache) { hikes.compactMap(\.localState) }
         )
         let usage = try #require(await measurement.value)
         #expect(usage.claimed == 2 * TileStore.tileByteCount)
         #expect(usage.unclaimed == TileStore.tileByteCount)
 
-        let sweep = try #require(OfflineStorageActions.clearMapCache(in: sandbox.cache) { hikes })
+        let sweep = try #require(
+            OfflineStorageActions.clearMapCache(in: sandbox.cache) { hikes.compactMap(\.localState) }
+        )
         await sweep.value
         #expect(claimedKeys.allSatisfy(sandbox.isSaved))
         #expect(!sandbox.isSaved(Self.strayKey))
     }
 
-    /// The other read that can fail: a claim is in the hike's
-    /// ``HikeLocalState``, and a hike whose record will not open must not pass
-    /// for one that saved nothing.
-    @Test("a hike whose record cannot be read refuses every action, and keeps its tile")
-    func unreadableRecordRefusesEveryAction() async throws {
+    /// Its row is what iCloud leaves behind of a hike it takes off the device.
+    @Test("a hike that is missing keeps its tiles from a cache clear, and gives them up to Delete All")
+    func missingHikesTilesAreClaimed() async throws {
         let (sandbox, hike) = try sandboxWithClaimedTile()
-        hike.cachedLocalState = nil
+        let context = try #require(hike.modelContext)
+        context.delete(hike)
+        try context.save()
+        let rows = try context.fetch(FetchDescriptor<HikeLocalState>())
+        try #require(rows.map(\.autoSavedTileKeys) == [[Self.claimedKey]])
 
-        let (measured, cleared, deleted) = HikeLocalState.$lookupFault.withValue(.init(ClaimFetchFailure())) {
-            (
-                OfflineStorageActions.measureDiskUsage(in: sandbox.cache) { [hike] },
-                OfflineStorageActions.clearMapCache(in: sandbox.cache) { [hike] },
-                OfflineStorageActions.deleteAllTiles(in: sandbox.cache) { [hike] }
-            )
-        }
-        await cleared?.value
-        await deleted?.value
+        await OfflineStorageActions.clearMapCache(in: sandbox.cache) { rows }?.value
+        #expect(sandbox.isSaved(Self.claimedKey))
+        #expect(!sandbox.isSaved(Self.strayKey))
 
-        #expect(measured == nil)
-        #expect(cleared == nil)
-        #expect(deleted == nil)
-        #expect(sandbox.isSaved(Self.claimedKey), Self.emptyClaimSetComment)
-        #expect(sandbox.isSaved(Self.strayKey))
-        #expect(hike.autoSavedTileKeys == [Self.claimedKey])
+        await OfflineStorageActions.deleteAllTiles(in: sandbox.cache) { rows }?.value
+        #expect(!sandbox.isSaved(Self.claimedKey))
+        #expect(rows.map(\.autoSavedTileKeys) == [[]], "or it would come back claiming tiles that are gone")
     }
 
     /// And the boundary the guard is *not* allowed to blur: a library with no
@@ -175,7 +172,7 @@ struct SettingsStorageFailureTests {
             "a manifest emptied beside tiles that survived claims coverage the device no longer has"
         )
 
-        let healthy = try #require(OfflineStorageActions.deleteAllTiles(in: sandbox.cache) { [hike] })
+        let healthy = try #require(OfflineStorageActions.deleteAllTiles(in: sandbox.cache) { rows(of: hike) })
         await healthy.value
 
         #expect(!sandbox.isSaved(Self.claimedKey))

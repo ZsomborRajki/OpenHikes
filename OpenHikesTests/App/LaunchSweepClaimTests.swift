@@ -21,31 +21,11 @@ import Testing
 struct LaunchSweepClaimTests {
     private enum FetchFailure: Error { case unavailable }
 
-    @Test("a failed hike fetch yields no tile claim set at all")
+    @Test("a failed fetch of the rows yields no tile claim set at all")
     func failedTileFetchIsNotAnEmptySet() {
         #expect(throws: FetchFailure.self) {
             // [] would authorize deleting every durably saved tile.
             try OpenHikesModel.tileClaims { throw FetchFailure.unavailable }
-        }
-    }
-
-    /// A claim is in the hike's ``HikeLocalState``, whose own fetch can fail.
-    @Test("one hike whose record cannot be read yields no tile claim set at all")
-    func failedRecordFetchIsNotAnEmptyClaim() throws {
-        let context = try Fixture.modelContext()
-        let readable = Fixture.hike(in: context, title: "Read already") { hike in
-            hike.autoSavedTileKeys = ["osm/14/8724/5685@2.0"]
-        }
-        let unreadable = Fixture.hike(in: context, title: "Not read yet") { hike in
-            hike.autoSavedTileKeys = ["osm/14/8723/5685@2.0"]
-        }
-        unreadable.cachedLocalState = nil
-
-        #expect(throws: FetchFailure.self) {
-            // Without its tiles, the trim would delete them.
-            try HikeLocalState.$lookupFault.withValue(.init(FetchFailure.unavailable)) {
-                try OpenHikesModel.tileClaims { [readable, unreadable] }
-            }
         }
     }
 
@@ -64,7 +44,7 @@ struct LaunchSweepClaimTests {
         let context = try Fixture.modelContext()
 
         let claims = try OpenHikesModel.tileClaims {
-            try context.fetch(FetchDescriptor<Hike>())
+            try context.fetch(FetchDescriptor<HikeLocalState>())
         }
         let claimed = try OpenHikesModel.photoClaims {
             try context.fetch(FetchDescriptor<Hike>())
@@ -85,7 +65,7 @@ struct LaunchSweepClaimTests {
         withTiles.photos.append(photo)
 
         let claims = try OpenHikesModel.tileClaims {
-            try context.fetch(FetchDescriptor<Hike>())
+            try context.fetch(FetchDescriptor<HikeLocalState>())
         }
         let claimed = try OpenHikesModel.photoClaims {
             try context.fetch(FetchDescriptor<Hike>())

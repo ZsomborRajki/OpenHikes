@@ -198,6 +198,29 @@ struct WatchWalkImportTests {
         #expect(try Fixture.walks(in: container).map(\.hikeID) == [hikeID])
     }
 
+    /// The first copy was missing when the walk came again, as while signed out
+    /// of iCloud, so there are two rows for the one session.
+    @Test("a walk saved twice is known by either copy", arguments: [0, 1])
+    func eitherCopyAnswersForTheWalk(missing: Int) async throws {
+        let container = try Fixture.modelContainer()
+        let walk = Fixture.walk()
+        let context = ModelContext(container)
+        let copies = [UUID(), UUID()]
+        for id in copies {
+            try HikeLocalState.forHike(id, in: context).watchSessionID = walk.sessionID
+            try context.save()
+        }
+        let kept = Hike(title: "Watch Hike", distanceMeters: 44, route: [])
+        kept.id = copies[1 - missing]
+        context.insert(kept)
+        try context.save()
+
+        let again = await WatchWalkImport.store(walk, in: container)
+
+        #expect(again == .alreadyImported(kept.id))
+        #expect(try Fixture.hikeCount(in: container) == 1)
+    }
+
     @Test("the ground a pause covered is marked, and is not counted as walked")
     func aPauseIsNotWalked() async throws {
         let container = try Fixture.modelContainer()
@@ -271,7 +294,7 @@ struct WatchWalkImportTests {
             var ledger = WatchWalkImport.Ledger.store
             switch read {
             case .sessionLookup:
-                ledger.recordedHikeID = { _, _ in throw RefusedFetch() }
+                ledger.recordedHikeIDs = { _, _ in throw RefusedFetch() }
             case .hikeLookup:
                 ledger.hikeExists = { _, _ in throw RefusedFetch() }
             }

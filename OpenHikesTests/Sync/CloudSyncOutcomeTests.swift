@@ -167,7 +167,7 @@ struct CloudSyncOutcomeTests {
     @Test("a finished setup is not a sync, and a finished import or export is")
     func aFinishedSetupIsNotASync() {
         #expect(CloudSyncOutcome(type: .setup, hasEnded: true, error: nil) == .setUpFinished)
-        #expect(CloudSyncOutcome(type: .import, hasEnded: true, error: nil) == .succeeded)
+        #expect(CloudSyncOutcome(type: .import, hasEnded: true, error: nil) == .imported)
         #expect(CloudSyncOutcome(type: .export, hasEnded: true, error: nil) == .succeeded)
     }
 

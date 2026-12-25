@@ -73,7 +73,7 @@ nonisolated enum StoredTileDeletion {
         do {
             let hikes = try fetch()
             _ = try hike.resolveLocalState()
-            survivors = try hikes.filter { $0.id != hike.id }.map { try $0.claimedTileKeys() }
+            survivors = try hike.survivingTileClaims(among: hikes)
         } catch {
             logger.error(
                 """

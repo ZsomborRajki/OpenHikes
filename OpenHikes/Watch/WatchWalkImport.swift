@@ -178,15 +178,16 @@ nonisolated enum WatchWalkImport {
 
     /// What an earlier arrival of this recording left, or `nil` when there was
     /// none. Throws when any read fails, because the caller inserts a new hike
-    /// on `nil`. The sidecar can outlive its hike while a delete is in flight,
-    /// so the hike is looked up too.
+    /// on `nil`. A sidecar can outlive its hike, so the hike is looked up too,
+    /// and every sidecar is asked: a walk that arrived again while its hike was
+    /// missing has two.
     private static func earlierArrival(
         of sessionID: UUID,
         in context: ModelContext,
         ledger: Ledger
     ) throws -> WatchWalkImportOutcome? {
-        if let hikeID = try ledger.recordedHikeID(sessionID, context),
-           try ledger.hikeExists(hikeID, context) {
+        let recorded = try ledger.recordedHikeIDs(sessionID, context)
+        if let hikeID = try recorded.first(where: { try ledger.hikeExists($0, context) }) {
             return .alreadyImported(hikeID)
         }
         return try ledger.wasDeleted(sessionID, context) ? .deleted : nil
@@ -195,19 +196,18 @@ nonisolated enum WatchWalkImport {
     /// The three reads behind ``earlierArrival(of:in:ledger:)``, a seam because
     /// nothing makes a `ModelContext` throw on demand.
     nonisolated struct Ledger: Sendable {
-        /// The hike the sidecar says a session became, if any.
-        var recordedHikeID: @Sendable (_ sessionID: UUID, ModelContext) throws -> UUID?
+        /// The hikes the sidecars say a session became.
+        var recordedHikeIDs: @Sendable (_ sessionID: UUID, ModelContext) throws -> [UUID]
         var hikeExists: @Sendable (_ hikeID: UUID, ModelContext) throws -> Bool
         /// Whether the hiker deleted the hike this session became.
         var wasDeleted: @Sendable (_ sessionID: UUID, ModelContext) throws -> Bool
 
         static let store = Self(
-            recordedHikeID: { sessionID, context in
-                var descriptor = FetchDescriptor<HikeLocalState>(
+            recordedHikeIDs: { sessionID, context in
+                let descriptor = FetchDescriptor<HikeLocalState>(
                     predicate: #Predicate { $0.watchSessionID == sessionID }
                 )
-                descriptor.fetchLimit = 1
-                return try context.fetch(descriptor).first?.hikeID
+                return try context.fetch(descriptor).map(\.hikeID)
             },
             hikeExists: { hikeID, context in
                 var descriptor = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == hikeID })

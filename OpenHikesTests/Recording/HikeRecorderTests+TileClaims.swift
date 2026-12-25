@@ -9,8 +9,8 @@
 //  `AutoSaveController` folds browsing tiles into whichever hike is active,
 //  and for the length of a walk that is the draft. The two stores are not
 //  related — they cannot be — so nothing cascades, and a row that outlives its
-//  draft stays until the sweep of the next launch that opens the saved hikes
-//  collects it (`LaunchLocalStateSweepTests`).
+//  draft keeps its tiles until an import from iCloud has it swept, which with
+//  sync off is never (`LocalStateSweepRunTests`).
 //
 //  `HikeLocalStateTests` pins the sidecar's own behaviour, and
 //  `HikeDeletionTests` that a deleted hike takes it along. What is pinned here

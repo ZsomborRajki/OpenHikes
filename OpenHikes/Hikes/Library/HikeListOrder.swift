@@ -25,12 +25,6 @@ import SwiftData
 import SwiftUI
 
 enum HikeListOrder {
-    /// Whether the hiker has taken over the order. Asked of the hikes
-    /// themselves, because a flag beside them could disagree.
-    static func isCustom(_ hikes: [Hike]) -> Bool {
-        !positions(of: hikes).isEmpty
-    }
-
     /// The order to draw: the hike in progress first, then the rest. Two hikes
     /// that share a position go by date, so they do not swap places between
     /// redraws. `positions` is ``positions(of:)``'s answer.
@@ -66,7 +60,8 @@ enum HikeListOrder {
     }
 
     /// Where each hike the hiker has placed sits: empty while a sort is in
-    /// force. A fetch, so read it once a pass and hand it on.
+    /// force, which a flag beside them could disagree with. A fetch, so read
+    /// it once a pass and hand it on.
     static func positions(of hikes: [Hike]) -> [UUID: Int] {
         sidecars(of: hikes, matching: #Predicate { $0.listOrder != nil }).compactMapValues(\.listOrder)
     }
@@ -114,10 +109,14 @@ enum HikeListOrder {
         return moved
     }
 
+    /// Gives the hiker's order up. Off every row that has a position, and not
+    /// off `hikes` alone: one that iCloud took away for a while would bring its
+    /// position back, and the hiker's order with it.
     static func reset(_ hikes: [Hike]) {
-        for hike in hikes where hike.listOrder != nil {
-            hike.listOrder = nil
-        }
+        let placed = FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.listOrder != nil })
+        guard let context = hikes.lazy.compactMap(\.modelContext).first,
+              let rows = try? context.fetch(placed) else { return }
+        for row in rows { row.listOrder = nil }
     }
 
     /// Writes 0, 1, 2… down every row, moved or not: gaps would make a second

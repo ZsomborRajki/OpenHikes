@@ -76,7 +76,7 @@ struct LaunchTileTrimFailureTests {
         #expect(exists(Self.claimedKey, in: sandbox))
         #expect(exists(Self.strayKey, in: sandbox))
 
-        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [hike] }
+        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { [hike].compactMap(\.localState) }
 
         await settleDelegateHop(until: "the trim to have evicted the tile no hike claims") {
             !exists(Self.strayKey, in: sandbox)
@@ -103,7 +103,7 @@ struct LaunchTileTrimFailureTests {
             Fixture.hike(in: context) { $0.autoSavedTileKeys = [key] }
         }
 
-        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { hikes }
+        OpenHikesModel.trimTileCache(sandbox.cache, limit: Self.trimLimit) { hikes.compactMap(\.localState) }
 
         await settleDelegateHop(until: "the trim to have evicted the unclaimed tile") {
             !exists(Self.strayKey, in: sandbox)
