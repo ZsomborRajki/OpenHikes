@@ -242,6 +242,8 @@ final class WidgetFeedTests {
         let walk = try #require(snapshot.walk)
         #expect(walk.state == .active)
         #expect(walk.coveredFraction == session.coveredFraction)
+        let reached = profile.distances[2] / profile.totalDistanceMeters
+        #expect(walk.coveredFraction.isApproximatelyEqual(to: reached, absoluteTolerance: 0.001))
         #expect(snapshot.progressFraction == walk.coveredFraction)
     }
 
