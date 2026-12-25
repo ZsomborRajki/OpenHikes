@@ -106,6 +106,7 @@ struct HikePhotoLicenseTests {
         photo.latitude = 47.5
         photo.longitude = 12.4
         photo.sentToCommunityAt = .now
+        photo.contributedInSubmissions = ["set-1"]
         photo.placeID = UUID()
 
         let written = try JSONEncoder().encode(photo)

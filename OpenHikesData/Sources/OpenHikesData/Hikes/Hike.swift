@@ -100,10 +100,11 @@ public final class Hike {
     /// submission, so whatever writes both does it in one commit.
     public var communityListingID: String?
 
-    /// The photo submission this hike's pictures were offered as, or `nil`. A
-    /// second pair of columns, because both can be set at once: a hiker who
+    /// The photo submission this hike's pictures were last offered as, or `nil`.
+    /// A second pair of columns, because both can be set at once: a hiker who
     /// published a walk adds its pictures later as a contribution to their own
-    /// listing (``CommunityPhotoTarget/published(listingID:title:)``).
+    /// listing (``CommunityPhotoTarget/published(listingID:title:)``). The sets
+    /// before it are ``contributedPhotoSubmissions``.
     public var communityPhotoSubmissionID: String?
 
     /// The published contribution those pictures became, or `nil` while none

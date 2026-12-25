@@ -93,9 +93,18 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     /// second send adds a copy and never replaces the first.
     ///
     /// *Sent*, not *published*: a reviewer may still say no. Set by
-    /// `CommunityPublisher.markSent(_:by:on:at:)` for the files that really left
+    /// `CommunityPublisher.markSent(_:by:as:on:at:)` for the files that really left
     /// this device, and taken back by `CommunityPublisher.unmarkSent(by:on:)`.
     public var sentToCommunityAt: Date?
+
+    /// The photo submissions this picture went with, oldest first, or `nil` for
+    /// one that went with none, or before this was kept. A hike's own columns
+    /// name its last set alone, and a removal request has to name them all
+    /// (``Hike/contributedPhotoSubmissions``).
+    ///
+    /// Written and struck off with ``sentToCommunityAt``. The names are for a
+    /// reviewer, so nothing that leaves the hiker's devices may carry them.
+    public var contributedInSubmissions: [String]? // swiftlint:disable:this discouraged_optional_collection
 
     /// `true` for a row that says where a photo was taken and never had the
     /// photo: a `<wpt>` in an imported GPX file. Told apart so the app does not
@@ -128,6 +137,7 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case assetLocalIdentifier = "assetLocalIdentifier"
         case capturedAt = "capturedAt"
+        case contributedInSubmissions = "contributedInSubmissions"
         case id = "id"
         case importedAuthorName = "importedAuthorName"
         case importedFromListingID = "importedFromListingID"

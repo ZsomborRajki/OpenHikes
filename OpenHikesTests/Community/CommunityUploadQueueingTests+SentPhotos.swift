@@ -17,29 +17,6 @@ import Testing
 extension CommunityUploadQueueingTests {
     private static let setID = "set-1"
 
-    /// Lands an upload of `photos`, with its notice or without.
-    private func land(
-        _ kind: CommunityUploadKind,
-        _ submissionID: String,
-        holding photos: [HikePhoto],
-        on hike: Hike,
-        isQueued: Bool = true
-    ) async {
-        _ = await CommunityUploadQueueing.send(
-            kind,
-            submissionID: submissionID,
-            photoIDs: photos.map(\.id),
-            of: hike,
-            save: { try $0.save() },
-            uploading: {
-                guard isQueued else {
-                    throw CommunityQueueingFailure(submissionID: submissionID, failure: .unreachable)
-                }
-                return submissionID
-            }
-        )
-    }
-
     private func sent(_ hike: Hike) -> Set<UUID> { CommunityPublisher.alreadySentPhotoIDs(of: hike) }
 
     // MARK: Gone before its notice

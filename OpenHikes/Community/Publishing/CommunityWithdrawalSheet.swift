@@ -66,7 +66,9 @@ private extension CommunityWithdrawalSheet {
     var subjectSection: some View {
         Section {
             LabeledContent(withdrawal.titleLabel, value: withdrawal.title)
-            LabeledContent("Status", value: withdrawal.statusValue)
+            if let status = withdrawal.statusValue {
+                LabeledContent("Status", value: status)
+            }
         } header: {
             Text("What you’re asking about")
         } footer: {

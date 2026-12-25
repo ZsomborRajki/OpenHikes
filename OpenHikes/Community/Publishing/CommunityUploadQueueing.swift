@@ -188,6 +188,9 @@ enum CommunityUploadQueueing {
         // Only now that the upload landed: written first, a failed upload would
         // look like a successful one for good.
         guard hike.isAttached else { return }
+        if kind == .photos, hike.communityPhotoSubmissionID != submissionID {
+            CommunityPublisher.keepLastContribution(of: hike)
+        }
         hike[keyPath: kind.submission] = submissionID
         // The result is an answer about the submission the other column names.
         // Kept beside a new name it would say *published* of a copy no reviewer
@@ -195,7 +198,7 @@ enum CommunityUploadQueueing {
         hike[keyPath: kind.result] = nil
         // In the same commit, or the form would offer these pictures again as
         // new. When only the notice failed as well: they did leave the device.
-        CommunityPublisher.markSent(upload.photoIDs, by: submissionID, on: hike, at: upload.lastSentAt)
+        CommunityPublisher.markSent(upload.photoIDs, by: submissionID, as: kind, on: hike, at: upload.lastSentAt)
         guard commit(hike, save: save, failureMessage: "Sent an upload but could not record it locally")
         else { return }
         hike[keyPath: kind.marker] = isQueued ? nil : submissionID
@@ -329,7 +332,13 @@ enum CommunityUploadQueueing {
         transport: any CommunityTransporting,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
-        CommunityPublisher.markSent(upload.photoIDs, by: upload.submissionID, on: hike, at: upload.lastSentAt)
+        CommunityPublisher.markSent(
+            upload.photoIDs,
+            by: upload.submissionID,
+            as: kind,
+            on: hike,
+            at: upload.lastSentAt
+        )
         // Asked by name, because the check reads the columns.
         let resultID = try? await transport.publishedRecord(of: kind, submissionID: upload.submissionID)
         guard hike.isAttached else { return .refused(.noLongerAvailable) }

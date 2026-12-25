@@ -172,53 +172,84 @@ nonisolated enum CommunityPublisher {
     /// same commit as the submission's name, so that neither is ever there
     /// without the other.
     ///
-    /// A picture sent twice keeps its first stamp.
+    /// A picture sent twice keeps its first stamp, and gets the name of every
+    /// contributed set it went with.
     ///
     /// - Parameter date: The same one each time this upload is written down, and
     ///   no other upload's: ``unmarkSent(by:on:)`` finds its pictures by it.
     @MainActor
-    static func markSent(_ photoIDs: [UUID], by submissionID: String, on hike: Hike, at date: Date) {
-        guard !photoIDs.isEmpty else { return }
+    static func markSent(
+        _ photoIDs: [UUID],
+        by submissionID: String,
+        as kind: CommunityUploadKind,
+        on hike: Hike,
+        at date: Date
+    ) {
+        let isContribution = kind == .photos
+        guard isContribution || !photoIDs.isEmpty else { return }
         if !hike.sentCommunityPhotos.contains(where: { $0.submissionID == submissionID }) {
-            hike.sentCommunityPhotos.append(
-                SentCommunityPhotos(submissionID: submissionID, photoIDs: photoIDs, sentAt: date)
-            )
+            hike.sentCommunityPhotos.append(SentCommunityPhotos(
+                submissionID: submissionID,
+                photoIDs: photoIDs,
+                sentAt: date,
+                isContribution: isContribution
+            ))
         }
         let sent = Set(photoIDs)
-        // Read out, stamped and written back once. Changed in place, every
-        // stamp would copy and write the whole array again.
-        var photos = hike.photos
-        var stampedAny = false
-        for index in photos.indices
-        where sent.contains(photos[index].id) && !photos[index].hasBeenSentToCommunity {
-            photos[index].sentToCommunityAt = date
-            stampedAny = true
+        let before = hike.photos
+        let photos = before.map { photo in
+            guard sent.contains(photo.id) else { return photo }
+            var photo = photo
+            photo.sentToCommunityAt = photo.sentToCommunityAt ?? date
+            let names = photo.contributedInSubmissions ?? []
+            if isContribution, !names.contains(submissionID) {
+                photo.contributedInSubmissions = names + [submissionID]
+            }
+            return photo
         }
-        guard stampedAny else { return }
-        hike.photos = photos
+        // Once, and only for a change: the write is a sync.
+        if photos != before { hike.photos = photos }
     }
 
-    /// Takes back what ``markSent(_:by:on:at:)`` wrote about an upload that is
-    /// gone, so that its pictures are offered again. It does not save either.
+    /// Writes down the set `hike`'s column names, before another set's name
+    /// takes its place. Releases up to 1.8.1 kept the name in that column alone.
     ///
-    /// A picture that another upload from this device holds too stays marked,
-    /// by that one. So does one with another date: an upload that this device
-    /// may know nothing of had it before. An upload sent from another device,
-    /// or by a build that kept no list, takes nothing back.
+    /// Which photographs went with it is told by their date: the last one, of
+    /// those that were sent and name no set.
+    @MainActor
+    static func keepLastContribution(of hike: Hike) {
+        guard let submissionID = hike.communityPhotoSubmissionID,
+              !hike.contributedPhotoSubmissions.contains(submissionID) else { return }
+        let unnamed = hike.photos.filter { $0.contributedInSubmissions == nil }
+        let last = unnamed.compactMap(\.sentToCommunityAt).max()
+        let photoIDs = last.map { last in unnamed.filter { $0.sentToCommunityAt == last }.map(\.id) }
+        markSent(photoIDs ?? [], by: submissionID, as: .photos, on: hike, at: last ?? .now)
+    }
+
+    /// Takes back what ``markSent(_:by:as:on:at:)`` wrote about an upload that
+    /// is gone, so that its pictures are offered again. It does not save either.
+    ///
+    /// Its name goes from every picture, on any device. The marks go by this
+    /// device's list: a picture that another upload from this device holds too
+    /// stays marked, by that one. So does one with another date: an upload that
+    /// this device may know nothing of had it before. An upload sent from
+    /// another device, or by a build that kept no list, takes no mark back.
     @MainActor
     static func unmarkSent(by submissionID: String, on hike: Hike) {
         // The marks can be on disk without the list, which is in the other
         // store. The upload is still unanswered then, and has their date.
         let unanswered = [hike.unansweredUpload, hike.unansweredPhotoUpload].compactMap(\.self)
         let listed = hike.sentCommunityPhotos.first { $0.submissionID == submissionID }?.sentAt
-        guard let sentAt = listed ?? unanswered.first(where: { $0.submissionID == submissionID })?.lastSentAt
-        else { return }
+        let sentAt = listed ?? unanswered.first { $0.submissionID == submissionID }?.lastSentAt
         let others = hike.sentCommunityPhotos.filter { $0.submissionID != submissionID }
-        hike.sentCommunityPhotos = others
+        if listed != nil { hike.sentCommunityPhotos = others }
         let photos = hike.photos.map { photo in
-            guard photo.sentToCommunityAt == sentAt else { return photo }
             var photo = photo
-            photo.sentToCommunityAt = others.first { $0.photoIDs.contains(photo.id) }?.sentAt
+            photo.contributedInSubmissions?.removeAll { $0 == submissionID }
+            if photo.contributedInSubmissions?.isEmpty == true { photo.contributedInSubmissions = nil }
+            if let sentAt, photo.sentToCommunityAt == sentAt {
+                photo.sentToCommunityAt = others.first { $0.photoIDs.contains(photo.id) }?.sentAt
+            }
             return photo
         }
         // An upload that never arrived marked none, and the write is a sync.
