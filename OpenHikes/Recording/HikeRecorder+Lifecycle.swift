@@ -456,8 +456,8 @@ extension HikeRecorder {
         )
     }
 
-    /// Comes before every change of the session: a prefetch that is out hears of
-    /// it in no other way.
+    /// With a prefetch out, this comes before the session changes: the prefetch
+    /// hears of it in no other way.
     func cancelTrailGraphPrefetches() {
         for task in trailGraphPrefetchTasks.values {
             task.cancel()

@@ -53,6 +53,7 @@ extension HikeRecorderTests {
         source.deliver(spot)
         let cancelled = try #require(recorder.trailGraphPrefetchTasks[region])
         await settleDelegateHop(until: "the first prefetch to be out") { provider.fetchGate.isHolding }
+        try #require(provider.fetchGate.isHolding)
         await recorder.discard()
 
         await recorder.start()
