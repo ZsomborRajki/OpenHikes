@@ -51,8 +51,9 @@ public struct WatchRecordedWalk: SharedPayload, Equatable {
 
     public let schemaVersion: Int
 
-    /// Stable for the life of the recording and reused on every retry, which is
-    /// how `WatchWalkImport` recognizes a walk that arrives twice.
+    /// Reused on every retry, which is how `WatchWalkImport` recognizes a walk
+    /// that arrives twice. A recording carried on after an interruption takes
+    /// another.
     public var sessionID: UUID
     /// The followed trail's name, or `nil` for a free recording, which the
     /// phone names.

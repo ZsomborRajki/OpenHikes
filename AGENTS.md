@@ -1652,11 +1652,10 @@ this before changing `OpenHikesWatch/`, `OpenHikes/Watch/` or the shared
   idempotent on `HikeLocalState.watchSessionID`, and deleting the hike leaves a
   `DeletedWatchWalk` in the same save, so a retry earns its receipt and does
   not bring the hike back. Until Stop, `WatchRecorder` journals fixes, pauses
-  and resumes. The import keeps a session's first arrival, so the drain never
-  sends a walk the recorder may still replace: none until the launch has read
-  the journal, and never the session the recorder holds (`WatchQueueHold`). A
-  journal that cannot be read is not a missing one, and holds Start until it
-  reads or the hiker discards it.
+  and resumes. The import keeps a session's first arrival, so a recording
+  carried on after an interruption takes a session ID of its own
+  (`WatchRecordingJournalWriter.carryOn`). A journal that cannot be read is not
+  a missing one, and holds Start until it reads or the hiker discards it.
 - **A recording whose workout session ends by itself is interrupted, never
   stopped** (`WatchInterruption`, `WatchRecorder.interrupt(_:by:)`). The journal
   is written out before the session is let go, and the walk waits on the watch

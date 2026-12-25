@@ -164,13 +164,24 @@ public struct WatchRecordingJournalWriter: Sendable {
         buffer.written()
     }
 
-    /// Writes down that a recording is carried on, with the time nothing
-    /// observed as a pause.
+    /// Writes down that a recording is carried on, under a session of its own
+    /// and with the time nothing observed as a pause.
+    ///
+    /// The phone keeps the first walk that arrives under a session, and may
+    /// have this one's already: a copy the last Stop queued goes across
+    /// whenever it can. Under the old session everything recorded from here on
+    /// would be dropped as a repeat. With the new one the phone at worst gets
+    /// the first part twice.
+    ///
+    /// The recorder goes on under `sessionID` whether or not this throws: a
+    /// line the disk refused stays ahead of every later one, so nothing
+    /// recorded from here on can land under the old session.
     ///
     /// The pause is dated to when the recording stopped and not to `now`, so
     /// that one that ends again before its next fix still ends there.
     public mutating func carryOn(
         _ recovered: WatchRecoveredRecording,
+        as sessionID: UUID,
         paused: Bool,
         autoPaused: Bool,
         at now: Date
@@ -179,11 +190,11 @@ public struct WatchRecordingJournalWriter: Sendable {
         // As the app's, so that a second relaunch takes it up too. It takes
         // nothing back: no kept fix is later than `stoppedAt`.
         if autoPaused {
-            try record(.autoPaused(stoppedAt), at: now)
+            try record(.continued(as: sessionID), .autoPaused(stoppedAt), at: now)
         } else if paused {
-            try record(.paused(stoppedAt), at: now)
+            try record(.continued(as: sessionID), .paused(stoppedAt), at: now)
         } else {
-            try record(.paused(stoppedAt), .resumed(now), at: now)
+            try record(.continued(as: sessionID), .paused(stoppedAt), .resumed(now), at: now)
         }
     }
 

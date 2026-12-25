@@ -47,9 +47,8 @@ final class WatchRecorder: NSObject {
         /// main actor. It is called kept only once it has landed.
         case saving
         /// Reading the journal the last process left, at launch and each time
-        /// an unreadable one is asked for again. Start and the queue's drain
-        /// wait on it. Not ``saving``: leaving that for `.idle` plays the
-        /// haptic of a save.
+        /// an unreadable one is asked for again. Start waits on it. Not
+        /// ``saving``: leaving that for `.idle` plays the haptic of a save.
         case checkingJournal
         /// Stopped, and the walk is on disk waiting for the phone.
         case saved(WatchRecordedWalk)
@@ -95,13 +94,7 @@ final class WatchRecorder: NSObject {
     }
 
     /// Set only by this type, across its files.
-    var phase: Phase = .checkingJournal {
-        didSet {
-            // Here rather than beside each way out of a hold, so no change of
-            // phase can leave a walk waiting for a drain nothing runs.
-            if oldValue.queueHold(recording: sessionID).releases(into: queueHold) { onQueueReleased?() }
-        }
-    }
+    var phase: Phase = .checkingJournal
 
     /// Whether the hiker has refused this watch location outright. A recording
     /// fails with the reason; following a trail has no such moment, so the map
@@ -136,10 +129,6 @@ final class WatchRecorder: NSObject {
     /// Resume.
     var onAutoResume: (@MainActor () -> Void)?
 
-    /// Called when a change of phase lets go of a queued walk ``queueHold``
-    /// kept back, so the drain that skipped it runs again.
-    var onQueueReleased: (@MainActor () -> Void)?
-
     @ObservationIgnored private let store: WatchStore
     @ObservationIgnored private let glances = WatchGlancePublisher()
     @ObservationIgnored private let healthStore = HKHealthStore()
@@ -148,8 +137,7 @@ final class WatchRecorder: NSObject {
     /// callbacks speak for it.
     @ObservationIgnored var workout = WatchWorkoutOwnership<HKWorkoutSession, HKLiveWorkoutBuilder>()
     @ObservationIgnored var accumulator = WatchWalkAccumulator()
-    /// Set before the phase that is about it, so ``queueHold`` never names
-    /// another session while the recorder waits on anything.
+    /// Fresh at each Start, and each time a recording is carried on.
     @ObservationIgnored private var sessionID = UUID()
     /// Set with ``window`` once the prompts are answered.
     @ObservationIgnored private var startedAt = Date.now
@@ -506,10 +494,6 @@ final class WatchRecorder: NSObject {
 // In an extension of the same file: it can reach the recorder's private state,
 // and the class body stays within the lint's type length.
 extension WatchRecorder {
-    // MARK: The queue
-
-    var queueHold: WatchQueueHold { phase.queueHold(recording: sessionID) }
-
     // MARK: Keeping a stopped walk
 
     /// Writes an unsaved walk again, and offers it to the phone once it is on
@@ -517,7 +501,6 @@ extension WatchRecorder {
     /// this is pressed.
     func retrySave() async {
         guard case .unsaved(let walk) = phase else { return }
-        sessionID = walk.sessionID
         phase = .saving
         await settle(walk)
     }
@@ -605,22 +588,10 @@ extension WatchRecorder {
         Task { await checkJournal() }
     }
 
-    /// Carries on recording an interrupted walk, under a new workout session
-    /// and the same session ID, so that Stop's walk goes over any copy the last
-    /// Stop queued.
+    /// Carries on recording an interrupted walk, under a new workout session.
     func continueInterrupted() async {
-        guard case .interrupted(var recovered, let interruption, _) = phase else { return }
-        sessionID = recovered.sessionID
+        guard case let .interrupted(recovered, interruption, _) = phase else { return }
         phase = .preparing
-        // That copy can be a batch of fixes ahead of the journal, so the walk
-        // carries on from the copy's last fix. Written down too, so a second
-        // interruption replays them.
-        if let queued = await store.walks.walk(recovered.sessionID), let tail = recovered.tail(in: queued) {
-            recovered.carryOn(through: tail)
-            for fix in tail {
-                journaling { try $0.record(.fix(fix), at: fix.timestamp) }
-            }
-        }
         if let refusal = await requestPermissions() ?? startWorkoutSession() {
             // Back to the choice: the walk is still only in the journal, and a
             // `.failed` phase would let the next Start write over it.
@@ -630,22 +601,20 @@ extension WatchRecorder {
         resume(recovered, paused: false)
     }
 
-    /// Keeps an interrupted walk as it stood.
+    /// Keeps an interrupted walk as it stood, under the session it was recorded
+    /// in, so that the phone knows it for a repeat of any copy it already has.
     ///
-    /// The copy the last Stop queued is kept when it holds every fix the
-    /// journal does, because the journal may lack its last ones. Letting go of
-    /// its hold runs the drain that sends it, so ``onWalkQueued`` is not called
-    /// for it. Otherwise the journal's walk is written over it.
+    /// A copy the last Stop queued goes in place of the journal's walk when it
+    /// holds every fix the journal does, because the journal may lack its last
+    /// ones.
     func saveInterrupted() async {
         guard case .interrupted(let recovered, _, _) = phase else { return }
-        sessionID = recovered.sessionID
         phase = .saving
-        if let queued = await store.walks.walk(recovered.sessionID), recovered.tail(in: queued) != nil {
-            closeJournal()
-            phase = .saved(queued)
-            return
+        if let queued = await store.walks.walk(recovered.sessionID), recovered.isHeld(by: queued) {
+            await settle(queued)
+        } else {
+            await settle(recovered.finishedWalk())
         }
-        await settle(recovered.finishedWalk())
     }
 
     /// Asks HealthKit for the workout session the last process was running. At
@@ -684,14 +653,16 @@ extension WatchRecorder {
         resume(recovered, paused: recovered.wasPaused)
     }
 
-    /// Puts an interrupted recording back on the recorder and the feed.
+    /// Puts an interrupted recording back on the recorder and the feed, under a
+    /// session of its own: see
+    /// ``WatchRecordingJournalWriter/carryOn(_:as:paused:autoPaused:at:)``.
     private func resume(_ recovered: WatchRecoveredRecording, paused: Bool) {
         let now = Date.now
         // The start the recording already had, and a window opened at the
         // break: what the feed still holds from before it is ground nobody
         // observed. A recovery that stays paused reopens it at ``resume()``.
         let clock = WatchRecordingClock(continuing: recovered.header, at: now)
-        sessionID = recovered.sessionID
+        sessionID = UUID()
         startedAt = clock.startedAt
         trailHikeID = recovered.header.trailHikeID
         trailTitle = recovered.header.title
@@ -705,7 +676,7 @@ extension WatchRecorder {
         // too, so a second interruption replays the same break.
         accumulator.pause()
         window = clock.window
-        journaling { try $0.carryOn(recovered, paused: paused, autoPaused: autoPaused, at: now) }
+        journaling { try $0.carryOn(recovered, as: sessionID, paused: paused, autoPaused: autoPaused, at: now) }
         stats.reset()
         stats.update(from: snapshot)
         locations.startUpdatingLocation()
