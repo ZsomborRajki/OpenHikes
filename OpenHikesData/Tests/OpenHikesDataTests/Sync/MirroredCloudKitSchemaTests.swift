@@ -73,19 +73,16 @@ struct MirroredCloudKitSchemaTests {
     /// would put a line nobody has finished into the hiker's other devices and
     /// then resolve two people drawing at once last-writer-wins.
     /// ``DeletedWatchWalk`` names a session on a watch paired with this phone,
-    /// which no other device will be offered. ``DeletedHikeLinks`` and
-    /// ``HikeLinkSighting`` answer for this device alone: which deletions it
-    /// still owes a stop, and what its own clock saw. The list is
-    /// spelled out rather than counted so that *moving* a model into the
-    /// mirrored store fails here rather than on somebody's second phone.
+    /// which no other device will be offered, and ``DeletedHikeLinks`` a
+    /// deletion whose links this device alone stops. The list is spelled out
+    /// rather than counted so that *moving* a model into the mirrored store
+    /// fails here rather than on somebody's second phone.
     @Test
     func theSidecarIsNotMirrored() {
         let mirroredNames = Set(mirrored.entities.map(\.name))
         let sidecarNames = Set(sidecar.entities.map(\.name))
 
-        #expect(sidecarNames == [
-            "DeletedHikeLinks", "DeletedWatchWalk", "HikeLinkSighting", "HikeLocalState", "TrailDraftRecord",
-        ])
+        #expect(sidecarNames == ["DeletedHikeLinks", "DeletedWatchWalk", "HikeLocalState", "TrailDraftRecord"])
         #expect(mirroredNames.isDisjoint(with: sidecarNames))
     }
 

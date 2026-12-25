@@ -68,6 +68,11 @@ struct HikeLinkSharingTests {
         return linkID
     }
 
+    private func insertRemoteLink(createdAt date: Date) throws {
+        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "a", createdAt: date))
+        try context.save()
+    }
+
     private func pastTheLateRowWindow() {
         clock.now = clock.now.addingTimeInterval(HikeLinkSharing.lateRowSeconds + 1)
     }
@@ -247,23 +252,33 @@ struct HikeLinkSharingTests {
         #expect(sharing.activity(of: hike.id) == nil)
     }
 
-    @Test("another device's row keeps its name past a stop that says so, until this device has seen it long enough")
+    @Test("a stop keeps a name through the full wait from the sharing device’s date")
     func unsettledRowOutlivesAStop() async throws {
         let publisher = StubHikeLinkPublisher()
         let sharing = sharing(publisher)
-        // Written by another device whose clock is far ahead: the window is
-        // measured from when this device first saw it, never from its date.
-        let ahead = clock.now.addingTimeInterval(-HikeLinkSharing.settleSeconds * 10)
-        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "", createdAt: ahead))
-        try context.save()
+        let future = clock.now.addingTimeInterval(3600)
+        try insertRemoteLink(createdAt: future)
+        afterTheSettleWindow()
+        #expect(await sharing.stop(hike) == .stillSaving)
 
+        clock.now = future.addingTimeInterval(HikeLinkSharing.settleSeconds)
         #expect(await sharing.stop(hike) == .stillSaving)
         #expect(try rows().count == 1)
 
-        afterTheSettleWindow()
+        clock.now = clock.now.addingTimeInterval(1)
         #expect(await sharing.stop(hike) == nil)
         #expect(try rows().isEmpty)
-        #expect(publisher.withdrawn.count == 2)
+        #expect(publisher.withdrawn.count == 3)
+    }
+
+    @Test("an old row arriving from another device goes at the first stop")
+    func settledRowGoesAtTheFirstStop() async throws {
+        let publisher = StubHikeLinkPublisher()
+        try insertRemoteLink(createdAt: clock.now.addingTimeInterval(-HikeLinkSharing.settleSeconds - 1))
+
+        #expect(await sharing(publisher).stop(hike) == nil)
+        #expect(try rows().isEmpty)
+        #expect(publisher.withdrawn.count == 1)
     }
 }
 
@@ -352,16 +367,15 @@ extension HikeLinkSharingTests {
         let publisher = StubHikeLinkPublisher()
         let sharing = sharing(publisher)
         let live = try linkID(await sharing.share(hike, source: source()))
-        context.insert(HikeShareLink(linkID: HikeLink.makeID(), hikeID: hike.id, digest: "a", createdAt: clock.now))
-        try context.save()
+        try insertRemoteLink(createdAt: clock.now.addingTimeInterval(-HikeLinkSharing.settleSeconds - 1))
+        try insertRemoteLink(createdAt: clock.now)
 
         await sharing.sweep(in: context)
-        #expect(try rows().count == 2, "first seen now, so its save could still land")
+        #expect(try rows().map(\.createdAt) == [clock.now, clock.now])
 
         afterTheSettleWindow()
         await sharing.sweep(in: context)
         #expect(try rows().map(\.linkID) == [live])
-        #expect(try context.fetch(FetchDescriptor<HikeLinkSighting>()).map(\.linkID) == [live])
     }
 
     @Test("the sweep confirms a link that is live, though its confirmation never came, and it is handed out again")

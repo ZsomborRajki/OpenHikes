@@ -40,8 +40,9 @@ public final class HikeShareLink {
     /// Whether the record is known to have been saved. A link not yet confirmed
     /// is never handed out.
     public var isConfirmed: Bool = false
-    /// By the clock of the device that wrote the row, so it only orders the
-    /// links. Whether a save could still land is ``HikeLinkSighting``'s to say.
+    /// When the row was written, by the clock of the device that wrote it. It
+    /// orders the links, and says when a save can no longer land (the app's
+    /// `HikeLinkSharing.settleSeconds`).
     public var createdAt = Date.distantPast
 
     public init(linkID: String, hikeID: UUID, digest: String, createdAt: Date) {

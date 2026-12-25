@@ -9,9 +9,7 @@
 //
 //  - it is confirmed, so its save is over;
 //  - its save landed here, in this launch;
-//  - or this device first saw it more than ``settleSeconds`` ago
-//    (``HikeLinkSighting``), by its own clock, which bounds any save that began
-//    before it could be seen, whichever device sent it.
+//  - or the row is older than ``settleSeconds`` by its creation date.
 //
 //  A stop that has to keep a name says so (``HikeLinkFailure/stillSaving``),
 //  and the launch sweep finishes it once its time is up. Any other unconfirmed
@@ -37,9 +35,9 @@ final class HikeLinkSharing {
         case stopping
     }
 
-    /// How long after it was first seen a link's save may still land: the
-    /// save's own time limit, and margin for a request the server took just
-    /// before it.
+    /// The margin beyond ``CloudKitHikeLinkTransport/publishTimeout`` allows for
+    /// a late server write and for the sharing device's clock to run behind.
+    /// If that clock runs ahead, the name stays longer.
     static let settleSeconds: TimeInterval = 600
 
     /// How long after a hike was deleted here the row of a link made on another
@@ -131,14 +129,11 @@ final class HikeLinkSharing {
         let hikeID = hike.id
         let linkID = HikeLink.makeID()
         let row = HikeShareLink(linkID: linkID, hikeID: hikeID, digest: made.digest, createdAt: now())
-        let sighting = HikeLinkSighting(linkID: linkID, firstSeen: now())
         context.insert(row)
-        context.insert(sighting)
         do {
             try save(context)
         } catch {
             context.delete(row)
-            context.delete(sighting)
             Self.logger.error("A link's name could not be kept: \(error.localizedDescription, privacy: .public)")
             throw .unavailable
         }
@@ -225,12 +220,10 @@ final class HikeLinkSharing {
         }
         let open = ((try? context.fetch(FetchDescriptor<HikeShareLink>())) ?? [])
             .filter { (!$0.isConfirmed || $0.digest.isEmpty) && !deleted.contains($0.hikeID) }
-        let seen = sightings(of: open.map(\.linkID), in: context)
-        let settled = open.filter { isSettled($0, seen: seen) }.map { (linkID: $0.linkID, hikeID: $0.hikeID) }
+        let settled = open.filter(isSettled).map { (linkID: $0.linkID, hikeID: $0.hikeID) }
         for link in settled {
             await settle(link.linkID, of: link.hikeID, in: context)
         }
-        forgetStraySightings(in: context)
     }
 
     /// Lets go of a link with no record, deletes one that was stopped, and
@@ -259,22 +252,20 @@ final class HikeLinkSharing {
     private func withdrawAll(of hikeID: UUID, in context: ModelContext) async -> HikeLinkFailure? {
         guard let linkIDs = try? rows(of: hikeID, in: context).map(\.linkID) else { return .unavailable }
         guard !linkIDs.isEmpty else { return nil }
-        let seen = sightings(of: linkIDs, in: context)
         let withdrawal = await publisher.withdraw(linkIDs)
         let gone = (try? rows(of: hikeID, in: context))?.filter { withdrawal.gone.contains($0.linkID) } ?? []
-        let canGo = gone.filter { isSettled($0, seen: seen) }
+        let canGo = gone.filter(isSettled)
         forget(canGo.map(\.linkID), of: hikeID, in: context)
         if let failure = withdrawal.failure { return failure }
         return canGo.count < gone.count ? .stillSaving : nil
     }
 
-    private func isSettled(_ row: HikeShareLink, seen: [String: Date]) -> Bool {
-        guard !row.isConfirmed, !landed.contains(row.linkID) else { return true }
-        guard let firstSeen = seen[row.linkID] else { return false }
-        return now().timeIntervalSince(firstSeen) > Self.settleSeconds
+    private func isSettled(_ row: HikeShareLink) -> Bool {
+        row.isConfirmed || landed.contains(row.linkID)
+            || now().timeIntervalSince(row.createdAt) > Self.settleSeconds
     }
 
-    // MARK: Rows and sightings
+    // MARK: Rows
 
     private func rows(of hikeID: UUID, in context: ModelContext) throws(HikeLinkFailure) -> [HikeShareLink] {
         do {
@@ -284,44 +275,13 @@ final class HikeLinkSharing {
         }
     }
 
-    /// When this device first saw each of `linkIDs`, recording now for any it
-    /// sees for the first time.
-    private func sightings(of linkIDs: [String], in context: ModelContext) -> [String: Date] {
-        let names = Set(linkIDs)
-        let known = ((try? context.fetch(FetchDescriptor<HikeLinkSighting>())) ?? [])
-            .filter { names.contains($0.linkID) }
-        var seen = Dictionary(known.map { ($0.linkID, $0.firstSeen) }, uniquingKeysWith: min)
-        for linkID in names where seen[linkID] == nil {
-            let sighting = HikeLinkSighting(linkID: linkID, firstSeen: now())
-            context.insert(sighting)
-            seen[linkID] = sighting.firstSeen
-        }
-        try? save(context)
-        return seen
-    }
-
-    /// Deletes the rows naming `linkIDs`, and their sightings.
+    /// Deletes the rows naming `linkIDs`.
     private func forget(_ linkIDs: some Sequence<String>, of hikeID: UUID, in context: ModelContext) {
         let names = Set(linkIDs)
         guard !names.isEmpty, let rows = try? rows(of: hikeID, in: context) else { return }
         for row in rows where names.contains(row.linkID) {
             context.delete(row)
         }
-        let sightings = (try? context.fetch(FetchDescriptor<HikeLinkSighting>())) ?? []
-        for sighting in sightings where names.contains(sighting.linkID) {
-            context.delete(sighting)
-        }
-        try? save(context)
-    }
-
-    /// Deletes the sightings of links another device stopped.
-    private func forgetStraySightings(in context: ModelContext) {
-        guard let rows = try? context.fetch(FetchDescriptor<HikeShareLink>()),
-              let sightings = try? context.fetch(FetchDescriptor<HikeLinkSighting>()) else { return }
-        let named = Set(rows.map(\.linkID))
-        let stray = sightings.filter { !named.contains($0.linkID) }
-        guard !stray.isEmpty else { return }
-        stray.forEach(context.delete)
         try? save(context)
     }
 
