@@ -58,9 +58,7 @@ extension HikeRecorderTests {
     @Test("recovering a local journal preserves other devices' drafts", arguments: [false, true])
     func localRecoveryPreservesForeignDraft(withLocalTiles: Bool) async throws {
         let localID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: localID, startedAt: clock.now)
-        try await journal.close()
+        try await leaveJournal(of: localID, fixes: [])
         let (id, photo) = try foreignDraft(withLocalTiles: withLocalTiles)
         let hikeRecorder = makeRecorder()
 
@@ -74,9 +72,7 @@ extension HikeRecorderTests {
     @Test("recovering a matching journal claims an unowned draft", arguments: [false, true])
     func localJournalClaimsUnownedDraft(withLocalTiles: Bool) async throws {
         let (localID, photo) = try foreignDraft(withLocalTiles: withLocalTiles)
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: localID, startedAt: clock.now)
-        try await journal.close()
+        try await leaveJournal(of: localID, fixes: [])
         let orphan = Fixture.hike(in: container.mainContext) { hike in
             hike.isRecording = true
             hike.ownsRecordingDraft = true
@@ -105,9 +101,7 @@ extension HikeRecorderTests {
     @Test("a refused unowned claim preserves the draft and its prior sidecar", arguments: [false, true])
     func failedOwnershipClaimRollsBack(withLocalTiles: Bool) async throws {
         let (localID, photo) = try foreignDraft(withLocalTiles: withLocalTiles)
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: localID, startedAt: clock.now)
-        try await journal.close()
+        try await leaveJournal(of: localID, fixes: [])
         let hikeRecorder = makeRecorder(saveModelContext: { _ in throw InjectedPersistenceError() })
 
         await hikeRecorder.recoverOpenSession(automaticallyResume: false)
@@ -127,9 +121,7 @@ extension HikeRecorderTests {
     @Test("discarding a recording whose claim was refused takes its draft")
     func discardTakesADraftWhoseClaimWasRefused() async throws {
         let (localID, _) = try foreignDraft(withLocalTiles: false)
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: localID, startedAt: clock.now)
-        try await journal.close()
+        try await leaveJournal(of: localID, fixes: [])
         var refuses = true
         let hikeRecorder = makeRecorder(saveModelContext: { context in
             if refuses { throw InjectedPersistenceError() }

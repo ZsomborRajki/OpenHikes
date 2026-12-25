@@ -102,18 +102,7 @@ extension HikeRecorderTests {
     @Test("a pause recovered from the journal is watched again")
     func recoveredPauseIsRearmed() async throws {
         let harness = MovementReminderHarness.harness()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: Self.trailheadLatitude,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.pause(at: clock.now)
-        try await journal.close()
+        try await leaveJournal(.paused, fixes: [(Self.trailheadLatitude, 12.86)])
         let hikeRecorder = makeRecorder(movementReminders: harness.controller)
 
         await hikeRecorder.recoverOpenSession()

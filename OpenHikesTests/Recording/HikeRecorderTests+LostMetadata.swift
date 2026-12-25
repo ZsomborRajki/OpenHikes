@@ -127,9 +127,7 @@ extension HikeRecorderTests {
     /// As a build that wrote the metadata second could leave a Start.
     @Test("a recording the app ended in before its first fix comes back empty, and Stop ends it at once")
     func startWithoutMetadata() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.close()
+        let journal = try await leaveJournal(fixes: [])
         try MetadataLoss.missing.befall(journal)
         let recorder = makeRecorder()
 

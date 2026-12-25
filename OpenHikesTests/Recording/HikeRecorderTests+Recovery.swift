@@ -18,35 +18,62 @@ import SwiftData
 import Testing
 
 extension HikeRecorderTests {
+    enum LeftBehind { case finished, paused, running }
+
+    private static let trailhead = (latitude: 47.63, longitude: 12.86)
+
+    /// Leaves the journal of an earlier launch's recording on disk, as that
+    /// launch ended: the first fix at the clock's time, each one after it
+    /// `seconds` later, and the clock at the last.
+    @discardableResult func leaveJournal(
+        _ state: LeftBehind = .running,
+        of sessionID: UUID = UUID(),
+        fixes: [(latitude: Double, longitude: Double)] = [trailhead],
+        every seconds: TimeInterval = 10,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws -> TrackJournal {
+        let journal = TrackJournal(directory: directory, clock: clock.read)
+        try await journal.start(sessionID: sessionID, startedAt: clock.now)
+        for (index, fix) in fixes.enumerated() {
+            if index > 0 { clock.advance(by: seconds) }
+            try await journal.append(
+                RecordingPoint(
+                    latitude: fix.latitude,
+                    longitude: fix.longitude,
+                    timestamp: clock.now,
+                    horizontalAccuracy: 8
+                )
+            )
+        }
+        switch state {
+        case .finished:
+            try await journal.finish(at: clock.now)
+        case .paused:
+            try await journal.pause(at: clock.now)
+            try await journal.close()
+        case .running:
+            try await journal.close()
+        }
+        let onDisk = try await TrackJournal(directory: directory).loadSession()
+        try #require(
+            onDisk?.points.count == fixes.count,
+            "the earlier launch's journal is not on disk with every fix",
+            sourceLocation: sourceLocation
+        )
+        return journal
+    }
 
     /// A walk stopped and then closed before it was saved used to come back
     /// to a review. It is saved at relaunch now, as Stop would have saved it.
     @Test("a completed ambiguous journal is saved at relaunch, with its stretch kept to check")
     func ambiguousCompletedJournalIsSavedAtRelaunch() async throws {
         let sessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(
-            sessionID: sessionID,
-            startedAt: clock.now
+        let journal = try await leaveJournal(
+            .finished,
+            of: sessionID,
+            fixes: [(47.63, 12.86), (47.63, 12.864)],
+            every: 720
         )
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        clock.advance(by: 720)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.864,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.finish(at: clock.now)
 
         let recorder = makeRecorder(
             trailGraphProvider: ScriptedTrailGraph(ambiguityGraph())
@@ -90,18 +117,7 @@ extension HikeRecorderTests {
 
     @Test("an explicitly paused session stays paused after relaunch")
     func pausedSessionDoesNotAutoResume() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.pause(at: clock.now)
-        try await journal.close()
+        try await leaveJournal(.paused)
 
         let recorder = makeRecorder()
         await recorder.recoverOpenSession()
@@ -120,17 +136,7 @@ extension HikeRecorderTests {
 
     @Test("a recent open session resumes after relaunch")
     func recentOpenSessionAutoResumes() async throws {
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: UUID(), startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        try await leaveJournal()
 
         let recorder = makeRecorder()
         await recorder.recoverOpenSession()
@@ -178,20 +184,7 @@ extension HikeRecorderTests {
     @Test("a stale open session waits for a recovery decision")
     func staleOpenSessionDoesNotAutoResume() async throws {
         let sessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(
-            sessionID: sessionID,
-            startedAt: clock.now
-        )
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        try await leaveJournal(of: sessionID)
         clock.advance(by: 24 * 60 * 60)
 
         let sharedStore = StubRecordingSharedStateStore()
@@ -223,17 +216,7 @@ extension HikeRecorderTests {
     @Test("automatic recovery claims the journal before Start can replace it")
     func automaticRecoveryBlocksStart() async throws {
         let sessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: sessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        let journal = try await leaveJournal(of: sessionID)
 
         let recorder = makeRecorder(automaticallyRecovers: true)
 
@@ -337,17 +320,7 @@ extension HikeRecorderTests {
     @Test("pending widget anchors are merged before recovery resumes")
     func pendingWidgetFixesMergeDuringRecovery() async throws {
         let sessionID = UUID()
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: sessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.close()
+        let journal = try await leaveJournal(of: sessionID)
 
         let sharedStore = StubRecordingSharedStateStore()
         let widgetFix = SharedRecordingFix(
@@ -384,26 +357,12 @@ extension HikeRecorderTests {
         )
         try context.save()
 
-        let journal = TrackJournal(directory: directory, clock: clock.read)
-        try await journal.start(sessionID: sessionID, startedAt: clock.now)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.86,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
+        let journal = try await leaveJournal(
+            .finished,
+            of: sessionID,
+            fixes: [(47.63, 12.86), (47.63, 12.864)],
+            every: 720
         )
-        clock.advance(by: 720)
-        try await journal.append(
-            RecordingPoint(
-                latitude: 47.63,
-                longitude: 12.864,
-                timestamp: clock.now,
-                horizontalAccuracy: 8
-            )
-        )
-        try await journal.finish(at: clock.now)
 
         let recorder = makeRecorder(
             trailGraphProvider: ScriptedTrailGraph(ambiguityGraph())
