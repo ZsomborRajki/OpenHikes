@@ -131,9 +131,12 @@ final class MapAttributionView: UIView {
         addSubview(button)
 
         // Exactly the pill once Dynamic Type has grown it past the minimum
-        // below, which wins until then.
+        // below, which wins until then. Over the button's own hugging, or it can
+        // stay at the minimum, and under the label's, or the minimum stretches
+        // the pill.
         let matchesPill = button.heightAnchor.constraint(equalTo: glass.heightAnchor)
-        matchesPill.priority = .defaultLow
+        matchesPill.priority = .defaultHigh
+        label.setContentHuggingPriority(.required, for: .vertical)
 
         NSLayoutConstraint.activate([
             glass.leadingAnchor.constraint(equalTo: leadingAnchor),

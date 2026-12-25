@@ -12,6 +12,7 @@
 
 import Foundation
 @testable import OpenHikes
+import RealModule
 import Testing
 #if canImport(UIKit)
 import UIKit
@@ -104,6 +105,32 @@ struct MapAttributionViewTests {
 
         #expect(view.subviews.first?.frame.width == view.bounds.width)
         #expect(view.bounds.width < map.bounds.width)
+    }
+
+    @Test("a line that grows with the text size opens its licenses over its whole height")
+    func buttonGrowsWithTheLine() throws {
+        let (view, _) = makeView()
+        view.update(with: TileProvider.openHikesTerrain.attribution)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        let controller = UIViewController()
+        let map = try #require(controller.view)
+        map.addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: map.leadingAnchor),
+            view.trailingAnchor.constraint(lessThanOrEqualTo: map.trailingAnchor),
+            view.centerYAnchor.constraint(equalTo: map.centerYAnchor),
+        ])
+        map.traitOverrides.preferredContentSizeCategory = .large
+        let window = try HostedWindow(controller: controller)
+        defer { window.dismiss() }
+        let button = try #require(button(in: view))
+        #expect(button.frame.height == AccessibilityMetrics.minimumTapTarget)
+        #expect(view.bounds.height < button.frame.height, "a line of one row is not stretched to the target")
+
+        map.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        window.render()
+        try #require(view.bounds.height > AccessibilityMetrics.minimumTapTarget)
+        #expect(button.frame.height.isApproximatelyEqual(to: view.bounds.height, absoluteTolerance: 1))
     }
 
     /// MapKit draws its own **Legal** link over the system base map, and
