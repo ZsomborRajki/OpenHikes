@@ -83,7 +83,7 @@ struct OfflineCountriesLaunchOpeningTests {
     @Test("a launch with no archives keeps no reader waiting")
     func noArchives() async {
         let countries = OfflineCountries(
-            store: OfflineCountryStore(directory: FileManager.default.temporaryDirectory),
+            store: OfflineCountryStore(directory: Scratch.path()),
             server: nil,
             downloader: nil,
             archives: nil

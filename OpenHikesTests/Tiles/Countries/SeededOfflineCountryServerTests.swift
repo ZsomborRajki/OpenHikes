@@ -32,10 +32,7 @@ struct SeededOfflineCountryServerTests {
         // A directory that is never made, so the list each test loads is
         // kept nowhere.
         OfflineCountries(
-            store: OfflineCountryStore(
-                directory: FileManager.default.temporaryDirectory
-                    .appending(path: "seeded-countries-\(UUID().uuidString)", directoryHint: .isDirectory)
-            ),
+            store: OfflineCountryStore(directory: Scratch.path()),
             server: SeededOfflineCountryServer(scenario: scenario),
             downloader: nil,
             archives: nil

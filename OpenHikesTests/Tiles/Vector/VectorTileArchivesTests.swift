@@ -27,12 +27,9 @@ struct VectorTileArchivesTests {
 
     static func hoursAgo(_ hours: Double) -> Date { Date(timeIntervalSinceNow: -hours * 3600) }
 
-    /// A directory of the test's own for what is kept, removed after `body`.
+    /// A file of the test's own for what is kept, which is not there yet.
     func withFile(_ body: (URL) async throws -> Void) async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "vector-archives-\(UUID().uuidString)", directoryHint: .isDirectory)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        try await body(directory.appending(path: "kept.json"))
+        try await body(Scratch.path().appending(path: "kept.json"))
     }
 
     /// What a launch in `language` at `date` draws from the bundled manifest,

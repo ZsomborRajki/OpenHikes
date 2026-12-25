@@ -94,7 +94,7 @@ struct TileRendererSavedTileTests {
     }
 
     /// Lets the held requests answer, and waits for every load to give its
-    /// slot back, so nothing is still writing into the sandbox when it goes.
+    /// slot back, so that none runs on into the next test's script.
     func drain(_ gate: TileLoadGate) async {
         StubTileProtocol.releaseResponses()
         await settleDelegateHop(until: "every load to give its slot back") { await gate.testState.active == 0 }

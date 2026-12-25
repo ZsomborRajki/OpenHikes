@@ -59,8 +59,7 @@ extension HikingRouteSquaresTests {
         arguments: RequestForNothing.allCases
     )
     func nothingComes(of request: RequestForNothing) async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let backOff = HeldBackPause()
         let name = Self.name(Self.square)
@@ -85,8 +84,7 @@ extension HikingRouteSquaresTests {
 
     @Test("squares that failed or came broken are asked for again alone, and the others are drawn and kept")
     func onlyWhatDidNotComeIsAskedForAgain() async {
-        let directory = Self.scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        let directory = Scratch.path()
         let clock = TestClock()
         let squares = (0..<4).map { column in
             RouteSquare(level: .detail, row: Self.square.row, column: Self.square.column + column)
