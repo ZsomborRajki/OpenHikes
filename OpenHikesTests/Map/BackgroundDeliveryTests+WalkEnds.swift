@@ -121,14 +121,17 @@ extension WidgetFeedSuites.BackgroundDeliveryTests {
     @Test("a selection that cannot be read as the walk ends is kept, and drawn with the next fix")
     func unreadableSelectionIsKept() async throws {
         let selected = try fixture.selectHike(route: Fixture.loopRoute)
-        let (tracker, session) = try await relaunch(walking: try fixture.saveHike())
+        let region = FakeTrailRegionMonitor()
+        let (tracker, session) = try await relaunch(walking: try fixture.saveHike(), region: region)
         tracker.fetchSelectedHike = { _, _ in throw UnreadableHike() }
 
         session.end()
         await settle(tracker)
+        await tracker.waitForTrailRegionWatch()
         #expect(tracker.trackedHikeID == selected.id)
         #expect(SharedStore.load() != nil, "unread is not deselected")
         #expect(fixture.monitor.isMonitoring)
+        #expect(await region.registeredRegion == nil, "another trail's would stand monitoring down for this one")
 
         await deliver(fix(at: Fixture.loopRoute[1].clCoordinate))
         #expect(SharedStore.load()?.hikeID == selected.id)

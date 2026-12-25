@@ -459,9 +459,11 @@ final class BackgroundTrailTracker: NSObject {
             hikeSelectionChanged(to: try held.hikeID.flatMap { try fetchSelectedHike(container.mainContext, $0) })
         } catch {
             // Unread is not gone. Tracked by its id, as at a launch: the next
-            // fix puts its trail on the widget.
+            // fix puts its trail on the widget. No region gates that fix, as
+            // the one registered can be another trail's.
             deferredSelection = nil
             track(held.hikeID)
+            clearTrailRegion()
             syncMonitoring()
         }
     }
