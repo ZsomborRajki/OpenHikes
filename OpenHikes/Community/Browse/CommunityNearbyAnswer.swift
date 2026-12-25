@@ -11,6 +11,7 @@
 //
 
 import Foundation
+import OpenHikesData
 
 /// Which sources a nearby question reaches. The published hikes are always
 /// asked; this decides whether OpenStreetMap is asked beside them.
@@ -198,17 +199,28 @@ nonisolated enum CuratedTrailOutcome: Equatable, Sendable {
     }
 }
 
-/// A nearby answer: the rows, and what the OpenStreetMap half had to say.
+/// A nearby answer: the rows, the lines that came with them, and what the
+/// OpenStreetMap half had to say.
 nonisolated struct CommunityNearbyAnswer: Equatable, Sendable {
     /// The published hikes and, when the question asked for them, the curated
     /// routes, already merged and in order. See ``MergedCommunityTransport``.
     var listings: [CommunityListing]
+    /// The curated rows' lines by listing, thinned by
+    /// ``CommunityRouteOutline``. A route whose line was refused has none. Nor
+    /// has a published hike, whose line is on another record and takes a
+    /// request of its own (``CommunityTransporting/outlines(for:)``).
+    var outlines: [String: [RouteCoordinate]]
     /// ``CuratedTrailOutcome/notAsked`` for a transport with one source behind
     /// it.
     var curated: CuratedTrailOutcome
 
-    init(listings: [CommunityListing], curated: CuratedTrailOutcome = .notAsked) {
+    init(
+        listings: [CommunityListing],
+        outlines: [String: [RouteCoordinate]] = [:],
+        curated: CuratedTrailOutcome = .notAsked
+    ) {
         self.listings = listings
+        self.outlines = outlines
         self.curated = curated
     }
 }

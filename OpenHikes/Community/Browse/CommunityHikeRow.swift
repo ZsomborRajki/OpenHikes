@@ -73,8 +73,8 @@ struct CommunityHikeRow: View {
 /// What a shared hike's row leads with: its line, or a route symbol until the
 /// line has arrived and where none is coming.
 ///
-/// The leaf that reads the line, so that the row and the list do not: the
-/// outlines land a moment after the rows. See
+/// The leaf that reads the line, so that the row and the list do not: a
+/// published hike's lands a moment after its row. See
 /// ``CommunityBrowser/rowSketch(of:)``.
 struct CommunityRowMark: View {
     /// The symbol the map's own route button wears.

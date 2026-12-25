@@ -68,8 +68,8 @@ final class CommunityBrowser {
     private var nearbyResults: [CommunityListing] = []
 
     /// Each nearby listing's thinned route, by listing. Beside the rows and not
-    /// in them, because they arrive in a request of their own that can fail
-    /// alone.
+    /// in them, because a published hike's arrives in a request of its own that
+    /// can fail alone.
     private var nearbyOutlines: [String: CommunityOutline] = [:]
     /// Routes that landed while the tab was away, for ``startBrowsing()`` to
     /// draw. Not observed, because a search result's row reads
@@ -79,8 +79,8 @@ final class CommunityBrowser {
     /// How the nearby request is getting on.
     private(set) var state: CommunityBrowseState = .idle
     /// Whether a nearby answer is on its way, either half of it: it stays true
-    /// over the half that landed first. The outlines are not counted, because
-    /// the rows and pins are already up by then.
+    /// over the half that landed first. The published hikes' lines are not
+    /// counted, because the rows and pins are already up by then.
     var isSearching: Bool { state == .loading || state == .refreshing }
     /// Whether the *Community* tab is selected, which is what opts the hiker
     /// in. The ``MapSheetList`` picker is bound to this rather than to state of
@@ -142,13 +142,13 @@ final class CommunityBrowser {
     @ObservationIgnored let blockList: CommunityBlockList
     @ObservationIgnored private var nearbyTask: Task<Void, Never>?
     @ObservationIgnored private var nameTask: Task<Void, Never>?
-    /// The outline fetches for the rows the nearby list holds. More than one,
-    /// because the merged answer asks only for the rows its first half did not
-    /// bring. Apart from the nearby task, so that the lines never delay the
-    /// rows.
+    /// The outline fetches for the published hikes the nearby list holds. More
+    /// than one, because the merged answer asks only for the rows its first
+    /// half did not bring. Apart from the nearby task, so that the lines never
+    /// delay the rows.
     @ObservationIgnored private var outlineTasks: [Task<Void, Never>] = []
     /// The listings those requests cover, landed or in flight. See
-    /// ``requestOutlines(for:keepingHeld:)``.
+    /// ``drawOutlines(of:keepingHeld:)``.
     @ObservationIgnored private var outlinedIDs: Set<String> = []
     /// Whether the rows on screen are the first half of a nearby answer whose
     /// other half has not landed. They have a ``resultsArea``, and must not be
@@ -374,7 +374,7 @@ final class CommunityBrowser {
                     limit: CommunityQueryPolicy.resultLimit(for: area),
                     excluding: excluded,
                     scope: scope,
-                    firstHalf: { [weak self] rows in await self?.acceptFirstHalf(rows, about: area) }
+                    firstHalf: { [weak self] half in await self?.acceptFirstHalf(half, about: area) }
                 )
                 guard !Task.isCancelled else { return }
                 self?.accept(answer, about: area, from: scope)
@@ -394,9 +394,9 @@ final class CommunityBrowser {
         }
     }
 
-    /// Asks for the lines of `listings`, so the map and the rows can draw them:
-    /// one request for the page, after its rows are up. See
-    /// ``CommunitySchema/Submission/routeOutline``.
+    /// Has the map and the rows draw the lines `answer` brought, its curated
+    /// routes', and asks for its published hikes': one request for the page,
+    /// after its rows are up. See ``CommunitySchema/Submission/routeOutline``.
     ///
     /// Outlines of listings no longer held are dropped. One that is still held
     /// is kept and not asked for again, or its line would blink off the map for
@@ -408,15 +408,17 @@ final class CommunityBrowser {
     /// asked for.
     ///
     /// Failing is silent: the hiker still has the rows and the pins.
-    private func requestOutlines(for listings: [CommunityListing], keepingHeld: Bool = false) {
-        let held = Set(listings.map(\.id))
-        nearbyOutlines = nearbyOutlines.filter { held.contains($0.key) }
+    private func drawOutlines(of answer: CommunityNearbyAnswer, keepingHeld: Bool = false) {
+        let listed = Set(answer.listings.map(\.id))
+        let held = nearbyOutlines.filter { listed.contains($0.key) }
+        let brought = CommunityOutline.made(of: answer.outlines, among: listed.subtracting(held.keys))
+        nearbyOutlines = held.merging(brought) { held, _ in held }
         if !keepingHeld {
             outlineTasks.forEach { $0.cancel() }
             outlineTasks = []
-            outlinedIDs = Set(nearbyOutlines.keys)
+            outlinedIDs = Set(held.keys)
         }
-        let unasked = listings.filter { !outlinedIDs.contains($0.id) }
+        let unasked = answer.listings.filter { !$0.isCurated && !outlinedIDs.contains($0.id) }
         guard let transport, !unasked.isEmpty else { return }
         outlinedIDs.formUnion(unasked.map(\.id))
         requestsInFlight += 1
@@ -486,14 +488,14 @@ extension CommunityBrowser {
     ///
     /// ``state`` stays ``CommunityBrowseState/refreshing``, so the pill keeps
     /// spinning, and ``curatedNotice`` is left for the whole answer.
-    private func acceptFirstHalf(_ rows: [CommunityListing], about area: CommunitySearchArea) {
+    private func acceptFirstHalf(_ half: CommunityNearbyAnswer, about area: CommunitySearchArea) {
         // Refuses a search that was superseded: this runs in the task
         // ``requestNearby(_:from:)`` started.
         guard !Task.isCancelled else { return }
-        nearbyResults = rows
+        nearbyResults = half.listings
         setResultsArea(area)
         awaitingOtherHalf = true
-        requestOutlines(for: rows)
+        drawOutlines(of: half)
         state = .refreshing
     }
 
@@ -515,12 +517,12 @@ extension CommunityBrowser {
         about area: CommunitySearchArea,
         from scope: CommunityNearbyScope
     ) {
-        // Over its own first half, whose lines are already asked for.
+        // Over its own first half, whose lines are drawn or already asked for.
         let extending = awaitingOtherHalf && resultsArea == area
         awaitingOtherHalf = false
         nearbyResults = answer.listings
         setResultsArea(area)
-        requestOutlines(for: answer.listings, keepingHeld: extending)
+        drawOutlines(of: answer, keepingHeld: extending)
         // A published-only refill says nothing about OpenStreetMap, and must
         // not take down a caption that still holds.
         if scope == .withCuratedTrails { curatedNotice = answer.curated.notice }

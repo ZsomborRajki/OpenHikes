@@ -106,12 +106,24 @@ struct CuratedTrailSourceTests {
     /// it became.
     private static let cacheCapacity = 100
 
-    private static func crowdIDs(_ count: Int) -> [Int64] {
-        (0..<count).map { crowdFirstID + Int64($0) }
+    /// The first `count` routes of ``crowd(of:)`` as a listing pass brings them,
+    /// without their lines.
+    private static func listedCrowd(_ count: Int) -> [CuratedTrail] {
+        (0..<count).map { listed(crowdFirstID + Int64($0)) }
     }
 
-    /// Enough answers for a `trails(of:)` over `count` ids, which are asked
-    /// for in batches of ``CuratedTrailQuery/geometryBatchLimit``.
+    private static func listed(_ relationID: Int64) -> CuratedTrail {
+        CuratedTrail(
+            relationID: relationID,
+            name: "Listed \(relationID)",
+            tags: [:],
+            box: TrailCellBounds(south: 47, west: 12, north: 47.008, east: 12.01),
+            route: []
+        )
+    }
+
+    /// Enough answers for the lines of `count` routes, which are asked for in
+    /// batches of ``CuratedTrailQuery/geometryBatchLimit``.
     private static func crowdResponses(of count: Int) -> [OverpassHTTPResponse] {
         let batch = CuratedTrailQuery.geometryBatchLimit
         return Array(repeating: ok(crowd(of: count)), count: (count + batch - 1) / batch)
@@ -472,7 +484,7 @@ extension CuratedTrailSourceTests {
 
         // Read again, so it is no longer the oldest.
         _ = try await source.trail(of: 11)
-        _ = try await source.trails(of: Self.crowdIDs(flood))
+        _ = try await source.completed(Self.listedCrowd(flood))
         let afterBrowse = await stub.requestCount
 
         #expect(try await source.trail(of: 11)?.name == "Near Loop")
@@ -488,9 +500,9 @@ extension CuratedTrailSourceTests {
         let asked = Self.cacheCapacity + 20
         let (source, _) = Self.makeSource(Self.crowdResponses(of: asked))
 
-        let trails = try await source.trails(of: Self.crowdIDs(asked))
+        let trails = try await source.completed(Self.listedCrowd(asked)).trails
 
-        #expect(trails.count == asked)
+        #expect(trails.count { !$0.route.isEmpty } == asked)
     }
 
     /// The refusal arrives at the second batch, after the one check made up
@@ -507,9 +519,10 @@ extension CuratedTrailSourceTests {
             ),
         ])
 
-        let trails = try await source.trails(of: Self.crowdIDs(batch + 1))
+        let completion = try await source.completed(Self.listedCrowd(batch + 1))
 
-        #expect(trails.count == batch, "the batch that arrived is the answer")
+        #expect(completion.trails.count { !$0.route.isEmpty } == batch, "the batch that arrived has its lines")
+        #expect(completion.outage == .rateLimited(retryAfter: 120))
         #expect(await stub.requestCount == 2, "the second chunk was asked for and refused")
     }
 
@@ -581,11 +594,11 @@ extension CuratedTrailSourceTests {
         // One route is cached and one would need a request, which the limit
         // now refuses.
         await #expect(throws: TrailGraphProviderError.self) {
-            _ = try await source.trails(of: [99])
+            _ = try await source.trail(of: 99)
         }
-        let known = try await source.trails(of: [11, 99])
+        let completion = try await source.completed([Self.listed(11), Self.listed(99)])
 
-        #expect(known.keys.sorted() == [11])
+        #expect(completion.trails.filter { !$0.route.isEmpty }.map(\.relationID) == [11])
         #expect(await stub.requestCount == 3, "the refusal costs no further round trip")
     }
 

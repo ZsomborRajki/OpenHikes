@@ -128,6 +128,9 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
     /// `firstHalf` at once, and the answer waits on `gate` and adds `rows`.
     /// `nil`, the default, answers in one piece.
     var curatedHalf: (rows: [CommunityListing], gate: AsyncGate)?
+    /// The lines a nearby answer brings with its rows, by listing. None by
+    /// default.
+    var broughtOutlines: [String: [RouteCoordinate]] = [:]
     /// What a title search hands up through `firstHalf` before its answer,
     /// which waits on `gate`. `nil`, the default, answers in one piece.
     var titleFirstHalf: (rows: [CommunityListing], gate: AsyncGate)?
@@ -187,7 +190,7 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         limit: Int,
         excluding: Set<String>,
         scope: CommunityNearbyScope,
-        firstHalf: @Sendable ([CommunityListing]) async -> Void
+        firstHalf: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         state.withLock { recording in
             recording.nearbyRequests.append(area)
@@ -200,16 +203,18 @@ final class StubCommunityTransport: CommunityTransporting, @unchecked Sendable {
         await beforeListingsReturn?()
         let published = CommunityNearbyAnswer(
             listings: try answer(excluding: excluding),
+            outlines: broughtOutlines,
             // Only to a question that asked about OpenStreetMap, as
             // ``MergedCommunityTransport`` reports it.
             curated: scope == .withCuratedTrails ? curatedOutcome : .notAsked
         )
         guard scope == .withCuratedTrails, let curatedHalf else { return published }
-        if !published.listings.isEmpty { await firstHalf(published.listings) }
+        if !published.listings.isEmpty { await firstHalf(published) }
         await curatedHalf.gate.wait()
         try Task.checkCancellation()
         return CommunityNearbyAnswer(
             listings: published.listings + curatedHalf.rows,
+            outlines: broughtOutlines,
             curated: published.curated
         )
     }
@@ -434,6 +439,13 @@ extension CommunityListing {
             longitude: longitude,
             publishedAt: StubDate.published
         )
+    }
+
+    /// The same, for a route out of OpenStreetMap.
+    static func curatedStub(id: String) -> Self {
+        var listing = stub(id: id)
+        listing.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts())
+        return listing
     }
 }
 

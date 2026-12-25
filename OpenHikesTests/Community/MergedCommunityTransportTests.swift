@@ -191,7 +191,7 @@ extension MergedCommunityTransportTests {
             limit: limit,
             excluding: [],
             scope: scope,
-            firstHalf: firstHalf
+            firstHalf: { await firstHalf($0.listings) }
         )
     }
 

@@ -97,7 +97,7 @@ nonisolated struct SeededCommunityTransport: CommunityTransporting {
         limit: Int,
         excluding: Set<String>,
         scope _: CommunityNearbyScope,
-        firstHalf _: @Sendable ([CommunityListing]) async -> Void
+        firstHalf _: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         // The area is not read, or where the simulator's map settled could
         // empty the list.

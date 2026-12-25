@@ -85,7 +85,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityTransporting {
         limit: Int,
         excluding: Set<String>,
         scope _: CommunityNearbyScope,
-        firstHalf _: @Sendable ([CommunityListing]) async -> Void
+        firstHalf _: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         let origin = CLLocation(latitude: area.latitude, longitude: area.longitude)
         // CloudKit's one distance operator, in meters. The server resolves it

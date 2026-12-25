@@ -39,9 +39,11 @@ nonisolated extension MergedCommunityTransport {
                 return CuratedAttempt(trails: listing.trails, outage: nil, gap: listing.gap)
             },
             early: { trails in
-                trails.prefix(max(0, limit)).map { CommunityListing(curated: $0, editedAt: .now) }
+                CommunityNearbyAnswer(
+                    listings: trails.prefix(max(0, limit)).map { CommunityListing(curated: $0, editedAt: .now) }
+                )
             },
-            firstHalf: firstHalf
+            firstHalf: { await firstHalf($0.listings) }
         )
         let (rows, failure) = merge(
             published: publishedAnswer,

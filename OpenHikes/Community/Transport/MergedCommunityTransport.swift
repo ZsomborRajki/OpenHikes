@@ -22,7 +22,6 @@
 //    ids out of them and delete those.
 //
 
-import Algorithms
 import CoreLocation
 import Foundation
 import OpenHikesData
@@ -52,16 +51,20 @@ nonisolated extension MergedCommunityTransport {
         limit: Int,
         excluding: Set<String>,
         scope: CommunityNearbyScope,
-        firstHalf: @Sendable ([CommunityListing]) async -> Void
+        firstHalf: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async throws -> CommunityNearbyAnswer {
         // Both halves at once (see the file's header).
         let (publishedAnswer, listed) = await race(
             published: { await attemptPublished(near: area, limit: limit, excluding: excluding) },
             curated: { await listCurated(near: area, limit: limit, for: scope) },
-            early: { drawnEarly($0, limit: limit) },
+            early: { await drawnEarly($0, limit: limit) },
             // A published-only question has no other half to go up ahead of.
             handsUpEarly: scope != .publishedOnly,
-            firstHalf: { await firstHalf(nearestFirst($0, to: area.coordinate)) }
+            firstHalf: { half in
+                var half = half
+                half.listings = nearestFirst(half.listings, to: area.coordinate)
+                await firstHalf(half)
+            }
         )
         let room = max(0, limit - publishedAnswer.rows.count)
         // Lines are fetched only for the rows that fit beside the published
@@ -78,78 +81,15 @@ nonisolated extension MergedCommunityTransport {
         if let failure { throw failure }
         return CommunityNearbyAnswer(
             listings: nearestFirst(rows, to: area.coordinate),
+            outlines: await outlines(of: curatedRows.trails),
             curated: outcome(listed: listed, completed: curatedRows, for: scope)
         )
     }
 
+    /// The published hikes' alone (``CommunityNearbyAnswer/outlines``).
     @concurrent
-    func outlines(
-        for listings: [CommunityListing]
-    ) async throws -> [String: [RouteCoordinate]] {
-        // `partitioned(by:)` answers (does not satisfy, satisfies).
-        let (publishedListings, curatedListings) = listings.partitioned(by: \.isCurated)
-        async let publishedOutlines: [String: [RouteCoordinate]] = publishedListings.isEmpty
-            ? [:]
-            : published.outlines(for: publishedListings)
-
-        // Only rows that have a line. A row whose geometry was refused has
-        // none, and asking here would send Overpass another request straight
-        // behind its refusal. Its line comes when the hiker opens the row.
-        //
-        // One question about every relation at once: a drawn row's line is
-        // usually in the cache, and a loop of single lookups would make every
-        // miss a round trip of its own.
-        //
-        // The lookup throws only when it found none of them and Overpass
-        // refused. That is this request's failure when there are no published
-        // lines to draw, because an empty answer reads as *these pins have no
-        // line*, and ``CommunityBrowser`` would not ask again. Beside published
-        // lines it is logged.
-        var outlines: [String: [RouteCoordinate]] = [:]
-        let drawable = curatedListings.filter { $0.drawnDistanceMeters != nil }
-        var trails: [Int64: CuratedTrail] = [:]
-        var curatedFailure: (any Error)?
-        do {
-            trails = try await curated.trails(of: drawable.compactMap(\.relationID))
-        } catch {
-            guard !publishedListings.isEmpty else { throw error }
-            curatedFailure = error
-        }
-        for listing in drawable {
-            guard let relationID = listing.relationID,
-                  let trail = trails[relationID]
-            else { continue }
-            outlines[listing.id] = CommunityRouteOutline
-                .simplified(trail.route)
-                .map(RouteCoordinate.init)
-        }
-
-        do {
-            for (id, outline) in try await publishedOutlines {
-                outlines[id] = outline
-            }
-        } catch {
-            // Partial by contract, while the curated half answered. A request
-            // about published hikes alone has nothing left, and there the
-            // failure is the request's.
-            guard !curatedListings.isEmpty, curatedFailure == nil else { throw error }
-            Self.logger.error(
-                """
-                Published outlines unavailable, drawing \(outlines.count, privacy: .public) \
-                curated lines: \(error.localizedDescription, privacy: .public)
-                """
-            )
-        }
-        if let curatedFailure {
-            guard !outlines.isEmpty else { throw curatedFailure }
-            Self.logger.error(
-                """
-                Curated outlines unavailable, drawing \(outlines.count, privacy: .public) \
-                published lines: \(curatedFailure.publicLogText, privacy: .public)
-                """
-            )
-        }
-        return outlines
+    func outlines(for listings: [CommunityListing]) async throws -> [String: [RouteCoordinate]] {
+        try await published.outlines(for: listings)
     }
 
     @concurrent
@@ -341,10 +281,29 @@ nonisolated private extension MergedCommunityTransport {
     /// A row in hand costs no request to complete and is never followed by a
     /// thrown answer. Some may leave the list when the merged answer lands,
     /// because the limit goes to published hikes first.
-    func drawnEarly(_ trails: [CuratedTrail], limit: Int) -> [CommunityListing] {
-        trails.prefix(max(0, limit))
-            .filter { !$0.route.isEmpty }
-            .map { CommunityListing(curated: $0, editedAt: .now) }
+    func drawnEarly(_ trails: [CuratedTrail], limit: Int) async -> CommunityNearbyAnswer {
+        let drawn = trails.prefix(max(0, limit)).filter { !$0.route.isEmpty }
+        return CommunityNearbyAnswer(
+            listings: drawn.map { CommunityListing(curated: $0, editedAt: .now) },
+            outlines: await outlines(of: drawn)
+        )
+    }
+
+    /// The lines the rows of `trails` draw: see
+    /// ``CommunityNearbyAnswer/outlines``. Thinned side by side, because the
+    /// rows wait for them.
+    func outlines(of trails: [CuratedTrail]) async -> [String: [RouteCoordinate]] {
+        await withTaskGroup(of: (id: String, line: [RouteCoordinate]).self) { group in
+            for trail in trails where !trail.route.isEmpty {
+                group.addTask {
+                    (
+                        id: CommunityIdentity.curated(relationID: trail.relationID),
+                        line: CommunityRouteOutline.simplified(trail.route).map(RouteCoordinate.init)
+                    )
+                }
+            }
+            return await group.reduce(into: [:]) { $0[$1.id] = $1.line }
+        }
     }
 
     /// The listing pass; nothing, for a question that did not ask for it; or
@@ -501,14 +460,14 @@ nonisolated extension MergedCommunityTransport {
     /// written, and either half can be the slow one.
     ///
     /// - Parameters:
-    ///   - earlyRows: The rows worth handing up out of the trails that landed.
+    ///   - early: What is worth handing up of the trails that landed.
     ///   - handsUpEarly: Whether anything may go up before the answer.
     func race(
         published askPublished: @escaping @Sendable () async -> PublishedAttempt,
         curated askCurated: @escaping @Sendable () async -> CuratedAttempt,
-        early earlyRows: @Sendable ([CuratedTrail]) -> [CommunityListing],
+        early: @Sendable ([CuratedTrail]) async -> CommunityNearbyAnswer,
         handsUpEarly: Bool = true,
-        firstHalf: @Sendable ([CommunityListing]) async -> Void
+        firstHalf: @Sendable (CommunityNearbyAnswer) async -> Void
     ) async -> (published: PublishedAttempt, curated: CuratedAttempt) {
         await withTaskGroup(of: Half.self) { group in
             group.addTask { .published(await askPublished()) }
@@ -518,19 +477,19 @@ nonisolated extension MergedCommunityTransport {
             var publishedLanded = false
             var handedUp = !handsUpEarly
             for await half in group {
-                let early: [CommunityListing]
+                var landed = CommunityNearbyAnswer(listings: [])
                 switch half {
                 case .published(let attempt):
                     published = attempt
                     publishedLanded = true
-                    early = attempt.rows
+                    landed.listings = attempt.rows
                 case .curated(let attempt):
                     curated = attempt
-                    early = publishedLanded ? [] : earlyRows(attempt.trails)
+                    if !publishedLanded { landed = await early(attempt.trails) }
                 }
-                guard !handedUp, !early.isEmpty else { continue }
+                guard !handedUp, !landed.listings.isEmpty else { continue }
                 handedUp = true
-                await firstHalf(early)
+                await firstHalf(landed)
             }
             return (published, curated)
         }
