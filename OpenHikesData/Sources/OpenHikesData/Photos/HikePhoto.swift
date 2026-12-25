@@ -102,8 +102,8 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
     /// name its last set alone, and a removal request has to name them all
     /// (``Hike/contributedPhotoSubmissions``).
     ///
-    /// Written and struck off with ``sentToCommunityAt``. The names are for a
-    /// reviewer, so nothing that leaves the hiker's devices may carry them.
+    /// Written and struck off with ``sentToCommunityAt``. Nothing but that
+    /// request may carry them off the hiker's devices.
     public var contributedInSubmissions: [String]? // swiftlint:disable:this discouraged_optional_collection
 
     /// `true` for a row that says where a photo was taken and never had the

@@ -57,7 +57,8 @@ extension CommunityWithdrawalTests {
         #expect(lines.contains("CommunityPhotoSubmission: set-2"))
         #expect(lines.contains("CommunityPhotoContribution: contribution-1"))
         #expect(lines.contains("CommunityPhotoSubmission: set-1"))
-        #expect(!photos.body.contains("a guess"))
+        #expect(photos.body.contains("the upload never arrived"))
+        #expect(!photos.body.contains("awaiting review"), "no reviewer has been told of it")
         #expect(photos.body.contains("asking for them to be taken down"), "one of them is live")
         #expect(!photos.body.contains("There is no"))
     }
@@ -80,6 +81,25 @@ extension CommunityWithdrawalTests {
         Your request is for every set of photos you sent from this hike. \
         To keep some of them, say which below.
         """)
+        #expect(
+            photos.body.contains("CommunityPhotoContribution: contribution-set-2 (a guess)"),
+            "it can have been published since the app last asked"
+        )
+    }
+
+    @Test("a request opened before another set was sent names that one too")
+    @MainActor
+    func aSetSentMeanwhileIsNamed() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context)
+        hike.photos = [HikePhoto()]
+        Self.send("set-1", publishedAs: "contribution-1", from: hike)
+        let opened = try #require(CommunityWithdrawal(contributedPhotosOf: hike))
+
+        Self.send("set-2", publishedAs: nil, from: hike)
+
+        #expect(opened.current(on: hike) == CommunityWithdrawal(contributedPhotosOf: hike))
+        #expect(opened.current(on: hike).body.contains("CommunityPhotoSubmission: set-2"))
     }
 
     /// Reset once the last set turns out to be gone, a hike has nothing in its

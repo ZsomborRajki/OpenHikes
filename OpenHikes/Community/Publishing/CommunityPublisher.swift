@@ -211,19 +211,17 @@ nonisolated enum CommunityPublisher {
         if photos != before { hike.photos = photos }
     }
 
-    /// Writes down the set `hike`'s column names, before another set's name
-    /// takes its place. Releases up to 1.8.1 kept the name in that column alone.
+    /// Writes down a set that `hike`'s column alone names, before another set's
+    /// name takes its place. Releases up to 1.8.1 kept it nowhere else.
     ///
-    /// Which photographs went with it is told by their date: the last one, of
-    /// those that were sent and name no set.
+    /// Nothing says which photographs went with it, so every one that was sent
+    /// and names no set gets the name: it has to outlive any of them.
     @MainActor
-    static func keepLastContribution(of hike: Hike) {
-        guard let submissionID = hike.communityPhotoSubmissionID,
-              !hike.contributedPhotoSubmissions.contains(submissionID) else { return }
-        let unnamed = hike.photos.filter { $0.contributedInSubmissions == nil }
-        let last = unnamed.compactMap(\.sentToCommunityAt).max()
-        let photoIDs = last.map { last in unnamed.filter { $0.sentToCommunityAt == last }.map(\.id) }
-        markSent(photoIDs ?? [], by: submissionID, as: .photos, on: hike, at: last ?? .now)
+    static func keepContribution(_ submissionID: String, of hike: Hike) {
+        guard !hike.contributedPhotoSubmissions.contains(submissionID) else { return }
+        let sent = hike.photos.filter { $0.hasBeenSentToCommunity && $0.contributedInSubmissions == nil }
+        let last = sent.compactMap(\.sentToCommunityAt).max() ?? .now
+        markSent(sent.map(\.id), by: submissionID, as: .photos, on: hike, at: last)
     }
 
     /// Takes back what ``markSent(_:by:as:on:at:)`` wrote about an upload that
