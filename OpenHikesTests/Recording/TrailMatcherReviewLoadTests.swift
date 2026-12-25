@@ -95,7 +95,7 @@ struct TrailMatcherReviewLoadTests {
     }
 
     @Test(
-        "an ordinary walk does not fill the review screen",
+        "an ordinary walk leaves no leg with another route to choose",
         arguments: [0.0, 3.0, 5.0, 8.0]
     )
     func ordinaryWalkStaysQuiet(noise: Double) throws {
