@@ -3,17 +3,7 @@
 //  OpenHikesTests
 //
 //  When a cached trail graph stops counting as current, and what happens on
-//  either side of that instant.
-//
-//  Split from the other Overpass suites so none of them outgrows the
-//  type-body limit, and because these ask a different question: not "does the
-//  download work" but "when does the app decide what it already has is too
-//  old". The provider takes an injected clock precisely so that question can
-//  be asked without waiting a month, and nothing was asking it.
-//
-//  Every test here drives time through that clock. A `Task.sleep` long enough
-//  to cross this boundary would take thirty days, and a shorter one that
-//  pretended to would only be testing itself.
+//  either side of that instant. Time is the injected clock's.
 //
 
 import CoreLocation
@@ -21,8 +11,7 @@ import Foundation
 @testable import OpenHikes
 import Testing
 
-/// Counts calls and can be told to start failing, so a refetch that goes wrong
-/// is a scripted event rather than an accident of ordering.
+/// Counts calls, and fails from the one it is told to.
 private actor ExpiryTransport {
     static let successStatusCode = 200
     static let serverErrorStatusCode = 500
@@ -59,13 +48,8 @@ private actor ExpiryTransport {
 
 @Suite("Overpass cache expiry")
 struct OverpassTrailGraphExpiryTests {
-    /// Thirty days, written out here rather than read from the provider.
-    ///
-    /// A test that takes its expected value from the implementation asserts
-    /// only that the implementation equals itself: shortening the lifetime to
-    /// an hour would keep such a test green while quietly putting the app back
-    /// on the network every hour of a walk. This is the promise, stated
-    /// independently, and it fails if the code changes its mind.
+    /// Thirty days, written out here rather than read from the provider, or
+    /// shortening the lifetime to an hour would keep these tests green.
     private static let cacheLifetime: TimeInterval = 30 * 24 * 60 * 60
 
     private static let coordinate = CLLocationCoordinate2D(
@@ -75,14 +59,8 @@ struct OverpassTrailGraphExpiryTests {
 
     // MARK: The boundary
 
-    /// The inclusive side, named. An entry whose age is *exactly* the lifetime
-    /// is current; the refetch begins one tick later.
-    ///
-    /// Asserted as a pair rather than as two tests so that a change moving the
-    /// comparison from `<=` to `<` cannot be made to pass by adjusting one
-    /// half. Which side is inclusive barely matters on its own — what matters
-    /// is that it was chosen, because an off-by-one here is a month of silence
-    /// or a month of extra requests and neither announces itself.
+    /// One test for both sides, so that moving the comparison from `<=` to `<`
+    /// cannot pass by adjusting one of two.
     @Test("an entry exactly at the lifetime is still current; one second later it is not")
     func boundaryIsInclusiveAtTheLifetime() async throws {
         try await withProvider { provider, transport, clock in
@@ -106,9 +84,6 @@ struct OverpassTrailGraphExpiryTests {
         }
     }
 
-    /// Well inside the window, nothing reaches the network however often the
-    /// region is asked for — which is the whole reason the cache exists, since
-    /// this runs while somebody is walking.
     @Test("time inside the window costs no requests", arguments: [
         0.0, 1.0, 60.0 * 60, 29.0 * 24 * 60 * 60,
     ] as [TimeInterval])
@@ -127,10 +102,8 @@ struct OverpassTrailGraphExpiryTests {
         }
     }
 
-    /// The comparison is written twice — once for the in-memory entry and once
-    /// for the one read back off disk — so a suite that only ever exercised a
-    /// warm provider would pass with the disk half broken. This asks a
-    /// provider with an empty memory cache, which is what every cold launch is.
+    /// An entry read off disk is checked on a path of its own, which a provider
+    /// that holds the region in memory never takes.
     @Test("a provider that has just launched applies the same boundary to disk")
     func diskPathUsesTheSameBoundary() async throws {
         let directory = Self.makeDirectory()
@@ -165,9 +138,8 @@ struct OverpassTrailGraphExpiryTests {
         #expect(await transport.callCount == 1)
     }
 
-    /// A successful refetch replaces what was there, and the clock it is
-    /// stamped with is the injected one — otherwise a graph downloaded during
-    /// a test would carry a real `Date` and be current forever.
+    /// The entry is stamped with the injected clock. With a real `Date` it would
+    /// be current forever.
     @Test("a refetched entry restarts the window from when it was fetched")
     func refetchRestartsTheWindow() async throws {
         try await withProvider(
@@ -192,17 +164,9 @@ struct OverpassTrailGraphExpiryTests {
 
     // MARK: What a failure is allowed to cost
 
-    /// A failed refresh must not take the old graph with it, and this is the
-    /// intended behaviour rather than a tolerated one: a hiker halfway up a
-    /// hill with no signal is exactly who is holding a month-old graph, and
-    /// month-old trail tagging is very nearly as good as today's. Deleting it
-    /// on a failed refresh would turn a stale map into no map at the moment it
-    /// is least replaceable.
-    ///
-    /// The two rows of the answer are deliberately different: whoever reads
-    /// the graph still gets the stale one, while `isKept(around:)` says the
-    /// region is not current, so that a newer copy is looked for wherever one
-    /// can be had.
+    /// Month-old tagging is nearly as good as today's, and a hiker with no
+    /// signal has nothing else. `isKept(around:)` still says the region is not
+    /// current, so that a newer copy is looked for wherever one can be had.
     @Test("a refetch that fails leaves the stale graph usable")
     func failedRefetchKeepsTheStaleGraph() async throws {
         try await withProvider { provider, transport, clock in
@@ -224,8 +188,6 @@ struct OverpassTrailGraphExpiryTests {
         }
     }
 
-    /// The same, from cold: the failure happens on a provider that has never
-    /// held the entry in memory, so the fallback has to come off disk.
     @Test("a cold provider whose refetch fails still falls back to disk")
     func coldFailedRefetchFallsBackToDisk() async throws {
         let directory = Self.makeDirectory()
@@ -254,12 +216,9 @@ struct OverpassTrailGraphExpiryTests {
         #expect(graph?.edges.count == 1)
     }
 
-    /// A device whose clock has moved backwards — a manual change, or a
-    /// restore — makes an entry look as though it were fetched in the future.
-    /// Treated as current, deliberately: the alternative reading calls
-    /// everything on disk expired at once and answers a clock adjustment with
-    /// a burst of Overpass requests, on a shared public endpoint, from a phone
-    /// that may well be on cellular.
+    /// A clock set back makes an entry look as though it came from the future.
+    /// Taken as expired, everything on disk would go at once, and Overpass would
+    /// get a burst of requests.
     @Test("an entry from the future is current rather than expired")
     func aBackwardClockDoesNotInvalidateTheCache() async throws {
         try await withProvider { provider, transport, clock in

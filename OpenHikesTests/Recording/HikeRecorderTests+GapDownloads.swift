@@ -2,24 +2,16 @@
 //  HikeRecorderTests+GapDownloads.swift
 //  OpenHikesTests
 //
-//  A stretch with no fixes across ground the hiker downloaded is bridged
-//  from the download at Stop, with or without a connection. Fetching the
-//  regions a lost stretch runs through is a request, and answers to
-//  ``TileNetworkPolicy``, to Stop's cap and to its budget; reading a region a
-//  downloaded area holds is a read off the device, and answers to none of
-//  them. Stop asked the policy first, so with the network refused it never
-//  looked at the downloads, and the stretch was saved straight.
+//  A stretch with no fixes across ground the hiker downloaded is bridged from
+//  the download at Stop, with or without a connection: reading a region off the
+//  device answers to neither ``TileNetworkPolicy`` nor Stop's cap and budget.
 //
 //  The stretch is ``TrailLegRouterCornerTests``' leg: 1.36 km from the
-//  north-west of the four z12 regions meeting at 0°, 0° to the south-east
-//  one, through the south-west one, which neither fix is in. The path
-//  between the fixes is three ways, every one of which crosses the
-//  south-west region, so that region alone holds the whole path, as the
-//  routing archive files a way in every region it crosses.
-//
-//  Through the app's own provider and squares, with a download, a tile
-//  server and Overpass standing in, never the network — see *Deliberate
-//  test seams*.
+//  north-west of the four z12 regions meeting at 0°, 0° to the south-east one,
+//  through the south-west one, which neither fix is in. The path between the
+//  fixes is three ways, each of which crosses the south-west region, so that
+//  region alone holds the whole path, as the routing archive files a way in
+//  every region it crosses.
 //
 
 import CoreLocation
@@ -42,12 +34,12 @@ private enum CornerGap {
     static let secondBendLongitude = -0.001
     static let afterLatitude = -0.004
     static let afterLongitude = 0.003
-    /// How near a point of the saved line has to be to a bend to be on it,
-    /// in degrees: a square holds a position to a millionth of one.
+    /// How near a point of the saved line has to be to a bend to be on it, in
+    /// degrees: a square holds a position to a millionth of one.
     static let tolerance = 1e-7
 
-    /// The fix before the stretch, in the north-west region, and the one
-    /// after it, in the south-east one: the path's ends.
+    /// The path's ends: the fix before the stretch, in the north-west region,
+    /// and the one after it, in the south-east one.
     static let before = CLLocationCoordinate2D(latitude: beforeLatitude, longitude: beforeLongitude)
     static let after = CLLocationCoordinate2D(latitude: afterLatitude, longitude: afterLongitude)
     /// The path's two bends, both in the south-west region.
@@ -66,8 +58,7 @@ private enum CornerGap {
     )
     static let southWestCenter = SlippyTileMath.center(z: southWest.zoom, x: southWest.x, y: southWest.y)
 
-    /// The south-west region as the routing archive holds it: the three ways
-    /// of the path, each of which crosses it.
+    /// The south-west region as the routing archive holds it.
     static var pathSquare: Data {
         let nodes = path.indices.map { index in
             TrailGraphSquareLibraryTests.node(Int64(index + 1), path[index].latitude, path[index].longitude)
@@ -83,9 +74,9 @@ private enum CornerGap {
         return TrailGraphSquareFile(ways: ways).encoded()
     }
 
-    /// The south-west region as the server had it before the area came
-    /// down: one way, numbered after the path's, straight from the path's
-    /// first node to its last, which OpenStreetMap has since taken out.
+    /// The south-west region as the server had it before the area came down:
+    /// one way, straight from the path's first node to its last, which
+    /// OpenStreetMap has since taken out.
     static var shortcutSquare: Data {
         let last = Int64(path.count)
         let shortcut = TrailGraphSquareFile.Way(
@@ -100,9 +91,8 @@ private enum CornerGap {
         return TrailGraphSquareFile(ways: [shortcut]).encoded()
     }
 
-    /// The north-west region as the server had it before the area came
-    /// down: the path's first way, which runs on into the south-west region,
-    /// tagged as a street.
+    /// The north-west region as the server had it before the area came down:
+    /// the path's first way, tagged as a street.
     static var firstWayAsStreetSquare: Data {
         let street = TrailGraphSquareFile.Way(
             id: 1,
@@ -116,7 +106,6 @@ private enum CornerGap {
         return TrailGraphSquareFile(ways: [street]).encoded()
     }
 
-    /// Whether `route` runs through both bends, in the south-west region.
     static func followsThePath(_ route: [RouteCoordinate]) -> Bool {
         bends.allSatisfy { bend in
             route.contains { point in
@@ -127,8 +116,7 @@ private enum CornerGap {
     }
 }
 
-/// Overpass with no signal: every request fails as a phone's does, and is
-/// counted.
+/// Overpass with no signal.
 nonisolated private final class GapOverpass: Sendable {
     private let count = Mutex(0)
 
@@ -164,10 +152,8 @@ extension HikeRecorderTests {
         #expect(overpass.requests == asked.overpass, "Stop asked Overpass nothing")
     }
 
-    /// The provider kept the region from the server, holding a way that has
-    /// since gone, and then the area came down without it: Stop draws the
-    /// stretch from the download alone, rather than from the kept copy, or
-    /// from the two merged.
+    /// The kept copy of the region holds a way that has since gone. Stop draws
+    /// the stretch from the download alone, not from the two merged.
     @Test("Stop bridges a lost stretch from a download, not from a copy of the region kept from before it came")
     func stopBridgesAGapFromADownloadOverAKeptCopy() async throws {
         let server = StubSquareServer(cells: [CornerGap.southWestName: .found(CornerGap.shortcutSquare)])
@@ -187,11 +173,10 @@ extension HikeRecorderTests {
         #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path the download holds")
     }
 
-    /// The provider kept the north-west region from the server, which no
-    /// download holds, with the path's first way, which runs on into the
-    /// south-west region, as a street. The download's copy of that way, a
-    /// path, is the one Stop reads, or the stretch has no trail to follow
-    /// out of the north-west region.
+    /// The path's first way runs through two regions. The provider kept the
+    /// north-west one from the server, where the way is a street, and the
+    /// download has only the south-west one, where it is a path. Read as a
+    /// street, it would leave the stretch no trail out of the north-west.
     @Test("Stop keeps a download's copy of a way over the copy the provider kept of a region beside it")
     func stopKeepsTheDownloadsCopyOfAWay() async throws {
         let northWestName = RoutingGraphArchive.squareName(
@@ -214,10 +199,8 @@ extension HikeRecorderTests {
         #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path, its first way the download's")
     }
 
-    /// Stop finished the journal and the app ended before the save, so the
-    /// next launch's recovery saves it, and can get there before the
-    /// downloaded areas have opened: it waits for them, which here is when
-    /// the area holding the path comes to be read.
+    /// Stop finished the journal and the app ended before the save. The next
+    /// launch's recovery can get to it before the downloaded areas have opened.
     @Test("A Stop the launch's recovery saves waits for the downloads to open, and bridges the stretch from them")
     func recoveredStopWaitsForTheDownloads() async throws {
         let server = StubSquareServer()
@@ -247,9 +230,8 @@ extension HikeRecorderTests {
         #expect(CornerGap.followsThePath(hike.route), "the stretch follows the path the download holds")
     }
 
-    /// Fourteen fixes two hours apart, each a region east of the one before,
-    /// so every leg is a lost stretch and the corridor names fourteen
-    /// regions: the first four held by a download, the other ten not.
+    /// Fourteen fixes two hours apart, each a region east of the one before, so
+    /// every leg is a lost stretch. A download holds the first four regions.
     @Test("Stop spends its download cap on regions no download holds, and reads the held ones off the device")
     func stopSpendsItsCapOnRegionsNoDownloadHolds() async throws {
         let held = 4
@@ -304,10 +286,8 @@ extension HikeRecorderTests {
         )
     }
 
-    /// A recording with the network refused across the corner stretch: a fix
-    /// in the north-west region, an hour without one, and a fix in the
-    /// south-east one, each region refused for want of signal as its fix
-    /// arrived, or read from the provider's cache where it keeps it.
+    /// A recording with the network refused across the corner stretch: an hour
+    /// without a fix between the two ends.
     private func recordCornerGap(over provider: OverpassTrailGraphProvider) async throws -> HikeRecorder {
         let recorder = makeRecorder(
             trailGraphProvider: provider,

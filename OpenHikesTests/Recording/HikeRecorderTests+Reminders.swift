@@ -2,20 +2,14 @@
 //  HikeRecorderTests+Reminders.swift
 //  OpenHikesTests
 //
-//  That a pause reaches the reminders, and that it costs nothing when it must
-//  not.
-//
-//  ``MovementReminderControllerTests`` pins what the controller decides; these
-//  pin that the recorder asks it, at the two moments where the answer changes
-//  what the GPS is doing. The failure they exist to catch is the quiet one:
-//  the policy keeps returning the right answer, the controller keeps holding
-//  the right anchor, and no fix ever arrives to measure against it because the
-//  pause tore the feed down anyway.
+//  ``MovementReminderControllerTests`` pins what the controller decides. These
+//  pin that the recorder asks it, and that the GPS does what the answer says: a
+//  pause that stopped the feed anyway would bring no fix to remind on.
 //
 //  And that Stop and Resume tell the controller the pause is over before they
-//  wait on anything. A permission answer can land in those waits, and one that
-//  still finds the pause held posts a Resume reminder that the withdrawal
-//  behind it takes straight back down.
+//  wait on anything. A permission answer that landed in those waits would
+//  otherwise post a Resume reminder, and the withdrawal behind it would take
+//  that straight back down.
 //
 
 import CoreLocation
@@ -24,16 +18,14 @@ import Foundation
 import Testing
 
 extension HikeRecorderTests {
-    /// Where the recording starts, and a point about six hundred metres north
-    /// of it — far enough to cross ``MovementReminderPolicy/awayMeters`` and
-    /// close enough that nothing else in the recorder treats it as a jump.
+    /// Where the recording starts, and a point six hundred metres north of it:
+    /// past ``MovementReminderPolicy/awayMeters``, and no jump to the recorder.
     private static let trailheadLatitude = 47.63
     private static let downTheValleyLatitude = 47.6354
-    /// A second track point twenty metres up the path, ten seconds on, so a
-    /// Stop has a route to save.
+    /// A second track point twenty metres up the path, so a Stop has a route to
+    /// save.
     private static let upThePathLatitude = 47.6302
     private static let upThePathAfter: TimeInterval = 10
-    /// How long the hiker stays paused before setting off without Resume.
     private static let pausedFor: TimeInterval = 1800
 
     /// A recorder recording, with a reminder controller behind it.
@@ -62,8 +54,6 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The other half of the same decision, and the one that keeps this
-    /// feature free for a hiker who does not want it.
     @Test("a pause with reminders off stops everything, as it always did")
     func pauseWithoutRemindersStopsTheFeed() async {
         let harness = MovementReminderHarness.harness(remindersEnabled: false)
@@ -76,8 +66,6 @@ extension HikeRecorderTests {
         #expect(source.stopCount == 1)
     }
 
-    /// The issue's own case: the hiker left the restaurant without tapping
-    /// Resume, and half a kilometre later the phone says so.
     @Test("a fix that arrives while paused can post the resume reminder")
     func aPausedRecorderRemindsOnMovement() async {
         let harness = MovementReminderHarness.harness()
@@ -96,9 +84,7 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The pause a hiker most often forgets is one their phone died during:
-    /// the journal comes back at the next launch, the recording is parked, and
-    /// nothing in the new process is holding the anchor the previous one had.
+    /// Nothing in the new process holds the anchor the last one had.
     @Test("a pause recovered from the journal is watched again")
     func recoveredPauseIsRearmed() async throws {
         let harness = MovementReminderHarness.harness()
@@ -115,10 +101,9 @@ extension HikeRecorderTests {
         #expect(harness.notifier.postedKinds == [.resumeRecording])
     }
 
-    /// The switch is read at every decision, which stops the *reminders* —
-    /// but a pause has already told this recorder to keep a feed alive, and
-    /// with When In Use authorization that feed holds a background activity
-    /// session and the location indicator for the rest of the pause.
+    /// With When In Use authorization the feed holds a background activity
+    /// session and the location indicator for the rest of the pause, so
+    /// stopping the reminders alone is not enough.
     @Test("turning reminders off mid-pause stops the feed the pause started")
     func disablingRemindersMidPauseStopsTheFeed() async {
         let harness = MovementReminderHarness.harness()
@@ -137,11 +122,6 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The hiker's switch is only half of "reminders are on". The other half
-    /// is iOS's, and a hiker who has denied notifications — months ago, or at
-    /// the prompt this pause puts up — cannot be sent anything, so a pause
-    /// that keeps a feed alive for a banner is spending a background activity
-    /// session and the location indicator on nothing at all.
     @Test("a pause the hiker cannot be notified about stops the feed")
     func pauseWithNotificationsDeniedStopsTheFeed() async {
         let harness = MovementReminderHarness.harness()
@@ -158,18 +138,13 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The other order of the same race, and the one the recorder decides.
-    /// The refusal is answered while the pause is still being written, so the
-    /// boolean the pause computed is stale by the time the sensors are parked
-    /// — which is why they ask the controller again instead.
+    /// The refusal comes while the pause is still being written, so what the
+    /// pause was told is stale by the time the sensors are parked.
     ///
-    /// The interleaving is held open rather than hoped for. `pause()` starts
-    /// the notification work and the journal work on two queues that do not
-    /// wait for each other, so awaiting the settle before the drain orders
-    /// only this test's own waits: with the write landing first the recorder
-    /// is still correct — it starts a watch and the refusal stops it — but it
-    /// is no longer the branch this test is named after. Gating the queue is
-    /// what makes the denial reach the controller before the parking does.
+    /// The queue is held for that order. `pause()` starts the notification work
+    /// and the journal work on two queues that do not wait for each other, and
+    /// with the write landing first the recorder starts a watch and then stops
+    /// it, which is right too but another branch.
     @Test("a refusal answered during the journal write never starts the feed")
     func refusalDuringTheJournalWriteNeverStartsTheWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -187,9 +162,8 @@ extension HikeRecorderTests {
         #expect(source.stopCount == 1)
     }
 
-    /// A hiker who leaves the prompt on screen, taps Resume, and refuses it
-    /// half an hour later. The recording is running again by then, and
-    /// parking its sensors would stop the walk being recorded.
+    /// The recording is running again by the time the prompt is refused, and
+    /// parking its sensors would stop it.
     @Test("a refusal that lands after Resume leaves the recording running")
     func lateRefusalDoesNotParkAResumedRecording() async {
         let harness = MovementReminderHarness.harness()
@@ -211,12 +185,8 @@ extension HikeRecorderTests {
         )
     }
 
-    /// The switch's version of the same race, and the one a hiker is far
-    /// likelier to run into than a refusal: Settings is one swipe away while
-    /// the pause's journal write is still in flight. The controller disarms
-    /// itself and tells the recorder, but the recorder has not parked
-    /// anything yet — so the parking, arriving afterwards, must not start a
-    /// feed for a watch that no longer exists.
+    /// The same race with the switch. The controller tells the recorder before
+    /// there is anything parked, so the parking, coming later, has to ask.
     @Test("a switch flipped during the journal write never starts the feed")
     func switchDuringTheJournalWriteNeverStartsTheWatch() async {
         let harness = MovementReminderHarness.harness()
@@ -256,10 +226,8 @@ extension HikeRecorderTests {
         #expect(harness.notifier.withdrawn.contains(.resumeRecording))
     }
 
-    /// Stop waits on the widget's fixes and the journal before it releases
-    /// the sensors. A permission answer landing in those waits must find the
-    /// pause already over, as `discard()` leaves it, or the reminder goes out
-    /// and the withdrawal queued behind it takes it straight back down.
+    /// Stop waits on the widget's fixes and the journal before it releases the
+    /// sensors, and the answer lands in those waits.
     @Test("a permission answer landing while Stop waits posts nothing")
     func aPermissionAnswerDuringStopPostsNothing() async throws {
         let harness = MovementReminderHarness.harness()
@@ -278,8 +246,8 @@ extension HikeRecorderTests {
         #expect(harness.notifier.withdrawn.contains(.resumeRecording))
     }
 
-    /// Resume's half of the same race, held in the precision sheet it can put
-    /// up before reopening the journal, for as long as the hiker leaves it.
+    /// Resume is held in the precision sheet it can put up before it reopens
+    /// the journal.
     @Test("a permission answer landing while Resume waits posts nothing")
     func aPermissionAnswerDuringResumePostsNothing() async {
         let harness = MovementReminderHarness.harness()
@@ -300,11 +268,9 @@ extension HikeRecorderTests {
         #expect(harness.notifier.posted.isEmpty, "the recording was running again before the answer came")
     }
 
-    /// A recorder paused two points into its track with a Resume reminder
-    /// earned, and that reminder's permission prompt left on screen.
-    ///
-    /// - Returns: `nil` when the prompt never arrived, which is already a
-    ///   failure.
+    /// A recorder paused two points into its track, with a Resume reminder
+    /// earned and its permission prompt left on screen. `nil` when the prompt
+    /// never came, which is already a failure.
     private func recorderHoldingAReminder(
         _ harness: MovementReminderHarness.Harness
     ) async -> HikeRecorder? {

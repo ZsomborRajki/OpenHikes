@@ -3,18 +3,11 @@
 //  OpenHikesTests
 //
 //  The simulated hike `RecordingEnduranceTests.swift` drives, and the
-//  tolerances it holds the pipeline to. Separated from the tests themselves
-//  only because the two together are longer than one file is allowed to be.
+//  tolerances it holds the pipeline to.
 //
-//  Every generated fix is built to clear ``RecordingFixPolicy`` outright — a
-//  walking pace well above the displacement gate and well below the speed cap,
-//  and a stopped cadence at or beyond `maximumInterval` so a fix that has not
-//  moved is still admitted. That is deliberate: it makes "delivered" and
-//  "accepted" the same number, so a shortfall is a dropped fix rather than a
-//  policy decision the test failed to model.
-//
-//  The route comes from ``SeededGenerator``, so a failure names the seed it
-//  happened on and can be replayed on exactly the values that produced it.
+//  Every generated fix is one ``RecordingFixPolicy`` accepts, so that
+//  "delivered" and "accepted" are the same number, and a shortfall is a dropped
+//  fix.
 //
 
 import CoreLocation
@@ -25,32 +18,29 @@ import OpenHikesData
 
 enum Endurance {
     static let secondsPerHour: TimeInterval = 3600
-    /// A long day out. Long enough that the journal is flushed hundreds of
-    /// times and the trace is more than twenty times the widget's budget.
+    /// Long enough that the journal is flushed hundreds of times and the trace
+    /// is more than twenty times the widget's budget.
     static let hours = 6.0
-    /// The recording is reconciled against the journal once per simulated
-    /// hour, which is also what keeps the serial queue from having to buffer
-    /// the entire hike before anything drains.
+    /// The recording is reconciled against the journal once per simulated hour,
+    /// which also keeps the serial queue from buffering the entire hike.
     static let segments = 6
 
     /// CoreLocation's cadence while the hiker is moving.
     static let movingInterval: TimeInterval = 5
-    /// ...and while they are standing still, where the wider distance filter
-    /// means the only fixes arriving are the ones the timer produces. At or
-    /// beyond ``RecordingFixPolicy/maximumInterval``, which is what admits a
-    /// fix that has not moved far enough to clear the displacement gate.
+    /// ...and while they are standing still. Beyond
+    /// ``RecordingFixPolicy/maximumInterval``, which is what admits a fix that
+    /// has not moved.
     static let stoppedInterval: TimeInterval = 15
 
-    /// 6.0-7.2 m every 5 s is 1.2-1.44 m/s: a walking pace, comfortably above
-    /// the 5 m displacement gate this accuracy produces and comfortably below
+    /// 6.0–7.2 m every 5 s is 1.2–1.44 m/s: a walking pace, above the 5 m
+    /// displacement gate this accuracy gives and below
     /// ``RecordingFixPolicy/maximumSpeed``.
     static let minimumStepMeters = 6.0
     static let maximumStepMeters = 7.2
 
-    /// GPS noise while standing still. Small enough that the *first* moving
-    /// fix after a stop still clears the 5 m gate measured from wherever the
-    /// noise left the hiker, which is why it is under a metre rather than the
-    /// several metres a real phone wanders.
+    /// GPS noise while standing still. Under a metre, so that the first moving
+    /// fix after a stop still clears the 5 m gate from wherever the noise left
+    /// the hiker.
     static let wanderMeters = 0.8
 
     static let stopCount = 3
@@ -75,10 +65,9 @@ enum Endurance {
     static let degreesPerTurn = 360.0
 }
 
-/// One fix the simulated walk delivers, without a timestamp: the driving loop
-/// stamps each one from the test clock at the moment it hands it over, so
-/// every fix is exactly as old as ``LocationFixPolicy`` expects a live one to
-/// be.
+/// One fix of the simulated walk, without a timestamp: each is stamped from
+/// the test clock as it is handed over, because ``LocationFixPolicy`` refuses
+/// an old one.
 struct EnduranceStep {
     let interval: TimeInterval
     let latitude: Double
@@ -104,20 +93,15 @@ struct EnduranceStep {
     }
 }
 
-/// A deterministic six-hour walk: a meandering climb-and-descend with three
-/// real stops in it.
+/// A deterministic walk: a meandering climb-and-descend with three stops.
 struct EnduranceWalk {
     let seed: UInt64
     let steps: [EnduranceStep]
-    /// The geodesic metres between consecutive generated positions, summed
-    /// over every delivered leg. Computed from the coordinates rather than
-    /// from the metre offsets that produced them, so it is an independent
-    /// reference for what the accumulator should arrive at rather than a
-    /// restatement of the generator's own arithmetic.
+    /// The metres between consecutive generated positions, every leg counted.
+    /// Summed from the coordinates and not from the offsets that made them, so
+    /// that it does not repeat the generator's arithmetic.
     let plannedDistanceMeters: Double
-    /// Where in ``steps`` the hiker was standing still, so a test that needs
-    /// a stationary window can deliver up to the end of one rather than
-    /// guessing at an index.
+    /// Where in ``steps`` the hiker was standing still.
     let stopRanges: [Range<Int>]
 
     init(
@@ -191,9 +175,6 @@ struct EnduranceWalk {
             )
         }
 
-        /// A stop that a real recording would see: fixes keep arriving on the
-        /// timer, none of them goes anywhere, and the accumulator eventually
-        /// calls it stationary.
         private mutating func rest() {
             let start = steps.count
             var rested = 0.0
@@ -244,39 +225,31 @@ struct EnduranceWalk {
 // MARK: - Tolerances
 
 enum EnduranceExpectation {
-    /// The live accumulator and the journal replay run the same arithmetic
-    /// over the same points in the same order, so they should agree to the
-    /// bit. A millimetre of slack rather than exact equality only so a future
-    /// reordering of one addition reports as a near miss instead of as a
-    /// crash-level surprise.
+    /// The live accumulator and the journal replay run the same arithmetic over
+    /// the same points in the same order, so this is only slack for a reordered
+    /// addition.
     static let replayToleranceMeters = 0.001
 
-    /// The accumulator is allowed to come in *under* the geodesic sum of every
-    /// delivered leg, because it freezes distance for the duration of a
-    /// stationary window and resumes with the straight-line displacement from
-    /// the anchor rather than the wandering path. Three stops cost well under
-    /// a hundred metres of a twenty-six kilometre walk.
+    /// The accumulator freezes distance for a stationary window and resumes with
+    /// the straight line from its anchor, so it comes in under the sum of every
+    /// leg. Three stops cost well under a hundred metres of a 26 km walk.
     static let underCountFraction = 0.03
-    /// Coming in *over* the geodesic sum is double counting, and there is no
-    /// mechanism that should produce it — a metre of floating-point slack.
+    /// More than that sum is double counting: this is floating-point slack.
     static let overCountMeters = 1.0
 
-    /// The profile's elevation summary and the recorder's live one are two
-    /// implementations of the same reversal-threshold rule over altitudes that
-    /// round-trip through the journal's `Float` field.
+    /// The profile's climb and the recorder's live one are counted by one rule
+    /// (`ElevationAccumulator`), but the profile's altitudes have been through
+    /// the journal's `Float` field.
     static let elevationToleranceMeters = 2.0
 
-    /// ``RouteProfile`` sums every leg of the saved route, while the
-    /// accumulator freezes distance for the duration of a stationary window
-    /// and resumes with the straight-line displacement from its anchor. The
-    /// profile is therefore expected to be the longer of the two, by whatever
-    /// the stops wandered — 41 m of a 26 km walk on the default seed. A
-    /// percent is a wide enough band to survive a different seed and a tight
-    /// enough one to catch a profile that has walked a different route.
+    /// ``RouteProfile`` sums every leg, so it is longer than the accumulator's
+    /// distance by what the stops wandered: 41 m of a 26 km walk on the default
+    /// seed. A percent leaves room for another seed and still catches a profile
+    /// of a different route.
     static let profileExcessFraction = 0.01
 
     static let widgetPolylineBudget = 180
-    /// The decimated polyline is an even stride over the trace, so its bounding
-    /// box is inset from the full route's by at most one stride of walking.
+    /// The decimated polyline is a stride over the trace, so its extent can fall
+    /// a little short of the full route's.
     static let boundingBoxToleranceMeters = 60.0
 }

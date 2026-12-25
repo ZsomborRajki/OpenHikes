@@ -2,22 +2,10 @@
 //  RecordingEnduranceTests.swift
 //  OpenHikesTests
 //
-//  A recording the length of a real hike, rather than the handful of fixes
-//  every other recording suite drives.
-//
-//  Several things in this pipeline can only misbehave at scale, and none of
-//  them had a test that reached that scale: the journal's flush cadence across
-//  thousands of appends, ``SerialAsyncQueue``'s "everything accepted before
-//  the barrier is durable once it drains" invariant at a queue depth of
-//  thousands, the distance and elevation accumulators after four thousand
-//  incremental additions, and ``RecordingTrace``'s widget decimation once the
-//  trace is an order of magnitude longer than the polyline can carry.
-//
-//  Six hours are simulated through the injected clock, so the cost is a couple
-//  of seconds of wall time rather than six hours — both unit bundles are
-//  `parallelizable: false`, so a slow test here is slow for everyone. The
-//  route comes from ``SeededGenerator``, so a failure names the seed it
-//  happened on and can be replayed on exactly the values that produced it.
+//  A recording the length of a real hike, for what can only go wrong at that
+//  scale: the journal's flush cadence, ``SerialAsyncQueue`` with thousands of
+//  operations behind one barrier, the accumulators after thousands of
+//  additions, and ``RecordingTrace``'s decimation for the widget.
 //
 //  The walk itself, and the tolerances these tests hold the pipeline to, are
 //  in `RecordingEnduranceWalk.swift`.
@@ -47,9 +35,6 @@ extension HikeRecorderTests {
         for segment in enduranceSegments(of: walk.steps[...]) {
             deliver(segment)
             delivered += segment.count
-            // A real barrier rather than a settle: `drain()` submits an
-            // operation behind everything already queued, so returning from it
-            // means every append enqueued above has run.
             await hikeRecorder.journalQueue.drain()
             let flushed = try #require(await journal.loadSession())
             #expect(
@@ -77,10 +62,8 @@ extension HikeRecorderTests {
         expectWidgetPolylineKeptTheShape(widgetPolyline, of: hike.route, seed: walk.seed)
     }
 
-    /// The invariant ``SerialAsyncQueue`` exists for, at a depth no other test
-    /// reaches. Nothing is awaited while the fixes are delivered, so the
-    /// queue's consumer never gets a chance to run and the whole hour piles up
-    /// behind one barrier.
+    /// Nothing is awaited while the fixes are delivered. Each write's operation
+    /// ends on the main actor, so the whole hour piles up behind one barrier.
     @Test("Every fix accepted before the barrier is in the journal after it")
     func journalQueueDrainsAnHourOfFixesInOrder() async throws {
         let walk = EnduranceWalk(hours: 1)
@@ -113,13 +96,9 @@ extension HikeRecorderTests {
         )
     }
 
-    /// A stop the walk itself produces, rather than an injected condition:
-    /// six minutes of fixes that go nowhere, then walking again.
     @Test("A stop widens the distance filter and walking again narrows it")
     func stationaryWindowWidensTheDistanceFilterMidRecording() async throws {
-        // An hour rather than the full six: three stops still fit into it, so
-        // the walk produces a stationary window on its own, and the test stays
-        // cheap.
+        // An hour, which the three stops still fit into, to stay cheap.
         let walk = EnduranceWalk(hours: 1)
         let hikeRecorder = makeRecorder()
         await hikeRecorder.start()
@@ -136,9 +115,8 @@ extension HikeRecorderTests {
             """
         )
 
-        // Exactly the stretch between the first two stops, so the segment
-        // cannot end inside another stationary window and report the wrong
-        // reason for the wrong profile.
+        // Exactly the stretch between the first two stops, so that it cannot
+        // end inside another stationary window.
         let secondStop = try #require(walk.stopRanges.dropFirst().first)
         deliver(
             walk.steps[firstStop.upperBound..<secondStop.lowerBound]
@@ -150,8 +128,7 @@ extension HikeRecorderTests {
     }
 
     /// The two conditions ``RecordingEnergyPolicy`` watches, arriving and
-    /// clearing part-way through a recording rather than being true at
-    /// `start()` — which is the only shape the other energy tests cover.
+    /// clearing part-way through a recording.
     @Test("Low Power Mode and thermal pressure arriving mid-recording reach the GPS")
     func energyConditionsArrivingMidRecordingReachTheGPS() async {
         let power = Mutex(PowerState())
@@ -193,9 +170,6 @@ extension HikeRecorderTests {
 
 extension HikeRecorderTests {
 
-    /// Splits the walk so the journal can be reconciled part-way through,
-    /// which is also what a real recording gets: the main actor yields between
-    /// fixes, so the serial queue drains continuously rather than at the end.
     private func enduranceSegments(
         of steps: ArraySlice<EnduranceStep>,
         count: Int = Endurance.segments
@@ -208,9 +182,8 @@ extension HikeRecorderTests {
         }
     }
 
-    /// Delivers synchronously and without awaiting anything: `deliver` runs the
-    /// delegate inline through `onMainActor`, so the recorder has finished with
-    /// each fix before the next one is built.
+    /// Delivers without awaiting anything: the recorder has finished with each
+    /// fix before the next one is built.
     private func deliver(_ steps: ArraySlice<EnduranceStep>) {
         for step in steps {
             clock.advance(by: step.interval)
@@ -223,9 +196,9 @@ extension HikeRecorderTests {
 
 extension HikeRecorderTests {
 
-    /// The filter and the reason rather than whole profiles: a stop may or may
-    /// not be in progress when a condition arrives, and it widens the filter
-    /// without changing what the condition is said to be.
+    /// The filter and the reason, never whole profiles: a stop may be in
+    /// progress when a condition arrives, and it widens the filter without
+    /// changing the reason.
     private func expectEnergyTransitions(
         _ profiles: [RecordingEnergyProfile],
         seed: UInt64

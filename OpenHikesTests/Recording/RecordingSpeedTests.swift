@@ -8,9 +8,9 @@
 //
 //  Both are read off ``RecordingDistanceAccumulator`` because that is the one
 //  place every accepted fix passes through exactly once, and both are driven
-//  here by hand-built points for the reason `LiveMatchWindowTests` gives: what
-//  is being pinned is arithmetic over timestamps, and a delivered fix cannot
-//  say that a sample exactly on a window boundary is on the inside of it.
+//  here by hand-built points: what is being pinned is arithmetic over
+//  timestamps, and a delivered fix cannot say that a sample exactly on a window
+//  boundary is on the inside of it.
 //
 
 import Foundation

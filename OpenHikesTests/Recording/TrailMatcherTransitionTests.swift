@@ -2,21 +2,13 @@
 //  TrailMatcherTransitionTests.swift
 //  OpenHikesTests
 //
-//  Direct tests of ``TrailMatcherGraphIndex/transition(from:to:parameters:)`` —
-//  the function that decides, given where a hiker was and where they now are,
-//  which stretch of trail they covered in between.
+//  Direct tests of ``TrailMatcherGraphIndex/transition(from:to:parameters:)``,
+//  with candidates and parameters built by hand. End to end, the emission term
+//  can hide a transition term that scores the wrong way round.
 //
-//  Everything else in the matcher is reached through it, and until now it was
-//  only ever exercised end to end, where an emission term dominated by how near
-//  a fix falls to an edge can hide a transition term that is scoring the wrong
-//  way round. These call it with candidates and parameters built by hand, so
-//  the only thing under test is the ranking.
-//
-//  The geometry is a "lens": one stem, two arms between the same pair of
-//  junctions, one tail. Every expected distance below is computed from the
-//  haversine radius ``RouteGeometry`` uses (6 371 008.8 m) rather than from the
-//  matcher, and the rows are spaced far from the crossover so a metre of
-//  arithmetic slack cannot flip an answer.
+//  The geometry is a lens: one stem, two arms between the same pair of
+//  junctions, one tail. The distances are worked out from the haversine radius
+//  ``RouteGeometry`` uses (6 371 008.8 m), never taken from the matcher.
 //
 
 import Foundation
@@ -30,13 +22,13 @@ struct TrailMatcherTransitionTests {
     private static let directMeters = 149.88
     /// Detour arm: two legs of √(100.08² + 74.93²) ≈ 125.02 m ≈ 250.04 m.
     private static let detourMeters = 250.04
-    /// Shallow arm: two legs of √(27.80² + 74.94²) ≈ 79.93 m ≈ 159.85 m —
-    /// within 15 % of the direct arm, which is what makes it
-    /// indistinguishable from it without a distance measurement.
+    /// Shallow arm: two legs of √(27.80² + 74.94²) ≈ 79.93 m ≈ 159.85 m,
+    /// within the 15 % of the direct arm that the matcher takes for the same
+    /// length where it has no distance measured.
     private static let shallowMeters = 159.85
 
-    /// Stem 1→2, two arms 2→4, tail 4→5. The hiker is at junction 2 and then
-    /// at junction 4; only the arm between them is in question.
+    /// Stem 1→2, two arms 2→4, tail 4→5. The hiker is at junction 2, then at
+    /// junction 4.
     private func lensGraph() -> TrailGraph {
         TrailGraph(
             points: [
@@ -55,8 +47,8 @@ struct TrailMatcherTransitionTests {
         )
     }
 
-    /// The same lens with the second arm bowed only slightly, so the two arms
-    /// are within the 15 % the matcher treats as indistinguishable.
+    /// The same lens with the second arm bowed only slightly
+    /// (``shallowMeters``).
     private func shallowLensGraph() -> TrailGraph {
         TrailGraph(
             points: [
@@ -77,15 +69,10 @@ struct TrailMatcherTransitionTests {
 
     // MARK: - Which arm wins
 
-    /// The scoring table.
-    ///
-    /// The two arms are 149.88 m and 250.04 m, so their errors are equal at an
-    /// expected distance of 199.96 m. Each row sits at least 10 m clear of that
-    /// crossover in one direction or the other, and names the arm the hiker
-    /// must have taken to have covered the distance the clock and the GPS
-    /// displacement imply. Nothing sits beyond 250 m, because past that the
-    /// best answer stops being an arm at all — walking back down the stem and
-    /// out along the tail is a longer real path through the same graph.
+    /// The arms' errors are equal at an expected distance of 199.96 m, and
+    /// every row is about 10 m or more clear of that. None is far beyond 250 m,
+    /// where walking back down the stem and out again, a longer path through
+    /// the same graph, becomes the best answer.
     @Test(
         "distance evidence selects the arm nearest the expected length",
         arguments: [
@@ -111,14 +98,10 @@ struct TrailMatcherTransitionTests {
         #expect(transition.path.trailNames.contains(row.arm))
         #expect(!transition.path.trailNames.contains(row.other))
         #expect(transition.path.distanceMeters.isApproximatelyEqual(to: expectedLength, absoluteTolerance: 1.5))
-        // The walk starts on the stem and ends on the tail whichever arm it
-        // took, so naming those does not distinguish the answer — the arm does.
         #expect(transition.path.trailNames.contains("Stem"))
         #expect(transition.path.trailNames.contains("Tail"))
     }
 
-    /// The arm the hiker did not take is offered as the alternative, so *Edit
-    /// Route* has something to offer when the margin is thin.
     @Test("a sparse transition keeps the runner-up as an alternative")
     func sparseTransitionOffersRunnerUp() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -141,11 +124,8 @@ struct TrailMatcherTransitionTests {
     }
 
     /// A dense transition asks for one path per endpoint pair, so the long arm
-    /// is never built and cannot win no matter what distance is expected.
-    ///
-    /// This is deliberate rather than incidental: fixes a minute apart carry no
-    /// usable distance evidence, and letting them pick a 250 m detour over a
-    /// 150 m direct line would draw loops nobody walked.
+    /// is never built. That is deliberate: fixes a minute apart are no evidence
+    /// of a distance, and could pick loops nobody walked.
     @Test("a dense transition never considers the longer arm")
     func denseTransitionIgnoresLongArm() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -168,9 +148,8 @@ struct TrailMatcherTransitionTests {
 
     // MARK: - Reachability
 
-    /// A budget between the two arms removes the long one from consideration,
-    /// so the short arm wins despite being 100 m from the expected distance —
-    /// and is then the only thing left to offer.
+    /// The budget is between the two arms, so the short one wins although it
+    /// is 100 m from the expected distance.
     @Test("an arm beyond the reachable budget is not offered")
     func unreachableArmIsFiltered() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -186,16 +165,12 @@ struct TrailMatcherTransitionTests {
 
         #expect(transition.path.trailNames.contains("Direct"))
         #expect(!transition.path.trailNames.contains("Detour"))
-        // The alternatives are the top of the ranking rather than the losers,
-        // so with one survivor the sole entry is the chosen path itself.
+        // The alternatives start with the chosen path itself.
         #expect(transition.alternatives.count == 1)
         #expect(transition.alternatives.first?.trailNames.contains("Detour") == false)
         #expect(transition.likelihoodMargin == .infinity)
     }
 
-    /// With a budget under the shorter arm nothing connects the two fixes, and
-    /// the matcher says so rather than inventing a path — the caller reads the
-    /// nil as "abstain" and leaves the raw GPS line alone.
     @Test("no reachable path yields no transition")
     func unreachablePairYieldsNil() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -211,14 +186,9 @@ struct TrailMatcherTransitionTests {
         #expect(transition == nil)
     }
 
-    /// The budget also governs a walk that never left one edge — and that is
-    /// the only thing it governs on its own.
-    ///
-    /// A path through nodes is bounded before it is built: the collector
-    /// subtracts both endpoint costs and hands the remainder to the router as
-    /// its own ceiling, so an over-budget one is never returned. The
-    /// along-edge option is the one built without asking, so removing the
-    /// filter would let a 120 m stretch answer a 100 m budget.
+    /// A path through nodes is bounded as the router builds it. The one along
+    /// the edge is built without asking, so only the filter in `transition`
+    /// holds it to the budget.
     @Test("the budget also rejects an over-long walk along one edge")
     func sameEdgeWalkRespectsBudget() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -237,8 +207,8 @@ struct TrailMatcherTransitionTests {
             offRouteMeters: 0
         )
 
-        // 0.8 of a 149.88 m edge is 119.9 m, and getting from one end of that
-        // stretch to the other through the junctions is longer still.
+        // 0.8 of a 149.88 m edge is 119.9 m, and the way round through the
+        // junctions is longer.
         let denied = index.transition(
             from: from,
             to: to,
@@ -258,10 +228,8 @@ struct TrailMatcherTransitionTests {
 
     // MARK: - Confidence
 
-    /// Two arms of 149.88 m and 159.85 m differ by 6.2 % of the longer, inside
-    /// the 15 % the matcher treats as the same length. Without distance
-    /// evidence the choice between them is a coin toss, and the margin says so
-    /// exactly — zero, not merely small.
+    /// The arms differ by 6.2 % of the longer, inside the 15 % that count as
+    /// the same length, so the margin is zero and not merely small.
     @Test("indistinguishable arms score no margin without distance evidence")
     func similarArmsAbstainWithoutEvidence() throws {
         var index = TrailMatcherGraphIndex(graph: shallowLensGraph())
@@ -279,10 +247,8 @@ struct TrailMatcherTransitionTests {
         #expect(transition.path.trailNames.contains("Direct"))
     }
 
-    /// The same two arms with distance evidence available: the 10 m difference
-    /// is now a measurement rather than noise, and the margin becomes the
-    /// error gap over beta — (9.85 − 0.12) / 30 ≈ 0.32, comfortably past the
-    /// ``TrailMatcher`` confidence threshold of ln(1.15) ≈ 0.14.
+    /// The margin is the error gap over beta: (9.85 − 0.12) / 30 ≈ 0.32, past
+    /// the confidence threshold of ln(1.15) ≈ 0.14.
     @Test("distance evidence turns the same gap into a usable margin")
     func similarArmsScoreMarginWithEvidence() throws {
         var index = TrailMatcherGraphIndex(graph: shallowLensGraph())
@@ -301,11 +267,8 @@ struct TrailMatcherTransitionTests {
         #expect(transition.path.trailNames.contains("Direct"))
     }
 
-    /// Expecting 156 m puts the shallow arm 3.85 m out and the direct arm
-    /// 6.12 m out, so the longer arm wins by 2.27 m — a margin of 0.076, which
-    /// is real but under the ln(1.15) confidence threshold. That is the shape
-    /// of a leg the matcher draws its best guess for and still reports as
-    /// ambiguous rather than as fact.
+    /// The shallow arm is 3.85 m out and the direct one 6.12 m, so the longer
+    /// wins by 2.27 m: a margin of 0.076, under the threshold of ln(1.15).
     @Test("a length between two similar arms leaves a sub-threshold margin")
     func betweenSimilarArmsMarginStaysBelowThreshold() throws {
         var index = TrailMatcherGraphIndex(graph: shallowLensGraph())
@@ -327,9 +290,6 @@ struct TrailMatcherTransitionTests {
 
     // MARK: - Same edge
 
-    /// A hiker who stayed on one edge gets the along-edge distance, not a trip
-    /// round the graph, and no alternative is offered because there is nothing
-    /// to be uncertain about.
     @Test("staying on one edge scores the offset difference")
     func sameEdgeTransitionUsesOffsetDifference() throws {
         var index = TrailMatcherGraphIndex(graph: lensGraph())
@@ -360,8 +320,6 @@ struct TrailMatcherTransitionTests {
     }
 }
 
-// The remaining fixtures sit in an extension only to keep the suite body
-// inside the length SwiftLint enforces on a type.
 private extension TrailMatcherTransitionTests {
     func edgeIndex(
         wayID: Int64,
@@ -373,9 +331,8 @@ private extension TrailMatcherTransitionTests {
         })
     }
 
-    /// A fix sitting exactly on the far end of a way — junction 2 for the stem,
-    /// junction 4 for the tail. Both endpoint costs are then zero, so the only
-    /// distance in the transition is the arm itself.
+    /// A fix exactly on the end of a way, where the endpoint costs nothing, so
+    /// the only distance in the transition is the arm itself.
     func candidate(
         atEndOf wayID: Int64,
         in index: TrailMatcherGraphIndex

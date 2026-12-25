@@ -5,18 +5,11 @@
 //  A transition that walks to the end of an edge and straight back along it.
 //  `TrailMatcherGraphIndex.swift` says why one is refused, and how it is told.
 //
-//  Two fixes a few metres short of a node, scattered either side of the trail,
-//  project to nearly the same spot on its edge, so the walk between them along
-//  the edge is nearly nothing. On to the node and back is twice the few metres,
-//  and with the fixes 15 m apart sideways the expected distance is nearer that.
-//  The same turn can hide in the first or the last edge of a longer path, and
-//  between two edges drawn over the same two nodes.
-//
-//  None of these legs has a pedometer's count. One that does may still turn at
-//  a dead end, which ``TrailMatcherTests`` holds.
-//
-//  The fixes and the parameters are made the way a recording makes them, so
-//  what is under test is the answer a recording would get.
+//  The fixes here are a few metres short of a node and scattered 15 m apart
+//  across the trail. Along the edge almost nothing is between them, so the turn
+//  at the node is nearer the distance the matcher expects. None of these legs
+//  has a pedometer's count. One that does may still turn at a dead end, which
+//  ``TrailMatcherTests`` holds.
 //
 
 import CoreLocation
@@ -28,8 +21,8 @@ import Testing
 
 @Suite("Trail matcher reversals")
 struct TrailMatcherReversalTests {
-    /// Metres of longitude in degrees at latitude 47.63, by the haversine
-    /// radius ``RouteGeometry`` uses: one degree there is 74 934 m.
+    /// Metres of longitude in degrees at latitude 47.63, where one degree is
+    /// 74 934 m.
     private static func east(_ meters: Double) -> Double { meters / 74_934 }
     /// Metres of latitude in degrees: one degree is 111 195 m.
     private static func north(_ meters: Double) -> Double { meters / 111_195 }
@@ -94,14 +87,12 @@ struct TrailMatcherReversalTests {
 
     // MARK: - On one edge
 
-    /// The fixes are 15 m apart, so 15 m is what the matcher expects, and on
-    /// to node 3 and back is 16 m against the 0 m between the two
-    /// projections. Only the walk along the edge is a walk; the other turns
-    /// round where nobody turned.
+    /// The matcher expects 15 m. On to node 3 and back is 16 m, against the 0 m
+    /// between the two projections.
     ///
     /// At 10 m accuracy the 8 m to the node is within each fix's accuracy, so
-    /// the signature that tells options apart leaves out both stretches of
-    /// the turn, and the turn is found only by looking to rounding.
+    /// the signature that tells options apart leaves the turn out, and only
+    /// looking to rounding finds it.
     @Test(
         "two fixes short of an edge's end are joined along it, not past the end and back",
         arguments: [5.0, 10.0]
@@ -125,8 +116,7 @@ struct TrailMatcherReversalTests {
         }
     }
 
-    /// The same two fixes end to end, behind a walk up the way, so the spur
-    /// would be on the saved line: nothing drawn may reach node 3.
+    /// The same two fixes at the end of a walk up the way.
     @Test("a recording that stops short of an edge's end draws no spur to it")
     func recordingShortOfTheEndDrawsNoSpur() {
         let points = [
@@ -147,11 +137,10 @@ struct TrailMatcherReversalTests {
 
     // MARK: - Over a stretch drawn twice
 
-    /// The fixes of the first test, one on each drawing of the last edge: on
-    /// to node 3 along one and back along the other is the same 16 m turn,
-    /// and every other way between the two edges turns as well, at node 2 or
-    /// node 3, so there is no walk to offer. The walk between the two spots
-    /// is the one along either edge, on which both fixes have a candidate.
+    /// The first test's fixes, one on each drawing of the last edge. Every way
+    /// between the two edges turns, at node 2 or node 3, so there is no walk to
+    /// offer. The walk between the two spots is along either edge, on which
+    /// both fixes have a candidate.
     @Test(
         "a transition never turns onto another edge over the same two nodes",
         arguments: [false, true]
@@ -177,8 +166,6 @@ struct TrailMatcherReversalTests {
         #expect(try #require(scored).path.distanceMeters < 0.1)
     }
 
-    /// The recording of the second test over the stretch drawn twice: nothing
-    /// drawn may reach node 3 whichever drawing each fix is put on.
     @Test(
         "a recording that stops short of a stretch drawn twice draws no spur to its end",
         arguments: [false, true]
@@ -202,15 +189,13 @@ struct TrailMatcherReversalTests {
 
     // MARK: - Through a node
 
-    /// A way whose second edge is 14 m, from node 2 to node 3, between two of
-    /// 149.87 m and 135.87 m: a point of the way like any other.
+    /// The second edge is 14 m long, from node 2 to node 3. One fix is 2 m short
+    /// of node 2 on the first edge and the other 8 m short of node 3 on the
+    /// second, so 8 m of trail is between them and the matcher expects 17 m. On
+    /// to node 3 and back is 24 m, nearer 17 than 8 is.
     ///
-    /// One fix is 2 m short of node 2 on the first edge and the other 8 m
-    /// short of node 3 on the second, 15 m apart sideways, so 8 m of trail is
-    /// between them and the matcher expects 17 m. On to node 3 and back along
-    /// the second edge is 24 m, nearer 17 than 8 is, at whichever end of the
-    /// path it turns: where it leaves the start's edge, walking west, or where
-    /// it joins the end's, walking east.
+    /// Westbound the turn is where the path leaves the start's edge, and
+    /// eastbound where it joins the end's.
     @Test(
         "a path never doubles back along the edge it leaves or joins",
         arguments: [false, true]

@@ -2,12 +2,6 @@
 //  HikeRecorderTests+Recovery.swift
 //  OpenHikesTests
 //
-//  `source.deliver(…)` needs no settle: the recorder's `nonisolated` delegate
-//  callback reaches main-actor state through `onMainActor`, which runs its
-//  body synchronously when the caller is already on the main actor — and a
-//  main-actor-isolated test always is. Whatever the callback then schedules
-//  for later is waited for by name, at the call site that depends on it.
-//
 
 import CoreLocation
 import Foundation
@@ -74,8 +68,7 @@ extension HikeRecorderTests {
         return journal
     }
 
-    /// A walk stopped and then closed before it was saved used to come back
-    /// to a review. It is saved at relaunch now, as Stop would have saved it.
+    /// Saved as Stop would have saved it, with no review to come back to.
     @Test("a completed ambiguous journal is saved at relaunch, with its stretch kept to check")
     func ambiguousCompletedJournalIsSavedAtRelaunch() async throws {
         let sessionID = UUID()
@@ -164,8 +157,8 @@ extension HikeRecorderTests {
 
     /// Resumed, and ended by the system before its next fix: the relaunch
     /// learns of the Resume only from the journal, and its first fix is the
-    /// one that opens the run. Unmarked, a fix, a pause and that fix were a
-    /// leg walked across the pause, and Stop asked for a name.
+    /// one that opens the run. Unmarked, the pause would count as a leg walked,
+    /// and Stop would ask for a name.
     @Test("a recording resumed before the app ended marks its first fix after the relaunch")
     func resumeOutlivesARelaunch() async throws {
         let journal = TrackJournal(directory: directory, clock: clock.read)
@@ -234,9 +227,6 @@ extension HikeRecorderTests {
         #expect(recorder.phase == .recovering)
         #expect(recorder.isActive)
         await recorder.start()
-        // The claim is released asynchronously, so name what Start is waiting
-        // on rather than counting sleeps: a hundred 10 ms turns is a budget
-        // that shrinks with machine load, and this one guards four assertions.
         await settleDelegateHop(until: "the claimed journal to finish recovering") {
             recorder.phase != .recovering
         }

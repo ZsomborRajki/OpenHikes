@@ -2,15 +2,6 @@
 //  HikeRecorderTests+Sensors.swift
 //  OpenHikesTests
 //
-//  `source.deliver(…)`, `elevation.deliver(…)` and `motion.deliver(…)` need no
-//  settle: the recorder's `nonisolated` callbacks reach main-actor state
-//  through `onMainActor`, which runs its body synchronously when the caller is
-//  already on the main actor — and a main-actor-isolated test always is. That
-//  also fixes their order against each other, which is what lets a barometric
-//  reading below be delivered immediately before the fix it belongs to. What
-//  the callbacks queue for later — live matching, the journal, the widget
-//  snapshot, a trail-graph prefetch — is waited for by name.
-//
 
 import CoreLocation
 import Foundation
@@ -221,9 +212,8 @@ extension HikeRecorderTests {
     @Test("speculative neighbour prefetch is skipped when the policy denies it")
     func neighborPrefetchRespectsNetworkPolicy() async throws {
         let provider = ScriptedTrailGraph(.empty)
-        // Bound to a constant rather than written inline: `makeRecorder`
-        // takes further closures after this one, so a trailing closure
-        // would land on the wrong parameter.
+        // A constant, because `makeRecorder` takes further closures after this
+        // one, and a trailing closure would land on the wrong parameter.
         let denySpeculative: @Sendable (TileFetchPurpose) -> TileNetworkDecision = { purpose in
             purpose == .speculative ? .denied("cellular-speculative") : .allowed
         }
@@ -237,18 +227,15 @@ extension HikeRecorderTests {
         source.deliver(only)
 
         let region = try #require(provider.region(containing: only.coordinate))
-        // `.loaded` is written immediately before the neighbour sweep is
-        // decided, so reaching it proves the fix was carried all the way to
-        // the decision — the provider's own prefetch log reaches the region
-        // one step earlier than that, while the sweep is still to come.
+        // `.loaded` is written just before the sweep of the neighbours is
+        // decided, and the provider's own log has the region a step earlier.
         await waitForTrailGraphPrefetchState(
             .loaded,
             region: region,
             recorder: recorder
         )
-        // And `prefetchNeighboringTrailGraphRegions` assigns its task
-        // synchronously, so a sweep the policy failed to deny is waited
-        // through here rather than raced against.
+        // The sweep's task is assigned as it is decided, so one the policy
+        // failed to deny is waited for here.
         await recorder.neighborPrefetchTask?.value
 
         #expect(Set(provider.asked) == [region])
@@ -384,8 +371,9 @@ extension HikeRecorderTests {
         source.deliver(
             fix(latitude: coordinate.latitude, longitude: coordinate.longitude)
         )
-        // Nothing to wait for: a region that is already `.loaded` is refused
-        // by `prefetchTrailGraphIfNeeded` while the fix is still on the stack.
+        // Nothing to wait for: `prefetchTrailGraphIfNeeded(around:after:)`
+        // refuses, during the delivery, a loaded region that the fix before this
+        // one was in too.
         #expect(attempts() == 3)
     }
 

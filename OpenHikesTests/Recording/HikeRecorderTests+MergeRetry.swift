@@ -2,22 +2,9 @@
 //  HikeRecorderTests+MergeRetry.swift
 //  OpenHikesTests
 //
-//  What the merge refresh does when it runs out of attempts.
-//
-//  `refreshLiveStateAfterJournalMerge` re-reads the whole session from disk and
-//  re-normalizes it, then throws that work away and starts over if a fix was
-//  accepted while it was running — three times, and then it stops. The cap is
-//  the interesting part: the work is O(points), so the window a fix can land
-//  inside widens as the walk gets longer, and an uncapped loop would retry more
-//  often exactly when each retry costs most.
-//
-//  `HikeRecorderTests+WidgetMerge.swift` pins that the loop *terminates* under
-//  sustained contention. This pins what terminating leaves behind, which is the
-//  half a hiker would notice: the merged fixes are durable in the journal
-//  either way, and the live state either adopted them or kept the values it
-//  already had. Both branches are driven here, one after the other on the same
-//  recording, so the give-up assertion cannot pass because the fixture had
-//  nothing to adopt in the first place.
+//  What a merge refresh leaves behind when it runs out of attempts
+//  (``HikeRecorder/journalMergeRefreshAttemptLimit``). That it ends at all is
+//  `HikeRecorderTests+WidgetMerge.swift`'s.
 //
 
 import CoreLocation
@@ -29,24 +16,13 @@ import Testing
 
 extension HikeRecorderTests {
 
-    /// The guard the retry turns on is `acceptedFixRevision == revision`, read
-    /// after an off-main round trip, so contention is simulated by moving that
-    /// value rather than by delivering fixes: a delivered fix would also change
-    /// the live stats this test is asserting on, and the whole question is
-    /// whether the live stats moved.
+    /// A fix accepted during the refresh is told by `acceptedFixRevision`, so
+    /// that is what moves here: a delivered fix would change the live stats
+    /// too, which have to stay. It moves from inside the journal queue
+    /// (``SerialQueueContention``), because every attempt opens by draining it.
     ///
-    /// It is moved from inside the journal queue — ``SerialQueueContention`` —
-    /// rather than from a `Task` spinning beside the refresh. Every attempt
-    /// opens with `await journalQueue.drain()`, so a resident operation is
-    /// guaranteed to run inside the window the guard is reading, for every
-    /// attempt. The spin this replaced had to be *scheduled* into that window
-    /// instead, and on a loaded runner it was not: the first attempt found the
-    /// quiet moment this test says never comes and adopted the merge,
-    /// `pointCount → 3` against a `liveBefore` of 2, in run 34850059609. The
-    /// header of `SettleSupport.swift` says why a yield is not a wait.
-    ///
-    /// The `.timeLimit` is not decoration. With the contention running for as
-    /// long as the refresh does, a refresh that lost its cap never returns.
+    /// The time limit is an assertion: a refresh that lost its cap never
+    /// returns.
     @Test(
         "a refresh that never sees a quiet moment gives up without losing the merge",
         .timeLimit(.minutes(1))
@@ -61,15 +37,12 @@ extension HikeRecorderTests {
         let sessionID = try #require(recorder.sessionID)
         let journal = try #require(recorder.journal)
 
-        // Every accepted fix schedules a merge of its own, and one of those is
-        // still in flight here. Left alone it would race the merge under test
-        // for the same staged fix — and the loser returns early, having
-        // asserted nothing. Awaiting it first means it finds an empty store,
-        // and the only merge that sees the fix below is the one being driven.
+        // Each accepted fix schedules a merge of its own. One still in flight
+        // could take the staged fix from the merge under test.
         await recorder.pendingFixMergeTask?.value
 
-        // Twenty seconds clear of both live fixes, so normalization's
-        // five-second deduplication keeps it and the merge is worth one point.
+        // Twenty seconds clear of both live fixes, or it would be dropped as
+        // the phone's own (``RecordingPreparation/widgetDuplicateSeconds``).
         await sharedStore.setPendingFixes([
             SharedRecordingFix(
                 sessionID: sessionID,
@@ -99,14 +72,12 @@ extension HikeRecorderTests {
         )
         #expect(recorder.phase == .recording, "giving up is not a failure state")
 
-        // Nothing was lost by giving up: the widget's fix is on disk, and the
-        // very next accepted fix rebuilds from the journal that now holds it.
+        // The widget's fix is on disk, for the next merge or Stop to read.
         let mergedSession = try #require(await journal.loadSession())
         #expect(mergedSession.points.count == liveBefore + 1)
 
-        // The same refresh, on the same journal, with nothing moving under it.
-        // This is what makes the four assertions above a finding rather than a
-        // fixture that had nothing to adopt.
+        // The same refresh with nothing moving under it: there was something to
+        // adopt.
         await recorder.refreshLiveStateAfterJournalMerge(
             expectedSessionID: sessionID,
             journal: journal
