@@ -49,7 +49,7 @@ OpenHikes/General/TrailListRow.swift
 OpenHikes/Hikes/Detail/ElevationChartView.swift
 OpenHikes/Hikes/Detail/HikeActionRow.swift
 OpenHikes/Hikes/Detail/HikeDetailComponents.swift
-OpenHikes/Hikes/Detail/HikeDetailView+Community.swift
+OpenHikes/Hikes/Detail/CommunityShareButton.swift
 OpenHikes/Hikes/Detail/HikeDetailView.swift
 OpenHikes/Hikes/Detail/HikeSegmentList.swift
 OpenHikes/Hikes/Trail/HikeDifficultySection.swift
