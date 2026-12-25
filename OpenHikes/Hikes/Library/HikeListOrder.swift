@@ -112,9 +112,9 @@ enum HikeListOrder {
     /// Gives the hiker's order up. Off every row that has a position, and not
     /// by the hikes on the list: one that iCloud took away for a while would
     /// bring its position back, and the hiker's order with it.
-    static func reset(in context: ModelContext) {
+    static func reset(in context: ModelContext) throws {
         let placed = FetchDescriptor<HikeLocalState>(predicate: #Predicate { $0.listOrder != nil })
-        for row in (try? context.fetch(placed)) ?? [] { row.listOrder = nil }
+        for row in try context.fetch(placed) { row.listOrder = nil }
     }
 
     /// Writes 0, 1, 2… down every row, moved or not: gaps would make a second

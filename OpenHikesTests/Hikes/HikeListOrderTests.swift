@@ -95,7 +95,7 @@ struct HikeListOrderTests {
         let hikes = try makeHikes(in: context)
         HikeListOrder.move(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil), from: IndexSet(integer: 2), to: 0)
 
-        HikeListOrder.reset(in: context)
+        try HikeListOrder.reset(in: context)
 
         #expect(!HikeListOrder.isCustom(hikes))
         #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == ["Newest", "Middle", "Oldest"])
@@ -111,7 +111,7 @@ struct HikeListOrderTests {
         context.insert(missing)
         try context.save()
 
-        HikeListOrder.reset(in: context)
+        try HikeListOrder.reset(in: context)
 
         #expect(missing.listOrder == nil)
     }
