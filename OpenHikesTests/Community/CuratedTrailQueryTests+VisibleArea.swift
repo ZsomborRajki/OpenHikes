@@ -241,8 +241,8 @@ extension CuratedTrailQueryTests {
     /// on the equator.
     @Test("a box's area is measured on the ground")
     func areaIsMeasuredOnTheGround() {
-        let alpine = TrailCellBounds(south: 47.58, west: 12.81, north: 47.68, east: 12.91)
-        let equatorial = TrailCellBounds(south: -0.05, west: 10.0, north: 0.05, east: 10.1)
+        let alpine = GridBox(south: 47.58, west: 12.81, north: 47.68, east: 12.91)
+        let equatorial = GridBox(south: -0.05, west: 10.0, north: 0.05, east: 10.1)
         let squareKilometer = 1_000_000.0
         let alpineArea = CuratedTrailQuery.areaSquareMeters(of: alpine) / squareKilometer
         let equatorialArea = CuratedTrailQuery.areaSquareMeters(of: equatorial) / squareKilometer

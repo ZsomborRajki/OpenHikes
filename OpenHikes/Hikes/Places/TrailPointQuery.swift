@@ -98,7 +98,7 @@ nonisolated enum TrailPointQuery {
     /// which is an answer and is drawn as a dimmed pill.
     /// ``CuratedTrailQuery/searchBoxes(for:)`` has a higher ceiling, so this
     /// one's guard comes first.
-    static func searchBoxes(for area: CommunitySearchArea) -> [TrailCellBounds] {
+    static func searchBoxes(for area: CommunitySearchArea) -> [GridBox] {
         guard area.radiusMeters > 0, area.radiusMeters <= maximumRadiusMeters else { return [] }
         return CuratedTrailQuery.searchBoxes(for: area)
     }
@@ -108,7 +108,7 @@ nonisolated enum TrailPointQuery {
     /// antimeridian search be one request. `nil` where that leaves nothing to
     /// ask for.
     static func query(
-        in boxes: [TrailCellBounds],
+        in boxes: [GridBox],
         symbols: Set<TrailPlaceSymbol> = Set(TrailPlaceSymbol.allCases)
     ) -> String? {
         let asked = kinds.filter { symbols.contains($0.symbol) }

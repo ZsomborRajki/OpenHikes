@@ -74,17 +74,12 @@ nonisolated extension DegreeGrid {
     /// `square` from its row and column. The longitudes run west to east and
     /// may go on past ±180°. Empty for a box that is not one.
     func squares<Square>(
-        south: Double,
-        west: Double,
-        north: Double,
-        east: Double,
+        covering box: GridBox,
         _ square: (_ row: Int, _ column: Int) -> Square
     ) -> [Square] {
-        guard south.isFinite, west.isFinite, north.isFinite, east.isFinite,
-              south <= north, west <= east
-        else { return [] }
-        let rows = row(ofLatitude: south)...row(ofLatitude: north)
-        let columns = columns(from: west, through: east)
+        guard box.isFiniteAndOrdered else { return [] }
+        let rows = row(ofLatitude: box.south)...row(ofLatitude: box.north)
+        let columns = columns(from: box.west, through: box.east)
         return rows.flatMap { row in
             columns.map { square(row, $0) }
         }
@@ -143,5 +138,49 @@ nonisolated extension DegreeGrid {
             secondIn: 0..<columnCount
         )
         return numbers.map { (row: $0.0, column: $0.1) }
+    }
+}
+
+// MARK: - A box
+
+/// A south/west/north/east box, in degrees or in a square's own units.
+nonisolated struct GridBox: Hashable, Sendable {
+    var south: Double
+    var west: Double
+    var north: Double
+    var east: Double
+
+    var isFiniteAndOrdered: Bool {
+        south.isFinite && west.isFinite && north.isFinite && east.isFinite && south <= north && west <= east
+    }
+
+    /// Whether any of the step that runs `step.x` east and `step.y` north from
+    /// `start` is inside the box, by Liang–Barsky. A step that runs along an
+    /// edge, or that only touches a corner, counts.
+    func touches(from start: (x: Double, y: Double), step: (x: Double, y: Double)) -> Bool {
+        let sides = [
+            (direction: -step.x, room: start.x - west),
+            (direction: step.x, room: east - start.x),
+            (direction: -step.y, room: start.y - south),
+            (direction: step.y, room: north - start.y),
+        ]
+        var entering = 0.0
+        var leaving = 1.0
+        for side in sides {
+            if side.direction == 0 {
+                // Running along this side: inside it all the way, or outside
+                // it.
+                guard side.room >= 0 else { return false }
+                continue
+            }
+            let crossing = side.room / side.direction
+            if side.direction < 0 {
+                entering = max(entering, crossing)
+            } else {
+                leaving = min(leaving, crossing)
+            }
+            guard entering <= leaving else { return false }
+        }
+        return true
     }
 }

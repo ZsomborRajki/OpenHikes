@@ -71,7 +71,7 @@ enum PlaceSquareBuild {
         var filed: [PlaceSquare: [PlaceSquareFile.Place]] = [:]
         func file(_ place: PlaceSquareFile.Place) {
             let scale = Double(PlaceSquareFile.standardCoordinateScale)
-            let squares = PlaceSquareGrid.squares(covering: TrailCellBounds(
+            let squares = PlaceSquareGrid.squares(covering: GridBox(
                 south: Double(place.box.south) / scale,
                 west: Double(place.box.west) / scale,
                 north: Double(place.box.north) / scale,

@@ -72,7 +72,7 @@ struct KeptSquareFilesTests {
             case .trails:
                 let library = TrailCellLibraryTests.makeLibrary(server, directory: directory, clock: clock)
                 let answer = try await library.trails(
-                    in: [TrailCellBounds(south: 47.598, west: 12.8, north: 47.642, east: 12.84)],
+                    in: [GridBox(south: 47.598, west: 12.8, north: 47.642, east: 12.84)],
                     nearest: CLLocationCoordinate2D(latitude: 47.62, longitude: 12.82),
                     limit: 10
                 )

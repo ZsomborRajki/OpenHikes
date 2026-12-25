@@ -15,7 +15,7 @@ import Testing
 struct PlaceSquareGridTests {
     /// The squares a point's own box touches: where a node is filed.
     static func squares(atLatitude latitude: Double, longitude: Double) -> [PlaceSquare] {
-        PlaceSquareGrid.squares(covering: TrailCellBounds(
+        PlaceSquareGrid.squares(covering: GridBox(
             south: latitude,
             west: longitude,
             north: latitude,
@@ -46,8 +46,8 @@ struct PlaceSquareGridTests {
     /// filed, so the two meet in every square they share and no other.
     @Test("a box reads the squares it touches, and no others")
     func aSearchReadsWhatItTouches() {
-        let inside = TrailCellBounds(south: 47.598, west: 12.86675, north: 47.642, east: 12.93325)
-        let straddling = TrailCellBounds(south: 47.9, west: 12.9, north: 48.1, east: 13.1)
+        let inside = GridBox(south: 47.598, west: 12.86675, north: 47.642, east: 12.93325)
+        let straddling = GridBox(south: 47.9, west: 12.9, north: 48.1, east: 13.1)
 
         #expect(PlaceSquareGrid.squares(covering: inside) == [PlaceSquare(row: 137, column: 192)])
         #expect(Set(PlaceSquareGrid.squares(covering: straddling)) == [
@@ -58,10 +58,10 @@ struct PlaceSquareGridTests {
 
     @Test("a box past the antimeridian wraps, and a box that is not one reads nothing")
     func wrappedAndBrokenBoxes() {
-        let wrapping = TrailCellBounds(south: -17.5, west: 179.5, north: -17.2, east: 180.5)
-        let inverted = TrailCellBounds(south: 48, west: 13, north: 47, east: 12)
-        let infinite = TrailCellBounds(south: 47, west: -.infinity, north: 48, east: 13)
-        let wholeWorld = TrailCellBounds(south: 0, west: -360, north: 0.5, east: 360)
+        let wrapping = GridBox(south: -17.5, west: 179.5, north: -17.2, east: 180.5)
+        let inverted = GridBox(south: 48, west: 13, north: 47, east: 12)
+        let infinite = GridBox(south: 47, west: -.infinity, north: 48, east: 13)
+        let wholeWorld = GridBox(south: 0, west: -360, north: 0.5, east: 360)
 
         #expect(PlaceSquareGrid.squares(covering: wrapping).map(\.column) == [359, 0])
         #expect(PlaceSquareGrid.squares(covering: inverted).isEmpty)

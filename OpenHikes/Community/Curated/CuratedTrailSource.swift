@@ -189,7 +189,7 @@ extension CuratedTrailSource {
         return CuratedListing(trails: nearest, notice: notice)
     }
 
-    private func askOverpass(in boxes: [TrailCellBounds]) async throws -> [CuratedTrail] {
+    private func askOverpass(in boxes: [GridBox]) async throws -> [CuratedTrail] {
         guard let query = CuratedTrailQuery.listingWithLinesQuery(in: boxes) else {
             throw CuratedTrailSearchRefusal.widerThanOverpassIsAsked
         }

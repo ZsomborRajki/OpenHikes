@@ -48,7 +48,7 @@ nonisolated enum HikingRoutesDrawing {
             MKMapRect(x: reached.minX, y: 0, width: reached.width, height: MKMapSize.world.height)
         )
         guard !rect.isNull, !rect.isEmpty else { return [] }
-        let box = RouteSquareBounds(
+        let box = GridBox(
             south: MKMapPoint(x: 0, y: rect.maxY).coordinate.latitude,
             west: longitude(atX: rect.minX),
             north: MKMapPoint(x: 0, y: rect.minY).coordinate.latitude,

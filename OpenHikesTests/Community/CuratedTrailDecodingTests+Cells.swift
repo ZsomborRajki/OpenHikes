@@ -22,7 +22,7 @@ import Testing
 // swiftlint:disable no_magic_numbers
 
 extension CuratedTrailDecodingTests {
-    private static let area = TrailCellBounds(south: 47.5, west: 12.9, north: 47.7, east: 13.1)
+    private static let area = GridBox(south: 47.5, west: 12.9, north: 47.7, east: 13.1)
     private static let center = CLLocationCoordinate2D(latitude: 47.6, longitude: 13)
 
     /// A route of one way, `index` steps north of the area's middle.

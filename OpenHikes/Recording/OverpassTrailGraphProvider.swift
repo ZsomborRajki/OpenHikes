@@ -665,11 +665,10 @@ private extension OverpassTrailGraphProvider {
         return try decodeGraph(from: OverpassRequest.body(of: response))
     }
 
-    nonisolated private static func query(for box: TrailGraphSquareLibrary.Bounds) -> String {
-        let bounds = "\(box.south),\(box.west),\(box.north),\(box.east)"
-        return """
+    nonisolated private static func query(for box: GridBox) -> String {
+        """
         [out:json][timeout:\(queryTimeoutSeconds)];
-        way["highway"~"^(\(TrailGraphHighway.all.joined(separator: "|")))$"](\(bounds))->.ways;
+        way["highway"~"^(\(TrailGraphHighway.all.joined(separator: "|")))$"](\(box.overpassLiteral))->.ways;
         rel(bw.ways)["route"="hiking"]->.routes;
         node(w.ways)->.wayNodes;
         (.ways;.routes;.wayNodes;);

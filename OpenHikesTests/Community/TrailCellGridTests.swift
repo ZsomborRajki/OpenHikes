@@ -25,7 +25,7 @@ import Testing
 
 @Suite("Trail cell grid")
 struct TrailCellGridTests {
-    private static func names(reaching box: TrailCellBounds) -> [String] {
+    private static func names(reaching box: GridBox) -> [String] {
         TrailCellGrid.cells(reaching: box).map(TrailCellGrid.recordName(for:))
     }
 
@@ -77,7 +77,7 @@ struct TrailCellGridTests {
     /// sheet, six squares and 382 KB of them.
     @Test("a search of a valley reads the squares within reach of it, and no more")
     func aValleysSquares() {
-        let pilis = TrailCellBounds(south: 47.66, west: 18.86, north: 47.77, east: 19.02)
+        let pilis = GridBox(south: 47.66, west: 18.86, north: 47.77, east: 19.02)
 
         #expect(Self.names(reaching: pilis) == [
             "trails1_550_794", "trails1_550_795", "trails1_550_796",
@@ -87,7 +87,7 @@ struct TrailCellGridTests {
 
     @Test("a search beside the date line reads squares on both sides of it, each once")
     func acrossTheDateLine() {
-        let fiji = TrailCellBounds(south: -17.0, west: 179.9, north: -16.9, east: 180)
+        let fiji = GridBox(south: -17.0, west: 179.9, north: -16.9, east: 180)
 
         let names = Self.names(reaching: fiji)
 
@@ -98,7 +98,7 @@ struct TrailCellGridTests {
 
     @Test("a box all the way round the world reads every column once")
     func allTheWayRound() {
-        let band = TrailCellBounds(south: 0.01, west: -180, north: 0.02, east: 180)
+        let band = GridBox(south: 0.01, west: -180, north: 0.02, east: 180)
 
         let cells = TrailCellGrid.cells(reaching: band)
 
@@ -108,9 +108,9 @@ struct TrailCellGridTests {
 
     @Test("something that is not a box reads nothing")
     func notABox() {
-        #expect(TrailCellGrid.cells(reaching: TrailCellBounds(south: 2, west: 0, north: 1, east: 1)).isEmpty)
-        #expect(TrailCellGrid.cells(reaching: TrailCellBounds(south: 0, west: 2, north: 1, east: 1)).isEmpty)
-        #expect(TrailCellGrid.cells(reaching: TrailCellBounds(south: .nan, west: 0, north: 1, east: 1)).isEmpty)
+        #expect(TrailCellGrid.cells(reaching: GridBox(south: 2, west: 0, north: 1, east: 1)).isEmpty)
+        #expect(TrailCellGrid.cells(reaching: GridBox(south: 0, west: 2, north: 1, east: 1)).isEmpty)
+        #expect(TrailCellGrid.cells(reaching: GridBox(south: .nan, west: 0, north: 1, east: 1)).isEmpty)
     }
 
     // MARK: - The reach
@@ -138,7 +138,7 @@ struct TrailCellGridTests {
             let width = shape.width * 0.99 / (metersPerDegree * eastScale)
             // Straddling a square's corner, where a route reaches into the
             // most squares it is not filed in.
-            let route = TrailCellBounds(
+            let route = GridBox(
                 south: latitude - height / 2,
                 west: 13 - width / 2,
                 north: latitude + height / 2,
@@ -154,7 +154,7 @@ struct TrailCellGridTests {
                 (route.north, route.east),
             ]
             for corner in corners {
-                let search = TrailCellBounds(south: corner.0, west: corner.1, north: corner.0, east: corner.1)
+                let search = GridBox(south: corner.0, west: corner.1, north: corner.0, east: corner.1)
                 #expect(
                     TrailCellGrid.cells(reaching: search).contains(filed),
                     "a route \(shape) at \(latitude)° is out of reach from its own corner"

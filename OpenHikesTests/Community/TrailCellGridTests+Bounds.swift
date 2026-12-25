@@ -27,16 +27,16 @@ extension TrailCellGridTests {
 
     /// A square box whose diagonal on the ground is `diagonalMeters`, its
     /// width taken at the southern edge, where
-    /// ``TrailCellBounds/spanMeters`` measures it.
+    /// ``GridBox/spanMeters`` measures it.
     private static func box(
         diagonalMeters: Double,
         at latitude: Double = 47.63,
         longitude: Double = 12.86
-    ) -> TrailCellBounds {
+    ) -> GridBox {
         let edge = diagonalMeters / sqrt(2)
         let latitudeSpan = edge / metersPerDegree
         let longitudeSpan = edge / (metersPerDegree * cos(latitude * .pi / 180))
-        return TrailCellBounds(
+        return GridBox(
             south: latitude,
             west: longitude,
             north: latitude + latitudeSpan,
@@ -82,13 +82,13 @@ extension TrailCellGridTests {
 
     @Test("a box with no numbers in it is not a day hike")
     func nonFiniteBoxIsRejected() {
-        let box = TrailCellBounds(south: .nan, west: 12.86, north: .nan, east: 13)
+        let box = GridBox(south: .nan, west: 12.86, north: .nan, east: 13)
         #expect(!box.isDayHike)
     }
 
     @Test("a curated pin stands in the middle of the route's box")
     func centerIsTheBoxMidpoint() {
-        let box = TrailCellBounds(south: 47.5, west: 12.8, north: 47.7, east: 13)
+        let box = GridBox(south: 47.5, west: 12.8, north: 47.7, east: 13)
         let center = box.centerCoordinate
         #expect(center.latitude.isApproximatelyEqual(to: 47.6, absoluteTolerance: Self.coordinateTolerance))
         #expect(center.longitude.isApproximatelyEqual(to: 12.9, absoluteTolerance: Self.coordinateTolerance))
@@ -96,7 +96,7 @@ extension TrailCellGridTests {
 
     @Test("a route across the date line is pinned on the line, not on zero")
     func centerOfAnAntimeridianBoxStaysOnTheLine() {
-        let box = TrailCellBounds(
+        let box = GridBox(
             south: 66.0,
             west: -179.99,
             north: 66.01,
@@ -110,7 +110,7 @@ extension TrailCellGridTests {
 
     @Test("the date line is crossed at its true width, and nothing else is")
     func antimeridianSpanIsTheShortWayRound() {
-        let sliver = TrailCellBounds(
+        let sliver = GridBox(
             south: 66.0,
             west: -179.99,
             north: 66.01,
@@ -120,7 +120,7 @@ extension TrailCellGridTests {
 
         // Half the northern hemisphere in the same shape. The complement is
         // 160°, thousands of kilometers at this latitude.
-        let continental = TrailCellBounds(
+        let continental = GridBox(
             south: 66.0,
             west: -100,
             north: 67,
@@ -132,7 +132,7 @@ extension TrailCellGridTests {
     /// The short way round may be taken only across the date line.
     @Test("an ordinary box is read exactly as it was before")
     func ordinaryBoxKeepsItsWidth() {
-        let box = TrailCellBounds(south: 47.5, west: 12.8, north: 47.7, east: 13)
+        let box = GridBox(south: 47.5, west: 12.8, north: 47.7, east: 13)
         #expect(
             box.longitudeSpanDegrees.isApproximatelyEqual(
                 to: 0.2,
@@ -144,7 +144,7 @@ extension TrailCellGridTests {
     /// The box's middle is west of the line, at −180.1°.
     @Test("a pin's longitude is in range on either side of the date line")
     func aPinIsInRange() {
-        let box = TrailCellBounds(south: 66, west: -179.9, north: 66.01, east: 179.7)
+        let box = GridBox(south: 66, west: -179.9, north: 66.01, east: 179.7)
         #expect(box.center.longitude.isApproximatelyEqual(to: -180.1, absoluteTolerance: Self.coordinateTolerance))
         #expect(
             box.centerCoordinate.longitude.isApproximatelyEqual(to: 179.9, absoluteTolerance: Self.coordinateTolerance)
@@ -156,13 +156,13 @@ extension TrailCellGridTests {
     /// The grid's file cannot use `RouteGeometry`, because the tool that files
     /// the squares compiles it without the app's packages.
     @Test("a box's diagonal is what RouteGeometry's distance makes it", arguments: [
-        TrailCellBounds(south: 47.62, west: 12.97, north: 47.628, east: 12.98),
-        TrailCellBounds(south: 45, west: 10, north: 49, east: 15),
-        TrailCellBounds(south: -17.01, west: -179.99, north: -16.99, east: 179.99),
-        TrailCellBounds(south: 69.9, west: 25.1, north: 70.05, east: 25.6),
-        TrailCellBounds(south: 0, west: 0, north: 0, east: 0),
+        GridBox(south: 47.62, west: 12.97, north: 47.628, east: 12.98),
+        GridBox(south: 45, west: 10, north: 49, east: 15),
+        GridBox(south: -17.01, west: -179.99, north: -16.99, east: 179.99),
+        GridBox(south: 69.9, west: 25.1, north: 70.05, east: 25.6),
+        GridBox(south: 0, west: 0, north: 0, east: 0),
     ])
-    func theDiagonalIsRouteGeometrys(box: TrailCellBounds) {
+    func theDiagonalIsRouteGeometrys(box: GridBox) {
         let corner = CLLocationCoordinate2D(latitude: box.south, longitude: box.west)
         let height = RouteGeometry.distanceMeters(
             from: corner,

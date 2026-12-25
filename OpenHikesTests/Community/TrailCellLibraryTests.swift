@@ -24,7 +24,7 @@ private extension TrailCellLibrary {
     /// An ordinary page of `boxes`, sorted outward from the valley's middle:
     /// what most cases here ask, since what they are about is whether there
     /// is an answer at all.
-    func trails(in boxes: [TrailCellBounds]) async throws -> TrailCellAnswer {
+    func trails(in boxes: [GridBox]) async throws -> TrailCellAnswer {
         try await trails(
             in: boxes,
             nearest: TrailCellLibraryTests.valleyCenter,
@@ -40,7 +40,7 @@ struct TrailCellLibraryTests {
     /// The map above a half-height sheet at a five-kilometre view — the area
     /// `CuratedTrailSourceTests+OneRequest` searches — which is within reach
     /// of exactly two squares.
-    static let valley = TrailCellBounds(south: 47.598, west: 12.93675, north: 47.642, east: 13.00325)
+    static let valley = GridBox(south: 47.598, west: 12.93675, north: 47.642, east: 13.00325)
     static let valleyCenter = CLLocationCoordinate2D(latitude: 47.62, longitude: 12.97)
     static let westSquare = "trails1_550_771"
     static let eastSquare = "trails1_550_772"
@@ -322,7 +322,7 @@ struct TrailCellLibraryTests {
         let directory = Self.scratchDirectory()
         // The western square alone: a search a little to the west, whose
         // reach stops short of the eastern one.
-        let westward = TrailCellBounds(south: 47.598, west: 12.8, north: 47.642, east: 12.84)
+        let westward = GridBox(south: 47.598, west: 12.8, north: 47.642, east: 12.84)
         let library = Self.makeLibrary(server, directory: directory)
 
         _ = try await library.trails(in: [westward])
@@ -370,7 +370,7 @@ struct TrailCellLibraryTests {
     @Test("an area that would need more squares than a search may read is no answer, and no request")
     func tooManySquares() async throws {
         let server = StubSquareServer()
-        let polar = TrailCellBounds(south: 88.9, west: 0, north: 89, east: 90)
+        let polar = GridBox(south: 88.9, west: 0, north: 89, east: 90)
 
         let answer = try await Self.makeLibrary(server).trails(in: [polar])
 

@@ -115,7 +115,7 @@ struct CuratedTrailQueryTests {
     @Test("the bounding box reaches Overpass in south, west, north, east order")
     func listingQuerySpellsTheBoxInOverpassOrder() throws {
         let query = try #require(CuratedTrailQuery.listingWithLinesQuery(
-            in: [TrailCellBounds(south: 47, west: 12, north: 47.1, east: 12.1)]
+            in: [GridBox(south: 47, west: 12, north: 47.1, east: 12.1)]
         ))
         #expect(query.contains("(47.0,12.0,47.1,12.1)"))
     }

@@ -80,7 +80,7 @@ nonisolated struct PlaceSquareLibrary: Sendable {
     /// or why the squares cannot say. Throws only a cancellation.
     @concurrent
     func places(
-        in boxes: [TrailCellBounds],
+        in boxes: [GridBox],
         showing symbols: Set<TrailPlaceSymbol>
     ) async throws -> PlaceSquareAnswer {
         let names = Self.recordNames(covering: boxes)
@@ -143,7 +143,7 @@ nonisolated extension PlaceSquareLibrary {
     static func places(
         in squares: some Sequence<PlaceSquareFile>,
         showing symbols: Set<TrailPlaceSymbol>,
-        where isWanted: (_ pin: CLLocationCoordinate2D, _ ground: TrailCellBounds) -> Bool
+        where isWanted: (_ pin: CLLocationCoordinate2D, _ ground: GridBox) -> Bool
     ) -> [TrailPlace] {
         var offered: Set<Filed> = []
         var found: [TrailPlace] = []
@@ -154,7 +154,7 @@ nonisolated extension PlaceSquareLibrary {
                     latitude: Double(place.point.latitude) / scale,
                     longitude: Double(place.point.longitude) / scale
                 )
-                let ground = TrailCellBounds(
+                let ground = GridBox(
                     south: Double(place.box.south) / scale,
                     west: Double(place.box.west) / scale,
                     north: Double(place.box.north) / scale,
@@ -183,7 +183,7 @@ nonisolated extension PlaceSquareLibrary {
         var id: Int64
     }
 
-    static func recordNames(covering boxes: [TrailCellBounds]) -> [String] {
+    static func recordNames(covering boxes: [GridBox]) -> [String] {
         boxes.lazy
             .flatMap(PlaceSquareGrid.squares(covering:))
             .uniqued()
@@ -191,7 +191,7 @@ nonisolated extension PlaceSquareLibrary {
     }
 }
 
-nonisolated private extension TrailCellBounds {
+nonisolated private extension GridBox {
     /// Edges included, as in Overpass's own box filter.
     func overlaps(_ ground: Self) -> Bool {
         ground.south <= north && south <= ground.north && ground.west <= east && west <= ground.east
