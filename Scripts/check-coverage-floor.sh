@@ -6,10 +6,10 @@
 # saying what was measured over which selection, and fails the step when the
 # number fell under the floor.
 #
-# With COVERAGE_EXCLUSIONS set, the number is recomputed over the target's
-# files with the listed ones left out, and the whole-target figure is published
-# beside it for the trend. What belongs in that list, and why measuring every
-# file made this gate answer the wrong question, is argued in the list itself.
+# The number is over the target's files with the ones in the list at
+# COVERAGE_EXCLUSIONS left out, and the whole-target figure is published beside
+# it for the trend. What belongs in that list, and why measuring every file made
+# this gate answer the wrong question, is argued in the list itself.
 #
 # The floor, the target and the selection are environment variables, because the
 # argument for each is a comment in `.github/workflows/ci.yml` next to the value
@@ -34,10 +34,10 @@ Environment:
   COVERAGE_TARGET     The target the floor is about (e.g. OpenHikes.app)
   COVERAGE_FLOOR      The percentage the run must reach (e.g. 55.0)
   COVERAGE_SELECTION  What ran, named in the published line
-  COVERAGE_EXCLUSIONS Optional. A file of repo-relative paths, one per line,
-                      left out of the measurement. Blank lines and lines
-                      starting with # are ignored. A path matching no file in
-                      the report fails the gate.
+  COVERAGE_EXCLUSIONS A file of repo-relative paths, one per line, left out of
+                      the measurement. Blank lines and lines starting with #
+                      are ignored. A path matching no file in the report fails
+                      the gate.
 EOF
 }
 
@@ -56,6 +56,7 @@ fi
 : "${COVERAGE_TARGET:?COVERAGE_TARGET is not set}"
 : "${COVERAGE_FLOOR:?COVERAGE_FLOOR is not set}"
 : "${COVERAGE_SELECTION:?COVERAGE_SELECTION is not set}"
+: "${COVERAGE_EXCLUSIONS:?COVERAGE_EXCLUSIONS is not set}"
 
 # Puts a line on the job summary as well as in the log, when there is one.
 publish() {
@@ -63,23 +64,17 @@ publish() {
     printf '%s\n' "$1" >> "$GITHUB_STEP_SUMMARY"
 }
 
-# The paths left out of the measurement, if any, without the list's comments.
-patterns=""
-if [[ -n "${COVERAGE_EXCLUSIONS:-}" ]]; then
-    if [[ ! -f "$COVERAGE_EXCLUSIONS" ]]; then
-        echo "::error::No exclusion list at $COVERAGE_EXCLUSIONS."
-        exit 2
-    fi
-    patterns="$(sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$COVERAGE_EXCLUSIONS")"
+if [[ ! -f "$COVERAGE_EXCLUSIONS" ]]; then
+    echo "::error::No exclusion list at $COVERAGE_EXCLUSIONS."
+    exit 2
 fi
+
+# The paths left out of the measurement, without the list's comments.
+patterns="$(sed -e 's/[[:space:]]*$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$COVERAGE_EXCLUSIONS")"
 
 # The one target the floor is about. A report with no such target is not zero
 # coverage but a report about something else, such as a renamed target or an
 # uninstrumented build, so the targets that were in it are named.
-#
-# With no exclusions the target's own totals are used, so a report carrying no
-# per-file breakdown still measures. With exclusions the number is summed from
-# the files that survive the list, so a report without them is refused.
 measured="$(
     jq -r --arg target "$COVERAGE_TARGET" --arg exclusions "$patterns" '
         ($exclusions | split("\n") | map(select(length > 0))) as $patterns
@@ -91,8 +86,6 @@ measured="$(
                   ($targets | map(.name // "?") | join(", ")) as $seen
                   | if $seen == "" then "nothing" else $seen end
               )
-          elif ($patterns | length) == 0 then
-              "found\t\($found.lineCoverage)\t\($found.coveredLines)\t\($found.executableLines)\t\($found.coveredLines)\t\($found.executableLines)\t0\t0\t"
           elif ($found.files == null) then
               "nofiles\t"
           else
@@ -146,11 +139,9 @@ line="\`$COVERAGE_TARGET\` line coverage **$percentage%**, $standing the $floor%
 
 # The whole-target number is published beside the gated one, or the exclusions
 # would be invisible to everyone but whoever went looking for the list.
-if [[ "${droppedFiles:-0}" != "0" ]]; then
-    whole="$(awk -v covered="$wholeCovered" -v executable="$wholeExecutable" \
-        'BEGIN { printf "%.2f", (executable > 0 ? covered * 100 / executable : 0) }')"
-    line="$line Excludes $droppedFiles view files and the $droppedLines lines in them; the whole target reads **$whole%** ($wholeCovered/$wholeExecutable)."
-fi
+whole="$(awk -v covered="$wholeCovered" -v executable="$wholeExecutable" \
+    'BEGIN { printf "%.2f", (executable > 0 ? covered * 100 / executable : 0) }')"
+line="$line Excludes $droppedFiles view files and the $droppedLines lines in them; the whole target reads **$whole%** ($wholeCovered/$wholeExecutable)."
 
 # Printed before the failure, so a failing run says what was measured.
 printf '%s\n' "$line"
