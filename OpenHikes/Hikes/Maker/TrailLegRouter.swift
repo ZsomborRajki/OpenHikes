@@ -281,7 +281,7 @@ nonisolated private extension OverpassTrailLegRouter {
     /// leg of a hike at one pace.
     static func atHikingPace(_ route: TrailLegRoute) -> TrailLegRoute {
         var paced = route
-        paced.travelTime = nil
+        paced.path.travelTime = nil
         paced.alternatives = route.alternatives.map { path in
             var path = path
             path.travelTime = nil
@@ -322,12 +322,7 @@ nonisolated private extension OverpassTrailLegRouter {
                 distanceMeters: RouteGeometry.lengthMeters(of: shape)
             )
         }
-        return TrailLegRoute(
-            coordinates: paths[0].coordinates,
-            distanceMeters: paths[0].distanceMeters,
-            snap: .snapped,
-            alternatives: Array(paths.dropFirst())
-        )
+        return TrailLegRoute(path: paths[0], snap: .snapped, alternatives: Array(paths.dropFirst()))
     }
 
     /// The whole drawn shape of a snapped leg through `path`, or along the one
