@@ -9,6 +9,7 @@
 
 import Foundation
 @testable import OpenHikes
+import Synchronization
 
 // swiftlint:disable legacy_objc_type
 /// Keeps every tile its limits leave room for, the oldest going first, as an
@@ -66,3 +67,8 @@ nonisolated final class StubTileMemory: TileCache.MemoryCache, @unchecked Sendab
     }
 }
 // swiftlint:enable legacy_objc_type
+
+extension TileCache {
+    /// What a load for the map that began now would be held in.
+    nonisolated var mapRound: Int { drawnTiles.withLock { $0.round } }
+}

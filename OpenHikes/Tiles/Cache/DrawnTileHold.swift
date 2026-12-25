@@ -24,10 +24,13 @@ nonisolated struct DrawnTileHold: Sendable {
     private var drawn: [String: Tile] = [:]
     /// Those of the measure before it that have not been drawn since.
     private var drawnBefore: [String: Tile] = [:]
-    /// `nil` while the map draws no tiles.
     private var measureStart: ContinuousClock.Instant?
     /// What ``drawn`` and ``drawnBefore`` cost between them.
     private(set) var byteCount = 0
+    /// Counts the times every tile was let go of. A load for the map keeps the
+    /// one it began in, and is held only in that one: the map it was for may be
+    /// gone since, with nothing left to let go of its tile.
+    private(set) var round = 0
 
     init(ceiling: Int) {
         self.ceiling = ceiling
@@ -37,11 +40,18 @@ nonisolated struct DrawnTileHold: Sendable {
         drawn[key] ?? drawnBefore[key]
     }
 
-    /// Holds the tiles one draw call painted, none where it missed them all.
+    /// The tile held under `key`, which stays for another measure. So does one
+    /// that is painted in place of a missing tile, which no draw call names.
+    mutating func read(_ key: String) -> Tile? {
+        if let tile = drawnBefore.removeValue(forKey: key) { drawn[key] = tile }
+        return drawn[key]
+    }
+
+    /// Holds the tiles one draw call painted, or a load brought for the map.
     ///
     /// - Returns: The tiles whose measures are over, so that the caller frees
     ///   them outside the lock MapKit's drawing threads take.
-    mutating func noteDrawn(
+    mutating func hold(
         _ tiles: [(key: String, tile: Tile)],
         at now: ContinuousClock.Instant
     ) -> [Tile] {
@@ -57,18 +67,12 @@ nonisolated struct DrawnTileHold: Sendable {
         return released
     }
 
-    /// Holds a tile that was loaded for the map, whose redraw is on its way.
-    /// Not one that lands after the map stopped drawing tiles, which nothing
-    /// would let go of.
-    mutating func noteLoaded(_ tile: Tile, forKey key: String, at now: ContinuousClock.Instant) -> [Tile] {
-        measureStart == nil ? [] : noteDrawn([(key, tile)], at: now)
-    }
-
     private mutating func hold(_ tile: Tile, forKey key: String) {
         release(key)
-        // The view before this one goes first.
+        // The view before this one goes first, then what this measure drew
+        // before. Never the newest: its redraw would miss it and load it again.
         if byteCount + tile.byteCost > ceiling { _ = releaseEarlier() }
-        guard byteCount + tile.byteCost <= ceiling else { return }
+        if byteCount + tile.byteCost > ceiling { release { _ in true } }
         drawn[key] = tile
         byteCount += tile.byteCost
     }
@@ -90,8 +94,10 @@ nonisolated struct DrawnTileHold: Sendable {
         for key in Array(drawn.keys) + Array(drawnBefore.keys) where isReleased(key) { release(key) }
     }
 
-    /// Lets go of every tile, until the map draws again.
+    /// Lets go of every tile, those still on their way included.
     mutating func releaseAll() {
-        self = Self(ceiling: ceiling)
+        release { _ in true }
+        measureStart = nil
+        round += 1
     }
 }

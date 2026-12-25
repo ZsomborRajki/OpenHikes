@@ -63,12 +63,6 @@ struct TileRendererShortMemoryTests {
         }
     }
 
-    /// Has the map draw a tile of its own, so that whatever a test then does is
-    /// done to a map that draws.
-    private static func openMap(on stub: TileSandbox) {
-        stub.cache.noteDrawn([key(path(100))])
-    }
-
     @Test("a tile is drawn by the redraw its load asks for, and is not loaded again", arguments: Source.allCases)
     func drawnOnceLoaded(from source: Source) async throws {
         let stub = TileSandbox(
@@ -78,7 +72,6 @@ struct TileRendererShortMemoryTests {
         )
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
-        Self.openMap(on: stub)
         switch source {
         case .browsed: try stub.browse(key: Self.key(Self.path))
         case .savedPastItsAge: try stub.place(in: stub.savedFile(for: Self.key(Self.path)), agedByDays: 8)
@@ -134,7 +127,6 @@ struct TileRendererShortMemoryTests {
         StubTileProtocol.respond { url in
             url.path.hasPrefix("/extras") ? .status(500) : .init(data: landTile)
         }
-        Self.openMap(on: stub)
         let renderer = Self.renderer(on: stub, of: drawnID)
 
         try await Self.bringIn(on: renderer)
@@ -172,16 +164,48 @@ struct TileRendererShortMemoryTests {
         #expect(try Self.paints(renderer))
     }
 
-    @Test("the other colors stand in for a tile that is missing")
+    /// A load may be done before the draw call that asked for it is.
+    @Test("a tile that lands before the map has drawn anything is held")
+    func tileAheadOfTheFirstDrawIsHeld() async throws {
+        let stub = TileSandbox(reachable: false, memory: StubTileMemory(isShortOfMemory: true))
+        try stub.browse(key: Self.key(Self.path))
+
+        _ = await stub.cache.loadStoredTileResult(forKey: Self.key(Self.path))
+
+        #expect(stub.cache.memoryImage(forKey: Self.key(Self.path)) != nil)
+    }
+
+    @Test("a tile that was on its way when the map was changed is not held for the new one")
+    func tileOfTheMapBeforeIsNotHeld() async {
+        let stub = TileSandbox(scripted: true, memory: StubTileMemory(isShortOfMemory: true))
+        defer { stub.tearDown() }
+        StubTileProtocol.alwaysRespond(with: .tile())
+        StubTileProtocol.holdResponses()
+        let load = Task { await stub.cache.loadTileResult(forKey: Self.key(Self.path), isForMap: true) }
+        await StubTileProtocol.waitForRequest()
+
+        stub.cache.forgetDrawnTiles()
+        stub.cache.noteDrawn([Self.key(Self.path, of: TileProvider.openHikesDark.id)])
+        StubTileProtocol.releaseResponses()
+
+        #expect(await load.value.image != nil, "precondition: the tile came")
+        #expect(stub.cache.memoryImage(forKey: Self.key(Self.path)) == nil)
+    }
+
+    @Test("the other colors stand in for a tile that is missing, for as long as they are drawn")
     func standInIsDrawn() async throws {
         let stub = TileSandbox(reachable: false, memory: StubTileMemory(isShortOfMemory: true))
-        Self.openMap(on: stub)
         try stub.browse(key: Self.key(Self.path, of: TileProvider.openStreetMap.id))
         let renderer = Self.renderer(on: stub, of: TileProvider.openHikesDark.id)
 
         try await Self.bringIn(on: renderer)
 
-        #expect(try Self.paints(renderer))
+        for measure in 1...4 {
+            #expect(try Self.paints(renderer))
+            // The map draws on, elsewhere.
+            stub.cache.noteDrawn([Self.key(Self.path(1))], at: .now + TileMemoryBudget.measureLength * measure)
+        }
+        #expect(renderer.redrawCount(at: Self.path) == 1, "and are looked for once")
     }
 
     @Test("a fresh copy is drawn in place of the stale one that is held")
@@ -189,7 +213,6 @@ struct TileRendererShortMemoryTests {
         let stub = TileSandbox(scripted: true, memory: StubTileMemory(isShortOfMemory: true))
         defer { stub.tearDown() }
         StubTileProtocol.alwaysRespond(with: .tile())
-        Self.openMap(on: stub)
         let key = Self.key(Self.path)
         try stub.place(in: stub.savedFile(for: key), agedByDays: 8)
         let renderer = Self.renderer(on: stub)
@@ -210,7 +233,6 @@ struct TileRendererShortMemoryTests {
         let stub = TileSandbox(reachable: false, memory: StubTileMemory(isShortOfMemory: true))
         let near = key(path)
         let far = key(MKTileOverlayPath(x: 100, y: 5800, z: 14, contentScaleFactor: 2))
-        openMap(on: stub)
         try load([near, far], into: stub)
         #expect(stub.cache.memoryImage(forKey: near) != nil, "precondition: held")
         #expect(stub.cache.memoryImage(forKey: far) != nil, "precondition: held")
@@ -220,10 +242,10 @@ struct TileRendererShortMemoryTests {
     /// As the map's loads file them.
     private static func load(_ keys: [String], into stub: TileSandbox) throws {
         let tile = try #require(Fixture.tileImage())
-        for key in keys { stub.cache.cacheInMemory(tile, storedAt: Date(), forKey: key, isForMap: true) }
+        for key in keys { stub.cache.cacheInMemory(tile, storedAt: Date(), forKey: key, mapRound: stub.cache.mapRound) }
     }
 
-    @Test("taking the overlay off lets go of every tile, and of those still on their way")
+    @Test("taking the overlay off lets go of every tile")
     func overlayOffLetsGo() throws {
         let (stub, near, far) = try Self.drawnTiles()
 
@@ -231,8 +253,6 @@ struct TileRendererShortMemoryTests {
 
         #expect(stub.cache.memoryImage(forKey: near) == nil)
         #expect(stub.cache.memoryImage(forKey: far) == nil)
-        try Self.load([near], into: stub)
-        #expect(stub.cache.memoryImage(forKey: near) == nil, "no map is there to draw it")
     }
 
     @Test("a memory warning lets go of the tiles off the screen, and keeps those on it")
@@ -250,7 +270,6 @@ struct TileRendererShortMemoryTests {
         let stub = TileSandbox(reachable: false, memory: StubTileMemory(isShortOfMemory: true))
         let last = MKTileOverlayPath(x: (1 << 14) - 1, y: 5800, z: 14, contentScaleFactor: 2)
         let first = MKTileOverlayPath(x: 0, y: 5800, z: 14, contentScaleFactor: 2)
-        Self.openMap(on: stub)
         try Self.load([Self.key(last), Self.key(first), Self.key(Self.path)], into: stub)
 
         var screen = last.mapRect

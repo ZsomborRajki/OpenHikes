@@ -45,7 +45,7 @@ nonisolated extension TileCache {
         storedAt: Date,
         forKey key: String,
         servedStaleAt: Date? = nil,
-        isForMap: Bool = false
+        mapRound: Int? = nil
     ) {
         let tile = MemoryTile(image: image, storedAt: storedAt, servedStaleAt: servedStaleAt)
         // Priced first, so a larger tile raises the ceiling before the insert
@@ -58,7 +58,7 @@ nonisolated extension TileCache {
         _ = drawnTiles.withLock { hold in
             // A newer copy also replaces the one the map is drawing, whoever
             // asked for it.
-            isForMap || hold[key] != nil ? hold.noteLoaded(tile, forKey: key, at: .now) : []
+            hold.round == mapRound || hold[key] != nil ? hold.hold([(key, tile)], at: .now) : []
         }
     }
 
@@ -94,9 +94,9 @@ nonisolated extension TileCache {
         _ = drawnTiles.withLock { hold in
             let tiles = keys.compactMap { key in
                 // swiftlint:disable:next legacy_objc_type
-                (memory.object(forKey: key as NSString) ?? hold[key]).map { (key: key, tile: $0) }
+                (memory.object(forKey: key as NSString) ?? hold.read(key)).map { (key: key, tile: $0) }
             }
-            return hold.noteDrawn(tiles, at: now)
+            return hold.hold(tiles, at: now)
         }
     }
 
@@ -147,7 +147,8 @@ nonisolated extension TileCache {
     /// ``isRedrawn(_:storedAt:)`` turns away is evicted as an expired one is.
     func memoryImage(forKey key: String, referenceDate: Date = Date()) -> TileImage? {
         // swiftlint:disable:next legacy_objc_type
-        guard let tile = memory.object(forKey: key as NSString) ?? drawnTiles.withLock({ $0[key] }) else { return nil }
+        let filed = memory.object(forKey: key as NSString)
+        guard let tile = filed ?? drawnTiles.withLock({ $0.read(key) }) else { return nil }
         let isUsable = if let servedStaleAt = tile.servedStaleAt {
             servedStaleAt > staleCoverageInvalidatedAt.withLock({ $0 })
                 && referenceDate.timeIntervalSince(servedStaleAt) < Self.staleCoverageRecheckInterval
@@ -176,7 +177,7 @@ nonisolated extension TileCache {
     ) -> Bool {
         mutationTokens.withLock { tokens in
             guard tokens.contains(token) else { return false }
-            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt, isForMap: token.isForMap)
+            cacheInMemory(image, storedAt: Date(), forKey: key, servedStaleAt: readAt, mapRound: token.mapRound)
             return true
         }
     }
@@ -192,7 +193,7 @@ nonisolated extension TileCache {
                 tile.image,
                 storedAt: tile.storedAt,
                 forKey: key,
-                isForMap: token.isForMap
+                mapRound: token.mapRound
             )
             return true
         }
