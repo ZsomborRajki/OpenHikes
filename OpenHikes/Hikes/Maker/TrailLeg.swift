@@ -267,8 +267,9 @@ nonisolated struct TrailLegRoute: Equatable, Sendable {
     /// The way drawn.
     var path: TrailLegPath
     var snap: TrailLegSnap
-    /// Other paths between the same ends, best first. Empty for anything but a
-    /// routed leg.
+    /// Other paths between the same ends. An answer has the best first; in a
+    /// leg, one that is chosen gives its place to the path it replaces. Empty
+    /// for anything but a routed leg.
     var alternatives: [TrailLegPath] = []
 
     var coordinates: [RouteCoordinate] { path.coordinates }
