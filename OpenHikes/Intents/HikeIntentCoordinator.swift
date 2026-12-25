@@ -482,18 +482,20 @@ extension HikeIntentCoordinator {
     /// could not be opened, that the hikes could not be read. An identifier can
     /// outlive its hike, in a shortcut or a Spotlight result.
     func finishedHike(withID id: UUID) throws(HikeIntentFailure) -> SharedHikeSummary {
-        let hike: Hike?
+        // Drafts are left out by the fetch, not after it: nothing keeps two rows of
+        // the mirrored store from having one identifier.
+        var finished = FetchDescriptor<Hike>(predicate: #Predicate { $0.id == id && !$0.isRecording })
+        finished.fetchLimit = 1
+        let found: SharedHikeSummary?
         do {
             // A context for each question: a long-lived one would go on serving
             // hikes deleted since.
-            hike = try SharedHikeCatalogPublisher.fetchHike(ModelContext(container), id)
+            found = try ModelContext(container).fetch(finished).first.map { SharedHikeSummary($0) }
         } catch {
             throw Self.storageFailure(error)
         }
-        guard let hike, !hike.isRecording else {
-            throw storageIsDurable ? .hikeNotFound : .storage
-        }
-        return SharedHikeSummary(hike)
+        guard let found else { throw storageIsDurable ? .hikeNotFound : .storage }
+        return found
     }
 
     /// An outing by the figures *Totals* sums for it, dated by when it began: a
