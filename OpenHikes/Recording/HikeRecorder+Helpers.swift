@@ -36,11 +36,7 @@ extension HikeRecorder {
         let points = Array(
             liveMatchWindow.prefix(Self.liveMatchingMaximumPoints + 1)
         )
-        let expectedGeneration = trace.generation
-        let expectedSessionID = sessionID
         let retainedStart = Self.liveWindowRetainedStart(in: points)
-        let taskID = UUID()
-        liveMatchingTaskID = taskID
         // `.utility` on the whole task: loading the graph is the same
         // background work, and the `@concurrent` match takes its priority from
         // here.
@@ -48,9 +44,6 @@ extension HikeRecorder {
             await self?.performLiveMatchTask(
                 points: points,
                 retainedStart: retainedStart,
-                expectedGeneration: expectedGeneration,
-                expectedSessionID: expectedSessionID,
-                taskID: taskID,
                 trailGraphProvider: trailGraphProvider
             )
         }
@@ -59,25 +52,18 @@ extension HikeRecorder {
     func performLiveMatchTask(
         points: [RecordingPoint],
         retainedStart: Int,
-        expectedGeneration: Int,
-        expectedSessionID: UUID?,
-        taskID: UUID,
         trailGraphProvider: any TrailGraphProviding
     ) async {
         let graph = await loadLiveGraph(for: points, provider: trailGraphProvider)
         guard !Task.isCancelled else { return }
         let match = await TrailMatcher.matchOffMain(points: points, graph: graph)
 
-        guard isMatchStillValid(
-            expectedSessionID: expectedSessionID,
-            expectedGeneration: expectedGeneration,
-            taskID: taskID
-        ) else { return }
+        // Once this one is cancelled, the handle and the line can be a newer
+        // match's.
+        guard !Task.isCancelled else { return }
         liveMatchingTask = nil
-        liveMatchingTaskID = nil
 
-        guard !Task.isCancelled,
-              phase == .waitingForFix || phase == .recording else {
+        guard phase == .waitingForFix || phase == .recording else {
             if liveMatchNeedsRun {
                 scheduleLiveMatching()
             }
@@ -96,19 +82,12 @@ extension HikeRecorder {
         }
 
         let newerPoints = Array(liveMatchWindow.dropFirst(points.count))
-        guard applyMatchWindowUpdate(
+        applyMatchWindowUpdate(
             match: match,
             points: points,
             retainedStart: retainedStart,
-            newerPoints: newerPoints,
-            expectedGeneration: expectedGeneration
-        ) else {
-            if liveMatchNeedsRun {
-                scheduleLiveMatching()
-            }
-            return
-        }
-
+            newerPoints: newerPoints
+        )
         applyCurrentTrail(match.currentTrail, isCurrent: newerPoints.isEmpty)
         if liveMatchNeedsRun || !newerPoints.isEmpty {
             scheduleLiveMatching()
@@ -152,23 +131,12 @@ extension HikeRecorder {
         }
     }
 
-    func isMatchStillValid(
-        expectedSessionID: UUID?,
-        expectedGeneration: Int,
-        taskID: UUID
-    ) -> Bool {
-        liveMatchingTaskID == taskID
-            && sessionID == expectedSessionID
-            && trace.generation == expectedGeneration
-    }
-
     func applyMatchWindowUpdate(
         match: TrailMatchResult,
         points: [RecordingPoint],
         retainedStart: Int,
-        newerPoints: [RecordingPoint],
-        expectedGeneration: Int
-    ) -> Bool {
+        newerPoints: [RecordingPoint]
+    ) {
         var retainedPoints = Array(points[retainedStart...])
         let stablePoints: [RecordingPoint]
         let provisionalPoints: [RecordingPoint]
@@ -190,14 +158,11 @@ extension HikeRecorder {
             provisionalPoints = match.points
         }
 
-        guard trace.applyLiveMatch(
+        trace.applyLiveMatch(
             committing: stablePoints,
-            provisional: provisionalPoints + newerPoints,
-            expectedGeneration: expectedGeneration
-        ) else { return false }
-
+            provisional: provisionalPoints + newerPoints
+        )
         liveMatchWindow = retainedPoints + newerPoints
-        return true
     }
 
     nonisolated static func liveWindowRetainedStart(
@@ -214,10 +179,11 @@ extension HikeRecorder {
         return start
     }
 
+    /// Comes before every change of the session and before ``trace`` is reset or
+    /// replaced: a match that is out hears of them in no other way.
     func cancelLiveMatching(clearWindow: Bool) {
         liveMatchingTask?.cancel()
         liveMatchingTask = nil
-        liveMatchingTaskID = nil
         liveMatchNeedsRun = false
         stats.clearCurrentTrail()
         if clearWindow {

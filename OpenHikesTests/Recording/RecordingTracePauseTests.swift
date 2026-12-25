@@ -137,7 +137,7 @@ struct RecordingTracePauseTests {
 
         let matched = Self.run(0..<4, movedBy: Self.nudge)
             + Self.run(500..<503, resumed: true, movedBy: Self.nudge)
-        trace.applyLiveMatch(committing: [], provisional: matched, expectedGeneration: trace.generation)
+        trace.applyLiveMatch(committing: [], provisional: matched)
 
         #expect(trace.tailPauseIndices == [4])
         #expect(trace.widgetPolyline().pauseIndices == [4])
@@ -155,23 +155,18 @@ struct RecordingTracePauseTests {
         for point in before + after { trace.append(point, provisional: true) }
 
         // Settled as far as the resumed fix, which opens the window now.
-        trace.applyLiveMatch(
-            committing: before + after.prefix(1),
-            provisional: after,
-            expectedGeneration: trace.generation
-        )
+        trace.applyLiveMatch(committing: before + after.prefix(1), provisional: after)
         #expect(trace.committedChunks.map(\.count) == [4])
         #expect(trace.tailPauseIndices.isEmpty)
         #expect(trace.widgetPolyline().pauseIndices == [4])
 
         // The next match moves that fix a little, and then settles past it.
         let moved = Self.run(500..<510, resumed: true, movedBy: Self.nudge)
-        trace.applyLiveMatch(committing: [], provisional: moved, expectedGeneration: trace.generation)
+        trace.applyLiveMatch(committing: [], provisional: moved)
         #expect(trace.widgetPolyline().pauseIndices == [4])
         trace.applyLiveMatch(
             committing: Array(moved.prefix(5)),
-            provisional: Array(moved.dropFirst(4)),
-            expectedGeneration: trace.generation
+            provisional: Array(moved.dropFirst(4))
         )
         #expect(trace.widgetPolyline().pauseIndices == [4])
         #expect(trace.committedChunks.map(\.count) == [4])
@@ -185,8 +180,7 @@ struct RecordingTracePauseTests {
 
         trace.applyLiveMatch(
             committing: [],
-            provisional: Self.run(0..<2) + Self.run(2..<4, resumed: true),
-            expectedGeneration: trace.generation
+            provisional: Self.run(0..<2) + Self.run(2..<4, resumed: true)
         )
 
         #expect(trace.tailRevision != revision)

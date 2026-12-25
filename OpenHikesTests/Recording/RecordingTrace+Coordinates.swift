@@ -28,15 +28,13 @@ extension RecordingTrace {
         append(RecordingPoint(coordinate), provisional: provisional)
     }
 
-    @discardableResult func applyLiveMatch(
+    func applyLiveMatch(
         committing stable: [CLLocationCoordinate2D],
-        provisional: [CLLocationCoordinate2D],
-        expectedGeneration: Int
-    ) -> Bool {
+        provisional: [CLLocationCoordinate2D]
+    ) {
         applyLiveMatch(
             committing: stable.map { RecordingPoint($0) },
-            provisional: provisional.map { RecordingPoint($0) },
-            expectedGeneration: expectedGeneration
+            provisional: provisional.map { RecordingPoint($0) }
         )
     }
 }

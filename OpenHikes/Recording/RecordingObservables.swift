@@ -176,12 +176,10 @@ final class RecordingTrace {
     /// either half's first point is one the line is already broken at. Read
     /// again it would leave that fix, moved a little by the match, standing
     /// alone between two.
-    @discardableResult func applyLiveMatch(
+    func applyLiveMatch(
         committing stablePoints: [RecordingPoint],
-        provisional provisionalPoints: [RecordingPoint],
-        expectedGeneration: Int
-    ) -> Bool {
-        guard generation == expectedGeneration else { return false }
+        provisional provisionalPoints: [RecordingPoint]
+    ) {
         appendStable(stablePoints, continuingFromFirst: true)
         replaceProvisional(with: provisionalPoints)
         // A stationary recorder produces a match that changes nothing
@@ -189,7 +187,6 @@ final class RecordingTrace {
         if rebuildTail() {
             revision &+= 1
         }
-        return true
     }
 
     func reset() {

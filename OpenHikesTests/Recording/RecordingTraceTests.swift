@@ -35,7 +35,6 @@ struct RecordingTraceTests {
     @Test("a live match that changes nothing publishes no revision")
     func identicalLiveMatchIsNotPublished() {
         let trace = RecordingTrace()
-        let generation = trace.generation
         trace.append(
             CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
             provisional: true
@@ -44,19 +43,11 @@ struct RecordingTraceTests {
             CLLocationCoordinate2D(latitude: 47.6301, longitude: 12.8599),
             CLLocationCoordinate2D(latitude: 47.6302, longitude: 12.8599),
         ]
-        #expect(trace.applyLiveMatch(
-            committing: [],
-            provisional: matched,
-            expectedGeneration: generation
-        ))
+        trace.applyLiveMatch(committing: [], provisional: matched)
         let settled = trace.revision
         let settledTail = trace.tailRevision
 
-        #expect(trace.applyLiveMatch(
-            committing: [],
-            provisional: matched,
-            expectedGeneration: generation
-        ))
+        trace.applyLiveMatch(committing: [], provisional: matched)
 
         #expect(trace.revision == settled)
         #expect(trace.tailRevision == settledTail)
@@ -67,20 +58,18 @@ struct RecordingTraceTests {
     @Test("a live match that moves the tail still publishes")
     func movedLiveMatchIsPublished() {
         let trace = RecordingTrace()
-        let generation = trace.generation
         trace.append(
             CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86),
             provisional: true
         )
         let settled = trace.revision
 
-        #expect(trace.applyLiveMatch(
+        trace.applyLiveMatch(
             committing: [],
             provisional: [
                 CLLocationCoordinate2D(latitude: 47.6305, longitude: 12.8599),
-            ],
-            expectedGeneration: generation
-        ))
+            ]
+        )
 
         #expect(trace.revision != settled)
         #expect(trace.tail.count == 1)
@@ -93,31 +82,28 @@ struct RecordingTraceTests {
     @Test("committing stable points rebuilds the tail beneath the provisional one")
     func committedPointsSurviveTheCachedPrefix() {
         let trace = RecordingTrace()
-        let generation = trace.generation
         trace.append(
             CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.8600),
             provisional: true
         )
-        #expect(trace.applyLiveMatch(
+        trace.applyLiveMatch(
             committing: [
                 CLLocationCoordinate2D(latitude: 47.6300, longitude: 12.8599),
             ],
             provisional: [
                 CLLocationCoordinate2D(latitude: 47.6310, longitude: 12.8599),
-            ],
-            expectedGeneration: generation
-        ))
+            ]
+        )
         #expect(trace.tail.count == 2)
 
-        #expect(trace.applyLiveMatch(
+        trace.applyLiveMatch(
             committing: [
                 CLLocationCoordinate2D(latitude: 47.6320, longitude: 12.8599),
             ],
             provisional: [
                 CLLocationCoordinate2D(latitude: 47.6330, longitude: 12.8599),
-            ],
-            expectedGeneration: generation
-        ))
+            ]
+        )
 
         #expect(trace.tail.count == 3)
         #expect(trace.tail[0].latitude.isApproximatelyEqual(to: 47.6300, absoluteTolerance: 0.000001))
