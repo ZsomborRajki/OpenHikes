@@ -154,13 +154,10 @@ extension MapCoordinatorTests {
     @Test("a callout's second line is drawn as a subtitle and spoken with its unit in words")
     func theCalloutLineIsSpokenInWords() throws {
         #if os(iOS)
-        let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
         let meters = 5200.0
         let pin = CommunityMapAnnotation(listing: .stub(distanceMeters: meters))
 
-        let view = try #require(coordinator.mapView(map, viewFor: pin))
+        let view = try #require(MapView.Coordinator().mapView(MKMapView(), viewFor: pin))
         let line = try #require(view.detailCalloutAccessoryView as? UILabel)
 
         #expect(line.text == "\(HikeFormat.length(meters)) · by Anna")
@@ -172,20 +169,24 @@ extension MapCoordinatorTests {
         #endif
     }
 
-    @Test("a shared hike with nothing for a second line gets none")
-    func aCalloutWithNothingToSayHasNoLine() throws {
+    /// MapKit hands a marker on from one hike to the next.
+    @Test("a marker reused for a hike with nothing for a second line loses the last one's")
+    func aReusedMarkerDropsTheLastCalloutLine() throws {
         #if os(iOS)
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(), coordinator)
-        defer { detach(map) }
+        let map = ReusingMapView()
+        let spare = try #require(
+            coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: .stub()))
+        )
+        #expect(spare.detailCalloutAccessoryView != nil, "precondition: the last hike had a line")
+        map.spare = spare
         var lineless = CommunityListing.stub(authorName: "", distanceMeters: 0)
         lineless.origin = .openStreetMap(relationID: 1, facts: CuratedTrailFacts())
 
-        let view = try #require(
-            coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: lineless))
-        )
+        let view = coordinator.mapView(map, viewFor: CommunityMapAnnotation(listing: lineless))
 
-        #expect(view.detailCalloutAccessoryView == nil)
+        #expect(view === spare)
+        #expect(spare.detailCalloutAccessoryView == nil)
         #endif
     }
 
@@ -237,3 +238,14 @@ extension MapCoordinatorTests {
         #endif
     }
 }
+
+#if os(iOS)
+/// Hands out ``spare``, because only MapKit can put a view in its own queue.
+private final class ReusingMapView: MKMapView {
+    var spare: MKAnnotationView?
+
+    override func dequeueReusableAnnotationView(withIdentifier identifier: String) -> MKAnnotationView? {
+        spare
+    }
+}
+#endif

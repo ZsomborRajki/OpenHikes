@@ -23,7 +23,8 @@ extension CommunityUITests {
     /// the lake's.
     ///
     /// Told by the strip, counted because both hikes have one: the ridge's own
-    /// two photographs, and the three Cass contributed to the lake.
+    /// two photographs, and the three Cass contributed to the lake. On the way,
+    /// what the pin's callout says is read as VoiceOver has it.
     ///
     /// That way round, because the ridge's framing leaves the lake's pin above
     /// the sheet, and the scramble's leaves it under it.
@@ -53,7 +54,20 @@ extension CommunityUITests {
             "precondition: revealing the lake marker keeps the ridge's preview open"
         )
         tapWhenReady(lakePin)
-        tapWhenReady(element("community-pin-open", in: app))
+        let open = element("community-pin-open", in: app)
+        XCTAssertTrue(
+            open.waitForExistence(timeout: UITestTimeout.navigation),
+            "the lake's pin should open a callout"
+        )
+        XCTAssertTrue(
+            text(endingWith: ", by \(SeededHike.lakeAuthor)", in: app).exists,
+            "the callout should say the lake's length in words"
+        )
+        XCTAssertFalse(
+            text(endingWith: "· by \(SeededHike.lakeAuthor)", in: app).exists,
+            "and not as it is drawn, with a short unit"
+        )
+        tapWhenReady(open)
 
         XCTAssertTrue(
             app.navigationBars[SeededHike.lakeTitle].waitForExistence(timeout: UITestTimeout.navigation),
@@ -63,6 +77,11 @@ extension CommunityUITests {
             lastLakePhoto.waitForExistence(timeout: UITestTimeout.trace),
             "the lake's page shows Cass's three photographs; two is the ridge's page under the lake's title"
         )
+    }
+
+    @MainActor
+    private func text(endingWith ending: String, in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ending)).firstMatch
     }
 
     /// The ridge's framing can leave the lake's marker beside the Dynamic
