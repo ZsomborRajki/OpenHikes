@@ -560,7 +560,9 @@ private extension HikeDetailView {
     /// because one can arrive between a newer line and the cancellation it
     /// brings.
     private func followLocation() async {
-        await backgroundTracker.whileScreenFollows(hike.id, isMatching: { matchesFixes }, {
+        // The screen can stay mounted after the map's feed stops for a locked phone.
+        let matching = { locationManager.isForeground && matchesFixes }
+        await backgroundTracker.whileScreenFollows(hike.id, isMatching: matching, {
             for await _ in locationManager.fixes {
                 if let current { updateLiveFollow(along: current) }
             }

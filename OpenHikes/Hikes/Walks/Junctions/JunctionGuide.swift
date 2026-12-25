@@ -48,7 +48,8 @@ final class JunctionGuide {
     static let parkOffRouteMeters: Double = 1000
 
     private struct Guided {
-        let hikeID: UUID
+        let identity: WalkIdentity
+        var hikeID: UUID { identity.hikeID }
         var profile: RouteProfile?
         var announcer: JunctionAnnouncer?
         /// Where the last fix on the trail matched, which the next is looked
@@ -162,19 +163,14 @@ final class JunctionGuide {
     /// Starts guiding the walk under way, or stops guiding one that is no
     /// longer following.
     private func sync() {
-        let walkedHikeID = walk.walkedHikeID
-        guard isOn, walk.phase == .following, let walkedHikeID else {
+        guard isOn, walk.phase == .following, let identity = walk.walkIdentity else {
             stop()
             return
         }
-        guard guided?.hikeID != walkedHikeID else { return }
+        guard guided?.identity != identity else { return }
         stop()
-        start(hikeID: walkedHikeID)
-    }
-
-    private func start(hikeID: UUID) {
-        guided = Guided(hikeID: hikeID)
-        prepare(hikeID: hikeID)
+        guided = Guided(identity: identity)
+        prepare(hikeID: identity.hikeID)
     }
 
     private func prepare(hikeID: UUID) {
@@ -246,21 +242,40 @@ final class JunctionGuide {
         voice.stopSpeaking()
     }
 
-    private func receive(_ fix: JunctionFix) {
-        guard var current = guided, let profile = current.profile, var announcer = current.announcer else { return }
+    private func receive(_ fix: CLLocation) {
+        guard var current = guided, current.isListening, current.identity == walk.walkIdentity,
+              walk.phase == .following, let profile = current.profile, var announcer = current.announcer
+        else { return }
         // Continuity alone once there is a match. It may put a hiker on the way
         // back on the outbound leg, and a junction's advice is the same.
-        guard let match = profile.nearestPoint(to: fix.coordinate, near: current.lastDistance, heading: fix.course)
-        else { return }
-        guard match.offRouteMeters <= Self.parkOffRouteMeters else {
+        guard let match = profile.nearestPoint(
+            to: fix.coordinate, near: current.lastDistance, heading: LocationFixPolicy.course(of: fix)
+        ) else { return }
+        let parks = match.offRouteMeters > Self.parkOffRouteMeters
+        let onTrail = match.offRouteMeters <= RouteProfile.followMatchThresholdMeters
+        // The walk matches for itself, heading first. The last fix before parking
+        // may be the one that earns an off-trail warning.
+        let finishing = onTrail && couldFinish(at: match.distanceAlongRoute, accuracy: fix.horizontalAccuracy)
+        walk.tracker?.handleBackgroundFix(fix, from: .junction(current.identity, boundary: parks || finishing))
+        guard walk.walkIdentity == current.identity else { return }
+        if parks {
             park()
             return
         }
-        let onTrail = match.offRouteMeters <= RouteProfile.followMatchThresholdMeters
         if onTrail { current.lastDistance = match.distanceAlongRoute }
         let cue = announcer.advance(to: match.distanceAlongRoute, isOnTrail: onTrail)
         current.announcer = announcer
         guided = current
         if let cue { voice.speak(cue.sentence) }
+    }
+
+    /// The walk can finish inside the distance the tracker treats as one move.
+    /// Only the tracker's own match can actually end it.
+    private func couldFinish(at distance: Double, accuracy: Double) -> Bool {
+        guard var record = walk.record,
+              min(distance, record.routeDistanceMeters - distance) <= TrailWalkPolicy.reachedEndProximityMeters
+        else { return false }
+        record.coverage.record(distance: distance, accuracy: accuracy)
+        return record.reachesEnd(atMatch: distance)
     }
 }

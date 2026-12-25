@@ -15,7 +15,7 @@ import Testing
 
 extension HikeDetailLineTests {
     private func keepsItsMoves(_ hike: Hike) -> Bool {
-        model.backgroundTracker.leavesToScreen(.mapLocation, hikeID: hike.id)
+        !model.backgroundTracker.canUse(.mapLocation, for: hike.id)
     }
 
     @Test("the screen keeps the map's moves while it follows, and gives them up with Follow off or once closed")
@@ -32,6 +32,11 @@ extension HikeDetailLineTests {
         hike.autoFollowEnabled = false
         #expect(!keepsItsMoves(hike))
         hike.autoFollowEnabled = true
+        #expect(keepsItsMoves(hike))
+
+        model.locationManager.stop()
+        #expect(!keepsItsMoves(hike), "the locked phone leaves the walk to the background feeds")
+        model.locationManager.resume()
         #expect(keepsItsMoves(hike))
 
         window.dismiss()

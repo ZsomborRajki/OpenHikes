@@ -2,10 +2,9 @@
 //  BackgroundTrailTracker.swift
 //  OpenHikes
 //
-//  Keeps the widget's trail snapshot fresh from three places: the hike screen's
-//  follow loop (`publishLiveFix`), the map's own location with that screen
-//  closed (`hikerMoved(to:)`), and significant location changes, which can
-//  relaunch the app.
+//  Keeps the widget's trail snapshot fresh from the hike screen's follow
+//  loop, the map's location, junction warnings and significant location
+//  changes, which can relaunch the app.
 //
 //  A location manager apart from ``LocationManager``'s, because this one asks
 //  for Always access, and only once Background Trail Tracking is turned on. Its
@@ -332,7 +331,7 @@ final class BackgroundTrailTracker: NSObject {
     // MARK: Background feed
 
     /// Matches a fix against the tracked hike and publishes it: a significant
-    /// change, or a move the map's location noticed.
+    /// change, or a move the map or the junction warnings noticed.
     ///
     /// Only the policy check runs on the main actor. A relaunched process has
     /// no profile in memory, so the match reads the hike and builds one, over
@@ -367,7 +366,7 @@ final class BackgroundTrailTracker: NSObject {
             }
             guard let matched, selectionGeneration.matches(revision) else { return }
             // The hike's screen may have opened while this was being matched.
-            guard !leavesToScreen(source, hikeID: hikeID) else { return }
+            guard canUse(source, for: hikeID) else { return }
             // An unmatched fix says nothing about where along the route the
             // hiker is.
             if let distance = matched.fix?.distanceAlongRouteMeters {
