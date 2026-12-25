@@ -3,9 +3,10 @@
 //  OpenHikesTests
 //
 //  What happens to a walk when its hike goes away. Deleted here, *Delete Hike*
-//  tells the session. Deleted on the hiker's other device, nothing does: the
-//  walk has to find out while it runs, and the next launch from the sidecar
-//  column it left behind.
+//  tells the session. Deleted on the hiker's other device, or taken away by a
+//  sign-out of iCloud, nothing does: the walk has to find out while it runs,
+//  and the next launch from the sidecar column it left behind. Which of the two
+//  it was cannot be told, so that column is kept for a hike that comes back.
 //
 
 import Foundation
@@ -56,7 +57,7 @@ extension TrailWalkSessionTests {
         await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
 
         #expect(try walks(of: walked).isEmpty, "a walk with no hike left to hang off keeps no row")
-        #expect(try storedWalkInProgress(of: walked.id) == nil, "and no launch finds it open")
+        #expect(try storedWalkInProgress(of: walked.id) != nil, "but its sidecar does, for a hike that comes back")
         startWalk(session, hike: other, profile: RouteProfile(route: other.route))
         #expect(session.walkedHikeID == other.id, "the trail that is still here can be walked")
     }
@@ -139,7 +140,7 @@ extension TrailWalkSessionTests {
         }
         #expect(session.walkedHikeID == nil)
         #expect(session.lastEndedWalk == nil)
-        #expect(try storedWalkInProgress(of: walked.id) == nil)
+        #expect(try storedWalkInProgress(of: walked.id) != nil, "the hike can come back")
     }
 
     @Test("another trail's screen does not go on naming the walk of a deleted hike")
@@ -155,37 +156,148 @@ extension TrailWalkSessionTests {
         #expect(session.canStartByHand(other))
     }
 
-    /// Left set, the column would be chosen at every launch, as the newest open
-    /// walk, and the one that is really under way never adopted.
-    @Test("a walk left open on a hike that is gone is cleared, not adopted")
-    func orphanedOpenWalkIsClearedAtLaunch() throws {
-        // The genuine walk first, so that the orphan is the newer of the two.
-        let stillWalked = hike(title: "Walked today")
-        let liveProfile = RouteProfile(route: stillWalked.route)
-        walk(session(), hike: stillWalked, profile: liveProfile, from: 0, through: 5)
+    // MARK: Missing at a launch, and back
 
+    /// A walk along `hike` that an earlier launch left open.
+    private func leaveOpenWalk(on hike: Hike) throws -> TrailWalkRecord {
+        walk(session(), hike: hike, profile: RouteProfile(route: hike.route), from: 0, through: 5)
+        return try #require(hike.walkInProgress)
+    }
+
+    /// The session of a launch that found no hike for the walk left open.
+    private func launchWithoutTheHike() -> TrailWalkSession {
+        let session = session()
+        session.fetchWalkedHike = { _, _ in nil }
+        session.restoreAtLaunch()
+        #expect(session.walkedHikeID == nil, "there is no hike to adopt the walk on")
+        #expect(!session.owesLaunchRestore, "and nothing left to try again")
+        return session
+    }
+
+    /// Start, or the matched fixes that start a walk by themselves.
+    private func begin(_ session: TrailWalkSession, on hike: Hike, byHand: Bool) {
+        let profile = RouteProfile(route: hike.route)
+        if byHand {
+            session.start(hike: hike, profile: profile)
+        } else {
+            startWalk(session, hike: hike, profile: profile, at: 5)
+        }
+    }
+
+    /// Chosen as the newest open walk, it would keep the one that is really
+    /// under way from ever being adopted.
+    @Test("a walk left open on a missing hike is passed over and kept, at every launch")
+    func aMissingHikesWalkIsPassedOver() throws {
+        // The genuine walk first, so that the other is the newer of the two.
+        let stillWalked = hike(title: "Walked today")
+        _ = try leaveOpenWalk(on: stillWalked)
         clock.advance(by: 3600)
-        let orphaned = hike()
-        let orphanedID = orphaned.id
-        walk(session(), hike: orphaned, profile: RouteProfile(route: orphaned.route), from: 0, through: 5)
+        let missing = hike()
+        let missingID = missing.id
+        let left = try leaveOpenWalk(on: missing)
         // The row and nothing else, because a mirrored deletion never reaches
         // `deleteLocalState()`.
-        context.delete(orphaned)
+        context.delete(missing)
         try context.save()
 
-        let relaunched = session()
-        relaunched.restoreAtLaunch()
+        for _ in 1...2 {
+            let relaunched = session()
+            relaunched.restoreAtLaunch()
 
-        #expect(relaunched.walkedHikeID == nil, "there is no hike to adopt the newest walk on")
-        let sidecar = try #require(
-            try context.fetch(FetchDescriptor<HikeLocalState>())
-                .first { $0.hikeID == orphanedID }
+            #expect(relaunched.walkedHikeID == stillWalked.id)
+            #expect(try storedWalkInProgress(of: missingID) == left)
+        }
+    }
+
+    @Test("a start on a hike that is back takes up the walk it was left with", arguments: [true, false])
+    func aStartTakesUpTheWalkLeftOpen(byHand: Bool) throws {
+        let hike = hike()
+        let left = try leaveOpenWalk(on: hike)
+        clock.advance(by: 3600)
+        let session = launchWithoutTheHike()
+
+        begin(session, on: hike, byHand: byHand)
+
+        #expect(session.walkedHikeID == hike.id)
+        #expect(session.record?.startedAt == left.startedAt, "not a new walk")
+        #expect(try #require(session.record).coveredFraction >= left.coveredFraction)
+        #expect(try storedWalkInProgress(of: hike.id)?.startedAt == left.startedAt, "nor one written over it")
+    }
+
+    /// A launch closes the older of these itself, and the other at the first
+    /// look at the app after it.
+    @Test(
+        "a start on a hike that is back closes a walk left too long, and begins its own",
+        arguments: [TrailWalkPolicy.staleAtLaunchAfter, TrailWalkPolicy.abandonAfter], [true, false]
+    )
+    func aStartClosesAWalkLeftTooLong(bound: TimeInterval, byHand: Bool) throws {
+        let hike = hike()
+        let left = try leaveOpenWalk(on: hike)
+        clock.advance(by: bound + 60)
+        let session = launchWithoutTheHike()
+
+        begin(session, on: hike, byHand: byHand)
+
+        #expect(session.record?.startedAt == clock.now)
+        #expect(hike.walkInProgress?.startedAt == clock.now)
+        let closed = try walks(of: hike)
+        #expect(closed.map(\.endReason) == [.abandoned], "what it covered is kept")
+        #expect(closed.first?.startedAt == left.startedAt)
+    }
+
+    @Test("a hike that is back in the same launch has its walk taken up")
+    func aHikeBackInTheSameLaunch() async throws {
+        let session = session()
+        let walked = hike()
+        let id = walked.id
+        let profile = RouteProfile(route: walked.route)
+        walk(session, hike: walked, profile: profile, from: 0, through: 5)
+        let left = try #require(try storedWalkInProgress(of: id))
+        try await deleteElsewhere(walked)
+        await settleDelegateHop(until: "the walk has ended") { session.walkedHikeID == nil }
+        let back = Hike(
+            title: "Ridge Loop",
+            distanceMeters: profile.totalDistanceMeters,
+            id: id,
+            route: Fixture.outAndBackRoute
         )
-        #expect(sidecar.walkInProgress == nil, "and the column it left behind is cleared")
+        context.insert(back)
+        try context.save()
 
-        // The launch after, with the orphan out of the way.
-        let after = session()
-        after.restoreAtLaunch()
-        #expect(after.walkedHikeID == stillWalked.id)
+        session.start(hike: back, profile: profile)
+
+        #expect(session.record == left)
+        #expect(!session.hasEndedWalk(hikeID: id), "its fixes are the walk's again")
+    }
+
+    @Test("a walk kept for its hike holds back no other trail's")
+    func aKeptWalkHoldsBackNoOtherTrail() throws {
+        let hike = hike()
+        let left = try leaveOpenWalk(on: hike)
+        clock.advance(by: 3600)
+        let session = launchWithoutTheHike()
+        let other = self.hike(title: "Other")
+
+        #expect(session.start(hike: other, profile: RouteProfile(route: other.route)))
+
+        #expect(session.walkedHikeID == other.id)
+        #expect(hike.walkInProgress == left)
+        let relaunched = self.session()
+        relaunched.restoreAtLaunch()
+        #expect(relaunched.walkedHikeID == other.id, "the newer of the two, with both hikes here")
+        #expect(hike.walkInProgress == left)
+    }
+
+    @Test("a start is refused while there is no reading whether a walk was left open")
+    func anUnreadSidecarRefusesAStart() {
+        let session = session()
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+
+        HikeLocalState.$lookupFault.withValue(.init(CocoaError(.fileReadUnknown))) {
+            #expect(!session.start(hike: hike, profile: profile))
+        }
+        #expect(session.walkedHikeID == nil)
+        #expect(session.start(hike: hike, profile: profile))
     }
 }

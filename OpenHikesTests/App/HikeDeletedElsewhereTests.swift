@@ -195,7 +195,8 @@ struct HikeDeletedElsewhereTests {
             model.walkSession.walkedHikeID == nil && shown.hike == nil
         }
         #expect(!model.walkSession.canStartByHand(hike))
-        #expect(try HikeLocalState.fetchExisting(for: hike.id, in: ModelContext(container))?.walkInProgress == nil)
+        let sidecar = try HikeLocalState.fetchExisting(for: hike.id, in: ModelContext(container))
+        #expect(sidecar?.walkInProgress != nil, "kept with its sidecar, for a hike that comes back")
     }
 
     @Test("a widget pinned to it has nothing left to draw", .enabled(if: SharedStoreProbe.isAvailable))

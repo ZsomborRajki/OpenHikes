@@ -283,7 +283,7 @@ final class OpenHikesModel {
         // to finish a country's download shows no view.
         Task { [offlineCountries] in await offlineCountries.start() }
         // Nor is this, because a background relaunch shows no view either. See
-        // ``TrailWalkSession/restoreAtLaunch(now:)``.
+        // ``TrailWalkSession/restoreAtLaunch(now:passingOver:)``.
         if !AppLaunchEnvironment.isRunningTests, storageIsDurable {
             walkSession.restoreAtLaunch()
         }
