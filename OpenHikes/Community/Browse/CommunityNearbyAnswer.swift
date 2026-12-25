@@ -92,7 +92,12 @@ nonisolated enum CuratedTrailOutage: Equatable, Sendable {
         let seconds = min(retryAfter, TimeInterval(RetryAfterHeader.maximumDelay.components.seconds))
         return Duration.seconds(Int(seconds.rounded(.up)))
             .formatted(
-                .units(allowed: [.minutes, .seconds], width: .abbreviated, maximumUnitCount: 1)
+                .units(
+                    allowed: [.minutes, .seconds],
+                    width: .abbreviated,
+                    maximumUnitCount: 1,
+                    fractionalPart: .hide(rounded: .up)
+                )
             )
     }
 }

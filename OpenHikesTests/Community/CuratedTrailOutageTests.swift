@@ -112,6 +112,14 @@ struct CuratedTrailOutageTests {
         #expect(CuratedTrailOutage.rateLimited(retryAfter: 60).text != CuratedTrailOutage.busy.text)
     }
 
+    /// The line says to try again once the wait is over, and a tap before then
+    /// is refused.
+    @Test("a wait is rounded up")
+    func aWaitIsRoundedUp() {
+        #expect(CuratedTrailOutage.wait(61) == CuratedTrailOutage.wait(120))
+        #expect(CuratedTrailOutage.wait(61) != CuratedTrailOutage.wait(60))
+    }
+
     @Test(
         "a place search says a busy server and a wait as the trails' search does",
         arguments: [CuratedTrailOutage.busy, .rateLimited(retryAfter: 0), .rateLimited(retryAfter: 60)]
