@@ -6,6 +6,7 @@
 //  is on screen as it fails: the recording's card offers nothing for it.
 //
 
+import CoreLocation
 @testable import OpenHikes
 import OpenHikesData
 import SwiftData
@@ -16,10 +17,11 @@ import UIKit
 @MainActor
 @Suite("Recording failure alert")
 struct RecordingFailureAlertTests {
-    private static let failure = RecordingFailure.preciseLocationRequired
+    private static let preciseLocationNeeded = "Precise Location is needed to record a hike."
 
     private let container: ModelContainer
     private let photos = PhotoStoreSandbox()
+    private let source = StubRecordingLocationSource()
     private let recorder: HikeRecorder
     private let question: RecordingStopQuestion
     private let screens = Screens()
@@ -29,7 +31,7 @@ struct RecordingFailureAlertTests {
         recorder = HikeRecorder(
             container: container,
             photoStore: photos.store,
-            source: StubRecordingLocationSource(),
+            source: source,
             defaults: Scratch.defaults(),
             powerMonitor: PowerStateMonitor(read: { PowerState() }, observesNotifications: false),
             journalDirectory: Scratch.path(),
@@ -56,15 +58,29 @@ struct RecordingFailureAlertTests {
             StackProbe(screens: screens, root: screen)
                 .recordingStopAlerts(MapControlModals(), from: .mapSheet, question: question)
                 .modelContainer(container)
+                // Where *Keep Screen On* is off, so the screen claims nothing
+                // of the app's display.
+                .defaultAppStorage(Scratch.defaults())
         )
     }
 
-    /// Up, or already taken down with what was over it, which ends the
-    /// failure.
-    private func expectTheFailureIsSaid(in window: HostedWindow) async {
-        await window.settle(until: "the failure has its alert") {
-            window.alertTitle == Self.failure.errorDescription || recorder.phase == .idle
+    /// Turns Precise Location off, as Settings does, under a recording.
+    private func turnPreciseLocationOff() async {
+        source.hasFullAccuracy = false
+        recorder.locationManagerDidChangeAuthorization(CLLocationManager())
+        await settleDelegateHop(until: "the recording has failed") {
+            recorder.phase == .failed(.preciseLocationRequired)
         }
+    }
+
+    /// *OK* is the way out of the failure: the same recording is paused, and
+    /// Stop can save it or throw it away.
+    private func expectOKLeavesTheRecordingPaused(in window: HostedWindow) async throws {
+        let session = try #require(recorder.sessionID)
+        try await window.pressOK(on: Self.preciseLocationNeeded)
+        #expect(recorder.phase == .paused)
+        #expect(recorder.sessionID == session)
+        #expect(recorder.isStoppable)
     }
 
     @Test("every failure with no save to retry comes up as an alert", arguments: [
@@ -81,38 +97,41 @@ struct RecordingFailureAlertTests {
         let window = try openScreen()
         defer { window.dismiss() }
 
-        await window.settle(until: "the alert is up") { window.alertTitle == failure.errorDescription }
+        await window.settle(until: "the alert is up") { window.shownAlert?.title == failure.errorDescription }
     }
 
-    /// Location can be taken away in Settings while the question waits.
-    @Test("a failure that comes under Stop's question has its alert once that is answered")
+    /// The hiker can go to Settings and back with the question open.
+    @Test("a failure under Stop's question has its alert, and OK leaves the recording paused")
     func underTheStopQuestion() async throws {
+        await recorder.start()
         let window = try openScreen()
         defer { window.dismiss() }
         question.isConfirmingDiscard = true
-        await window.settle(until: "the question is up") { window.alertTitle != nil }
+        await window.settle(until: "the question is up") { window.shownAlert != nil }
 
-        recorder.fail(Self.failure)
+        await turnPreciseLocationOff()
         window.render()
-        question.isConfirmingDiscard = false
+        await settleDelegateHop()
+        // Over the question, or once that is answered.
+        if window.frontAlert?.title != Self.preciseLocationNeeded { question.isConfirmingDiscard = false }
 
-        await expectTheFailureIsSaid(in: window)
+        try await expectOKLeavesTheRecordingPaused(in: window)
     }
 
-    /// A Resume on the Lock Screen can be refused while a place's screen is
-    /// open.
-    @Test("a failure that comes under another screen has its alert on the way back")
+    @Test("a failure under a screen opened over the recording's has its alert on the way back")
     func underAnotherScreen() async throws {
+        await recorder.start()
         let window = try openScreen()
         defer { window.dismiss() }
         screens.path = [1]
         await window.settle(until: "another screen is over it") { window.restingScreens == 2 }
 
-        recorder.fail(Self.failure)
+        await turnPreciseLocationOff()
         window.render()
         screens.path = []
 
-        await expectTheFailureIsSaid(in: window)
+        try await expectOKLeavesTheRecordingPaused(in: window)
+        await window.settle(until: "the recording's screen is back") { window.restingScreens == 1 }
     }
 }
 
@@ -133,15 +152,6 @@ private struct StackProbe<Root: View>: View {
 }
 
 private extension HostedWindow {
-    /// The title of the alert in front, once it has come up.
-    var alertTitle: String? {
-        var top = root
-        while let presented = top?.presentedViewController { top = presented }
-        guard let alert = top as? UIAlertController, alert.viewIfLoaded?.window != nil,
-              !alert.isBeingDismissed else { return nil }
-        return alert.title
-    }
-
     /// How many screens the stack holds, or `nil` while one is moving.
     var restingScreens: Int? {
         func stack(in controller: UIViewController) -> UINavigationController? {

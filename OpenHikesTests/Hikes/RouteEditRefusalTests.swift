@@ -195,32 +195,9 @@ struct RouteEditRefusalTests {
 private extension HostedWindow {
     var openScreens: Int? { Self.stack(in: root)?.viewControllers.count }
 
-    /// The alert, once it has come up.
-    var shownAlert: UIAlertController? {
-        var top = root
-        while let presented = top?.presentedViewController { top = presented }
-        guard let alert = top as? UIAlertController, alert.viewIfLoaded?.window != nil, !alert.isBeingPresented,
-              !alert.isBeingDismissed else { return nil }
-        return alert
-    }
-
     private static func stack(in controller: UIViewController?) -> UINavigationController? {
         guard let controller else { return nil }
         if let stack = controller as? UINavigationController { return stack }
         return controller.children.lazy.compactMap { stack(in: $0) }.first
-    }
-
-    /// Does what a tap on *OK* does: runs the button's action, and takes the
-    /// alert down. UIKit has no public way to tap an alert's button.
-    func pressOK(on title: String) async throws {
-        typealias Handler = @convention(block) (UIAlertAction) -> Void
-        await settle(until: "the alert is up: \(title)") { shownAlert?.title == title }
-        let alert = try #require(shownAlert)
-        let action = try #require(alert.actions.first { $0.title == "OK" })
-        try #require(action.responds(to: NSSelectorFromString("handler")))
-        let handler = try #require(action.value(forKey: "handler"))
-        unsafeBitCast(handler as AnyObject, to: Handler.self)(action)
-        alert.dismiss(animated: false)
-        await settle(until: "the alert is gone: \(title)") { alert.viewIfLoaded?.window == nil }
     }
 }
