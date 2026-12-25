@@ -8,7 +8,6 @@
 
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
 
 extension CommunityReviewQueueTests {
@@ -134,27 +133,16 @@ extension CommunityReviewQueueTests {
     /// Leaving the tab cancels the read, and a cancelled read usually comes
     /// back as a failure.
     @Test("a read abandoned on the way out holds no later selection back")
-    func anAbandonedFailureHoldsNothingBack() async {
+    func anAbandonedFailureHoldsNothingBack() async throws {
         let clock = TestClock()
         let transport = StubCommunityTransport()
         transport.pendingResult = .failure(.unreachable)
-        let gate = TestGate()
-        let returned = Mutex(false)
-        transport.beforeQueueReturns = {
-            await gate.wait()
-            returned.withLock { $0 = true }
-        }
         let queue = CommunityReviewQueue(transport: transport, now: clock.read)
 
         queue.startBrowsing()
+        let abandoned = try #require(queue.loadTask)
         queue.stopBrowsing()
-        await settleDelegateHop(until: "the abandoned read to be out") { gate.isHolding }
-        gate.open()
-        await settleDelegateHop(until: "the abandoned read to come back") {
-            returned.withLock { $0 }
-        }
-        // And its failure to reach the queue, behind it on the main actor.
-        await settleDelegateHop()
+        await abandoned.value
 
         transport.pendingResult = .success(.hikes([.stub()]))
         queue.startBrowsing()

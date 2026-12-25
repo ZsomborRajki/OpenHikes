@@ -5,7 +5,6 @@
 
 import Foundation
 @testable import OpenHikes
-import Synchronization
 import Testing
 
 /// When the reviewer's queue asks, and what it does with the answer. Every
@@ -256,26 +255,23 @@ struct CommunityReviewQueueTests {
 
     /// A cancelled task still runs to its end.
     @Test("a superseded request does not clear the flag for the one that replaced it")
-    func aSupersededRequestLeavesTheFlagAlone() async {
+    func aSupersededRequestLeavesTheFlagAlone() async throws {
         let transport = StubCommunityTransport()
         transport.pendingResult = .success(.hikes([.stub()]))
         let queue = CommunityReviewQueue(transport: transport)
         let gate = TestGate()
-        let returned = Mutex(0)
-        transport.beforeQueueReturns = {
-            await gate.wait()
-            returned.withLock { $0 += 1 }
-        }
+        defer { gate.open() }
+        transport.beforeQueueReturns = { await gate.wait() }
 
         queue.startBrowsing()
-        await settleDelegateHop(until: "the first request to be out") { gate.waiting == 1 }
+        let superseded = try #require(queue.loadTask)
+        await settleDelegateHop(until: "the first request to be out") { gate.isHolding }
+        try #require(gate.isHolding)
         queue.stopBrowsing()
         queue.refresh()
         await settleDelegateHop(until: "the second to be out beside it") { gate.waiting == 2 }
         gate.releaseOne()
-        await settleDelegateHop(until: "the first to come back") { returned.withLock { $0 } == 1 }
-        // And its answer to reach the queue, behind it on the main actor.
-        await settleDelegateHop()
+        await superseded.value
         #expect(queue.isLoading, "the second is still out")
         #expect(queue.waiting.isEmpty)
 
