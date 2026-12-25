@@ -271,12 +271,12 @@ nonisolated enum TileStore {
 ///
 /// `TileCache` keeps its directory names and its key-to-filename mapping
 /// private, so both are restated here and change with it.
-nonisolated final class TileSandbox: Sendable {
+nonisolated struct TileSandbox: Sendable {
     private enum Constants {
         static let secondsPerDay: Double = 86_400
     }
 
-    let root: URL
+    let root = Scratch.path()
     let cache: TileCache
     let store: AutoSaveTileStore
 
@@ -306,8 +306,6 @@ nonisolated final class TileSandbox: Sendable {
         relief: ReliefSquares? = nil
     ) {
         if scripted { StubTileProtocol.reset() }
-        root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tilesandbox-\(UUID().uuidString)", isDirectory: true)
         cache = TileCache(
             storageRoot: root,
             sessionConfiguration: scripted ? StubTileProtocol.sessionConfiguration() : nil,
@@ -321,10 +319,6 @@ nonisolated final class TileSandbox: Sendable {
         )
         store = AutoSaveTileStore(tileCache: cache)
         if !reachable { cache.setReachable(false) }
-    }
-
-    deinit {
-        try? FileManager.default.removeItem(at: root)
     }
 
     /// Clears a `scripted` sandbox's responses, which are process-wide.
