@@ -52,23 +52,31 @@ extension MapCoordinatorTests {
     func areaPillFadesOutRatherThanVanishing() async throws {
         let browser = await browsingBrowser()
         let coordinator = MapView.Coordinator()
-        let map = makeMap(mapView(community: browser), coordinator)
-        defer { detach(map) }
-        let pill = try #require(coordinator.areaSearchControl)
+        let pill = MapAreaSearchView(onTap: { /* never tapped */ }, onDismissNotice: { /* never tapped */ })
+        let stage = try MapControlFadeTests.Stage(pill)
+        defer { stage.dismiss() }
+        coordinator.community = browser
+        coordinator.areaSearchControl = pill
+        coordinator.observeAreaSearch(browser)
 
-        await settle(until: "the pill to be raised") { !pill.isHidden }
+        try #require(!pill.isHidden)
         #expect(pill.alpha == 1)
         #expect(pill.isUserInteractionEnabled)
 
-        // Interaction goes at once, because the map underneath is being
-        // panned. The view stays until the animation is done with it.
+        // Hold the fade while the browser's change reaches the control. Its
+        // completion can otherwise beat the first check on a busy runner.
+        pill.layer.speed = 0
         browser.stopBrowsing()
-        await settle(until: "the fade-out to start") { !pill.isUserInteractionEnabled }
+        await settle(until: "the fade-out to start") {
+            coordinator.areaSearchControl?.isUserInteractionEnabled == false
+        }
+        #expect(pill.layer.animationKeys()?.isEmpty == false)
         #expect(
             !pill.isHidden,
             "hiding the pill in the same turn leaves the fade nothing to fade"
         )
 
+        pill.layer.speed = 1
         await settle(until: "the fade-out to land") { pill.isHidden }
         #expect(pill.alpha == 0)
     }

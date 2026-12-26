@@ -195,17 +195,21 @@ struct TileRendererShortMemoryTests {
     @Test("the other colors stand in for a tile that is missing, for as long as they are drawn")
     func standInIsDrawn() async throws {
         let stub = TileSandbox(reachable: false, memory: StubTileMemory(isShortOfMemory: true))
-        try stub.browse(key: Self.key(Self.path, of: TileProvider.openStreetMap.id))
+        let key = Self.key(Self.path, of: TileProvider.openStreetMap.id)
+        try stub.browse(key: key)
         let renderer = Self.renderer(on: stub, of: TileProvider.openHikesDark.id)
 
         try await Self.bringIn(on: renderer)
+        let standIn = try #require(stub.cache.memoryImage(forKey: key))
 
         for measure in 1...4 {
             #expect(try Self.paints(renderer))
             // The map draws on, elsewhere.
             stub.cache.noteDrawn([Self.key(Self.path(1))], at: .now + TileMemoryBudget.measureLength * measure)
         }
-        #expect(renderer.redrawCount(at: Self.path) == 1, "and are looked for once")
+        // The missing tile's own load can ask for another redraw of the same
+        // stand-in. Reading it again from disk would give us a new image.
+        #expect(stub.cache.memoryImage(forKey: key) === standIn)
     }
 
     @Test("a fresh copy is drawn in place of the stale one that is held")
