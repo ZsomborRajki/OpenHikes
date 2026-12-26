@@ -25,7 +25,7 @@
 # tiles.openhikes.app.
 #
 # *The offline countries* in AGENTS.md is what the app expects of them,
-# *Refreshing the tile server* in OPERATIONS.md where this falls in a refresh,
+# OpenHikesTiles/OPERATIONS.md covers the refresh,
 # and OpenHikes/Tiles/Countries/OfflineCountryManifest.swift the format.
 #
 # It is a development tool and is in no gate, though Scripts/run-script-tests.sh
@@ -99,7 +99,7 @@
 #             not hold has to be in the bucket already, with the same bytes. A
 #             file the server lists for the same build in a role <dir>'s
 #             manifest lacks stays listed. The server's tile route serves only
-#             the names it knows (~/Documents/OpenHikesTiles/worker.js), so a
+#             the names it knows (OpenHikesTiles/worker.js), so a
 #             file of a new role needs the route first. --dry-run says what it
 #             would do.
 #   prune     Delete every archive under countries/ of a build earlier than the

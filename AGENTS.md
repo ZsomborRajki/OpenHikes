@@ -1021,9 +1021,10 @@ is promoted, and stamps the version at build time: the tags, not
   the manifest through one reader (`TileServerManifestReader`): when the app
   comes to the front, when a square is asked for and when an archive answers
   410.
-- **The server is not in this repository.** It is a Worker and an R2 bucket.
-  Refreshing it, and what it holds now, are *The tile server* in
-  `OPERATIONS.md`.
+- **The Worker and the refresh harness live in OpenHikesTiles.** Its
+  [operations guide](https://github.com/ZsomborRajki/OpenHikesTiles/blob/main/OPERATIONS.md)
+  covers R2 and the live deployment. Keep the Swift tools and the bundled
+  manifest here with the readers they share code with.
 
 ### The offline countries
 
@@ -1560,8 +1561,8 @@ measurements.
 - **A square holds relations as OpenStreetMap has them**, not assembled
   lines. Which ways are the route stays `CuratedTrailDecoding`'s, for a square
   as for an Overpass answer.
-- **Building and publishing** is `Scripts/trail-cells.sh`, in the order of
-  *Building the squares* in `OPERATIONS.md`.
+- **The square builder** is `Scripts/trail-cells.sh`. See *Building the
+  squares* in `OpenHikesTiles/OPERATIONS.md` for the order of a refresh.
 - **The public database's copies are for builds v1.5-1 to v1.7-1**, and nothing
   later reads them. *The public database's copies of the squares* in
   `OPERATIONS.md` has their upkeep.
@@ -1818,7 +1819,8 @@ Each fact lives in one file:
 | File | What it owns |
 |---|---|
 | `AGENTS.md` (this file) | Commands, architecture, conventions, policies, settled decisions |
-| `OPERATIONS.md` | What is run by hand around the app (releasing, CloudKit promotes, the tile server's refresh, the squares' builds, the Duo simulator, the Mac build outside Xcode) and what CloudKit and the tile server hold now. Agents do not load it; this file points to it where a rule needs it. |
+| `OPERATIONS.md` | Releases, CloudKit promotion and deployment state, the Duo simulator and running the Mac build outside Xcode |
+| `OpenHikesTiles/OPERATIONS.md` (private) | Tile builds, publication, verification, retirement and server deployment state |
 | `README.md` | What the app is and needs, and how to build it and find your way around. No engineering rationale. |
 | `CONTRIBUTING.md` | A person's short path to a first change. It points here. |
 | `SECURITY.md` | Vulnerability reporting, and which grant or index of the public database would be a hole |

@@ -8,8 +8,8 @@
 # archives to draw the map from and which archives to read OpenStreetMap's
 # pre-built squares and the heights from (`SquareArchive`). That manifest is
 # OpenHikes/Tiles/Vector/VectorTileArchiveManifest.json: the app bundles it, and
-# this puts it on the server. *Refreshing the tile server* in OPERATIONS.md has
-# the whole refresh, extras and countries included.
+# this puts it on the server. OpenHikesTiles/OPERATIONS.md covers the whole
+# refresh, extras and countries included.
 #
 # `basemap` copies Protomaps' newest daily build of the schema the app reads
 # (the manifest's first basemap's), or that day's build when given one, into the
