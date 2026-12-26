@@ -9,7 +9,7 @@
 #
 # The app's `*Grid.swift` files argue each set's squares,
 # OpenHikes/Tiles/Squares/SquareArchive.swift says where a square goes in an
-# archive, and *Building the squares* in OPERATIONS.md is the procedure.
+# archive. See *Building the squares* in OpenHikesTiles/OPERATIONS.md.
 #
 # It is a *development* tool and is in no gate, though
 # Scripts/run-script-tests.sh builds it and runs it against fixtures.

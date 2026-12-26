@@ -95,8 +95,7 @@ struct SeededOfflineCountryServerTests {
         #expect(manifest.readableCountries == manifest.countries)
     }
 
-    /// The server's own list, as many areas as *Tile server deployment state*
-    /// in `OPERATIONS.md` counts, every one of them one the list keeps.
+    /// Match the area count in *Tile server deployment state* in OpenHikesTiles/OPERATIONS.md.
     @Test("the showcase lists every area the server does")
     func showcaseListsEveryArea() async throws {
         let manifest = try await SeededOfflineCountryServer(scenario: .showcase).manifest()

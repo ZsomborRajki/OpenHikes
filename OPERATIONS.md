@@ -1,9 +1,11 @@
 # OPERATIONS.md
 
-What is run by hand around the app, and what is live where it runs: releases,
-CloudKit schema promotes, the tile server's refresh and the squares built for
-it, and the state each was last checked in. It also says how to set up the
-iPhone Duo simulator and run the app on a Mac outside Xcode.
+This file covers releases, CloudKit schema changes and deployment state,
+the iPhone Duo simulator and running the Mac build outside Xcode.
+
+Maintainers refresh the tile server from the private
+[OpenHikesTiles runbook](https://github.com/ZsomborRajki/OpenHikesTiles/blob/main/OPERATIONS.md).
+The Swift build tools and the manifest the app bundles stay here.
 
 None of this is needed to change the app's code, so it stays out of
 [`AGENTS.md`](AGENTS.md), which every agent session loads whole. `AGENTS.md`
@@ -130,70 +132,6 @@ columns that the contract lists as relationships, and the
 asset fields of the three external-storage attributes. Re-export before believing these numbers, and update this
 paragraph when they move. Deployment facts live here, not in code.
 
-## The tile server
-
-The server is not in this repository. It is a Worker and an R2 bucket. What
-the app expects of it is *Tiles*, *The offline countries* and *The trail
-squares* in `AGENTS.md`.
-
-### Refreshing the tile server
-
-A refresh is a run of commands, each safe to run again. Each script's header
-has its options.
-
-1. `Scripts/trail-cells.sh update-planet <planet.osm.pbf>`, then
-   `Scripts/vector-extras.sh build <planet.osm.pbf>` and `upload`, and the
-   four sets of squares (*Building the squares*).
-2. `Scripts/vector-archives.sh basemap` copies Protomaps' newest daily
-   build of the schema the app reads into the bucket.
-3. `Scripts/vector-archives.sh use` with each new name, then `publish`, and
-   commit the manifest.
-4. `Scripts/offline-countries.sh publish` cuts every area again from the
-   new archives and puts it up. Name the local copies the squares' builds
-   left (`--trails`, `--routing`, `--places`), or the cut reads them from
-   the bucket a range at a time.
-5. `prune` in `Scripts/vector-archives.sh` and
-   `Scripts/offline-countries.sh`, once the apps have read the new
-   manifests. An archive leaves the manifest before it leaves the bucket.
-   `Scripts/trail-cells.sh prune` is no part of a refresh: it takes the
-   public database's copies from 1.5–1.7 (*The public database's copies of
-   the squares*).
-
-### Building the squares
-
-`Scripts/trail-cells.sh` builds and publishes all four sets, and its header
-has every option:
-
-1. `update-planet <planet.osm.pbf>`. The planet is downloaded once and then
-   kept current with the hourly changes openstreetmap.org publishes,
-   because the volunteers who serve it asked that it not be downloaded
-   again for each refresh.
-2. `build <planet.osm.pbf> --world`, `build-routes`, `build-places` and
-   `build-routing`, each with `--world`.
-3. `pack <dir>` for the first three; `build-routing` writes its archive
-   itself.
-4. `upload-archive <dir>` for all four, then `Scripts/vector-archives.sh
-   use` with each name, `publish`, and commit the manifest.
-
-### Building the elevation squares
-
-The heights are no part of a refresh. They change only with a new release of
-the Copernicus DEM, or a new generation of `ElevationSquareFile`, and an
-archive of them stays listed until then (*The elevation squares* in
-`AGENTS.md`).
-
-1. `Scripts/trail-cells.sh build-elevation --out <dir>` reads every tile of
-   Copernicus' public bucket and writes the whole world. Its header has the
-   time and the size it measured.
-2. `upload-archive <dir>`, then `Scripts/vector-archives.sh use <name>`
-   (with `--generation 1` for the list's first archive), `publish`, and
-   commit the manifest.
-3. The areas take the new heights with their next build, which
-   `Scripts/offline-countries.sh publish` cuts from the first `elevation`
-   archive the manifest names. A build already up that has none gains them
-   through `Scripts/offline-countries.sh elevation`, then `upload`; one that
-   has them keeps them, because an upload never replaces a file's bytes.
-
 ### The public database's copies of the squares
 
 Builds v1.5-1 to v1.7-1 read the squares as `CuratedTrailCell` records, under
@@ -205,25 +143,6 @@ squares, and deletes the manifest record last because it is the only list
 of them. Both record types were added
 by schema import before the first upload, for the reason *A new field arrives
 indexed* in `AGENTS.md` gives.
-
-### Tile server deployment state
-
-Checked 2026-12-23. The bucket holds every area of build `20261201`, cut from
-`planet-20261201` and `extras-20261201-11`, with its day hikes from
-`trails-20261201-11` 50 km round it, its heights from
-`elevation-20261126-20` 5 km round it, its trail graph from
-`routing-20261201-11` 5 km round it and its places from
-`places-20261201-11` 15 km round it: 381 of them (234 countries, and the 51
-states, 13 provinces and 83 regions of the three split ones), 3,048 files and
-274.0 GB, of which the day hikes are 280 MB, the heights 72.0 GB, the trail
-graph 20.5 GB and the places 99 MB, and no other country file. The Worker's
-country route serves all eight of an area's files.
-Beside them it holds those two archives, the five sets of squares, and the
-manifest at revision 14, which names all seven, and nothing else. The squares
-are `routing-20261201-11`, `trails-20261201-11`, `routes-20261201-11` and
-`places-20261201-11`, each the planet of 2026-12-01 11:00 UTC, and the heights
-`elevation-20261126-20` (66.4 GB), the Copernicus DEM as the AWS bucket holds
-it, unchanged there since 2022.
 
 ## Simulators and the Mac
 
