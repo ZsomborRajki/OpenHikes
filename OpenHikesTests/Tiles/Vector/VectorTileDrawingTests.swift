@@ -72,7 +72,7 @@ struct VectorTileDrawingTests {
         let maps = TileProvider.all.filter(\.isDrawnFromVectorTiles).map { provider in
             Self.map(provider.id, provider.vectorPalette, provider.relief?.shading)
         }
-        #expect(maps.count == 4)
+        #expect(maps.count == 5)
         #expect(VectorTileDrawing.current == VectorTileDrawing.fingerprint(of: maps))
         #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: maps, trailIcons: [:]))
         #expect(VectorTileDrawing.current != VectorTileDrawing.fingerprint(of: Array(maps.dropLast())))

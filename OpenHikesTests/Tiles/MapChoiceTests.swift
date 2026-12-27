@@ -20,7 +20,9 @@ struct MapChoiceTests {
         Pair(light: .openStreetMap, dark: .openHikesDark),
         Pair(light: .openHikesTerrain, dark: .openHikesTerrainDark),
     ]
-    nonisolated private static let oneLook = [TileProvider.appleMaps, .appleSatellite, .openStreetMapRaster]
+    nonisolated private static let oneLook = [
+        TileProvider.openHikesPaper, .appleMaps, .appleSatellite, .openStreetMapRaster,
+    ]
 
     private func defaults() throws -> UserDefaults {
         try #require(UserDefaults(suiteName: "MapChoiceTests-\(UUID().uuidString)"))

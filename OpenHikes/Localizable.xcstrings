@@ -29402,6 +29402,118 @@
         }
       }
     },
+    "Bold footpaths and fine contour lines, like a printed hiking map. Works with downloaded countries." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Výrazné pěšiny a jemné vrstevnice jako na tištěné turistické mapě. Funguje i pro stažené země."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deutliche Fußwege und feine Höhenlinien wie auf einer gedruckten Wanderkarte. Auch für heruntergeladene Länder."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έντονα μονοπάτια και λεπτές ισοϋψείς καμπύλες, όπως σε έντυπο χάρτη πεζοπορίας. Και για τις χώρες που έχετε λάβει."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senderos destacados y curvas de nivel finas, como en un mapa de senderismo impreso. También para los países que descargues."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentiers bien visibles et courbes de niveau fines, comme sur une carte de randonnée papier. Aussi pour les pays téléchargés."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Istaknute staze i tanke izohipse kao na tiskanoj planinarskoj karti. Dostupno i za preuzete zemlje."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jól látható ösvények és vékony szintvonalak, mint egy nyomtatott turistatérképen. A letöltött országokhoz is használható."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sentieri in risalto e curve di livello sottili, come su una carta escursionistica stampata. Anche per i paesi scaricati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紙の登山地図のように、歩道は太く、等高線は細く描きます。ダウンロードした国の地図にも使えます。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duidelijke wandelpaden en fijne hoogtelijnen, zoals op een gedrukte wandelkaart. Ook voor gedownloade landen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyraźne ścieżki i cienkie poziomice jak na papierowej mapie turystycznej. Także dla pobranych krajów."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilhas em destaque e curvas de nível finas, como em um mapa de trilhas impresso. Também funciona com os países que você baixar."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trilhos destacados e curvas de nível finas, como num mapa pedestre impresso. Também funciona com os países que descarregar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poteci bine conturate și curbe de nivel fine, ca pe o hartă de drumeție tipărită. Disponibilă și pentru țările descărcate."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чёткие тропы и тонкие горизонтали, как на бумажной туристической карте. Подходит и для загруженных стран."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tydliga stigar och tunna höjdkurvor som på en tryckt vandringskarta. Fungerar även för hämtade länder."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basılı yürüyüş haritalarındaki gibi belirgin patikalar ve ince eş yükselti eğrileri. İndirdiğiniz ülkelerde de kullanabilirsiniz."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виразні стежки й тонкі горизонталі, як на паперовій туристичній карті. Підходить і для викачаних країн."
+          }
+        }
+      }
+    },
     "Border" : {
       "localizations" : {
         "cs" : {
@@ -89722,6 +89834,119 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Щоб записати похід, програмі OpenHikes потрібна ваша геопозиція."
+          }
+        }
+      }
+    },
+    "OpenHikes Paper" : {
+      "comment" : "The name of a map style on Map Modes inspired by printed hiking maps",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papír"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papier"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Χαρτί"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes papel"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes papier"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papir"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papír"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes carta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes 紙地図"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papier"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes papierowa"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papel"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes papel"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes hârtie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes бумажная"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Papper"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes Kâğıt"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenHikes паперова"
           }
         }
       }

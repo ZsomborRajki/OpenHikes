@@ -109,6 +109,7 @@ extension MapCoordinatorTests {
         "a selected hike nobody picked a border for is outlined in black on a light map and in white on a dark one",
         arguments: [
             (TileProvider.openStreetMap, UIUserInterfaceStyle.light), (.openHikesTerrain, .light),
+            (.openHikesPaper, .light),
             (.openHikesDark, .dark), (.openHikesTerrainDark, .dark),
         ]
     )

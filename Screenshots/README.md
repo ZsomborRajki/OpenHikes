@@ -88,8 +88,8 @@ The iPhone, the iPad and the iPhone Duo are shot from the same ten tests.
 | 2 | `02-recording-a-hike` | It records, with the figures and the line two hours in | OpenHikes Terrain Dark |
 | 3 | `03-nearby-trails` | Published hikes and waymarked OSM routes, listed and pinned | OpenHikes |
 | 4 | `04-following-the-trail` | Where on the walk you are, and how much of it is left | OpenHikes Dark |
-| 5 | `05-choose-your-map` | The four maps OpenHikes draws, by name, chosen over the map they change | OpenHikes |
-| 6 | `06-draw-your-own-trail` | Plan a walk anywhere: four huts round the Tre Cime, and back to the first | OpenHikes Terrain |
+| 5 | `05-choose-your-map` | Choose a map by name and see the change behind the sheet | OpenHikes |
+| 6 | `06-draw-your-own-trail` | Plan a walk around the Tre Cime from hut to hut and back to the first | OpenHikes Paper |
 | 7 | `07-download-a-country` | Any country's map, kept for a walk with no signal, chosen on the map it covers | OpenHikes |
 | 8 | `08-the-hike-and-its-photos` | The hike's own screen: its profile, its figures and its photographs | a sheet |
 | 9 | `09-the-weather` | The weather where the hiker is, now and for the week | a sheet |
@@ -101,7 +101,7 @@ The iPhone, the iPad and the iPhone Duo are shot from the same ten tests.
   what the map looks like, whether the app records, and where to walk. After
   them come following a walk, getting ready for one, and what is kept of it.
   To cut the set to nine, drop the weather.
-- **The maps:** the four that OpenHikes draws are each seen at full size, and
+- **Each map OpenHikes draws is seen at full size**, and
   no two neighbours among the first seven share one.
   `OpenHikesUITests/ScreenshotMap.swift` says which frame is on which, and a
   change goes there and nowhere else.

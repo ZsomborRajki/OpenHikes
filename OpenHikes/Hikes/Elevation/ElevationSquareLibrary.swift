@@ -4,7 +4,7 @@
 //
 //  Heights for the points of a line that has none, each read off the four
 //  posts around it in the elevation squares (``ElevationSquareGrid``). The
-//  relief of the Terrain maps is shaded from squares read through here too
+//  relief on the map is shaded from squares read through here too
 //  (``ReliefSquares``). ``SquareReader`` says where a square comes from.
 //
 //  An answer is every square the points need, or none, because heights for

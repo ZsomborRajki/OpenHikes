@@ -23,6 +23,7 @@ struct VectorTileDarkMapTests {
     /// Every map drawn from the OpenHikes map's archive, by its provider's id.
     private static let drawnMaps: Set = [
         light, dark, TileProvider.openHikesTerrain.id, TileProvider.openHikesTerrainDark.id,
+        TileProvider.openHikesPaper.id,
     ]
     private let vectorHost = VectorTileServerFixture.vectorHost
     private let rasterHost = VectorTileServerFixture.rasterHost

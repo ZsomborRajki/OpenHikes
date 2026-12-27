@@ -21,7 +21,7 @@ struct TileProviderTests {
         #expect(!raster.isDrawnFromVectorTiles)
         #expect(!TileProvider.vectorProviderIDs.contains(raster.id))
         #expect(raster.attribution.credits == [.openStreetMap])
-        #expect(TileProvider.all.firstIndex(of: raster) == 6, "after Apple's maps")
+        #expect(TileProvider.all.last == raster, "after Apple's maps")
     }
 
     /// Every entry has to carry its attribution — it's displayed wherever the
@@ -120,13 +120,12 @@ struct TileProviderTests {
     /// The satellite map sits beside it as the other free Apple map, and a
     /// build from before it existed reads its id as the default, which is a
     /// working map rather than a blank one.
-    @Test("the system base maps follow the four OpenHikes maps, under stable ids")
+    @Test("the system base maps immediately follow the OpenHikes maps, under stable ids")
     func systemBaseMapPlacement() {
         #expect(TileProvider.appleMaps.id == "apple_maps")
         #expect(TileProvider.appleSatellite.id == "apple_satellite")
-        #expect(TileProvider.all.count >= 6)
-        #expect(TileProvider.all[4].id == TileProvider.appleMaps.id)
-        #expect(TileProvider.all[5].id == TileProvider.appleSatellite.id)
+        let others = TileProvider.all.drop(while: \.isDrawnFromVectorTiles)
+        #expect(others.prefix(2).elementsEqual([.appleMaps, .appleSatellite]))
         #expect(TileProvider.all.first?.id == TileProvider.default.id)
         #expect(TileProvider.provider(id: "apple_satellite") == .appleSatellite)
     }

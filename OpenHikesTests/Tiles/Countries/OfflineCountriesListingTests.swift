@@ -198,13 +198,11 @@ struct OfflineCountriesListingTests {
         }
     }
 
-    /// The OpenHikes map, OpenHikes Dark, OpenHikes Terrain and OpenHikes
-    /// Terrain Dark: one download is all four maps'.
     @Test("only the maps drawn from the tiles the areas are cut from draw them")
     func drawnOnTheOpenHikesMaps() {
         let drawn: Set = [
             TileProvider.openStreetMap.id, TileProvider.openHikesDark.id, TileProvider.openHikesTerrain.id,
-            TileProvider.openHikesTerrainDark.id,
+            TileProvider.openHikesTerrainDark.id, TileProvider.openHikesPaper.id,
         ]
         for provider in TileProvider.all {
             #expect(OfflineCountries.areDrawn(on: provider) == drawn.contains(provider.id), "\(provider.id)")

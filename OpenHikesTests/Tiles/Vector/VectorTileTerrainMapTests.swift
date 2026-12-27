@@ -69,7 +69,7 @@ struct VectorTileTerrainMapTests {
         #expect(provider.attribution.credits == TileProvider.openStreetMap.attribution.credits + [.copernicus])
         #expect(TileProvider.provider(id: "osm_terrain") == provider)
         let shaded = TileProvider.all.filter { $0.relief != nil }
-        #expect(shaded == [provider, .openHikesTerrainDark], "only it and its dark half draw relief")
+        #expect(shaded == [provider, .openHikesTerrainDark, .openHikesPaper])
     }
 
     @Test("a tile is drawn in the terrain map's colors with its ground's shadow over them, and filed as the tile")

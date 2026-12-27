@@ -2,7 +2,7 @@
 //  ScreenshotMap.swift
 //  OpenHikesUITests
 //
-//  The four maps OpenHikes draws itself, and which App Store frame is drawn on
+//  The maps OpenHikes draws itself, and which App Store frame is drawn on
 //  which. What the choice has to keep to is *The frames* in
 //  `Screenshots/README.md`.
 //
@@ -17,6 +17,7 @@ import Foundation
 enum ScreenshotMap: String {
     case dark = "osm_dark"
     case openHikes = "osm"
+    case paper = "osm_paper"
     case terrain = "osm_terrain"
     case terrainDark = "osm_terrain_dark"
 
@@ -33,7 +34,8 @@ extension ScreenshotUITests.Frame {
     /// a photograph, and show no map to speak of.
     var map: ScreenshotMap {
         switch self {
-        case .terrain, .trailMaker: .terrain
+        case .terrain: .terrain
+        case .trailMaker: .paper
         case .recording: .terrainDark
         case .following: .dark
         case .nearby, .mapModes, .offlineMaps, .photos, .weather, .share: .openHikes

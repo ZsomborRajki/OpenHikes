@@ -15,11 +15,13 @@ nonisolated struct VectorTileRelief: Sendable {
     enum Style: Sendable, Hashable {
         case dark
         case light
+        case paper
 
         var shading: ReliefShading.Look {
             switch self {
             case .dark: .dark
             case .light: .light
+            case .paper: .paper
             }
         }
 
@@ -27,6 +29,7 @@ nonisolated struct VectorTileRelief: Sendable {
             switch self {
             case .dark: .dark
             case .light: .light
+            case .paper: .paper
             }
         }
     }

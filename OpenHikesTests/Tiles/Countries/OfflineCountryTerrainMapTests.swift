@@ -2,7 +2,7 @@
 //  OfflineCountryTerrainMapTests.swift
 //  OpenHikesTests
 //
-//  A downloaded country on OpenHikes Terrain. The country is the map, and
+//  A downloaded country on a map with relief. The country is the map, and
 //  the relief is drawn from heights that are a file of their own: there
 //  where the country was downloaded with its elevation, and otherwise to be
 //  fetched. So the cases are what the tile is with the heights on the
@@ -15,16 +15,20 @@ import Foundation
 import Testing
 import UIKit
 
-@Suite("Offline countries: OpenHikes Terrain")
+@Suite("Offline countries: maps with relief")
 struct OfflineCountryTerrainMapTests {
     /// The zoom 14 tile just south of Ljubljana's, inside the fixture's
     /// Slovenia: one with no mark for a height along one of its lines
     /// (``VectorTileContourFigures``), whose halo would be the palest thing
     /// on a hillside in shadow.
     private static let inside = VectorTileAddress(z: 14, x: 8851, y: 5826)
-    private static let key = "\(TileProvider.openHikesTerrain.id)/\(inside.z)/\(inside.x)/\(inside.y)"
+    private static let key = key(for: .openHikesTerrain)
     private static let ownLand = "#F4F3EC"
     private let source = VectorTileServerFixture.source
+
+    private static func key(for map: TileProvider) -> String {
+        "\(map.id)/\(inside.z)/\(inside.x)/\(inside.y)"
+    }
 
     /// A hillside in shadow all over, under the tile.
     private static var ground: [ElevationSquare: ElevationSquareFile?] {
@@ -65,7 +69,7 @@ struct OfflineCountryTerrainMapTests {
         }
     }
 
-    @Test("a country downloaded with its heights draws the terrain map shaded, with no request at all")
+    @Test("one country downloaded with its heights draws both Terrain and Paper without a request")
     func downloadedHeightsShadeTheCountry() async throws {
         let downloaded = StubDownloadedSquares(
             Self.ground.compactMapValues { $0?.encoded() }
@@ -75,13 +79,16 @@ struct OfflineCountryTerrainMapTests {
         let library = ElevationSquareLibrary(server: server, downloads: downloaded, directory: nil)
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
-            let shaded = await stub.cache.loadTile(forKey: Self.key)
-
-            #expect(
-                try shaded != nil && !VectorTileFixture.image(shaded, has: Self.ownLand),
-                "drawn, and in shadow all over"
-            )
-            #expect(stub.isBrowsed(Self.key), "filed as the tile")
+            let paperKey = Self.key(for: .openHikesPaper)
+            let terrain = try #require(await stub.cache.loadTile(forKey: Self.key))
+            let paper = try #require(await stub.cache.loadTile(forKey: paperKey))
+            #expect(try !VectorTileFixture.image(terrain, has: Self.ownLand))
+            #expect(try !VectorTileFixture.image(paper, has: "#FBF3DF"), "in shadow all over")
+            let middle = CGRect(x: 200, y: 200, width: 100, height: 100)
+            let normal = try VectorTileFixture.colors(of: #require(terrain.cgImage), in: middle)
+            let printed = try VectorTileFixture.colors(of: #require(paper.cgImage), in: middle)
+            #expect(printed != normal)
+            #expect(stub.isBrowsed(Self.key) && stub.isBrowsed(paperKey), "each filed under its own key")
             #expect(StubTileProtocol.requests.isEmpty && server.requests.isEmpty)
         }
     }
@@ -100,15 +107,18 @@ struct OfflineCountryTerrainMapTests {
         }
     }
 
-    @Test("with no signal a country without its heights still draws its map, flat, and keeps it in no tier")
-    func noSignalDrawsTheMapWithoutRelief() async throws {
+    @Test("with no signal a country without its heights still draws its own map flat", arguments: [
+        (TileProvider.openHikesTerrain, "#F4F3EC"), (.openHikesPaper, "#FBF3DF"),
+    ])
+    func noSignalDrawsTheMapWithoutRelief(map: TileProvider, land: String) async throws {
         let (library, server) = ReliefFixture.library(holding: Self.ground)
 
         try await withSlovenia(relief: ReliefSquares(library: library), reachable: false) { stub async throws in
-            let flat = await stub.cache.loadTile(forKey: Self.key)
+            let tileKey = Self.key(for: map)
+            let flat = await stub.cache.loadTile(forKey: tileKey)
 
-            #expect(try VectorTileFixture.image(flat, has: Self.ownLand), "the terrain map's own land, unshaded")
-            #expect(!stub.isBrowsed(Self.key) && !stub.isSaved(Self.key))
+            #expect(try VectorTileFixture.image(flat, has: land), "the map's own land, unshaded")
+            #expect(!stub.isBrowsed(tileKey) && !stub.isSaved(tileKey))
             #expect(server.requests.isEmpty && StubTileProtocol.requests.isEmpty)
         }
     }

@@ -79,7 +79,7 @@ struct VectorTileTerrainDarkMapTests {
     }
 
     /// Beside the map it is the night's half of. Its id is a storage contract,
-    /// and the longest of four that begin alike, so a tile's file is told from
+    /// and the longest of those that begin alike, so a tile's file is told from
     /// OpenHikes Terrain's.
     @Test("OpenHikes Terrain Dark is the fourth choice, under a stable id")
     func placement() {

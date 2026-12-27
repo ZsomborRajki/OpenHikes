@@ -62,6 +62,15 @@ nonisolated enum ReliefShading {
         /// it still read.
         static let light = Self()
 
+        /// A cooler, shallower shadow keeps Paper's dark dashes visible on
+        /// wooded slopes. Leave the fine detail to the contour lines.
+        static let paper = Self(
+            shadow: Tint(red: 0.16, green: 0.27, blue: 0.39, strength: 0.22),
+            light: Tint(red: 1, green: 0.97, blue: 0.83, strength: 0.42),
+            steepness: 0.03,
+            broadShare: 0.6
+        )
+
         /// The dark map's. Nearly black ground has little for a shadow to take,
         /// so most of a mountain's shape is in its light: warm and thin, or a
         /// lit wood is a mist. Its ceiling is 1.2:1 under the dark map's water,
