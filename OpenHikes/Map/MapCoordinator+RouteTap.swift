@@ -183,16 +183,38 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
         var projected: [[CGPoint]] = []
         var owners: [Int] = []
         for (index, line) in lines.enumerated() where Self.mayMeet(line.boundingMapRect, ground) {
-            RouteLineBlock.forEach(in: line) { block in
-                guard Self.mayMeet(block.bounds, ground) else { return }
-                // Keep stretches separate. Joining them would make a tappable
-                // shortcut across the ones skipped in between.
-                projected.append(Self.points(of: line, along: block.legs, in: mapView))
+            Self.forEachStretch(of: line, near: ground) { legs in
+                projected.append(Self.points(of: line, along: legs, in: mapView))
                 owners.append(index)
             }
         }
         let nearest = RouteHitTest.nearest(to: point, among: projected, tolerance: Self.lineTapTolerancePoints)
         return nearest.map { owners[$0] }
+    }
+
+    /// Project a shared endpoint once, but never join across a skipped
+    /// block. That would make a tappable shortcut across a detour.
+    private static func forEachStretch(
+        of line: MKPolyline,
+        near ground: MKMapRect,
+        _ visit: (Range<Int>) -> Void
+    ) {
+        guard line.pointCount > 0 else { return }
+        if ground.contains(line.boundingMapRect) {
+            visit(0..<(line.pointCount - 1))
+            return
+        }
+        var stretch: Range<Int>?
+        RouteLineBlock.forEach(in: line) { block in
+            if mayMeet(block.bounds, ground) {
+                let start = stretch?.lowerBound ?? block.legs.lowerBound
+                stretch = start..<block.legs.upperBound
+            } else if let legs = stretch {
+                visit(legs)
+                stretch = nil
+            }
+        }
+        if let stretch { visit(stretch) }
     }
 
     /// The index of the spot a finger at `point` is on, chosen as

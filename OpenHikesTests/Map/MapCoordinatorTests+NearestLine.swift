@@ -115,6 +115,23 @@ extension MapCoordinatorTests {
         #expect(map.projections - before < Pass.longPoints / 10)
     }
 
+    @Test("when the whole hike fits under the tap each vertex is projected once")
+    func aDistantHikeProjectsEachVertexOnce() {
+        let map = mapOverThePass(ProjectionCountingMapView.self)
+        let tap = screenPoint(Pass.longitude, in: map)
+        let coordinates = (0..<Pass.longPoints).map { index in
+            let along = CGFloat(index) / CGFloat(Pass.longPoints - 1) - 0.5
+            let point = CGPoint(x: tap.x + Pass.tolerance * along, y: tap.y)
+            return map.convert(point, toCoordinateFrom: map)
+        }
+        let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        let before = map.projections
+        let hit = MapView.Coordinator().nearestLine(to: tap, among: [line], in: map)
+
+        #expect(hit == 0)
+        #expect(map.projections - before == Pass.longPoints)
+    }
+
     @Test("a long leg crossing the tap is kept, and a detour around it leaves no shortcut")
     func crossingAndDetour() {
         let map = mapOverThePass(MKMapView.self)
