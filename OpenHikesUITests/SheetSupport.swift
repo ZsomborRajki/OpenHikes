@@ -96,11 +96,18 @@ extension XCTestCase {
             file: file,
             line: line
         )
-        grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(
-                forDuration: sheetDragPress,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: detent.dragTarget))
-            )
+        let start = grabber.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        pullSheet(from: start, to: detent, in: app)
         expectSheet(at: detent, in: app, file: file, line: line)
+    }
+
+    /// Just the gesture, so a measurement can leave the accessibility queries
+    /// to `expectSheet` outside its interval.
+    @MainActor
+    func pullSheet(from start: XCUICoordinate, to detent: SheetDetent, in app: XCUIApplication) {
+        start.press(
+            forDuration: sheetDragPress,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: detent.dragTarget))
+        )
     }
 }

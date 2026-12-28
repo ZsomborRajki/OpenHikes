@@ -102,6 +102,21 @@ run_script "run-ui-tests keeps a single test serial" \
     "$ui_tests" --device "iPhone 17 Pro" --test testTheWeatherBadgeOpensTheWholeReading --dry-run
 check 0 output- "-parallel-testing-enabled"
 
+run_script "run-ui-tests keeps measurements out of the functional run" \
+    "$ui_tests" --device "iPhone 17 Pro" --all --dry-run
+check 0 \
+    output+ "-skip-testing:$ui_bundle/OpenHikesUITests/testLaunchPerformance" \
+    output+ "-skip-testing:$ui_bundle/OpenHikesUITests/testMapPanPerformance" \
+    output+ "-skip-testing:$ui_bundle/OpenHikesUITests/testMapZoomPerformance" \
+    output+ "-skip-testing:$ui_bundle/OpenHikesUITests/testMapSheetDragPerformance"
+
+run_script "run-ui-tests runs a named map measurement on its own" \
+    "$ui_tests" --device "iPhone 17 Pro" --test testMapPanPerformance --dry-run
+check 0 \
+    output+ "-only-testing:$ui_bundle/OpenHikesUITests/testMapPanPerformance" \
+    output- "-skip-testing:" \
+    output- "-parallel-testing-enabled"
+
 run_script "run-ui-tests --parallel overrides the default count" \
     "$ui_tests" --device "iPhone 17 Pro" --all --parallel 5 --dry-run
 check 0 output+ "-parallel-testing-worker-count 5"

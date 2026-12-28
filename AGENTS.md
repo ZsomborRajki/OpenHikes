@@ -275,8 +275,8 @@ and `CONTRIBUTING.md` ask for it too.
 - **A new `XCTestCase` must join the script's class list**, or `--all` never
   runs it; `run-script-tests.sh` fails when a class is missing. The two
   exceptions are `ScreenshotUITests`, which belongs to the screenshot scripts
-  (`Screenshots/README.md`), and `testLaunchPerformance`, kept out by
-  `measurement_tests`.
+  (`Screenshots/README.md`), and the measurements in `measurement_tests`,
+  run by name.
 - **There is no sysdiagnose.** Runs pass `-collect-test-diagnostics never`,
   because Xcode 27's `simctl diagnose` hangs for 600 seconds. The evidence is
   in the result bundle (`--result-bundle <path>`).
@@ -1217,6 +1217,17 @@ Give it the pool device and the checkout's own build
 `main` and on the branch, and compare them with
 `--report <branch> --baseline <main>/bodies.tsv`. Its times are a Debug build's
 on a simulator: use device Instruments for frame time and energy.
+
+For repeatable gestures on a hike with two places, name `testMapPanPerformance`
+or `testMapZoomPerformance`. The latter checks that the places move apart.
+`testMapSheetDragPerformance` expands a library of twelve hikes. All three
+work with `render-trace.sh --test`. For CPU and, on iOS 26 and later,
+hitches, run the same method on a phone in `OpenHikesUI`, Debug with
+`SWIFT_OPTIMIZATION_LEVEL=-O -enableCodeCoverage NO`. Debug keeps the
+isolated launch fixtures available.
+Compare unprofiled runs on the same phone, checking the thermal and Low
+Power Mode readings in the log. The checks and return gesture are outside
+the measurement, but XCTest still resolves and drives the touch.
 
 ## Energy policies in force
 
