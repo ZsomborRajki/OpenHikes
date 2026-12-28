@@ -325,6 +325,35 @@ extension DirectionalPolylineRendererTests {
         )
     }
 
+    /// The second run crosses on top of the first. Its middle arrow
+    /// straddles the seam. Only the left tile sees the one before it.
+    @Test("both halves of a crossing arrow contrast with the upper stretch", arguments: [false, true])
+    func crossingArrowColor(rightTile: Bool) throws {
+        let seam = Self.meetingStart
+        let vertical = [MKMapPoint(x: seam.x, y: seam.y - 132), MKMapPoint(x: seam.x, y: seam.y + 132)]
+        let horizontal = [MKMapPoint(x: seam.x - 121, y: seam.y), MKMapPoint(x: seam.x + 121, y: seam.y)]
+        let runs = [vertical, horizontal].map { MKPolyline(points: $0, count: $0.count) }
+        let line = MKPolyline(points: vertical + horizontal, count: 4)
+        let renderer = Self.renderer(.directional, on: line)
+        renderer.lineWidth = 2
+        renderer.setRuns(runs, pausedLegs: [1])
+        renderer.setShades([
+            .init(polyline: runs[0], color: CGColor(gray: 0, alpha: 1)),
+            .init(polyline: runs[1], color: CGColor(gray: 1, alpha: 1)),
+        ])
+
+        let canvas = try Canvas()
+        let side = Double(canvas.context.width)
+        let tile = MKMapRect(x: rightTile ? seam.x : seam.x - side, y: seam.y - side / 2, width: side, height: side)
+        let origin = renderer.rect(for: tile).origin
+        canvas.context.translateBy(x: -origin.x, y: -origin.y)
+        renderer.draw(tile, zoomScale: 1, in: canvas.context)
+        let row = canvas.context.height / 2
+        let column = rightTile ? 2 : canvas.context.width - 3
+        let samples = (row - 4...row + 4).map { Self.pixel(in: canvas, x: column, y: $0) }
+        #expect(samples.contains { $0.red < Self.dim && $0.alpha > Self.dim })
+    }
+
     /// Three kilometers across a 256-pixel canvas is about the scale of a
     /// whole hike on a phone, where a blend no longer than the line is wide is
     /// left out. One of a fixed length would be, so its length is a share of

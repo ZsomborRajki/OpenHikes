@@ -36,7 +36,7 @@ struct RouteChevronFieldTests {
         _ chevron: RouteChevron,
         in field: inout RouteChevronField
     ) -> Bool {
-        field.claim(chevron)
+        field.claim(chevron, nearEdge: false) == .draw
     }
 
     // MARK: The stretch walked twice
@@ -104,6 +104,32 @@ struct RouteChevronFieldTests {
     }
 
     // MARK: The bookkeeping
+
+    @Test("a definite winner still blocks an arrow with an unresolved neighbor")
+    func definiteWinnerTakesPrecedence() {
+        var field = Self.field()
+        #expect(field.claim(Self.chevron(x: 0), nearEdge: true) == .unresolved)
+        #expect(field.claim(Self.chevron(x: 100), nearEdge: false) == .draw)
+        #expect(field.claim(Self.chevron(x: 50), nearEdge: false) == .drop)
+    }
+
+    @Test("a bucket remembers both ends of a group of possible marks and a change of heading")
+    func possibleMarksCoverTheirGroup() {
+        var field = Self.field()
+        #expect(field.claim(Self.chevron(x: 0), nearEdge: true) == .unresolved)
+        #expect(field.claim(Self.chevron(x: 70, ux: 0, uy: 1), nearEdge: true) == .unresolved)
+        #expect(field.claim(Self.chevron(x: -70), nearEdge: false) == .unresolved)
+        #expect(field.claim(Self.chevron(x: 140, ux: 0, uy: 1), nearEdge: false) == .unresolved)
+    }
+
+    @Test("even wide marks a spacing apart on a straight leg can be decided near an edge")
+    func wideMarksOnOneHeading() {
+        var field = RouteChevronField(retrace: Self.retrace, crossing: 120)
+        for _ in 0..<1000 {
+            _ = field.claim(Self.chevron(x: 0), nearEdge: true)
+        }
+        #expect(field.claim(Self.chevron(x: Self.spacing), nearEdge: false) == .draw)
+    }
 
     /// A chevron that was dropped left no ink, so it must not go on to block a
     /// third one from ground nothing is actually drawn on.

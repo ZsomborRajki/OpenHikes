@@ -120,11 +120,12 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         if let layers {
             strokeLine(mapRect, zoomScale: zoomScale, in: context)
             drawShades(layers, in: mapRect, zoomScale: zoomScale, context: context, isolation: isolation)
-            // Every stretch rather than the ones in this rect: a chevron reaches
-            // into a tile its stretch is not in, and must be one color on both
-            // sides.
-            tint.stretches = layers.lines
-            tint.tolerance = Double(lineWidth * contentScaleFactor / zoomScale) / 2
+            if let layout, !layout.marks.isEmpty, !layers.lines.isEmpty {
+                let tolerance = layers.style.width * layers.style.scale / zoomScale / 2
+                let centers = layout.centerBounds.insetBy(dx: -tolerance, dy: -tolerance)
+                tint.stretches = layers.lines.filter { $0.bounds.intersects(centers) }
+                tint.tolerance = tolerance
+            }
         }
         if isolation != nil { context.endTransparencyLayer() }
         strokeChevrons(layout, context: context, tint: tint, widenedBy: 0)
@@ -198,10 +199,9 @@ nonisolated final class DirectionalPolylineRenderer: MKPolylineRenderer {
         // The stroke above may have left a dash pattern on the context.
         context.setLineDash(phase: 0, lengths: [])
         context.setStrokeColor(tint.color)
-        var colors = tint
         for mark in layout.marks {
-            if !colors.stretches.isEmpty {
-                context.setStrokeColor(colors.color(at: MKMapPoint(x: mark.x, y: mark.y)))
+            if !tint.stretches.isEmpty {
+                context.setStrokeColor(tint.color(at: MKMapPoint(x: mark.x, y: mark.y)))
             }
             stroke(mark, plan: layout, in: context)
         }
@@ -295,24 +295,11 @@ nonisolated extension DirectionalPolylineRenderer {
         /// How far off a stretch a center may be and still be on it: half the
         /// line's width, in map points.
         var tolerance: Double = 0
-        /// The stretch the last chevron was found on. Chevrons are placed in order,
-        /// so asking it and the next first spares a search of every stretch, of
-        /// which a line colored by steepness has hundreds.
-        private var last = 0
 
-        /// Spelled out because `last` is private: Swift 6.3, which CodeQL still
-        /// builds with, makes the memberwise initializer private too.
-        init(color: CGColor) {
-            self.color = color
-        }
-
-        mutating func color(at point: MKMapPoint) -> CGColor {
-            let near = last..<min(last + 2, stretches.count)
-            guard let index = near.first(where: { stretches[$0].carries(point, within: tolerance) })
-                ?? stretches.firstIndex(where: { $0.carries(point, within: tolerance) })
-            else { return color }
-            last = index
-            return stretches[index].chevronColor
+        /// The last stretch is on top at a crossing. Basing this on the
+        /// previous arrow would give two tiles different answers.
+        func color(at point: MKMapPoint) -> CGColor {
+            stretches.last { $0.carries(point, within: tolerance) }?.chevronColor ?? color
         }
     }
 

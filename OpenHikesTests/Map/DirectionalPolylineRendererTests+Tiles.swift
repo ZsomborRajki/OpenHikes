@@ -57,6 +57,33 @@ extension DirectionalPolylineRendererTests {
         #expect(inTile == expected)
     }
 
+    /// Each run ends one spacing from its start. The next arrow overlaps
+    /// just the one before it, so alternate arrows survive. The decision at
+    /// the seam depends on the very first run, however far out of sight.
+    @Test("both tiles agree on a chain of overlapping arrows", arguments: [4, 5, 80, 81])
+    func overlappingArrowsAtTileEdge(beforeSeam: Int) throws {
+        let seam = MKMapPoint(x: 4_000_000, y: 1_000_000)
+        var points: [MKMapPoint] = []
+        var runs: [MKPolyline] = []
+        var pauses: Set<Int> = []
+        for index in -beforeSeam...1 {
+            let end = seam.x + Double(index) * 20
+            let run = [MKMapPoint(x: end - 38, y: seam.y), MKMapPoint(x: end, y: seam.y)]
+            if !points.isEmpty { pauses.insert(points.count - 1) }
+            points.append(contentsOf: run)
+            runs.append(MKPolyline(points: run, count: run.count))
+        }
+        let line = MKPolyline(points: points, count: points.count)
+        let renderer = Self.renderer(.arrowheads, on: line)
+        renderer.setRuns(runs, pausedLegs: pauses)
+        let crossing = RouteChevron(x: seam.x, y: seam.y, ux: 1, uy: 0)
+        for offset in [-128.0, 128.0] {
+            let center = MKMapPoint(x: seam.x + offset, y: seam.y)
+            let tile = try marks(of: renderer, near: center)
+            #expect(tile.contains(crossing) == beforeSeam.isMultiple(of: 2))
+        }
+    }
+
     @Test("a pause outside the tile moves the marks inside it, even after the first draw")
     func aPauseBeforeTheTile() throws {
         let points = (0...400).map { MKMapPoint(x: Double($0) * 10, y: 1_000_000) }
