@@ -18,6 +18,32 @@ import Testing
 
 @Suite("The order the library is drawn in")
 struct HikeListOrderTests {
+    @Test("a newest-first query needs no second read of the dates, even with a pin", arguments: [false, true])
+    func usesTheQueryOrder(pinned: Bool) async throws {
+        let context = try Fixture.modelContext()
+        let hikes = Array(try makeHikes(in: context).reversed())
+        let latest = try #require(hikes.first)
+        let active = pinned ? hikes.last?.id : nil
+        let arranged = HikeListOrder.arrange(
+            hikes, activeHikeID: active, sort: .newest, positions: [:], alreadyNewestFirst: true
+        )
+        let expected = pinned ? ["Oldest", "Newest", "Middle"] : ["Newest", "Middle", "Oldest"]
+        #expect(arranged.map(\.title) == expected)
+
+        let query = ObservationCounter { _ = latest.date }
+        let order = ObservationCounter {
+            _ = HikeListOrder.arrange(
+                hikes, activeHikeID: active, sort: .newest, positions: [:], alreadyNewestFirst: true
+            )
+        }
+
+        latest.date = .distantPast
+        await settleDelegateHop(until: "the date change to reach the query") { query.count == 1 }
+        await order.settle()
+        #expect(query.count == 1)
+        #expect(order.count == 0)
+    }
+
     @Test("with nothing dragged, the newest walk is first")
     func dateOrderByDefault() throws {
         let context = try Fixture.modelContext()
@@ -160,8 +186,7 @@ struct HikeListOrderTests {
         #expect(readOnce() == readFresh())
     }
 
-    /// Three hikes a day apart, oldest last, which is the order the list draws
-    /// them in before anybody touches it.
+    /// Three hikes a day apart, oldest first, the reverse of the map's query.
     private func makeHikes(in context: ModelContext) throws -> [Hike] {
         let day = TimeInterval(60 * 60 * 24)
         let start = Date(timeIntervalSince1970: 1_700_000_000)

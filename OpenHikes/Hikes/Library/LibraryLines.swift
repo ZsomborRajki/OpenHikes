@@ -110,9 +110,8 @@ final class LibraryLines {
 
     nonisolated private static let logger = Logger(subsystem: "OpenHikes", category: "LibraryLines")
 
-    /// How many lines are read between publications: few enough that the first
-    /// hikes reach the map in a moment, enough that a long library does not
-    /// redraw the map once per hike.
+    /// How many lines are read at a time. The newest reach the map as soon
+    /// as the first batch is ready.
     static let batchSize = 8
 
     /// Every finished hike's line, newest first.
@@ -170,6 +169,7 @@ final class LibraryLines {
         listing: Listing = LibraryLines.listHikes,
         reading: Reading = LibraryLines.readLines,
         checking: @escaping StoreHistoryCheck.Making = StoreHistoryCheck.answer,
+        now: () -> ContinuousClock.Instant = { .now },
         saving: (ModelContext) throws -> Void = { try $0.save() }
     ) async {
         let saves = StoreSaves(in: container, checking: checking)
@@ -216,11 +216,12 @@ final class LibraryLines {
             // Before any read, so a deleted hike or a new color shows at once.
             publish(listed)
             var failed: Set<UUID> = []
+            var updates = MapUpdates()
             for batch in due.chunks(ofCount: Self.batchSize) {
                 let read = await reading(Array(batch), container)
                 guard !Task.isCancelled else { return }
                 failed.formUnion(keep(read, of: batch))
-                publish(listed)
+                if updates.shouldPublish(last: batch.endIndex == due.endIndex, at: now()) { publish(listed) }
             }
             if !failed.isSubset(of: owed) { askForOneMorePass(of: saves) }
             owed = failed
@@ -274,6 +275,26 @@ final class LibraryLines {
         lines = listed.compactMap { hike in
             guard !hike.isRecording, let outline = outlines[hike.id], !outline.runs.isEmpty else { return nil }
             return LibraryLine(hikeID: hike.id, tintHex: hike.tintHex, runs: outline.runs, revision: outline.revision)
+        }
+    }
+
+    /// Each publication rebuilds the whole overlay's list of strokes. Combine
+    /// fast reads, up to 32 new lines at once, without starting a timer or
+    /// holding up the first batch, the last one or a slow read. Rows get
+    /// their sketches in `keep` as soon as the read finishes.
+    private struct MapUpdates {
+        private static let maximumBatches = 4
+        private static let interval = Duration.milliseconds(50)
+
+        private var next: ContinuousClock.Instant?
+        private var waiting = 0
+
+        mutating func shouldPublish(last: Bool, at now: ContinuousClock.Instant) -> Bool {
+            waiting += 1
+            if !last, let next, now < next, waiting < Self.maximumBatches { return false }
+            next = now + Self.interval
+            waiting = 0
+            return true
         }
     }
 }

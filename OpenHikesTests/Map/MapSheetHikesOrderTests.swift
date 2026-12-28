@@ -19,6 +19,36 @@ import UIKit
 @MainActor
 @Suite("The hikes list's order")
 struct MapSheetHikesOrderTests {
+    @Test("a mirrored recording rises above newer hikes, then returns to date order when it ends")
+    func followsDraftsFromElsewhere() async throws {
+        let stage = try LibraryLinesStage()
+        let context = stage.container.mainContext
+        let older = Fixture.hike(in: context, title: "Older") { hike in
+            hike.date = .distantPast
+            hike.tintHex = "#FF0000"
+        }
+        _ = Fixture.hike(in: context, title: "Newer")
+        try context.save()
+        let hosted = try HostedWindow(
+            list(by: .newest, selecting: older, over: stage).modelContainer(stage.container)
+        )
+        defer { hosted.dismiss() }
+        await hosted.settle(until: "the older hike to be second") { selectedRow(in: hosted.window) == 1 }
+        #expect(selectedRow(in: hosted.window) == 1)
+
+        older.isRecording = true
+        try context.save()
+        await hosted.settle(until: "the mirrored recording to be pinned") { selectedRow(in: hosted.window) == 0 }
+        #expect(selectedRow(in: hosted.window) == 0)
+
+        older.isRecording = false
+        try context.save()
+        await hosted.settle(until: "the finished recording to return to its place") {
+            selectedRow(in: hosted.window) == 1
+        }
+        #expect(selectedRow(in: hosted.window) == 1)
+    }
+
     @Test("a list by climb is arranged again once the climbs are stored")
     func arrangesAgainWhenTheClimbsArrive() async throws {
         let stage = try LibraryLinesStage()

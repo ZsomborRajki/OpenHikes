@@ -24,6 +24,9 @@ struct MapSheetHikes: View, Equatable {
     /// Every hike this hiker has, newest first. Read by the community section
     /// too, for which published hikes are already in the library.
     @Query(sort: \Hike.date, order: .reverse) var hikes: [Hike]
+    /// A draft can arrive from another device while the local recorder is
+    /// idle. Let the store check for one without faulting every hike's fields.
+    @Query(filter: #Predicate<Hike> { $0.isRecording }) private var drafts: [Hike]
     /// The first-run tips, told whether ``hikes`` holds a hike.
     @Environment(\.appTips) var tips
     /// Keeps the matching-hike ranking across body passes.
@@ -326,7 +329,9 @@ private extension MapSheetHikes {
         // climbs' only while they decide the order.
         _ = orderRevision
         if sort == .hilliest, positions.isEmpty { _ = libraryLines.reliefRevision }
-        let arranged = HikeListOrder.arrange(hikes, activeHikeID: activeID, sort: sort, positions: positions)
+        let arranged = HikeListOrder.arrange(
+            hikes, activeHikeID: activeID, sort: sort, positions: positions, alreadyNewestFirst: true
+        )
 
         return List {
             if hikes.isEmpty {
@@ -372,7 +377,8 @@ private extension MapSheetHikes {
     }
 
     var activeHike: Hike? {
-        hikes.first { activity(for: $0) != nil }
+        guard recorder.currentHike != nil || walkSession.walkedHikeID != nil || !drafts.isEmpty else { return nil }
+        return hikes.first { activity(for: $0) != nil }
     }
 
     func hikeRow(_ hike: Hike) -> some View {
