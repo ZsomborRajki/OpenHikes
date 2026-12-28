@@ -16,6 +16,37 @@ import Testing
 @MainActor
 @Suite("Side panel fit")
 struct SidePanelFitTests {
+    private final class Reading {
+        var hasScreen: [Bool] = []
+    }
+
+    @Test("only the side panel measures its screen and scroll view", arguments: [false, true])
+    func onlyAPanelMeasuresItsScreen(isPanel: Bool) async throws {
+        let fit = SidePanelFit()
+        fit.fitsContent = true
+        let reading = Reading()
+        let height: CGFloat = 400
+        let screen = ScrollView {
+            Color.clear.frame(height: height)
+        }
+        .fitsSidePanel()
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.bounds(of: .named(SidePanelFit.screenSpace)) != nil
+        } action: { hasScreen in
+            reading.hasScreen.append(hasScreen)
+        }
+        .sidePanelScreen(depth: 0)
+        .environment(\.sidePanelFit, isPanel ? fit : nil)
+        .ignoresSafeArea()
+        let window = try HostedWindow(screen)
+        defer { window.dismiss() }
+        await window.settle(until: "the screen to be laid out") {
+            !reading.hasScreen.isEmpty && (!isPanel || fit.height != nil)
+        }
+        #expect(reading.hasScreen.last == isPanel)
+        if isPanel { #expect(fit.height == height) }
+    }
+
     /// A panel in a window with height to spare, whose root screen has asked
     /// for `root` points inside no bars.
     private func fit(root: CGFloat = 400) -> SidePanelFit {

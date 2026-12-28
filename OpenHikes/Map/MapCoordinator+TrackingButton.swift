@@ -92,12 +92,19 @@ extension MapView.Coordinator {
     func applySheetTop(on mapView: MKMapView) {
         guard mapView.bounds.height > 0 else { return }
         let wanted = sheetTop(in: mapView) - Self.trackingButtonSpacing
-        let limit = trackingButtonLimit(in: mapView)
-        trackingBottomConstraint?.constant = max(wanted, limit)
-        applyControlAlpha(
-            encroachment: limit - wanted,
-            over: fadeDistance(from: limit, in: mapView)
-        )
+        // Measure once per frame. A closed Duo's status bar is at the top
+        // of the trailing column and leaves the map no top inset.
+        let height = trackingButtonHeight
+        let clear = max(mapView.safeAreaInsets.top, trailingColumnTop) + height + Self.trackingButtonSpacing
+        let middle = (sheetMetrics?.middleRestY ?? 0) - Self.trackingButtonSpacing
+        let limit = max(clear, middle)
+        let bottom = max(wanted, limit)
+        if let constraint = trackingBottomConstraint, constraint.constant != bottom {
+            constraint.constant = bottom
+        }
+        // Fade across the climb the row gives up, or over its own height
+        // until the middle detent has been measured.
+        applyControlAlpha(encroachment: limit - wanted, over: max(limit - clear, height))
     }
 
     /// Where the sheet starts, in the map's coordinates, which
@@ -126,33 +133,8 @@ extension MapView.Coordinator {
         tileOverlay == nil ? Self.systemCreditHeight + MapView.creditLineSpacing : 0
     }
 
-    /// The highest the row may sit, as the Y of its bottom edge: where it is with
-    /// the sheet at its middle detent, or under the top safe area until the sheet
-    /// has been seen resting there.
-    private func trackingButtonLimit(in mapView: MKMapView) -> CGFloat {
-        let clearOfStatusBar = clearOfStatusBar(in: mapView)
-        guard let middleRestY = sheetMetrics?.middleRestY, middleRestY > 0 else { return clearOfStatusBar }
-        return max(clearOfStatusBar, middleRestY - Self.trackingButtonSpacing)
-    }
-
-    /// Clear of the status bar and the Dynamic Island, or of the top of the
-    /// column the pill stands in where that is lower: a closed iPhone Duo stands
-    /// its status bar there and leaves the map no top inset.
-    private func clearOfStatusBar(in mapView: MKMapView) -> CGFloat {
-        max(mapView.safeAreaInsets.top, trailingColumnTop)
-            + trackingButtonHeight
-            + Self.trackingButtonSpacing
-    }
-
     private var trailingColumnTop: CGFloat {
         trackingPillPlacement?.column?.topInset ?? 0
-    }
-
-    /// How far the sheet travels while the row fades: the climb the row gives up
-    /// by stopping at the middle detent, and never less than its own height, so
-    /// there is a fade before that detent has been measured.
-    private func fadeDistance(from limit: CGFloat, in mapView: MKMapView) -> CGFloat {
-        max(limit - clearOfStatusBar(in: mapView), trackingButtonHeight)
     }
 
     var trackingButtonHeight: CGFloat {
@@ -172,15 +154,18 @@ extension MapView.Coordinator {
             encroachment: encroachment,
             over: fadeDistance
         )
+        if trackingButton?.alpha != alpha { trackingButton?.alpha = alpha }
+        if attributionView?.alpha != alpha { attributionView?.alpha = alpha }
+        applyTipCardAlpha(alpha)
+
+        // A control that appears mid-drag takes sheetAlpha on arrival.
+        // Leave the column alone while the sheet is below the row.
+        guard sheetAlpha != alpha else { return }
         sheetAlpha = alpha
-        // A control that is not up is left out: its own fade has it at zero, or
-        // on the way there.
-        var controls: [(view: UIView?, isUp: Bool)] = [(trackingButton, true), (attributionView, true)]
-        controls += [(flattenButton, isFlattenButtonShown)] + leadingColumn.joined()
-        for control in controls where control.isUp && control.view?.alpha != alpha {
+        if isFlattenButtonShown { flattenButton?.alpha = alpha }
+        for control in leadingColumn.joined() where control.isUp {
             control.view?.alpha = alpha
         }
-        applyTipCardAlpha(alpha)
     }
 
     /// Points the weather badge at the hiker when the map turns to follow them,

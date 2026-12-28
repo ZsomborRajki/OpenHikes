@@ -60,7 +60,6 @@ struct MapModesView: View {
     let onClose: () -> Void
     let onOpenOfflineMaps: () -> Void
 
-    @AppStorage(.hikingRoutes) private var showsHikingRoutes: Bool
     /// How tall the contents stand, and so the sheet.
     @State private var contentHeight = Self.estimatedHeight
 
@@ -71,31 +70,17 @@ struct MapModesView: View {
     private static let bottomPadding: CGFloat = 8
     private static let headerSpacing: CGFloat = 8
 
-    /// The map drawn, which is not always the one stored: see ``MapChoice``.
-    private var selectedProvider: TileProvider { TileProvider.provider(id: settings.tileProviderID) }
-
-    private var credits: TileAttribution {
-        TileAttribution.mapModes(
-            selected: selectedProvider,
-            showsHikingRoutes: showsHikingRoutes,
-            cards: TileProvider.all
-        )
-    }
-
     var body: some View {
         // Scrolls only at an accessibility text size, where the contents outgrow
         // the screen.
         ScrollView {
             VStack(spacing: 0) {
                 header
-                MapStylePicker(
-                    selected: selectedProvider,
-                    onChoose: settings.chooseMap,
-                    locationManager: locationManager
-                )
-                HikingRoutesPicker(showsHikingRoutes: $showsHikingRoutes)
+                MapStylePicker(settings: settings, locationManager: locationManager)
+                HikingRoutesPicker(settings: settings)
                 MapModesOfflineMapsRow(countries: offlineCountries, onOpen: onOpenOfflineMaps)
-                footer
+                MapModeCredits(settings: settings)
+                    .padding(.horizontal, Self.horizontalMargin)
             }
             .padding(.top, Self.topPadding)
             .padding(.bottom, Self.bottomPadding)
@@ -139,15 +124,23 @@ struct MapModesView: View {
             .glassButtonStyle()
             .placeCardControl()
     }
+}
 
-    private var footer: some View {
-        TileAttributionView(attribution: credits)
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Self.horizontalMargin)
+private struct MapModeCredits: View {
+    let settings: StoredSettings
+
+    var body: some View {
+        let credits = TileAttribution.mapModes(
+            selected: TileProvider.provider(id: settings.tileProviderID),
+            showsHikingRoutes: settings.showsHikingRoutes,
+            cards: TileProvider.all
+        )
+        return TileAttributionView(attribution: credits)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
     }
 }
 

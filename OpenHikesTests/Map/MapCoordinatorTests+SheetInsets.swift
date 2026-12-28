@@ -17,8 +17,30 @@ import MapKit
 @testable import OpenHikes
 import RealModule
 import Testing
+import UIKit
+
+private final class MeasuredPill: UIView {
+    private(set) var measurements = 0
+
+    override var intrinsicContentSize: CGSize {
+        measurements += 1
+        return super.intrinsicContentSize
+    }
+}
 
 extension MapCoordinatorTests {
+    @Test("a sheet position measures the pill once for both the clamp and the fade")
+    func oneMeasurementPerSheetPosition() {
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let pill = MeasuredPill()
+        coordinator.trackingButton = pill
+        let before = pill.measurements
+        coordinator.applySheetTop(on: map)
+        #expect(pill.measurements == before + 1)
+    }
+
     @Test("the tracking button follows the sheet's top edge")
     func trackingButtonFollowsTheSheet() throws {
         let coordinator = MapView.Coordinator()

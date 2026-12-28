@@ -65,6 +65,11 @@ final class StoredSettings {
         chooseMap(TileProvider.openStreetMap.drawn(onDarkPhone: isPhoneDark))
     }
 
+    func setHikingRoutes(_ isOn: Bool) {
+        guard isOn != showsHikingRoutes else { return }
+        defaults.set(isOn, forKey: SettingsSwitch.hikingRoutes.key)
+    }
+
     /// The phone turned dark or light, or the first window has said which it
     /// is.
     func phoneAppearanceDidChange(isDark: Bool) {

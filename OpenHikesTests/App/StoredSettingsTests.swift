@@ -88,6 +88,17 @@ struct StoredSettingsTests {
         #expect(StoredSettings(defaults: defaults).hikeListSort == HikeListSort.longest.rawValue)
     }
 
+    @Test("choosing a routes card changes the map and survives a relaunch")
+    func choosesHikingRoutes() throws {
+        let defaults = try defaults()
+        let settings = StoredSettings(defaults: defaults)
+        for choice in [!SettingsSwitch.hikingRoutes.initial, SettingsSwitch.hikingRoutes.initial] {
+            settings.setHikingRoutes(choice)
+            #expect(settings.showsHikingRoutes == choice)
+            #expect(StoredSettings(defaults: defaults).showsHikingRoutes == choice)
+        }
+    }
+
     @Test("the map turns with the phone, and the choice stays as it was made")
     func mapFollowsThePhone() throws {
         let defaults = try defaults()

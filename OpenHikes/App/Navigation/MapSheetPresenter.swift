@@ -28,7 +28,14 @@ private struct MapSheetPresenter<SheetContent: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: Bindable(presentation).isSheetPresented, content: sheetContent)
+            .sheet(isPresented: Bindable(presentation).isSheetPresented) {
+                sheetContent()
+                    .modifier(MapSheetDetents(presentation: presentation))
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    .presentationDragIndicator(.visible)
+                    .interactiveDismissDisabled()
+                    .horizontalSheetToolbar()
+            }
             // Dismissing the GPX document picker, a UIKit controller presented
             // from a detented sheet, tears the sheet down, so it is put back
             // unless the layout says the side panel took over. The layout is
@@ -47,5 +54,15 @@ private struct MapSheetPresenter<SheetContent: View>: ViewModifier {
             .onChange(of: presentation.layout) { _, layout in
                 presentation.isSheetPresented = layout == .bottomSheet
             }
+    }
+}
+
+/// Building the binding reads the detent. Keep that read off the closure
+/// that builds the sheet and its alerts every time it runs.
+private struct MapSheetDetents: ViewModifier {
+    let presentation: SheetPresentation
+
+    func body(content: Content) -> some View {
+        content.presentationDetents(SheetPresentation.detents, selection: presentation.detentBinding)
     }
 }

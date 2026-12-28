@@ -11,10 +11,7 @@ import SwiftUI
 import UIKit
 
 struct MapStylePicker: View {
-    /// The provider the map is really drawing with, which the ring and the summary
-    /// follow and not the stored id.
-    let selected: TileProvider
-    let onChoose: (TileProvider) -> Void
+    let settings: StoredSettings
     /// Read once, in a task, for where to draw the cards, and never from a body.
     let locationManager: LocationManager
 
@@ -29,13 +26,20 @@ struct MapStylePicker: View {
     private static let summaryLines = 2
 
     var body: some View {
+        // The ring and the summary follow the provider the map resolved the stored id to.
+        let selected = TileProvider.provider(id: settings.tileProviderID)
         VStack(spacing: 10) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: Self.cardSpacing) {
                         ForEach(TileProvider.all) { provider in
-                            card(for: provider)
-                                .id(provider.id)
+                            MapStyleCard(
+                                provider: provider,
+                                frame: frame,
+                                isSelected: provider.id == selected.id,
+                                settings: settings
+                            )
+                            .id(provider.id)
                         }
                     }
                     .scrollTargetLayout()
@@ -67,19 +71,15 @@ struct MapStylePicker: View {
             )
         }
     }
-
-    private func card(for provider: TileProvider) -> some View {
-        MapStyleCard(provider: provider, frame: frame, isSelected: provider.id == selected.id) {
-            onChoose(provider)
-        }
-    }
 }
 
 private struct MapStyleCard: View {
     let provider: TileProvider
     let frame: TilePreviewFrame?
     let isSelected: Bool
-    let action: () -> Void
+    /// Capture the action here. A fresh closure from the picker would rebuild
+    /// every preview when only two selection rings change.
+    let settings: StoredSettings
 
     @Environment(\.colorScheme) private var colorScheme
     /// The card's own side, which the preview is drawn at.
@@ -99,9 +99,10 @@ private struct MapStyleCard: View {
         MapModeCard(
             title: Text(provider.name),
             isSelected: isSelected,
-            identifier: "provider-row-\(provider.id)",
-            action: action
+            identifier: "provider-row-\(provider.id)"
         ) {
+            settings.chooseMap(provider)
+        } thumbnail: {
             thumbnail
         }
         .task(id: Request(frame: frame, isDark: colorScheme == .dark)) {

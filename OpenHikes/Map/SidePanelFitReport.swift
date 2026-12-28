@@ -11,8 +11,8 @@
 //  screen is built around, which only the screen can point at, because it often
 //  has more than one.
 //
-//  Both report nothing outside a panel: only ``MapSidePanel`` puts the model
-//  in the environment.
+//  Only ``MapSidePanel`` supplies a fit. Leave the geometry readers off a
+//  sheet altogether, or every frame of a drag measures a panel nobody sees.
 //
 
 import SwiftUI
@@ -62,15 +62,19 @@ private struct SidePanelScreen: ViewModifier {
     @Environment(\.sidePanelFit) private var fit
 
     func body(content: Content) -> some View {
-        content
-            .coordinateSpace(.named(SidePanelFit.screenSpace))
-            .environment(\.sidePanelDepth, depth)
-            .onGeometryChange(for: CGFloat.self) { proxy in
-                proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-            } action: { bars in
-                guard let depth else { return }
-                fit?.report(bars: bars, atDepth: depth)
-            }
+        if let fit {
+            content
+                .coordinateSpace(.named(SidePanelFit.screenSpace))
+                .environment(\.sidePanelDepth, depth)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+                } action: { bars in
+                    guard let depth else { return }
+                    fit.report(bars: bars, atDepth: depth)
+                }
+        } else {
+            content
+        }
     }
 }
 
@@ -90,6 +94,14 @@ private struct SidePanelFitReport: ViewModifier {
     @State private var reading = Reading()
 
     func body(content: Content) -> some View {
+        if fit != nil {
+            measured(content)
+        } else {
+            content
+        }
+    }
+
+    private func measured(_ content: Content) -> some View {
         content
             // Not the insets around it: the bars it scrolls under are the screen's
             // to count, and would arrive here a callback apart.
