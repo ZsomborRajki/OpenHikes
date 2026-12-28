@@ -176,7 +176,11 @@ extension DirectionalPolylineRendererTests {
     /// over its first half and blue over its second, at `alpha`, centred in a
     /// canvas just wider than it — so the canvas's middle row is the line and
     /// its middle column the place the stretches meet.
-    private static func renderMeeting(alpha: CGFloat, length: Double = meetingLength) throws -> Canvas {
+    private static func renderMeeting(
+        alpha: CGFloat,
+        length: Double = meetingLength,
+        afterOverview: Bool = false
+    ) throws -> Canvas {
         let whole = meetingPoints(0, length)
         let polyline = MKPolyline(points: whole, count: whole.count)
         let renderer = Self.renderer(.solid, on: polyline)
@@ -196,6 +200,14 @@ extension DirectionalPolylineRendererTests {
             width: shown,
             height: shown
         )
+        if afterOverview {
+            // The whole line fits in one pixel. A later tile of the same
+            // renderer must still get the blend once it is large enough.
+            let overview = try Canvas()
+            let scale = 1 / shown
+            overview.context.scaleBy(x: scale, y: scale)
+            renderer.draw(rect, zoomScale: scale, in: overview.context)
+        }
         canvas.context.scaleBy(x: zoom, y: zoom)
         canvas.context.translateBy(
             x: polyline.boundingMapRect.origin.x - rect.origin.x,
@@ -277,9 +289,29 @@ extension DirectionalPolylineRendererTests {
         #expect(middle.blue > middle.red, "the leg coming back should be the one on top")
     }
 
-    @Test("where two stretches meet the colour blends from one into the other")
-    func meetingStretchesBlend() throws {
-        let canvas = try Self.renderMeeting(alpha: 1)
+    /// The canvas runs from −20 to 420 m. Only one stretch reaches it,
+    /// but the part of the fade on that stretch is still visible.
+    @Test("a blend reaches the tile from either side", arguments: [-50.0, 450.0])
+    func blendFromBeyondTheTile(meeting: Double) throws {
+        let points = Self.meetingPoints(-500, 1000)
+        let canvas = try Self.render(
+            MKPolyline(points: points, count: points.count),
+            shades: [
+                Self.stretch(-500, meeting, CGColor(red: 1, green: 0, blue: 0, alpha: 1)),
+                Self.stretch(meeting, 1000, CGColor(red: 0, green: 0, blue: 1, alpha: 1)),
+            ],
+            stroke: .green
+        )
+        let edge = canvas.context.width / 20
+        let x = meeting < 0 ? edge : canvas.context.width - edge
+        let sample = Self.pixel(in: canvas, x: x, y: canvas.context.height / 2)
+        #expect(sample.red > 0)
+        #expect(sample.blue > 0)
+    }
+
+    @Test("where two stretches meet the color blends from one into the other", arguments: [false, true])
+    func meetingStretchesBlend(afterOverview: Bool) throws {
+        let canvas = try Self.renderMeeting(alpha: 1, afterOverview: afterOverview)
         let row = canvas.context.height / 2
         let red = Self.pixel(in: canvas, x: canvas.context.width * 2 / 7, y: row)
         let middle = Self.pixel(in: canvas, x: canvas.context.width / 2, y: row)

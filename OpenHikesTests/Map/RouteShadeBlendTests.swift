@@ -77,11 +77,10 @@ struct RouteShadeBlendTests {
 
     @Test("two stretches that meet in different colours blend across the point they share")
     func meetingStretchesBlend() throws {
-        let pieces = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 200, Self.red), Self.stretch(200, 400, Self.blue),
-        ])
-
-        let piece = try #require(pieces.count == 1 ? pieces[0] : nil)
+        let piece = try #require(RouteShadeBlend.piece(
+            from: Self.stretch(0, 200, Self.red),
+            to: Self.stretch(200, 400, Self.blue)
+        ))
         let start = try #require(piece.points.first)
         let end = try #require(piece.points.last)
         let reach = RouteShadeBlend.reachShare * 200
@@ -95,12 +94,13 @@ struct RouteShadeBlendTests {
     /// blend reaches as far into the long one as into the short one.
     @Test("a blend reaches a share of the shorter stretch into each side")
     func reachFollowsTheShorterStretch() throws {
-        let pieces = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 400, Self.red), Self.stretch(400, 480, Self.blue),
-        ])
+        let piece = try #require(RouteShadeBlend.piece(
+            from: Self.stretch(0, 400, Self.red),
+            to: Self.stretch(400, 480, Self.blue)
+        ))
 
-        let start = try #require(pieces.first??.points.first)
-        let end = try #require(pieces.first??.points.last)
+        let start = try #require(piece.points.first)
+        let end = try #require(piece.points.last)
         let reach = RouteShadeBlend.reachShare * 80
         #expect(Self.meters(at: start).isApproximatelyEqual(to: 400 - reach, absoluteTolerance: 0.01))
         #expect(Self.meters(at: end).isApproximatelyEqual(to: 400 + reach, absoluteTolerance: 0.01))
@@ -111,15 +111,11 @@ struct RouteShadeBlendTests {
     /// screen — see `RouteShadeBlend.swift`'s header.
     @Test("a blend between long stretches reaches further than one between short ones")
     func longStretchesBlendFurther() throws {
-        let short = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 100, Self.red), Self.stretch(100, 200, Self.blue),
-        ])
-        let long = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 1000, Self.red), Self.stretch(1000, 2000, Self.blue),
-        ])
+        let short = RouteShadeBlend.piece(from: Self.stretch(0, 100, Self.red), to: Self.stretch(100, 200, Self.blue))
+        let long = RouteShadeBlend.piece(from: Self.stretch(0, 1000, Self.red), to: Self.stretch(1000, 2000, Self.blue))
 
-        let shortStart = try #require(short.first??.points.first)
-        let longStart = try #require(long.first??.points.first)
+        let shortStart = try #require(short?.points.first)
+        let longStart = try #require(long?.points.first)
         let share = RouteShadeBlend.reachShare
         #expect((100 - Self.meters(at: shortStart)).isApproximatelyEqual(to: share * 100, absoluteTolerance: 0.01))
         #expect((1000 - Self.meters(at: longStart)).isApproximatelyEqual(to: share * 1000, absoluteTolerance: 0.01))
@@ -133,12 +129,11 @@ struct RouteShadeBlendTests {
     /// half and half.
     @Test("a blend that bends is drawn in spans that follow the line")
     func bentBlendFollowsTheLine() throws {
-        let pieces = RouteShadeBlend.pieces(between: [
-            Self.stretch(through: [(-1000, 0), (0, 0)], Self.red),
-            Self.stretch(through: [(0, 0), (80, 0), (80, 50), (-150, 50), (-150, 690)], Self.blue),
-        ])
+        let piece = try #require(RouteShadeBlend.piece(
+            from: Self.stretch(through: [(-1000, 0), (0, 0)], Self.red),
+            to: Self.stretch(through: [(0, 0), (80, 0), (80, 50), (-150, 50), (-150, 690)], Self.blue)
+        ))
 
-        let piece = try #require(pieces.count == 1 ? pieces[0] : nil)
         let points = piece.points
         let along = zip(points, points.dropFirst()).reduce(into: [0.0]) { along, pair in
             along.append(along[along.count - 1] + hypot(pair.1.x - pair.0.x, pair.1.y - pair.0.y))
@@ -163,16 +158,8 @@ struct RouteShadeBlendTests {
 
     @Test("stretches that do not meet, or meet in one colour, do not blend")
     func noBlendWithoutAChange() {
-        let gap = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 200, Self.red), Self.stretch(210, 400, Self.blue),
-        ])
-        let same = RouteShadeBlend.pieces(between: [
-            Self.stretch(0, 200, Self.red), Self.stretch(200, 400, Self.red),
-        ])
-
-        // One entry per neighbouring pair, so the renderer can draw each in
-        // its place — and here neither pair has a piece.
-        #expect(gap.count == 1 && gap.allSatisfy { $0 == nil })
-        #expect(same.count == 1 && same.allSatisfy { $0 == nil })
+        let first = Self.stretch(0, 200, Self.red)
+        #expect(RouteShadeBlend.piece(from: first, to: Self.stretch(210, 400, Self.blue)) == nil)
+        #expect(RouteShadeBlend.piece(from: first, to: Self.stretch(200, 400, Self.red)) == nil)
     }
 }

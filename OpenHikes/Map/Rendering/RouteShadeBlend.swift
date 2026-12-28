@@ -57,19 +57,9 @@ nonisolated enum RouteShadeBlend {
         let gradientEnd: MKMapPoint
     }
 
-    /// One entry per pair of neighboring `shades`: the piece between them, or
-    /// `nil` where they do not meet, share a color, or have no length to fade over.
-    ///
-    /// Positional, because a piece is drawn straight after the stretch it blends
-    /// into and before the next. Painted last, a blend on the way out would show
-    /// on top of an out-and-back trail's way back.
-    static func pieces(between shades: [DirectionalPolylineRenderer.Shade]) -> [Piece?] {
-        shades.adjacentPairs().map { previous, next in
-            piece(from: previous, to: next)
-        }
-    }
-
-    private static func piece(
+    /// The fade into the second stretch, or `nil` where the two do not
+    /// meet, share a color or have no length to fade over.
+    static func piece(
         from previous: DirectionalPolylineRenderer.Shade,
         to next: DirectionalPolylineRenderer.Shade
     ) -> Piece? {

@@ -38,6 +38,15 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
         let boundingMapRect: MKMapRect
         /// The hike's own color, opaque: the layer fades it.
         let color: CGColor
+
+        /// A tile can lie between two runs, in the hike's bounds but nowhere
+        /// near a walked leg. Grow the bounds by the stroke's reach so an
+        /// outline alone coming over the edge still counts.
+        func runs(reaching tile: MKMapRect, by reach: Double) -> [MKPolyline] {
+            guard boundingMapRect.insetBy(dx: -reach, dy: -reach).intersects(tile) else { return [] }
+            guard polylines.count > 1 else { return polylines }
+            return polylines.filter { $0.boundingMapRect.insetBy(dx: -reach, dy: -reach).intersects(tile) }
+        }
     }
 
     /// How strongly the layer is laid over the map. Not `MKOverlayRenderer`'s own
@@ -100,16 +109,17 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         let scale = contentScaleFactor
         let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
-        let crossing = state.withLockUnchecked { state in
-            state.lines.filter { $0.boundingMapRect.insetBy(dx: -reach, dy: -reach).intersects(mapRect) }
+        let lines = state.withLockUnchecked { $0.lines }
+        var drawn: [(MKPolyline, CGColor)] = []
+        var bounds = MKMapRect.null
+        for line in lines {
+            for run in line.runs(reaching: mapRect, by: reach) {
+                drawn.append((run, line.color))
+                bounds = bounds.union(run.boundingMapRect)
+            }
         }
-        guard !crossing.isEmpty else { return }
-        let drawn = crossing.flatMap { line in
-            line.polylines.map { ($0, line.color) }
-        }
+        guard !drawn.isEmpty, let layer = layerRect(over: bounds, reach: reach, in: mapRect) else { return }
         let strokes = strokes(for: drawn, scale: scale)
-        let bounds = crossing.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) }
-        guard let layer = layerRect(over: bounds, reach: reach, in: mapRect) else { return }
 
         context.saveGState()
         // MapKit can leave a dash on the context, which a solid stroke would
@@ -117,14 +127,14 @@ nonisolated final class LibraryLinesRenderer: MKOverlayRenderer {
         context.setLineDash(phase: 0, lengths: [])
         context.setAlpha(layerAlpha)
         context.beginTransparencyLayer(in: layer, auxiliaryInfo: nil)
-        for (polyline, stroke) in zip(drawn.map(\.0), strokes) {
+        for stroke in strokes {
             guard let border = stroke.border else { continue }
-            drawInPlace(of: polyline, context: context) {
+            drawInPlace(of: border.polyline, context: context) {
                 border.draw(mapRect, zoomScale: zoomScale, in: context)
             }
         }
-        for (polyline, stroke) in zip(drawn.map(\.0), strokes) {
-            drawInPlace(of: polyline, context: context) {
+        for stroke in strokes {
+            drawInPlace(of: stroke.line.polyline, context: context) {
                 stroke.line.draw(mapRect, zoomScale: zoomScale, in: context)
             }
         }

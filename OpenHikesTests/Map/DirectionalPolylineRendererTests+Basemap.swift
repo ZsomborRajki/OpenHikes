@@ -93,11 +93,17 @@ extension DirectionalPolylineRendererTests {
     private static let seeThrough: UInt8 = 180
 
     /// Pixels the draw left see-through.
-    private static func seeThroughPixels(in canvas: Canvas) -> Int {
+    private static func seeThroughPixels(in canvas: Canvas, below alpha: UInt8 = seeThrough) -> Int {
         guard let data = canvas.context.data else { return 0 }
         let count = canvas.context.width * canvas.context.height
         let bytes = data.bindMemory(to: UInt8.self, capacity: count * 4)
-        return (0..<count).count { bytes[$0 * 4 + 3] < seeThrough }
+        return (0..<count).count { bytes[$0 * 4 + 3] < alpha }
+    }
+
+    @Test("an opaque stroke keeps the map fully opaque even along its anti-aliased edge")
+    func opaqueBorderedLineKeepsTheEdge() throws {
+        let canvas = try Self.renderOverBasemap(.directional, shades: [])
+        #expect(Self.seeThroughPixels(in: canvas, below: .max) == 0)
     }
 
     /// The alpha of the translucent lines.

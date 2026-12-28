@@ -119,6 +119,8 @@ struct CuratedElevationFillTests {
                 color: CGColor(red: Double(run.shade.rawValue) / 5, green: 0, blue: 0, alpha: 1)
             )
         }
-        #expect(RouteShadeBlend.pieces(between: shades).allSatisfy { $0 != nil }, "every change of colour fades")
+        for (previous, next) in zip(shades, shades.dropFirst()) {
+            #expect(RouteShadeBlend.piece(from: previous, to: next) != nil, "every change of color fades")
+        }
     }
 }
