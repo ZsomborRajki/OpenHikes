@@ -1225,6 +1225,9 @@ work with `render-trace.sh --test`. For CPU and, on iOS 26 and later,
 hitches, run the same method on a phone in `OpenHikesUI`, Debug with
 `SWIFT_OPTIMIZATION_LEVEL=-O -enableCodeCoverage NO`. Debug keeps the
 isolated launch fixtures available.
+If the baseline predates these methods, copy the same
+`OpenHikesUITests+MapGestures.swift` and `SheetSupport.swift` to its
+`OpenHikesUITests/` first. Run the measurements by name there too.
 Compare unprofiled runs on the same phone, checking the thermal and Low
 Power Mode readings in the log. The checks and return gesture are outside
 the measurement, but XCTest still resolves and drives the touch.

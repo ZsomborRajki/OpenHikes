@@ -124,6 +124,9 @@ extension OpenHikesUITests {
             pullSheet(from: start, to: .full, in: app)
             stopMeasuring()
             expectSheet(at: .full, in: app)
+            // Check the fixture starting with XCTest’s discarded warm-up.
+            // An empty sheet can reach the same detent.
+            awaitHikeRow(titled: "Seeded Trail 1", in: app)
             dragSheet(to: .compact, in: app)
         }
     }
