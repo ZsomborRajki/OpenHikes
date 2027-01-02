@@ -15,9 +15,8 @@ import Testing
 struct StartupModelProbe {
     let model: OpenHikesModel
 
-    /// - Parameter earlier: The store another launch had, for one after it.
-    init(startupIssue: StorageStartupIssue?, over earlier: ModelContainer? = nil) throws {
-        let container = try earlier ?? Fixture.modelContainer()
+    init(startupIssue: StorageStartupIssue?) throws {
+        let container = try Fixture.modelContainer()
         // Two suites rather than one, because the tracker and the model both
         // write settings and neither should read the other's.
         let trackerDefaults = Scratch.defaults()
