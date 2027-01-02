@@ -494,6 +494,7 @@ extension HikeRecorder {
         pendingFixMergeTask?.cancel()
         pendingFixMergeTask = nil
         lastSharedSnapshotAt = nil
+        hasClearedSharedState = false
         stats.reset()
         trace.reset()
     }

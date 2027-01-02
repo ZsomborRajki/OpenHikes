@@ -396,7 +396,7 @@ extension HikeRecorder {
     // MARK: Shared state
 
     func publishSharedRecordingSnapshot(force: Bool) {
-        guard let sessionID, let sessionStartedAt else { return }
+        guard !hasClearedSharedState, let sessionID, let sessionStartedAt else { return }
         let now = clock()
         // Without the route: this runs once per accepted fix, the Live
         // Activity draws no map, and decimating the trace is real work. The
@@ -484,6 +484,7 @@ extension HikeRecorder {
     }
 
     func clearSharedRecordingState(sessionID: UUID?) async {
+        hasClearedSharedState = sessionID != nil
         guard let sharedStateStore else { return }
         await sharedStateQueue.drain()
         do {
