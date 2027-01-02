@@ -213,6 +213,7 @@ struct HikeActivityPresentationTests {
                 let value = attributes.presentation(for: still, isStale: false, locale: Self.locale).accessibilityValue
                 #expect(value.live == nil)
                 #expect(value.words == spoken.words)
+                #expect(value.words.contains(" hiked, Elapsed 1 hour, "))
             }
         }
     }

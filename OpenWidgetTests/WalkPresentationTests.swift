@@ -80,7 +80,8 @@ struct WalkPresentationTests {
         #expect(Array(kinds.prefix(2)) == [.remaining, .timeLeft])
         let timeLeft = presentation.metrics.first { $0.kind == .timeLeft }
         #expect(timeLeft?.value == WidgetFormat.timeLeft(seconds: 70 * 60))
-        #expect(presentation.accessibilityValue.words.contains("Time left"))
+        let spoken = "Time left \(WidgetFormat.timeLeft(seconds: 70 * 60, width: .wide))"
+        #expect(presentation.accessibilityValue.words.contains(spoken))
     }
 
     /// The chip beside the time left says the distance that time is for: the

@@ -41,7 +41,11 @@ public extension TrailWidgetMetric {
     /// just begun.
     static func elapsed(seconds: TimeInterval?) -> Self? {
         guard let seconds, seconds.isFinite, seconds >= TrailStatsFigures.shortestElapsedSeconds else { return nil }
-        return Self(kind: .elapsed, value: WidgetFormat.elapsed(seconds: seconds))
+        return Self(
+            kind: .elapsed,
+            value: WidgetFormat.elapsed(seconds: seconds),
+            spokenValue: WidgetFormat.elapsed(seconds: seconds, width: .wide)
+        )
     }
 }
 

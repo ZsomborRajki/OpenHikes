@@ -320,6 +320,19 @@ struct TrailStatsPresentationTests {
         #expect(!grid.contains("still to climb"))
     }
 
+    @Test("a time left and a time walked are spoken with their units in words")
+    func timesAreSpokenInWords() {
+        let ahead = Self.presentation(Self.trail(fix: true, walk: Self.walk()))
+        let left = "\(WidgetFormat.timeLeft(seconds: 5400, width: .wide)) left"
+        #expect(ahead.heading != .text(left))
+        #expect(ahead.spokenValue(showing: .lines, weather: nil).words.hasPrefix(left))
+
+        let elapsed = ahead.grid.first { $0.kind == .elapsed }
+        let walked = Self.walk().activeSeconds
+        #expect(elapsed?.value == WidgetFormat.elapsed(seconds: walked))
+        #expect(elapsed?.spokenValue == WidgetFormat.elapsed(seconds: walked, width: .wide))
+    }
+
     /// VoiceOver reads "km", "ft" and "km/h" as letters. What is drawn keeps
     /// them.
     @Test("lengths, heights and speeds are spoken with their units in words", arguments: [

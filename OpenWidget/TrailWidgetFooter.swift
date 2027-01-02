@@ -64,13 +64,12 @@ nonisolated extension TrailWidgetFooter {
         isPaused = walk?.state == .paused
         metric = nil
 
-        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
+        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))
         let remaining = snapshot.remainingDistanceMeters.map { WidgetFormat.length(meters: $0, locale: locale) }
-        guard let left = timeLeft ?? remaining else { return nil }
-        let leadText = WalkWords.left(left)
+        guard let left = timeLeft?.value ?? remaining else { return nil }
         let arrives = snapshot.arrival.flatMap { $0 > now ? $0 : nil }
 
-        lead = .text(leadText)
+        lead = .text(WalkWords.left(left))
         arrival = arrives.map { date in
             Arrival(
                 words: WalkWords.arrival(date, locale: locale),
@@ -79,7 +78,8 @@ nonisolated extension TrailWidgetFooter {
         }
         // The distance left is in the status the widget speaks already
         // (`SharedTrailSnapshot.spokenProgressStatusText(locale:)`). The time is not.
-        spoken = [timeLeft == nil ? nil : leadText, arrival?.words].compactMap { $0.map { .words($0) } }
+        spoken = [timeLeft.map { WalkWords.left($0.spokenValue) }, arrival?.words]
+            .compactMap { $0.map { .words($0) } }
     }
 
     /// - Parameter shown: how many of the recording's chips the header

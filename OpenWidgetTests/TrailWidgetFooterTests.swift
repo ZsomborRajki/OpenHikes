@@ -98,7 +98,9 @@ struct TrailWidgetFooterTests {
         #expect(!footer.isPaused)
         #expect(footer.arrival == TrailWidgetFooter.Arrival(words: "arrive about \(arrival)", time: arrival))
         #expect(footer.metric == nil)
-        #expect(footer.spoken == [.words(left), .words("arrive about \(arrival)")])
+        let spokenLeft = "\(WidgetFormat.timeLeft(seconds: 5400, width: .wide)) left"
+        #expect(spokenLeft != left)
+        #expect(footer.spoken == [.words(spokenLeft), .words("arrive about \(arrival)")])
     }
 
     /// The widget is redrawn far less often than the walk moves. A clock
