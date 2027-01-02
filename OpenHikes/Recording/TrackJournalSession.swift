@@ -30,6 +30,12 @@ nonisolated struct TrackJournalMetadata: Codable, Equatable, Sendable {
     var customName: String?
     var offeredTitle: String?
 
+    /// Begins a pause at `date` unless one is open.
+    mutating func openPause(at date: Date) {
+        if let last = pausedIntervals.last, last.endedAt == nil { return }
+        pausedIntervals.append(RecordingPauseInterval(startedAt: date, endedAt: nil))
+    }
+
     /// Ends the last pause at `date` if it is still open.
     mutating func closeOpenPause(at date: Date) {
         guard let index = pausedIntervals.indices.last,
