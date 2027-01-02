@@ -77,9 +77,9 @@ extension HikeRecorderTests {
         #expect(provider.asked == [region, region])
     }
 
-    /// The walk out is matched again at Stop, and the region underfoot at
-    /// every fix, whatever else the hiker opens meanwhile.
-    @Test("every region a recording has walked in is held for it, through a pause and until it ends")
+    /// The region underfoot is matched against at every fix, whatever else the
+    /// hiker opens meanwhile. The provider keeps the newest of those named.
+    @Test("every region a recording has walked in is named for it, through a pause and until it ends")
     func walkedRegionsAreHeld() async throws {
         let provider = ScriptedTrailGraph(.empty)
         let recorder = makeRecorder(

@@ -47,7 +47,7 @@ struct TrailGraphMemoryReleaseTests {
 
     /// A middle of a region of its own for each index. Each region's graph has
     /// one edge.
-    private static func coordinate(_ index: Int) -> CLLocationCoordinate2D {
+    nonisolated private static func coordinate(_ index: Int) -> CLLocationCoordinate2D {
         CLLocationCoordinate2D(latitude: 47.63, longitude: 10.0 + Double(index) * 0.1)
     }
 
@@ -107,6 +107,40 @@ struct TrailGraphMemoryReleaseTests {
         await provider.releaseMemory()
 
         #expect(try await inMemory(0..<8, of: provider) == [0, 5])
+    }
+
+    /// A day's ride can cross dozens, and the phone is in a pocket.
+    @Test("of a recording's regions a memory warning leaves the newest few")
+    func releaseLeavesTheNewestOfALongRecording() async throws {
+        let provider = provider()
+        try await fetch(0..<8, with: provider)
+        provider.holdForRecording(Set((0..<6).compactMap { provider.region(containing: Self.coordinate($0)) }))
+
+        await provider.releaseMemory()
+
+        #expect(try await inMemory(0..<8, of: provider) == Array((6 - Self.newestKept)..<6))
+    }
+
+    @Test("readers that start at once each have the whole line, from disk")
+    func readersAtOnce() async throws {
+        let provider = provider(edges: 0)
+        try await fetch(0..<10, with: provider)
+        await provider.releaseMemory()
+
+        let missing = try await withThrowingTaskGroup(of: Int.self) { group in
+            for reader in 0..<4 {
+                group.addTask {
+                    let line = (0..<10).map { Self.coordinate(($0 + reader * 3) % 10) }
+                    return try await provider.assembledGraph(covering: line).missingRegions.count
+                }
+            }
+            var missing = 0
+            for try await count in group { missing += count }
+            return missing
+        }
+
+        #expect(missing == 0)
+        #expect(overpass.requests == 10)
     }
 
     @Test("a recording's regions stay past the bound until it ends")
