@@ -3,7 +3,7 @@
 //  OpenHikes
 //
 //  The two signals the system gives an app about how much energy it should be
-//  spending, published twice. Views and ``HikeRecorder`` observe
+//  spending, published twice. ``HikeRecorder`` observes
 //  ``PowerStateMonitor/state`` on the main actor. ``TileCache`` decides per
 //  tile on a background queue and cannot hop to ask, so every change is also
 //  pushed into ``PowerState/current``.
