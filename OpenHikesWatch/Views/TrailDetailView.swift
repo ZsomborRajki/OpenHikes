@@ -125,8 +125,22 @@ private struct FollowFigures: View {
 /// Starts a recording named after the trail, from the trail's own screen.
 private struct RecordAlongTrailButton: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    /// Whether the recorder's reason for not recording is from this visit. The
+    /// recorder keeps one until it is closed on the Record screen, so it can be
+    /// about an earlier hike, or a permission granted in Settings since.
+    @State private var isReasonCurrent = false
 
     var body: some View {
+        content
+            .onChange(of: model.recorder.phase) { isReasonCurrent = true }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { isReasonCurrent = false }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         switch model.recorder.phase {
         case .idle, .failed, .saved:
             if model.isPhoneRecording {
@@ -137,7 +151,7 @@ private struct RecordAlongTrailButton: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
-                if case .failed(let message) = model.recorder.phase {
+                if isReasonCurrent, case .failed(let message) = model.recorder.phase {
                     Text(message)
                         .font(.footnote)
                         .foregroundStyle(.orange)
@@ -175,7 +189,14 @@ private struct RecordAlongTrailButton: View {
     /// the button, where nothing would read it out.
     private func startRecording() async {
         await model.startRecording(alongTrail: true)
-        guard case .failed(let message) = model.recorder.phase else { return }
-        AccessibilityNotification.Announcement(message).post()
+        guard !model.isPhoneRecording, case .failed(let message) = model.recorder.phase else { return }
+        // A second refusal can leave the phase as it was, and no change to see.
+        isReasonCurrent = true
+        // High, because the button comes back, or a permission prompt closes,
+        // at the same moment, and what VoiceOver reads then would cut an
+        // ordinary announcement off.
+        var words = AttributedString(message)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
     }
 }
