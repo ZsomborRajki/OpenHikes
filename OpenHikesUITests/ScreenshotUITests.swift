@@ -117,8 +117,8 @@ nonisolated final class ScreenshotUITests: XCTestCase {
         capture(as: .nearby, of: app)
     }
 
-    /// Frame 05, *Map Modes* open over the walk. The four OpenHikes maps are
-    /// the first four cards, as many as the 6.9" phone's row shows. See
+    /// Frame 05, *Map Modes* open over the walk. The 6.9" phone's row shows
+    /// the first four OpenHikes maps. See
     /// ``showRouteUnderMapModes(in:)`` for how the walk is kept in sight.
     @MainActor
     func testCapturesChoosingTheMap() {

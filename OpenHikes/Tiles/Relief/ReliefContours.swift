@@ -75,6 +75,15 @@ nonisolated enum ReliefContours {
             )
         )
 
+        /// On Paper the index lines have to stand out even where a steep
+        /// slope brings the finer lines close together.
+        static let paper: Self = {
+            var look = light
+            look.plain.alpha = 0.27
+            look.index.alpha = 0.62
+            return look
+        }()
+
         /// The dark map's: the same brown, which its palette makes a pale one
         /// (`VectorTileDarkPalette.swift`), laid thinner, because a pale line
         /// on dark ground stands further out than a dark one on pale.

@@ -18,7 +18,7 @@ There is no OpenHikes account and no server holding your hikes: they live on the
 - **Walking a saved trail**, with progress along it, the time left shown on the line ahead, a history of past walks and a shareable photo card.
 - **Junction warnings** while you follow a trail: the phone says which way to go before each fork, and the watch taps. Off until you turn them on from the map.
 - **Statistics**: an interactive elevation profile, segments, average speeds, surface and Swiss Alpine Club difficulty, with totals and a history of every recording and walk.
-- **Maps**: the OpenHikes map in light, dark and shaded relief, openstreetmap.org's tiles and Apple's maps, with OpenStreetMap's hiking routes as a layer. Tilt any but Apple's standard map for terrain in 3D.
+- **Maps** include OpenHikes and Terrain in light and dark, Paper with bold footpaths and fine contours, openstreetmap.org's tiles and Apple's maps. Show OpenStreetMap's hiking routes over any of them. Tilt any but Apple's standard map for terrain in 3D.
 - **Photos** taken on a walk or picked from the library, pinned to where on the trail they were taken.
 - **Weather** from WeatherKit: now, the next twelve hours and the week ahead.
 - **Widgets and Live Activity**: the trail, or the recording in progress, as a map or as its figures on the Home Screen, and on the Lock Screen and in the Dynamic Island.

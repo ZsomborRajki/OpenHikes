@@ -79,10 +79,11 @@ nonisolated extension VectorTileStyle {
 
     /// The look of a path with `traits` at zoom `z`, or `nil` where Carto does
     /// not draw it yet.
-    static func path(_ traits: PathTraits, z: Int) -> PathLook? {
+    static func path(_ traits: PathTraits, z: Int, palette: VectorTilePalette = .carto) -> PathLook? {
         let figures = PathFigures.of(traits.kind)
         guard z >= (traits.isClosed ? max(closedPathZ, figures.firstZ) : figures.firstZ) else { return nil }
-        let width = figures.width.value(at: z)
+        let bold = traits.kind == .footway && !traits.isClosed && palette == .paper
+        let width = (bold ? PathFigures.paperFootwayWidth : figures.width).value(at: z)
         // The firmer tracks are drawn heavier, and Carto narrows their band.
         let isFirmTrack = traits.kind == .track && (traits.grade == 1 || traits.grade == 2)
         let banded = isFirmTrack && z >= pathBandZ ? PathFigures.firmTrackBand : width
@@ -156,6 +157,10 @@ nonisolated private struct PathFigures {
     static let firmTrackBand: CGFloat = 0.75
 
     // swiftlint:disable no_magic_numbers
+    /// Round ends take up a dash's width of the gap. Keep a pixel of
+    /// daylight even on pavement, where the gaps are only three pixels.
+    static let paperFootwayWidth = ZoomCurve([(14, 1.4), (15, 1.7), (16, 2)])
+
     // Each width is `@<kind>-width-z<zoom>` of `roads.mss`.
     private static let footway = Self(
         firstZ: 14,

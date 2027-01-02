@@ -985,12 +985,11 @@ is promoted, and stamps the version at build time: the tags, not
 - **The look is OpenStreetMap Carto's**, under `OpenHikes/Tiles/Vector/`.
   Points, icons and patterns are read out of Carto's style, never written by
   hand (`Scripts/carto-points.sh`).
-- **OpenHikes Dark and the two Terrain maps are the same drawing**, from the
-  same archives and downloads, each filed under its own id (`TileProvider`). A
-  color reaches the picture only through the tile's `VectorTilePalette`, so a
-  new draw site asks the palette too. Terrain Dark has none of its own: a color
-  changed for one dark map is changed for both.
-- **The Terrain maps' relief is worked out from the elevation squares**
+- **The OpenHikes maps share a renderer, archives and downloads.** Each has
+  its own id (`TileProvider`). A color reaches the picture only through the
+  tile's `VectorTilePalette`, so a new draw site asks the palette too.
+  The two dark maps share a palette, so a change to it affects both.
+- **Map relief is worked out from the elevation squares**
   (`ReliefHeights`, `ReliefShading`, `ReliefContours`). A line or a mark newly
   drawn over the ground joins `VectorTilePainter.groundCover()`, and a layer of
   ways `paintWayCover()`, or a contour's height can stand on it. An area,
@@ -1630,9 +1629,8 @@ Each tile is a `TrailGraphSquareFile`.
 ### The elevation squares
 
 A line with no heights (a drawn trail, a curated route, a GPX file without
-`<ele>`) is given the Copernicus DEM's 30 m heights (GLO-30), and the relief of
-the two Terrain maps is drawn from the same squares, through the same library
-(*Tiles*).
+`<ele>`) is given the Copernicus DEM's 30 m heights (GLO-30). Map relief uses
+the same squares through the same library (*Tiles*).
 
 - **Copernicus' posts as they are.** A square holds the tile's own posts in
   whole metres, never resampled (`ElevationSquareFile`). The bands' column

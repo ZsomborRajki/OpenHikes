@@ -157,6 +157,23 @@ nonisolated extension TileProvider {
         relief: .dark
     )
 
+    static let openHikesPaper = TileProvider(
+        id: "osm_paper",
+        name: String(
+            localized: "OpenHikes Paper",
+            comment: "The name of a map style on Map Modes inspired by printed hiking maps"
+        ),
+        summary: String(localized: """
+            Bold footpaths and fine contour lines, like a printed hiking map. Works with \
+            downloaded countries.
+            """),
+        attribution: TileAttribution([.openStreetMap, .esaWorldCover, .copernicus]),
+        systemStyle: nil,
+        isDrawnFromVectorTiles: true,
+        vectorPalette: .paper,
+        relief: .paper
+    )
+
     /// MapKit's own base map: the cheapest thing the app can draw. Nothing is
     /// fetched, saved or downloaded.
     static let appleMaps = TileProvider(
@@ -188,8 +205,8 @@ nonisolated extension TileProvider {
 
     /// All selectable providers, in display order.
     static let all: [TileProvider] = [
-        openStreetMap, openHikesDark, openHikesTerrain, openHikesTerrainDark, appleMaps, appleSatellite,
-        openStreetMapRaster,
+        openStreetMap, openHikesDark, openHikesTerrain, openHikesTerrainDark, openHikesPaper,
+        appleMaps, appleSatellite, openStreetMapRaster,
     ]
 
     /// The ids of the providers that are drawn from vector tiles.

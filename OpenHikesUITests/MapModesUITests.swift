@@ -66,14 +66,8 @@ nonisolated final class MapModesUITests: XCTestCase {
         )
     }
 
-    /// The other three OpenHikes maps, each offered under its own name and
-    /// chosen like any other. Its summary stands under the row, and the map
-    /// behind credits OpenStreetMap, whose data it is drawn from, and beside it
-    /// the heights that a Terrain map's relief is shaded from.
-    ///
-    /// Dark comes between the two Terrain maps, so that every credit differs
-    /// from the one before it. A UI launch reaches no tile server, and no
-    /// raster tiles stand behind these maps, so no tile is drawn.
+    /// Alternate maps with and without relief so that every choice changes
+    /// the credit behind the sheet. A UI launch reaches no tile server.
     @MainActor
     func testEachOtherOpenHikesMapCanBeChosen() {
         let app = launchApp()
@@ -86,9 +80,12 @@ nonisolated final class MapModesUITests: XCTestCase {
             ("osm_terrain", "OpenHikes Terrain"),
             ("osm_dark", "OpenHikes Dark"),
             ("osm_terrain_dark", "OpenHikes Terrain Dark"),
+            ("osm", "OpenHikes"),
+            ("osm_paper", "OpenHikes Paper"),
         ] {
             let isTerrain = name.contains("Terrain")
             let isDark = name.contains("Dark")
+            let isPaper = providerID == "osm_paper"
             let card = element("provider-row-\(providerID)", in: app)
             XCTAssertTrue(card.waitForExistence(timeout: UITestTimeout.navigation), "Map Modes should offer \(name)")
             XCTAssertEqual(card.label, name)
@@ -100,13 +97,14 @@ nonisolated final class MapModesUITests: XCTestCase {
                 waitUntil {
                     summary.label.contains("shaded hills") == isTerrain
                         && summary.label.contains("dark colors") == isDark
+                        && summary.label.contains("Bold footpaths") == isPaper
                 },
                 "the summary under the row should be that of \(name) — \(summary.label)"
             )
             XCTAssertTrue(
                 waitUntil {
                     credit.exists && credit.label.contains("OpenStreetMap")
-                        && credit.label.contains("Copernicus") == isTerrain
+                        && credit.label.contains("Copernicus") == (isTerrain || isPaper)
                 },
                 "\(name) should credit its data, and the heights only if it is shaded from them — "
                     + (credit.exists ? credit.label : "<absent>")

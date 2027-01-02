@@ -194,7 +194,7 @@ nonisolated extension VectorTilePainter {
                     tracktype: feature.string("tracktype"),
                     access: feature.string("access")
                 )
-            guard let look = traits.flatMap({ VectorTileStyle.path($0, z: z) }) else { return nil }
+            guard let traits, let look = VectorTileStyle.path(traits, z: z, palette: palette) else { return nil }
             return StyledPath(outline: geometry.path(of: feature), look: look, level: Level(feature))
         }
     }

@@ -227,9 +227,9 @@ struct VectorTileDarkPaletteTests {
 
     /// A number has no halo and stands on its road's own surface, so it is
     /// held to what a street's name is held to against the ground.
-    @Test("every road's number keeps 4.5:1 against its plate, on both maps")
+    @Test("every road's number keeps 4.5:1 against its plate on every map")
     func platesAreReadable() {
-        for palette in [VectorTilePalette.carto, dark] {
+        for palette in Set(TileProvider.all.map(\.vectorPalette)) {
             for road in VectorTileShields.Road.allCases {
                 let plate = palette.color(road.colors.fill, as: .surface)
                 let ink = palette.color(road.colors.ink, as: .text)
