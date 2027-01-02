@@ -51,6 +51,7 @@ nonisolated extension CloudKitCommunityTransport {
             CKRecord.ID(recordName: submissionID),
             reading: outline == nil ? [kind.smallField] : [kind.smallField, outlineField]
         )
+        guard submission.recordType == kind.submissionType else { throw CommunityFailure.noLongerAvailable }
         if let outline, submission[outlineField] as? String != outline {
             submission[outlineField] = outline
             try await saveEdit(of: submission)
@@ -113,10 +114,17 @@ nonisolated extension CloudKitCommunityTransport {
 
     /// The publication goes first, because an attempt with a lost answer may
     /// have left one, and a listing whose submission is gone fails for everybody
-    /// who opens it. A read that fails stops the decline.
+    /// who opens it. A read that fails stops the decline, and so does a record
+    /// that is not an upload of this kind.
     @concurrent
     func decline(_ kind: CommunityUploadKind, submissionID: String) async throws {
         do {
+            let id = CKRecord.ID(recordName: submissionID)
+            let found = try await recordType(of: id)
+            guard found == nil || found == kind.submissionType else {
+                Self.logger.error("Refused to decline \(submissionID, privacy: .public): it is not an upload.")
+                throw CommunityFailure.noLongerAvailable
+            }
             let publishedID = CKRecord.ID(recordName: kind.publishedName(forSubmission: submissionID))
             let live = try await publication(
                 named: publishedID,
@@ -128,10 +136,36 @@ nonisolated extension CloudKitCommunityTransport {
             // One delete for both records: the notice holds a `.deleteSelf`
             // reference to the submission
             // (`CloudKitCommunityTransport+Queueing.swift`), so it goes too.
-            try await deleteIfThere(CKRecord.ID(recordName: submissionID))
+            if found != nil { try await deleteIfThere(id) }
         } catch {
             throw Self.thrown(from: error, while: "declining a \(kind.submissionType)")
         }
+    }
+
+    /// The type of the record under `id`, or `nil` when the server says there is
+    /// none. An error for the whole request is thrown, whatever its code.
+    private func recordType(of id: CKRecord.ID) async throws -> CKRecord.RecordType? {
+        switch try await database.records(for: [id], desiredKeys: [])[id] {
+        case .success(let record): return record.recordType
+        case .failure(let error) where (error as? CKError)?.code == .unknownItem: return nil
+        case .failure(let error): throw error
+        case nil: throw CKError(.internalError)
+        }
+    }
+
+    /// Whether `id` names a record of `recordType`, and not one of another type.
+    /// Throws `unknownItem` when it names none, as deleting it would.
+    func isThere(_ id: CKRecord.ID, as recordType: CKRecord.RecordType) async throws -> Bool {
+        guard let found = try await self.recordType(of: id) else { throw CKError(.unknownItem) }
+        if found != recordType {
+            Self.logger.error(
+                """
+                Left \(id.recordName, privacy: .public) alone: it is a \(found, privacy: .public), \
+                not a \(recordType, privacy: .public)
+                """
+            )
+        }
+        return found == recordType
     }
 
     private func deleteIfThere(_ id: CKRecord.ID) async throws {

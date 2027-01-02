@@ -169,6 +169,7 @@ struct CloudKitRepeatedPublicationTests {
         try await database.transport.decline(.route, submissionID: Self.hike)
 
         #expect(database.requests == [
+            .fetch(recordNames: [Self.hike], desiredKeys: []),
             .fetch(recordNames: [Self.listing], desiredKeys: [CommunitySchema.Listing.submission]),
             .delete(recordName: Self.listing),
             .delete(recordName: Self.hike),
@@ -187,6 +188,7 @@ struct CloudKitRepeatedPublicationTests {
         try await database.transport.decline(.photos, submissionID: Self.photos)
 
         #expect(database.requests == [
+            .fetch(recordNames: [Self.photos], desiredKeys: []),
             .fetch(recordNames: [Self.contribution], desiredKeys: [CommunitySchema.Contribution.photoSubmission]),
             .delete(recordName: Self.contribution),
             .delete(recordName: Self.photos),
@@ -202,6 +204,7 @@ struct CloudKitRepeatedPublicationTests {
         try await database.transport.decline(.route, submissionID: Self.hike)
 
         #expect(database.requests == [
+            .fetch(recordNames: [Self.hike], desiredKeys: []),
             .fetch(recordNames: [Self.listing], desiredKeys: [CommunitySchema.Listing.submission]),
             .delete(recordName: Self.hike),
         ])
@@ -249,11 +252,22 @@ struct CloudKitRepeatedPublicationTests {
 
         try await database.transport.decline(kind, submissionID: Self.upload)
         try await database.transport.decline(kind, submissionID: Self.upload)
-        // The other way the server may say that a record is not there.
-        database.refuseDeletes(of: [Self.upload], with: CKError.partialFailure([0: CKError(.unknownItem)]))
-        try await database.transport.decline(kind, submissionID: Self.upload)
 
-        #expect(database.deletions == [Self.upload, Self.upload, Self.upload])
+        #expect(database.deletions == [Self.upload], "the second is told that there is nothing to delete")
+    }
+
+    /// Deleted between the question and the delete, in each way the server may
+    /// say so.
+    @Test("a submission that goes as it is declined counts as declined", arguments: [
+        CKError(.unknownItem), CKError.partialFailure([0: CKError(.unknownItem)]),
+    ])
+    func declinedElsewhereMeanwhile(answer: CKError) async throws {
+        let database = Self.database(queueing: .route)
+        database.refuseDeletes(of: [Self.upload], with: answer)
+
+        try await database.transport.decline(.route, submissionID: Self.upload)
+
+        #expect(database.deletions == [Self.upload])
     }
 
     @Test("declining again after a decline whose answer was lost", arguments: [CommunityUploadKind.route, .photos])
