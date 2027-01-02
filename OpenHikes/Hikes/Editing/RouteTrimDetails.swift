@@ -44,7 +44,11 @@ struct RouteTrimFigures: View {
                 )
             }
             if let seconds = keptSeconds {
-                StatFigure(label: "Duration", value: HikeFormat.duration(seconds))
+                StatFigure(
+                    label: "Duration",
+                    value: HikeFormat.duration(seconds),
+                    spokenValue: HikeFormat.spokenDuration(seconds)
+                )
             }
             if !picks {
                 StatFigure(

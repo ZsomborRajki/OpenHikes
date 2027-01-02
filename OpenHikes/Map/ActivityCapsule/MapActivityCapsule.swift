@@ -184,9 +184,9 @@ final class MapActivityCapsule {
         case .recording, nil:
             let distance = HikeFormat.spokenLength(recorder.stats.distanceMeters)
             guard recorder.sessionStartedAt != nil else { return distance }
-            return "\(HikeFormat.duration(recorder.elapsedSeconds())), \(distance)"
+            return "\(HikeFormat.spokenDuration(recorder.elapsedSeconds())), \(distance)"
         case .walk:
-            return HikeFormat.duration(walk.activeSeconds())
+            return HikeFormat.spokenDuration(walk.activeSeconds())
         }
     }
 }

@@ -49,6 +49,14 @@ struct HikeDetailSpokenLabelTests {
         #expect(moving.spokenLabel == "Moving Average Speed")
     }
 
+    @Test("a duration is spoken with its units in words")
+    func aDurationIsSpokenInWords() async throws {
+        let duration = try #require(try await stats().first { $0.label == "Duration" })
+
+        #expect(duration.value == HikeFormat.duration(3 * 3600))
+        #expect(duration.spokenValue == HikeFormat.spokenDuration(3 * 3600))
+    }
+
     @Test("a length, a height and a speed are spoken with their units in words")
     func unitsAreSpokenInWords() async throws {
         let stats = try await stats()

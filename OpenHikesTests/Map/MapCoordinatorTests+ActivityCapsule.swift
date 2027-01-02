@@ -47,6 +47,15 @@ extension MapCoordinatorTests {
         }
     }
 
+    @Test("the activity capsule speaks a walk's time in words")
+    func walkTimeIsSpokenInWords() throws {
+        let activity = try CapsuleOverAWalk(clock: clock)
+
+        clock.advance(by: 3900)
+
+        #expect(activity.capsule.statusFigures == HikeFormat.spokenDuration(3900))
+    }
+
     private func makeMap(
         showing capsule: MapActivityCapsule,
         _ coordinator: MapView.Coordinator

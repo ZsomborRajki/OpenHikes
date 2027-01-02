@@ -11,6 +11,7 @@
 
 import Foundation
 @testable import OpenHikes
+import OpenHikesData
 import SwiftData
 import Testing
 import UIKit
@@ -62,6 +63,24 @@ extension HikeRecorderTests {
         #expect(capsule.activity == .recording)
         #expect(capsule.statusTitle == "Needs Attention")
         #expect(capsule.statusFigures == nil)
+    }
+
+    @Test("the capsule speaks a recording's time in words")
+    func recordingTimeIsSpokenInWords() async {
+        let recorder = Fixture.recorder(in: container, source: source, clock: clock)
+        let walk = TrailWalkSession(context: container.mainContext)
+        let capsule = MapActivityCapsule(
+            recorder: recorder,
+            walk: walk,
+            recordingStop: RecordingStopQuestion(recorder: recorder, endings: EventFeed()),
+            walkEnd: WalkEndQuestion(session: walk, endings: EventFeed()),
+            openRequests: HikeOpenRequests()
+        )
+        await recorder.start()
+
+        clock.advance(by: 3900)
+
+        #expect(capsule.statusFigures == "\(HikeFormat.spokenDuration(3900)), \(HikeFormat.spokenLength(0))")
     }
 
     /// The capsule stands down for VoiceOver the moment it is withdrawn,

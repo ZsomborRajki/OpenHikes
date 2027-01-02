@@ -297,4 +297,17 @@ struct LibraryPhotoMatchTests {
 
         #expect(match == nil)
     }
+
+    @Test("how long after a fix a photo was taken is said to VoiceOver in words")
+    func theTimeFromAFixIsSaidInWords() {
+        let match = LibraryPhotoMatch(
+            asset: PhotoLibraryAsset(localIdentifier: "a", createdAt: Self.epoch),
+            latitude: Self.latitude,
+            longitude: Self.longitude,
+            evidence: .time,
+            secondsFromFix: 90
+        )
+
+        #expect(PhotoDiscoverySheet.label(for: match).contains("placed by time, \(HikeFormat.spokenDuration(90)) from"))
+    }
 }
