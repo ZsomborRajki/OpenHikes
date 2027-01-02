@@ -8,10 +8,8 @@
 //  is seeded from can be the last one along the walk, and then every way after
 //  it is put before the line built so far. These cases hold the line that comes
 //  back to one answer however the ways are listed and drawn: a chain long
-//  enough that growing at either end is most of the work, a loop, and a
-//  junction met while growing backward. Each answer is the one
-//  ``CuratedTrailDecoding/assemble(_:)`` gave while its run was an array, which
-//  is what lets the run's storage change underneath them.
+//  enough that growing at either end is most of the work, a loop, a junction
+//  met while growing backward, and a route that splits in two.
 //
 
 import CoreLocation
@@ -45,6 +43,12 @@ extension CuratedTrailDecodingTests {
         CLLocationCoordinate2D(latitude: originLatitude, longitude: originLongitude + Double(index) * chainStep)
     }
 
+    /// A point off the meridian, level with the chain's 450th.
+    private static let besideTheSplit = CLLocationCoordinate2D(
+        latitude: chainPoint(chainWays * 3 / 2).latitude,
+        longitude: eastPoint(chainWays / 2).longitude
+    )
+
     /// Whether `line` is `expected`, point for point.
     private static func isLine(_ line: [CLLocationCoordinate2D], _ expected: [CLLocationCoordinate2D]) -> Bool {
         line.elementsEqual(expected) { point, other in
@@ -59,8 +63,8 @@ extension CuratedTrailDecodingTests {
     /// every other way backward, so that a run grown at its start meets ways
     /// drawn both ways.
     ///
-    /// It comes back as one line through every point, in the direction its
-    /// first listed way was drawn.
+    /// It comes back as one line through every point, from the way listed first
+    /// to the one listed last, whichever way any of them was drawn.
     @Test(
         "a chain of ways is one line, whichever order the ways come in and whichever way each was drawn",
         arguments: [false, true], [[false], [true], [true, false]]
@@ -72,8 +76,7 @@ extension CuratedTrailDecodingTests {
             let along = Array(points[start...start + Self.legsPerWay])
             return drawnBackward[way % drawnBackward.count] ? along.reversed() : along
         }
-        let firstListed = listedBackward ? Self.chainWays - 1 : 0
-        let expected = drawnBackward[firstListed % drawnBackward.count] ? points.reversed() : points
+        let expected = listedBackward ? points.reversed() : points
 
         let line = CuratedTrailDecoding.assemble(listedBackward ? ways.reversed() : ways)
 
@@ -98,7 +101,7 @@ extension CuratedTrailDecodingTests {
     /// spur and the rest of the walk both join, and takes the one listed
     /// first: the spur. The way it passed is a run of its own, shorter than
     /// the one through the spur, so the line drawn is the spur and the two
-    /// ways above it.
+    /// ways above it, from the way listed first.
     @Test("a run grown backward turns at a junction onto the way listed first there")
     func junctionMetGrowingBackward() {
         let walk = (0...3).map { Self.chainPoint($0 * Self.chainWays) }
@@ -108,6 +111,74 @@ extension CuratedTrailDecodingTests {
         )
         let ways = [[walk[2], walk[3]], [walk[1], walk[2]], [spur, walk[1]], [walk[0], walk[1]]]
 
-        #expect(Self.isLine(CuratedTrailDecoding.assemble(ways), [spur, walk[1], walk[2], walk[3]]))
+        #expect(Self.isLine(CuratedTrailDecoding.assemble(ways), [walk[3], walk[2], walk[1], spur]))
+    }
+
+    /// A list in no order says nothing about the walk: along the line, two
+    /// steps of this one go up it and one down.
+    @Test("ways listed in no order stay the way round the first one was drawn")
+    func unorderedListing() {
+        let walk = (0...4).map { Self.chainPoint($0 * Self.chainWays) }
+        let ways = [3, 0, 2, 1].map { [walk[$0], walk[$0 + 1]] }
+
+        #expect(Self.isLine(CuratedTrailDecoding.assemble(ways), walk))
+    }
+
+    // MARK: - Where a route splits
+
+    /// The route parts at the second point and joins again at the third. Going
+    /// back down the other half would leave out everything above the split.
+    @Test("a route that splits into two halves goes on past the split", arguments: [false, true])
+    func split(listedBackward: Bool) {
+        let walk = [-1, 1, 2, 3, 4].map { Self.chainPoint($0 * Self.chainWays) }
+        let otherHalf = [walk[2], Self.besideTheSplit, walk[1]]
+        let ways = [[walk[0], walk[1]], [walk[1], walk[2]], otherHalf, [walk[2], walk[3]], [walk[3], walk[4]]]
+
+        let line = CuratedTrailDecoding.assemble(listedBackward ? ways.reversed() : ways)
+
+        // Listed backward, the other half is the one met first.
+        let expected = listedBackward
+            ? [walk[4], walk[3], walk[2], Self.besideTheSplit, walk[1], walk[0]]
+            : walk
+        #expect(Self.isLine(line, expected))
+    }
+
+    /// The half left for last still joins on at the start, so nothing is left
+    /// out.
+    @Test("a route that splits where it starts goes on past the split")
+    func splitAtTheStart() {
+        let walk = (1...4).map { Self.chainPoint($0 * Self.chainWays) }
+        let ways = [[walk[0], walk[1]], [walk[1], Self.besideTheSplit, walk[0]], [walk[1], walk[2]], [walk[2], walk[3]]]
+
+        #expect(Self.isLine(CuratedTrailDecoding.assemble(ways), [walk[1], Self.besideTheSplit] + walk))
+    }
+
+    /// The same joints as a split, and here the way back is the route.
+    @Test("a loop at the end of a path is walked whole, past a short spur off it")
+    func loopWithASpur() {
+        let foot = Self.chainPoint(0)
+        let gate = Self.chainPoint(Self.chainWays)
+        let top = Self.chainPoint(Self.chainWays * 3)
+        let view = Self.chainPoint(Self.chainWays * 3 + 1)
+        let ways = [[foot, gate], [gate, top], [top, Self.besideTheSplit, gate], [top, view]]
+
+        #expect(
+            Self.isLine(CuratedTrailDecoding.assemble(ways), [foot, gate, top, Self.besideTheSplit, gate])
+        )
+    }
+
+    /// Leaving the loop open for the spur would make a longer line, because the
+    /// spur is longer than the last way round.
+    @Test("a line that closes is not opened for a longer one")
+    func closedLineStaysClosed() {
+        let gate = Self.chainPoint(0)
+        let bend = Self.chainPoint(Self.chainWays * 2)
+        let top = Self.chainPoint(Self.chainWays * 5 / 2)
+        let view = Self.chainPoint(Self.chainWays * 4)
+        let ways = [[bend, gate], [bend, top], [top, Self.besideTheSplit, gate], [top, view]]
+
+        #expect(
+            Self.isLine(CuratedTrailDecoding.assemble(ways), [bend, gate, Self.besideTheSplit, top, bend])
+        )
     }
 }

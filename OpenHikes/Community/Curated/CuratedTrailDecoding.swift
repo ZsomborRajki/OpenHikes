@@ -151,12 +151,12 @@ nonisolated extension CuratedTrailDecoding {
     /// large enough share of the whole.
     ///
     /// Ends are looked up in a dictionary and a run grows at both ends
-    /// (``grow(from:ways:endsByKey:used:)``), so neither the order of the ways
-    /// nor the length of the line so far makes a way cost more.
+    /// (``grow(from:ways:endsByKey:leavingReturns:used:)``), so neither the
+    /// order of the ways nor the length of the line so far makes a way cost
+    /// more.
     static func assemble(
         _ ways: [[CLLocationCoordinate2D]]
     ) -> [CLLocationCoordinate2D] {
-        guard !ways.isEmpty else { return [] }
         var endsByKey: [Endpoint: [Int]] = [:]
         for (index, way) in ways.enumerated() {
             guard let first = way.first, let last = way.last else { continue }
@@ -164,20 +164,18 @@ nonisolated extension CuratedTrailDecoding {
             endsByKey[Endpoint(last), default: []].append(index)
         }
 
-        var used = [Bool](repeating: false, count: ways.count)
-        var runs: [[CLLocationCoordinate2D]] = []
-        for seed in ways.indices where !used[seed] {
-            used[seed] = true
-            runs.append(grow(from: ways[seed], ways: ways, endsByKey: endsByKey, used: &used))
+        guard var best = longestRun(of: ways, endsByKey: endsByKey, leavingReturns: false) else { return [] }
+        // A run that left ways out may have turned back along the other half of
+        // a split. A loop with a spur off it joins up the same way, so a line
+        // that closes and is enough to offer is kept, and otherwise the longer
+        // one is.
+        if best.share < 1, !(best.run.isClosed && best.share >= minimumConnectedShare),
+           let onward = longestRun(of: ways, endsByKey: endsByKey, leavingReturns: true),
+           onward.meters > best.meters {
+            best = onward
         }
-
-        let lengths = runs.map(RouteGeometry.lengthMeters(of:))
-        let total = lengths.reduce(0, +)
-        guard total > 0,
-              let best = zip(runs, lengths).max(by: { $0.1 < $1.1 }),
-              best.1 / total >= minimumConnectedShare
-        else { return [] }
-        return best.0
+        guard best.share >= minimumConnectedShare else { return [] }
+        return best.run.isAgainstListing ? best.run.points.reversed() : best.run.points
     }
 }
 
@@ -195,67 +193,122 @@ nonisolated private extension CuratedTrailDecoding {
         }
     }
 
-    /// Extends `seed` at both ends for as long as an unused way joins on. The
-    /// seed can be anywhere along the route.
+    /// Ways joined end to end.
+    struct Run {
+        let points: [CLLocationCoordinate2D]
+        /// Where each way stands in the relation's list, in line order.
+        let members: [Int]
+
+        var isClosed: Bool {
+            points.first.map(Endpoint.init) == points.last.map(Endpoint.init)
+        }
+
+        /// Whether the line goes from the end of the relation's list to its
+        /// start. A route is listed from its start to its end, which says more
+        /// than the direction one way was drawn in. Three steps up the list for
+        /// each one down, because a list in no order leans either way by chance.
+        var isAgainstListing: Bool {
+            // A closed line also steps from its last way to its first.
+            let order = isClosed ? members + members.prefix(1) : members
+            let steps = zip(order, order.dropFirst())
+            let up = steps.count(where: >)
+            return up > 0 && up >= 3 * steps.count(where: <)
+        }
+    }
+
+    /// The longest run `ways` make, its length in meters and its share of them
+    /// all, or `nil` when they have no length.
+    static func longestRun(
+        of ways: [[CLLocationCoordinate2D]],
+        endsByKey: [Endpoint: [Int]],
+        leavingReturns: Bool
+    ) -> (run: Run, meters: Double, share: Double)? {
+        var used = [Bool](repeating: false, count: ways.count)
+        var runs: [Run] = []
+        for seed in ways.indices where !used[seed] {
+            used[seed] = true
+            runs.append(
+                grow(from: seed, ways: ways, endsByKey: endsByKey, leavingReturns: leavingReturns, used: &used)
+            )
+        }
+        let lengths = runs.map { RouteGeometry.lengthMeters(of: $0.points) }
+        let total = lengths.reduce(0, +)
+        guard total > 0, let best = zip(runs, lengths).max(by: { $0.1 < $1.1 }) else { return nil }
+        return (run: best.0, meters: best.1, share: best.1 / total)
+    }
+
+    /// Extends the way at `seed` at both ends for as long as an unused way
+    /// joins on. The seed can be anywhere along the route.
     ///
     /// A `Deque`, because ways can all go on the front, and an array moves the
     /// whole line for each: 8 ms to assemble 499 ways of 201 points listed
     /// backward, against 1.7 ms, in a release build on a Mac.
+    ///
+    /// - Parameter leavingReturns: Whether a way that leads back onto the run is
+    ///   taken only where no other joins.
     static func grow(
-        from seed: [CLLocationCoordinate2D],
+        from seed: Int,
         ways: [[CLLocationCoordinate2D]],
         endsByKey: [Endpoint: [Int]],
+        leavingReturns: Bool,
         used: inout [Bool]
-    ) -> [CLLocationCoordinate2D] {
-        var run = Deque(seed)
+    ) -> Run {
+        var run = Deque(ways[seed])
+        var members: Deque = [seed]
+        var passed: Set<Endpoint> = []
+        if leavingReturns, let first = run.first, let last = run.last {
+            passed = [Endpoint(first), Endpoint(last)]
+        }
         var growing = true
         while growing {
             growing = false
-            if let tail = run.last {
-                let next = take(at: Endpoint(tail), ways: ways, endsByKey: endsByKey, used: &used)
-                if !next.isEmpty {
-                    // Turned so that the joining end comes first, and without
-                    // that point, which the run already has.
-                    let oriented = Endpoint(next.last ?? tail) == Endpoint(tail)
-                        ? Array(next.reversed())
-                        : next
-                    run.append(contentsOf: oriented.dropFirst())
-                    growing = true
-                    continue
-                }
+            if let tail = run.last,
+               let index = take(at: Endpoint(tail), ways: ways, endsByKey: endsByKey, passed: passed, used: &used) {
+                let next = ways[index]
+                // Turned so that the joining end comes first, and without
+                // that point, which the run already has.
+                let oriented = Endpoint(next.last ?? tail) == Endpoint(tail)
+                    ? Array(next.reversed())
+                    : next
+                run.append(contentsOf: oriented.dropFirst())
+                members.append(index)
+                if leavingReturns, let end = run.last { passed.insert(Endpoint(end)) }
+                growing = true
+                continue
             }
-            if let head = run.first {
-                let previous = take(
-                    at: Endpoint(head),
-                    ways: ways,
-                    endsByKey: endsByKey,
-                    used: &used
-                )
-                if !previous.isEmpty {
-                    let oriented = Endpoint(previous.first ?? head) == Endpoint(head)
-                        ? Array(previous.reversed())
-                        : previous
-                    run.prepend(contentsOf: oriented.dropLast())
-                    growing = true
-                }
+            if let head = run.first,
+               let index = take(at: Endpoint(head), ways: ways, endsByKey: endsByKey, passed: passed, used: &used) {
+                let previous = ways[index]
+                let oriented = Endpoint(previous.first ?? head) == Endpoint(head)
+                    ? Array(previous.reversed())
+                    : previous
+                run.prepend(contentsOf: oriented.dropLast())
+                members.prepend(index)
+                if leavingReturns, let end = run.first { passed.insert(Endpoint(end)) }
+                growing = true
             }
         }
-        return Array(run)
+        return Run(points: Array(run), members: Array(members))
     }
 
-    /// Claims an unused way touching `endpoint`, or answers empty.
+    /// Claims an unused way touching `endpoint`: the first listed of those that
+    /// do not lead to another end in `passed`, or the first when all do.
     static func take(
         at endpoint: Endpoint,
         ways: [[CLLocationCoordinate2D]],
         endsByKey: [Endpoint: [Int]],
+        passed: Set<Endpoint>,
         used: inout [Bool]
-    ) -> [CLLocationCoordinate2D] {
-        guard let candidates = endsByKey[endpoint] else { return [] }
-        for index in candidates where !used[index] {
-            used[index] = true
-            return ways[index]
+    ) -> Int? {
+        let unused = (endsByKey[endpoint] ?? []).filter { !used[$0] }
+        let onward = unused.first { index in
+            [ways[index].first, ways[index].last]
+                .compactMap { $0.map(Endpoint.init) }
+                .allSatisfy { $0 == endpoint || !passed.contains($0) }
         }
-        return []
+        guard let index = onward ?? unused.first else { return nil }
+        used[index] = true
+        return index
     }
 }
 
