@@ -87,7 +87,7 @@ nonisolated enum CommunityPublisher {
             trackDescription: hike.trackDescription,
             hikeDate: hike.date,
             distanceMeters: distanceMeters,
-            route: route,
+            route: withoutMotion(route),
             photoPins: [],
             photoFileURLs: [],
             stagingDirectory: workingDirectory
@@ -111,6 +111,16 @@ nonisolated enum CommunityPublisher {
             save: save
         ) {
             try await transport.submit(staged.draft)
+        }
+    }
+
+    /// `route` without Core Motion's judgement of each point, which the form does
+    /// not say is sent.
+    static func withoutMotion(_ route: [RouteCoordinate]) -> [RouteCoordinate] {
+        route.map { point in
+            var point = point
+            point.motion = nil
+            return point
         }
     }
 
