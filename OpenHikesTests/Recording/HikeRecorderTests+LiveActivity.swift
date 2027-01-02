@@ -211,6 +211,40 @@ extension HikeRecorderTests {
         )
     }
 
+    enum Ending: CaseIterable {
+        case stop, discard
+    }
+
+    /// The session is still there while the widget's copy is taken down, and
+    /// nothing would end a panel put up in that wait.
+    @Test("a scene change while a recording is put away starts no replacement activity", arguments: Ending.allCases)
+    func sceneChangeAsARecordingEndsStartsNoSecondActivity(_ ending: Ending) async throws {
+        let harness = liveActivityHarness()
+        let sharedStore = BlockingClearRecordingSharedStateStore()
+        let recorder = makeRecorder(sharedStateStore: sharedStore, liveActivityController: harness.controller)
+        await recorder.start()
+        source.deliver(fix(latitude: Self.firstFixLatitude))
+        clock.advance(by: 10)
+        source.deliver(fix(latitude: Self.secondFixLatitude))
+
+        let ended = Task {
+            switch ending {
+            case .stop: _ = try await recorder.stop()
+            case .discard: await recorder.discard()
+            }
+        }
+        await sharedStore.waitForClearToStart()
+        recorder.sceneWillResignActive()
+        recorder.sceneDidBecomeActive()
+        await sharedStore.releaseClear()
+        try await ended.value
+        await harness.controller.settle()
+
+        #expect(recorder.phase == .idle)
+        #expect(harness.controller.activeSubject == nil)
+        #expect(harness.presenter.startedSubjects.count == 1)
+    }
+
     @Test("a recorder with no controller records normally")
     func recordingWithoutAControllerIsUnaffected() async {
         let recorder = makeRecorder()

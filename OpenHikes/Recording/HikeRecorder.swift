@@ -242,6 +242,10 @@ final class HikeRecorder: NSObject {
     @ObservationIgnored var automaticRecoveryTask: Task<Void, Never>?
     @ObservationIgnored let sharedStateQueue = SerialAsyncQueue()
     @ObservationIgnored var lastSharedSnapshotAt: Date?
+    /// Whether the widget and the Lock Screen have been told that the session
+    /// is over. It stays a few waits longer, and a scene change in one of them
+    /// would put the recording back on both, with nothing left to end it.
+    @ObservationIgnored var hasClearedSharedState = false
 
     static let sharedSnapshotInterval: TimeInterval = 15 * 60
     nonisolated static let liveMatchingMaximumPoints = 20
