@@ -42,13 +42,13 @@ struct PhotoViewerDeletionTests {
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 1, in: context)
 
-        let deletion = PhotoViewerDeletion.delete(
+        let deletion = try #require(PhotoViewerDeletion.delete(
             photos[0],
             from: hike,
             among: photos,
             store: sandbox.store,
             save: { try $0.save() }
-        )
+        ))
 
         #expect(deletion.page == nil)
         #expect(!deletion.isRefused)
@@ -61,13 +61,13 @@ struct PhotoViewerDeletionTests {
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 1, in: context)
 
-        let deletion = PhotoViewerDeletion.delete(
+        let deletion = try #require(PhotoViewerDeletion.delete(
             photos[0],
             from: hike,
             among: photos,
             store: sandbox.store,
             save: Self.refusingSave
-        )
+        ))
 
         // Not `nil`: that page is no page, over a photograph still in the
         // hike, with no Delete to try again from.
@@ -82,24 +82,24 @@ struct PhotoViewerDeletionTests {
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 3, in: context)
 
-        let middle = PhotoViewerDeletion.delete(
+        let middle = try #require(PhotoViewerDeletion.delete(
             photos[1],
             from: hike,
             among: photos,
             store: sandbox.store,
             save: { try $0.save() }
-        )
+        ))
         #expect(middle.page == photos[2].id)
         #expect(!middle.isRefused)
 
         let remaining = hike.photos.inGalleryOrder()
-        let last = PhotoViewerDeletion.delete(
+        let last = try #require(PhotoViewerDeletion.delete(
             photos[2],
             from: hike,
             among: remaining,
             store: sandbox.store,
             save: { try $0.save() }
-        )
+        ))
         #expect(last.page == photos[0].id)
         #expect(!last.isRefused)
         #expect(hike.photos.map(\.id) == [photos[0].id])
@@ -111,17 +111,36 @@ struct PhotoViewerDeletionTests {
         let context = try Fixture.modelContext()
         let (hike, photos) = try Self.gallery(of: 2, in: context)
 
-        let deletion = PhotoViewerDeletion.delete(
+        let deletion = try #require(PhotoViewerDeletion.delete(
             photos[0],
             from: hike,
             among: photos,
             store: sandbox.store,
             save: Self.refusingSave
-        )
+        ))
 
         #expect(deletion.page == photos[0].id)
         #expect(deletion.isRefused)
         #expect(Set(hike.photos.map(\.id)) == Set(photos.map(\.id)))
+    }
+
+    @Test("a photograph that another device deleted under the question moves nothing")
+    func photoAlreadyGoneMovesNothing() throws {
+        let sandbox = PhotoStoreSandbox()
+        let context = try Fixture.modelContext()
+        let (hike, photos) = try Self.gallery(of: 3, in: context)
+        hike.removePhoto(id: photos[2].id)
+
+        let deletion = PhotoViewerDeletion.delete(
+            photos[2],
+            from: hike,
+            among: hike.photos.inGalleryOrder(),
+            store: sandbox.store,
+            save: { try $0.save() }
+        )
+
+        #expect(deletion == nil)
+        #expect(hike.photos.count == 2)
     }
 
     /// A deletion on another device takes photographs out of the list under an

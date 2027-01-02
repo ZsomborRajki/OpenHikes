@@ -136030,6 +136030,118 @@
         }
       }
     },
+    "The hike you took this photo for is no longer in OpenHikes, so the photo couldn’t be added to it." : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Túra, pro kterou jste tuto fotku pořídili, už v OpenHikes není, takže do ní fotku nebylo možné přidat."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Wanderung, für die du dieses Foto aufgenommen hast, ist nicht mehr in OpenHikes, daher konnte das Foto nicht hinzugefügt werden."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η πεζοπορία για την οποία τραβήξατε αυτήν τη φωτογραφία δεν υπάρχει πλέον στο OpenHikes, οπότε η φωτογραφία δεν ήταν δυνατό να προστεθεί."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La excursión para la que tomaste esta foto ya no está en OpenHikes, así que no se ha podido añadir la foto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La randonnée pour laquelle vous avez pris cette photo n’est plus dans OpenHikes, la photo n’a donc pas pu y être ajoutée."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tura za koju ste snimili ovu fotografiju više nije u OpenHikesu, pa se fotografija nije mogla dodati."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az a túra, amelyhez ezt a fotót készítette, már nincs meg az OpenHikesban, ezért a fotót nem sikerült hozzáadni."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’escursione per cui hai scattato questa foto non è più in OpenHikes, quindi non è stato possibile aggiungere la foto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この写真を撮影したハイキングはOpenHikesにもうないため、写真を追加できませんでした。"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De wandeling waarvoor je deze foto hebt gemaakt, staat niet meer in OpenHikes, dus de foto kon niet worden toegevoegd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wędrówki, do której zrobiono to zdjęcie, nie ma już w OpenHikes, więc nie udało się dodać zdjęcia."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A trilha para a qual você tirou esta foto não está mais no OpenHikes, então a foto não pôde ser adicionada."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A caminhada para a qual tirou esta fotografia já não está no OpenHikes, por isso não foi possível adicionar a fotografia."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drumeția pentru care ați făcut această poză nu mai este în OpenHikes, așa că poza nu a putut fi adăugată."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Похода, для которого вы сняли это фото, больше нет в OpenHikes, поэтому добавить фото не удалось."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vandringen som du tog den här bilden för finns inte längre i OpenHikes, så bilden kunde inte läggas till."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu fotoğrafı çektiğiniz yürüyüş artık OpenHikes’ta değil, bu yüzden fotoğraf eklenemedi."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Походу, для якого ви зняли це фото, більше немає в OpenHikes, тому додати фото не вдалося."
+          }
+        }
+      }
+    },
     "The link stops working for everyone who has it." : {
       "localizations" : {
         "cs" : {

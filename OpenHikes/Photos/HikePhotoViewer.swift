@@ -87,11 +87,10 @@ struct HikePhotoViewer: View {
             step(by: request.offset, in: photos)
         }
         .onChange(of: photos.map(\.id)) { before, now in
-            page.reported = PhotoViewerDeletion.page(
-                leaving: page.current(opening: startID),
-                of: before,
-                for: now
-            )
+            let shown = page.current(opening: startID)
+            page.reported = PhotoViewerDeletion.page(leaving: shown, of: before, for: now)
+            // The question was about the photograph that went.
+            if page.reported != shown { showDeleteConfirmation = false }
         }
         // A viewer with nothing left to view is a dead end.
         .onChange(of: photos.isEmpty) { _, isEmpty in
@@ -213,13 +212,13 @@ struct HikePhotoViewer: View {
     /// answer leaves it — see ``PhotoViewerDeletion``. Among the photographs as
     /// they are at the tap: sync can take one away while the question is up.
     private func delete(_ photo: HikePhoto) {
-        let deletion = PhotoViewerDeletion.delete(
+        guard let deletion = PhotoViewerDeletion.delete(
             photo,
             from: hike,
             among: hike.orderedPhotos,
             store: store,
             save: PhotoViewerDeletion.save
-        )
+        ) else { return }
         page.reported = deletion.page
         if deletion.isRefused { isShowingDeletionRefusal = true }
     }

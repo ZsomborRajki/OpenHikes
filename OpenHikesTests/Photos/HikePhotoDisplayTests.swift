@@ -276,6 +276,23 @@ struct HikePhotoDisplayTests {
         #expect((wide.width * wide.height).isApproximatelyEqual(to: area, relativeTolerance: 0.01))
     }
 
+    /// Its thumbnail looks like one 1.8.1 made, at every launch.
+    @Test("a photograph with no more pixels than its thumbnail has it written once")
+    func smallPhotographIsNotWrittenAgain() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let photo = try await Self.stored(width: 512, height: 288, in: sandbox.store)
+        let file = sandbox.store.directory.appending(path: "Thumbnails").appending(path: photo.thumbnailFileName)
+        _ = try #require(await offMain { sandbox.store.thumbnail(for: photo) })
+        let long = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: long], ofItemAtPath: file.path)
+
+        let relaunched = HikePhotoStore(storageRoot: sandbox.root)
+        _ = try #require(await offMain { relaunched.thumbnail(for: photo) })
+
+        let written = try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date
+        #expect(written == long)
+    }
+
     /// The thumbnails 1.8.1 left on disk are 512 on the long edge.
     @Test("a low thumbnail on disk is made again, and kept where the photograph is not here")
     func lowThumbnailIsMadeAgain() async throws {

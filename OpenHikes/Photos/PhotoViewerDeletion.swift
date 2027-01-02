@@ -22,14 +22,16 @@ struct PhotoViewerDeletion {
     let page: UUID?
     let isRefused: Bool
 
-    /// - Parameter photos: The gallery as it is drawn, `photo` still in it.
+    /// `nil` for a photograph that is not among `photos`, because another
+    /// device deleted it while the question was up: the gallery has moved.
     static func delete(
         _ photo: HikePhoto,
         from hike: Hike,
         among photos: [HikePhoto],
         store: HikePhotoStore,
         save: (ModelContext) throws -> Void
-    ) -> Self {
+    ) -> Self? {
+        guard photos.contains(where: { $0.id == photo.id }) else { return nil }
         guard HikePhotoImport.remove(photo, from: hike, store: store, save: save) else {
             return Self(page: photo.id, isRefused: true)
         }

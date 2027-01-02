@@ -84,9 +84,9 @@ final class PhotoCaptureController {
     /// Every screen's claim, the deepest in force — see ``ScreenClaims``.
     @ObservationIgnored private var claims = ScreenClaims<Subject>()
     var subject: Subject? { claims.active?.payload }
-    /// What the camera or the picker was last opened for. A recording can end
-    /// under either, from the watch, Siri or Control Center, and its screen
-    /// then lets go of the pill.
+    /// What the open camera or picker was opened for. A recording can end under
+    /// either, from the watch, Siri or Control Center, and its screen then lets
+    /// go of the pill.
     @ObservationIgnored private var requested: (subject: Subject, wasRecording: Bool)?
     /// The last library import, held so it can be cancelled, which does nothing
     /// to one that has finished.
@@ -177,6 +177,11 @@ final class PhotoCaptureController {
         libraryRequest &+= 1
     }
 
+    /// The camera or the picker has closed, and what it took has been filed.
+    func requestEnded() {
+        requested = nil
+    }
+
     private func noteRequest() {
         requested = subject.map { ($0, $0.hike.isRecording) }
     }
@@ -244,14 +249,15 @@ final class PhotoCaptureController {
         )
     }
 
-    /// The claim in force while it is about the hike the camera or the picker
-    /// was opened for, and otherwise what it was opened for, unless that hike
-    /// is gone or a recording begun since was under way at the shutter.
+    /// What the camera or the picker was opened for, and `nil` once that hike is
+    /// gone. A recording that ended under the camera gives way to the next one,
+    /// where that was under way at the shutter.
     private func filingSubject(shutter: Date?) -> Subject? {
-        guard let opened = requested?.subject, opened.hike.isAttached else { return subject }
-        guard let claimed = subject else { return opened }
-        if claimed.hike === opened.hike { return claimed }
-        guard let shutter, claimed.hike.isRecording, shutter >= claimed.hike.date else { return opened }
-        return claimed
+        guard let requested else { return subject }
+        if requested.wasRecording, let shutter, let claimed = subject,
+           claimed.hike !== requested.subject.hike, claimed.hike.isRecording, shutter >= claimed.hike.date {
+            return claimed
+        }
+        return requested.subject.hike.isAttached ? requested.subject : nil
     }
 }

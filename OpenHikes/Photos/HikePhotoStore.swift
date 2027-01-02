@@ -13,7 +13,6 @@
 //  off-main by contract, as in the tile pipeline.
 //
 
-import Algorithms
 import CoreGraphics
 import CoreLocation
 import Foundation
@@ -70,9 +69,6 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     private static let directoryName = "HikePhotos"
     private static let thumbnailDirectoryName = "Thumbnails"
     private static let thumbnailQuality = 0.8
-    /// Visually indistinguishable from the original, at about a third of the
-    /// bytes.
-    private static let captureQuality = 0.9
     /// Ceiling on the decoded bytes the thumbnail tier holds, and the limit
     /// that binds. A 4:3 thumbnail is held as a bitmap of about 0.75 MB, so this
     /// is about 42 of them, enough for a long strip, or a dozen panoramas. One
@@ -160,43 +156,6 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         return photo
     }
 
-    /// JPEG bytes for a captured frame, with the camera's orientation baked
-    /// into the pixels: the tag is honored by what reads through ImageIO and by
-    /// nothing that reads the raw buffer.
-    func encode(_ image: UIImage) -> Data? {
-        assertOffMainThread("Photo encoding must stay off the main thread")
-        guard let upright = image.imageOrientation == .up ? image : Self.turned(image) else { return nil }
-        return upright.jpegData(compressionQuality: Self.captureQuality)
-    }
-
-    /// `image` redrawn the way it is seen, in its own color space and at 8 bits.
-    /// A `UIGraphicsImageRenderer` makes a 64-bit bitmap in extended sRGB for a
-    /// Display P3 frame, and `jpegData` cuts off what lies outside sRGB.
-    private static func turned(_ image: UIImage) -> UIImage? {
-        let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
-        let context = [image.cgImage?.colorSpace, CGColorSpace(name: CGColorSpace.sRGB)].firstNonNil { space in
-            space.flatMap { space in
-                CGContext(
-                    data: nil,
-                    width: Int(size.width.rounded()),
-                    height: Int(size.height.rounded()),
-                    bitsPerComponent: 8,
-                    bytesPerRow: 0,
-                    space: space,
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                )
-            }
-        }
-        guard let context else { return nil }
-        // UIKit draws from the top down.
-        context.translateBy(x: 0, y: size.height)
-        context.scaleBy(x: 1, y: -1)
-        UIGraphicsPushContext(context)
-        image.draw(in: CGRect(origin: .zero, size: size))
-        UIGraphicsPopContext()
-        return context.makeImage().map { UIImage(cgImage: $0) }
-    }
-
     /// Whether this device holds this photo's pixels. Mirroring carries the row
     /// and no file, so a good row can have nothing behind it here. Asked by
     /// ``HikePhotoLoader`` once a decode has come back empty — see
@@ -240,7 +199,8 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         }
 
         guard let image = Self.decode(url(for: photo), Self.thumbnailDetail) else { return kept }
-        writeThumbnail(image, to: stored)
+        // A photograph no larger than the bound is as good as it gets.
+        if image.size != kept?.size { writeThumbnail(image, to: stored) }
         cacheThumbnail(image, forKey: key)
         return image
     }

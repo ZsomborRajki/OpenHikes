@@ -115,12 +115,17 @@ nonisolated enum PhotoTrailAnchor {
 
     /// The same for a recording saved since, whose recent fixes are gone, by
     /// its line. A shutter after the last fix, or none, is at the last fix, as
-    /// it is while the recording is on.
+    /// it is while the recording is on. One longer after Stop than
+    /// ``HikePhotoTimeline/graceInterval`` is `nil`: nothing followed the hiker
+    /// by then.
     static func savedRecordingCoordinate(
         atShutter shutter: Date?,
-        along route: [RouteCoordinate]
+        along route: [RouteCoordinate],
+        stoppedAt: Date?
     ) -> CLLocationCoordinate2D? {
         guard let timeline = HikePhotoTimeline(route: route) else { return nil }
+        let followedUntil = max(stoppedAt ?? timeline.end, timeline.end)
+        if let shutter, shutter > followedUntil.addingTimeInterval(HikePhotoTimeline.graceInterval) { return nil }
         return timeline.position(at: min(shutter ?? timeline.end, timeline.end))?.coordinate
     }
 }

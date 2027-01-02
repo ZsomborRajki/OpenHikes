@@ -16,7 +16,9 @@ import SwiftUI
 extension OpenHikesView {
     /// Opens the camera, asking for access first if this is the first time.
     func presentCamera() async {
-        $photoPresentation.openCamera(await CameraAccess.request())
+        let answer = await CameraAccess.request()
+        $photoPresentation.openCamera(answer)
+        if answer != .granted { photoCapture.requestEnded() }
     }
 
     /// Files a frame from the camera under the hike the camera was opened for.
@@ -25,7 +27,10 @@ extension OpenHikesView {
     /// shutter time, because the walk goes on, and can be stopped from
     /// elsewhere, while the viewfinder and its review screen are up.
     func attachCapturedPhoto(_ frame: CapturedFrame) {
-        guard let subject = photoCapture.currentSubject(shutter: frame.capturedAt) else { return }
+        guard let subject = photoCapture.currentSubject(shutter: frame.capturedAt) else {
+            photoPresentation.failure = .captureHikeGone
+            return
+        }
         Task {
             let stored = await HikePhotoImport.add(
                 captured: frame,
@@ -36,8 +41,8 @@ extension OpenHikesView {
             )
             // There is no other copy of the frame, so a photo that could not
             // be stored has to be reported.
-            if stored == nil, subject.hike.isAttached {
-                photoPresentation.failure = .captureNotStored
+            if stored == nil {
+                photoPresentation.failure = subject.hike.isAttached ? .captureNotStored : .captureHikeGone
             }
         }
     }
@@ -55,7 +60,10 @@ extension OpenHikesView {
     /// photograph being attached twice, or offered again by a later scan of
     /// the library.
     func attachPickedPhotos(_ items: [PhotosPickerItem]) {
-        guard let subject = photoCapture.currentSubject() else { return }
+        guard let subject = photoCapture.currentSubject() else {
+            photoPresentation.failure = .importFailed
+            return
+        }
         // Named here, on the hike's actor, and read and indexed off it, once
         // for the selection and again only if its line moves meanwhile: see
         // ``PickedPhotoWork``. A hike holding unsaved edits is read here
