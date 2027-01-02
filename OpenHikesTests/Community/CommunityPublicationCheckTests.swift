@@ -240,7 +240,7 @@ struct CommunityPublicationCheckTests {
             transport: transport
         )
 
-        #expect(liveness == .takenDown)
+        #expect(liveness == .takenDown(submissionID: "submission-1"))
         #expect(hike.communityListingID == "listing-1", "the screen confirms before anything moves")
     }
 
@@ -281,7 +281,7 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Self.publishedHike(in: context)
 
-        #expect(CommunityPublicationCheck.forgetPublication(hike))
+        #expect(CommunityPublicationCheck.forgetPublication(hike, submissionID: "submission-1"))
 
         #expect(hike.communitySubmissionID == nil)
         #expect(hike.communityListingID == nil)
@@ -303,7 +303,7 @@ struct CommunityPublicationCheckTests {
             "the published walk is a retread candidate while it remembers its submission"
         )
 
-        CommunityPublicationCheck.forgetPublication(published)
+        CommunityPublicationCheck.forgetPublication(published, submissionID: "submission-1")
 
         #expect(try await CommunityPublishingCheck.alreadyShared(in: context.container, excluding: id).isEmpty)
     }
@@ -313,7 +313,7 @@ struct CommunityPublicationCheckTests {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
 
-        #expect(!CommunityPublicationCheck.forgetPublication(hike))
+        #expect(!CommunityPublicationCheck.forgetPublication(hike, submissionID: "submission-1"))
     }
 
     /// Nothing asks again about a hike with no submission id, so the caller has
@@ -325,6 +325,7 @@ struct CommunityPublicationCheckTests {
 
         let forgotten = CommunityPublicationCheck.forgetPublication(
             hike,
+            submissionID: "submission-1",
             save: { _ in throw CocoaError(.fileWriteNoPermission) }
         )
 
@@ -343,6 +344,7 @@ struct CommunityPublicationCheckTests {
 
         let forgotten = CommunityPublicationCheck.forgetPublication(
             hike,
+            submissionID: "submission-1",
             save: { _ in throw CocoaError(.fileWriteNoPermission) }
         )
 
@@ -370,6 +372,7 @@ struct CommunityPublicationCheckTests {
 
         let forgotten = CommunityPublicationCheck.forgetPublication(
             hike,
+            submissionID: "submission-1",
             save: { _ in throw CocoaError(.fileWriteNoPermission) }
         )
 

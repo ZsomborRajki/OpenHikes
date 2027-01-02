@@ -239,7 +239,7 @@ struct CommunityWaitingCheckTests {
     @Test("no answer is ever called a rejection, and only a gone record offers Reset")
     func answers() {
         let answers: [CommunityLivenessAnswer] = [
-            .failed, .live, .takenDown,
+            .failed, .live, .takenDown(submissionID: "sub-1"),
             .waiting(.route), .waiting(.photos),
             .published(.route), .published(.photos),
             .gone(.route, submissionID: "sub-1"), .gone(.photos, submissionID: "sub-1"),
@@ -252,7 +252,8 @@ struct CommunityWaitingCheckTests {
             }
         }
         #expect(answers.filter(\.offersReset) == [
-            .takenDown, .gone(.route, submissionID: "sub-1"), .gone(.photos, submissionID: "sub-1"),
+            .takenDown(submissionID: "sub-1"),
+            .gone(.route, submissionID: "sub-1"), .gone(.photos, submissionID: "sub-1"),
         ])
     }
 }
