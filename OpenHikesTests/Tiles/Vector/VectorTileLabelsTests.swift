@@ -412,6 +412,17 @@ extension VectorTileLabelsTests {
         #expect(try candidates(layers).map(\.size) == [15])
     }
 
+    /// Any number can be in a tile, and one below its zoom lets the name in.
+    @Test("a lake whose first zoom is no zoom is a candidate, sized as one offered since the first", arguments: [
+        -Double.infinity, -1e300, -1,
+    ])
+    func lakeOfferedSinceNoZoom(first: Double) throws {
+        let lake = point(["kind": .string("water"), "name": .string("Königssee"), "min_zoom": .double(first)])
+        let layers: [VectorTileFixture.Layer] = [.init(name: "water", features: [lake])]
+
+        #expect(try candidates(layers).map(\.size) == [15])
+    }
+
     /// “Saalfelden am Steinernen Meer” was one line, half a tile wide.
     @Test("a long name takes less width and more height than its one line would")
     func longNameIsBroken() throws {

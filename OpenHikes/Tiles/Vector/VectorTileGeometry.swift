@@ -17,6 +17,13 @@ nonisolated struct VectorTileGeometry {
     /// around it when drawn deeper than the archive goes.
     let frame: CGRect
 
+    /// How far outside ``frame`` a point may lie, in tiles: twice the most the
+    /// archives cut anything at. The basemap keeps the water's names half a
+    /// tile out and lines and areas 8 pixels of 256, and the extras no more.
+    /// What repeats along a line is worked out along its whole length, so a
+    /// point without a limit costs a drawing thread without one.
+    static let farthest: CGFloat = 1
+
     /// The grid of `source`, whose side is `extent`, placed so that the part of
     /// it `target` covers fills a ``VectorTileRasterizer/pixelSize`` picture.
     init(extent: Int, source: VectorTileAddress, target: VectorTileAddress) {
@@ -98,8 +105,10 @@ nonisolated struct VectorTileGeometry {
     /// Commands as the spec encodes them: an id and a count in one integer,
     /// then for a move or a line that many zigzag-encoded steps from the
     /// cursor, which carries on across a feature's parts. Stops at the first
-    /// command it cannot read, keeping what came before.
+    /// command it cannot read, or point past ``farthest``, keeping what came
+    /// before.
     private func walk(_ geometry: [UInt32], _ visit: (Command, CGPoint) -> Void) {
+        let reach = frame.insetBy(dx: -frame.width * Self.farthest, dy: -frame.height * Self.farthest)
         var index = 0
         var cursorX = 0
         var cursorY = 0
@@ -116,10 +125,12 @@ nonisolated struct VectorTileGeometry {
                 cursorX += Self.zigZag(geometry[index])
                 cursorY += Self.zigZag(geometry[index + 1])
                 index += 2
-                visit(command, CGPoint(
+                let point = CGPoint(
                     x: CGFloat(cursorX) * scale - offset.x,
                     y: CGFloat(cursorY) * scale - offset.y
-                ))
+                )
+                guard reach.contains(point) else { return }
+                visit(command, point)
             }
         }
     }

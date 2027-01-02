@@ -14,6 +14,7 @@
 import CoreGraphics
 import CoreText
 import Foundation
+import OpenHikesShared
 
 nonisolated enum VectorTileLabels {
     /// The localization the app is showing, such as `de` or `pt-PT`.
@@ -123,8 +124,10 @@ nonisolated enum VectorTileLabels {
         category: VectorTileLabelStyle.Category,
         z: Int
     ) -> CGFloat? {
-        guard category == .water || category == .glacier, let first = feature.number("min_zoom") else { return nil }
-        return VectorTileLabelStyle.waterSize(zoomsPastFirst: z - Int(first), firstZoom: Int(first))
+        guard category == .water || category == .glacier, let number = feature.number("min_zoom") else { return nil }
+        // Any number can be in the tile, and `Int` traps on one out of its range.
+        let first = Int(number.clamped(to: 0...Double(z)))
+        return VectorTileLabelStyle.waterSize(zoomsPastFirst: z - first, firstZoom: first)
     }
 
     private static func precedes(_ lhs: Candidate, _ rhs: Candidate) -> Bool {
