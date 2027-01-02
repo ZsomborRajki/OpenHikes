@@ -86,6 +86,13 @@ struct HikePhotoViewer: View {
             guard let request else { return }
             step(by: request.offset, in: photos)
         }
+        .onChange(of: photos.map(\.id)) { before, now in
+            page.reported = PhotoViewerDeletion.page(
+                leaving: page.current(opening: startID),
+                of: before,
+                for: now
+            )
+        }
         // A viewer with nothing left to view is a dead end.
         .onChange(of: photos.isEmpty) { _, isEmpty in
             if isEmpty { gallery?.close(.withItsPhotograph) }
