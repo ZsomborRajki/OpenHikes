@@ -308,6 +308,41 @@ extension RouteStepsTests {
         #expect(walked == Array(Self.line.dropLast(2)))
         #expect(RouteSteps.walked(turned.clockedRoute, stillOn: turned.route) == Self.line)
     }
+
+    @Test("an end cut moves the walk's time there, whatever is done to the line before or after it")
+    func whereTheCutsLeaveTheWalk() {
+        let both = RouteStep.trim((Self.step * 2)...(Self.step * 8), endPauses: [])
+        let wholeLine: [RouteStep] = [.reverse, .closeLoop(.straight), .outAndBack]
+        for step in wholeLine {
+            let cut = RouteSteps.applying([both, step], to: Self.line).cutTimes
+            #expect(cut.start == Self.line[2].timestamp, "\(step)")
+            #expect(cut.end == Self.line[8].timestamp, "\(step)")
+            #expect(RouteSteps.applying([step], to: Self.line).cutTimes == RouteSteps.CutTimes(), "\(step)")
+        }
+        let untimed = RouteSteps.applying([.reverse, both], to: Self.line)
+        #expect(untimed.cutTimes == RouteSteps.CutTimes(), "a line with no times says nothing of when")
+        let closedThenCut = RouteSteps.applying(
+            [.closeLoop(.straight), .trim((Self.step * 2)...(Self.step * 12), endPauses: [])],
+            to: Self.line
+        )
+        #expect(closedThenCut.cutTimes.start == Self.line[2].timestamp)
+        #expect(closedThenCut.cutTimes.end == nil, "only the way home was cut")
+    }
+
+    @Test("a stretch redrawn over the walk's first or last fix leaves it beginning and ending when it did")
+    func redrawnOverAnEndOfTheWalk() {
+        let aroundTheEnd = RouteStep.replace((Self.step * 8)...(Self.step * 12), with: .straight)
+        for step in [RouteStep.closeLoop(.straight), .outAndBack] {
+            let applied = RouteSteps.applying([step, aroundTheEnd], to: Self.line)
+            #expect(applied.lastStepChangedLine, "precondition")
+            #expect(applied.route.last { $0.timestamp != nil } == Self.line[8], "precondition: the last fix is gone")
+            #expect(applied.cutTimes == RouteSteps.CutTimes())
+        }
+        var lateFix = Self.line
+        lateFix[0].timestamp = nil
+        let fromTheStart = RouteSteps.applying([.replace(0...(Self.step * 2), with: .straight)], to: lateFix)
+        #expect(fromTheStart.cutTimes == RouteSteps.CutTimes())
+    }
 }
 
 // swiftlint:enable no_magic_numbers

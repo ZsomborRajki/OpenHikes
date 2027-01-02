@@ -97,6 +97,14 @@ nonisolated public enum RouteStep: Codable, Equatable, Sendable {
         case .closeLoop, .outAndBack, .pause, .replace, .trim: true
         }
     }
+
+    /// Whether the time of the ground it takes off the line is not the walk's.
+    var takesTimeOff: Bool {
+        switch self {
+        case .pause, .trim: true
+        case .closeLoop, .outAndBack, .replace, .reverse, .startAt: false
+        }
+    }
 }
 
 nonisolated public enum RouteSteps {
@@ -119,11 +127,27 @@ nonisolated public enum RouteSteps {
         /// The line before the first step that took its clock. Empty while
         /// every step kept it.
         public let clockedRoute: [RouteCoordinate]
-        /// The first time on the line the steps were made on. `nil` for one
-        /// with no times.
-        public let firstTime: Date?
-        /// The last time on that line.
-        public let lastTime: Date?
+        public let cutTimes: CutTimes
+    }
+
+    /// When the walk begins and ends by its cuts, each `nil` while none has
+    /// moved it. Followed cut by cut and not read off the line that is left: a
+    /// stretch redrawn over the last fix takes its time off the line, and the
+    /// walk still ended then.
+    public struct CutTimes: Equatable, Sendable {
+        public private(set) var start: Date?
+        public private(set) var end: Date?
+
+        /// Takes in a cut that left `after` of `before`. One that leaves no
+        /// times, or takes only ground with none, moves neither.
+        public mutating func cut(_ before: [RouteCoordinate], to after: [RouteCoordinate]) {
+            if let time = Self.first(in: after), time != Self.first(in: before) { start = time }
+            if let time = Self.first(in: after.reversed()), time != Self.first(in: before.reversed()) { end = time }
+        }
+
+        private static func first(in line: some Sequence<RouteCoordinate>) -> Date? {
+            line.first { $0.timestamp != nil }?.timestamp
+        }
     }
 
     public static func pathCoordinateCount(of steps: [RouteStep]) -> Int {
@@ -145,6 +169,7 @@ nonisolated public enum RouteSteps {
         var recorded = clock
         var lastStepChangedLine = false
         var clockedRoute: [RouteCoordinate] = []
+        var cutTimes = CutTimes()
         let limit = maximumPoints(from: line.count)
         for step in steps {
             let before = route
@@ -163,6 +188,7 @@ nonisolated public enum RouteSteps {
                 movesStart = true
                 movesEnd = true
             case .pause, .replace, .trim:
+                if step.takesTimeOff { cutTimes.cut(before, to: after) }
                 // Only the fix counts: a stretch redrawn up to the last point
                 // leaves the walk ending where it did.
                 if !isSameFix(route.first, before.first) { movesStart = true }
@@ -176,8 +202,7 @@ nonisolated public enum RouteSteps {
             recordedSeconds: recorded,
             lastStepChangedLine: lastStepChangedLine,
             clockedRoute: clockedRoute,
-            firstTime: line.lazy.compactMap(\.timestamp).first,
-            lastTime: line.last { $0.timestamp != nil }?.timestamp
+            cutTimes: cutTimes
         )
     }
 
