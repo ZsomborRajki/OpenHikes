@@ -243,8 +243,9 @@ struct CuratedTrailDecodingTests {
 
     // MARK: - Reading an assembled line
 
-    /// `route` with its ends in a known order, because which end a run starts
-    /// from is not part of the contract. Every fixture here climbs north.
+    /// `route` with its ends in a known order, because these cases are not about
+    /// which end a line starts from: `+Chains` is. Every fixture here climbs
+    /// north.
     private static func northwards(_ route: [RouteCoordinate]) -> [RouteCoordinate] {
         guard let first = route.first,
               let last = route.last,
@@ -550,6 +551,24 @@ extension CuratedTrailDecodingTests {
         #expect(line.count == Self.threeWayPoints)
         #expect(Self.isSame(try #require(line.first), as: Self.trailhead))
         #expect(Self.isSame(try #require(line.last), as: Self.hut))
+    }
+
+    /// The halves are a street's two sides, and the route climbs past them.
+    @Test("one-way halves are passed once, and the route goes on")
+    func oneWayHalvesAreASplit() throws {
+        let data = Self.geometryResponse(members: [
+            Self.way(from: Self.trailhead, to: Self.bridge),
+            Self.way(from: Self.bridge, to: Self.meadow, role: "forward"),
+            Self.way(from: Self.meadow, to: Self.bridge, role: "backward"),
+            Self.way(from: Self.meadow, to: Self.hut),
+            Self.way(from: Self.hut, to: Self.summit),
+        ])
+        let trails = try CuratedTrailDecoding.trails(fromGeometry: data)
+        let trail = try #require(trails[Self.relationID])
+
+        #expect(trail.route.count == Self.wholeChainPoints)
+        #expect(Self.isSame(try #require(trail.route.first), as: Self.trailhead))
+        #expect(Self.isSame(try #require(trail.route.last), as: Self.summit))
     }
 
     @Test("a relation with no member in a known role keeps its line")
