@@ -104,6 +104,26 @@ struct OfflineCountriesSystemCancelTests {
         }
     }
 
+    /// The session promises no reason, and the app's own cancel of a task this
+    /// launch started never reaches the model.
+    @Test("a cancel with no reason, of a task this launch started and did not cancel, fails the row too")
+    func cancelledWithoutAReason() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let harness = await OfflineCountryHarness.make(in: directory, offering: [slovenia])
+            harness.countries.download(slovenia)
+            let request = try #require(harness.downloader.requests.first { $0.key.role == .basemap })
+
+            harness.downloader.onEvent?(.stopped(
+                request.transfer,
+                by: cancellation(reason: nil, resumeData: partial)
+            ))
+
+            #expect(harness.countries.downloads["SI"]?.phase == .failed(.connection))
+            await harness.countries.retry("SI")
+            #expect(harness.downloader.requests.last?.resumeData == partial)
+        }
+    }
+
     /// A launch can hear the end of a task the hiker had cancelled in the one
     /// before it, after asking for the same area again.
     @Test("the hiker's own cancel, heard late, leaves the row as it was")

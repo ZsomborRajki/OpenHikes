@@ -131,6 +131,33 @@ struct OfflineCountriesRecoveryTests {
         }
     }
 
+    @Test(
+        "an install interrupted before the index was written is finished by the next launch, with nothing asked again",
+        arguments: [[OfflineCountryManifest.Role.basemap], [.basemap, .extras]]
+    )
+    func interruptedInstallIsFinished(moved: [OfflineCountryManifest.Role]) async throws {
+        let country = OfflineCountryFixture.country(bytes: basemap, extras: extras)
+        try await OfflineCountryFixture.withDirectory { directory in
+            let store = OfflineCountryStore(directory: directory)
+            try store.prepare()
+            for file in country.files {
+                let isMoved = moved.contains(file.role)
+                try (file.role == .basemap ? basemap : extras)
+                    .write(to: isMoved ? store.fileURL(for: file) : store.stagedURL(for: file))
+            }
+            try store.write(pending: [OfflineCountryStore.Pending(country: country, roles: [.basemap, .extras])])
+
+            let harness = await OfflineCountryHarness.make(in: directory, offering: [country])
+
+            #expect(harness.countries.downloads.isEmpty)
+            #expect(harness.downloader.requests.isEmpty)
+            #expect(try store.indexedRecords().map(\.country) == [country])
+            #expect(country.files.allSatisfy(harness.fileExists))
+            #expect(!country.files.contains(where: store.isStaged))
+            #expect(store.pending().isEmpty)
+        }
+    }
+
     @Test("an install whose second move fails puts the first file back, and Try Again installs both")
     func partialInstallPutsTheFirstFileBack() async throws {
         try await OfflineCountryFixture.withDirectory { directory in

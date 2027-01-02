@@ -164,6 +164,16 @@ nonisolated struct OfflineCountryStore: Sendable {
         }
     }
 
+    /// Puts back in staging the files of `pending` that are in place with no
+    /// record to name them: an install was interrupted before the index was
+    /// written. They are checked and installed from there, not brought again.
+    func restage(_ pending: [Pending], keeping records: [Record]) {
+        unstage(
+            pending.flatMap(\.files).filter { FileManager.default.fileExists(atPath: fileURL(for: $0).path) },
+            keeping: records
+        )
+    }
+
     /// Deletes `files`, except any that a record in `keeping` still holds.
     func remove(_ files: [OfflineCountryManifest.File], keeping: [Record] = []) {
         let kept = Set(keeping.flatMap(\.files).map(\.fileName))

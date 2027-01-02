@@ -390,8 +390,11 @@ final class OfflineCountries {
                 bringGainedFiles()
             }
         case let .failed(transfer, resumeData, cancelled):
-            guard !cancelled else { return }
-            if let download = download(for: transfer) {
+            let download = download(for: transfer)
+            // The app's own cancel of a task this launch started never gets here
+            // (`OfflineCountryTransfers.swift`).
+            guard !cancelled || download?.progress(of: transfer.key.role).transfer == transfer.task else { return }
+            if let download {
                 download.stopped(transfer.key.role, resumeData: resumeData)
                 fail(download, for: .connection)
             } else if holdings != .read || recovering.contains(transfer.key.country) {
@@ -682,6 +685,7 @@ extension OfflineCountries {
             return
         }
         holdings = .read
+        store.restage(waiting, keeping: records)
         isRecovering = true
         // In the one turn with the areas, so no row offers anything between its
         // area being listed and being held for the launch.
