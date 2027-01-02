@@ -15,14 +15,22 @@
 # `mkdir` because making a directory is one atomic step, and failing to is how
 # the second process finds out. The PID lets a lock whose holder was killed be
 # taken over. A lock with no PID is held: its holder is between the two steps.
+#
+# `lockf` has takeovers wait for each other, and the PID is read again inside
+# it: two waiters can have read the same dead one, and the first may hold the
+# lock by the time the second would remove it. The kernel lets go of it when its
+# process ends, so the `.takeover` file it leaves beside the lock holds nobody up.
 take_lock() {
     local lock="$1" wait_seconds="${2:-0}" waited=0
     lock_holder=""
     until mkdir "$lock" 2>/dev/null; do
         lock_holder="$(cat "$lock/pid" 2>/dev/null || true)"
-        if [[ -n "$lock_holder" ]] && ! kill -0 "$lock_holder" 2>/dev/null \
-            && rm -rf "$lock" 2>/dev/null; then
-            continue
+        if [[ -n "$lock_holder" ]] && ! kill -0 "$lock_holder" 2>/dev/null; then
+            if lockf -k "$lock.takeover" bash -c '[[ "$(cat "$1/pid")" == "$2" ]] && rm -rf "$1"' _ \
+                "$lock" "$lock_holder" 2>/dev/null; then
+                continue
+            fi
+            lock_holder="$(cat "$lock/pid" 2>/dev/null || true)"
         fi
         # Polling the lock itself, the thing being waited on, rather than
         # sleeping a guess at how long its holder takes.

@@ -20,3 +20,34 @@ for holder in "$$" ""; do
     fi
     rm -rf "$held_lock"
 done
+
+# Two waiters that read the same dead holder: the first asks whether it is
+# alive, and by the time it has its answer the second has taken the lock over.
+# `kill` is a function that runs the second in between, once.
+taken_lock="$work/taken.lock"
+mkdir "$taken_lock"
+true & dead_pid=$!
+wait "$dead_pid"
+printf '%s\n' "$dead_pid" > "$taken_lock/pid"
+export LOCK_LIBRARY="$repository_root/Scripts/lib/lock.sh" TAKEN_LOCK="$taken_lock" SECOND_WAITER="$work/second-waiter"
+cat > "$SECOND_WAITER" <<'STUB'
+#!/usr/bin/env bash
+source "$LOCK_LIBRARY"
+take_lock "$TAKEN_LOCK" && echo "$$" > "$SECOND_WAITER.pid"
+STUB
+chmod +x "$SECOND_WAITER"
+run_script "take_lock leaves a lock another waiter took over while it asked after the dead holder" bash -c '
+    source "$LOCK_LIBRARY"
+    kill() {
+        unset -f kill
+        "$SECOND_WAITER"
+        return 1
+    }
+    take_lock "$TAKEN_LOCK" || { echo "held by [$lock_holder]"; exit 1; }'
+if expect_status 1 && expect_contains "$output" "held by [$(cat "$SECOND_WAITER.pid")]" "the output"; then
+    if [[ "$(cat "$taken_lock/pid")" == "$(cat "$SECOND_WAITER.pid")" ]]; then
+        pass
+    else
+        fail "the second waiter's lock was taken from it"
+    fi
+fi
