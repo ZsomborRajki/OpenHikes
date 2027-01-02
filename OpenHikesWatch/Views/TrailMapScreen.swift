@@ -150,6 +150,8 @@ struct TrailMapScreen: View {
                 .overlay(alignment: .bottom) { refusedCaption }
                 .sheet(isPresented: $isShowingFigures) {
                     NavigationStack { TrailDetailView(trail: trail) }
+                        // The root's banner is under this sheet.
+                        .overlay(alignment: .top) { JunctionCueBanner() }
                 }
         } else {
             waiting
