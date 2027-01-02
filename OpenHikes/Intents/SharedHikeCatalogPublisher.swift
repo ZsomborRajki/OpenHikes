@@ -249,7 +249,7 @@ nonisolated enum SharedHikeCatalogPublisher {
     }
 
     /// One hike read into values, for each pinned trail at launch and for the
-    /// trail a watch asks for (``WatchTrailPackaging/answer(to:from:fetch:)``).
+    /// trail a watch asks for (``WatchTrailPackaging/answer(to:from:graph:fetch:)``).
     ///
     /// The context and its `Hike` stay inside this call.
     ///

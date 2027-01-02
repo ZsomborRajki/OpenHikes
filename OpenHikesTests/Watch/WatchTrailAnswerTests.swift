@@ -63,8 +63,9 @@ final class WatchTrailAnswerTests {
         #expect(package?.hikeID == hike.id)
         #expect(package?.title == "Thumsee Loop")
         #expect(package?.requestID == request.id)
-        // Stamped as the read began, which the watch orders two copies of
-        // one trail by — see `WatchTrailPackaging.package(from:readAt:requestID:)`.
+        // Stamped as the read began, which the watch orders two copies of one
+        // trail by — see
+        // `WatchTrailPackaging.package(from:readAt:requestID:graph:)`.
         #expect(package.map { $0.sentAt >= asked } == true)
     }
 
