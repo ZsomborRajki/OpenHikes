@@ -62,7 +62,7 @@
   },
   {
     "path": "OpenHikes/Community/Publishing/CommunityWithdrawal.swift",
-    "reason": "Reviewer emails intentionally stay in English (AGENTS.md, The community feature).",
+    "reason": "Reviewer emails intentionally stay in English.",
     "literals": [
       "\"OpenHikes removal request: \\(listingID ?? submissionID)\"",
       "\"The hike\"",
@@ -388,7 +388,7 @@
   },
   {
     "path": "OpenHikes/Tiles/TileAttribution.swift",
-    "reason": "Provider-prescribed map credit wording (AGENTS.md, Tiles).",
+    "reason": "Provider-prescribed map credit wording.",
     "literals": [
       "\"OpenStreetMap\"",
       "\"ESA WorldCover\"",

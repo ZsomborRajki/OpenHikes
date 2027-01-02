@@ -120,6 +120,10 @@
 #   OPENHIKES_OFFLINE_COUNTRIES_BUILD  Where the tool is compiled to.
 #   OPENHIKES_ELEVATION_CACHE  Where build-elevation left the world's heights
 #                     (default ~/Library/Caches/OpenHikes/elevation/world).
+#   OPENHIKES_VECTOR_ARCHIVES_CACHE, OPENHIKES_VECTOR_EXTRAS_CACHE
+#                     Where the basemap and the extras were left (default
+#                     vector-archives and vector-extras in
+#                     ~/Library/Caches/OpenHikes).
 #   OPENHIKES_R2_LARGEST_PUT_BYTES  The most bytes `upload` sends in one
 #                     request (default 5 GiB, R2's limit); a larger file goes
 #                     in parts.

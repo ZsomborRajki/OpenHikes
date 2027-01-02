@@ -817,8 +817,10 @@ is promoted, and stamps the version at build time: the tags, not
   `if #available` lives in `RoleButton`, `LiquidGlass.swift`,
   `GlassButtonStyle.swift`, `MapGlass`, `observedValues(_:)` (`Observations`),
   `LifecycleObservation`, `ReverseGeocode` and the `MKMapItem` readers beside
-  it (`CLGeocoder` below 26), `askToContinueInForeground(_:)`,
-  `trailStopsReorderable(_:move:)` and `sectionIndexLetter(_:isShown:)`.
+  it (`CLGeocoder` below 26), `TrailStopName.here(_:at:)`,
+  `askToContinueInForeground(_:)`, `trailStopsReorderable(_:move:)`,
+  `sectionIndexLetter(_:isShown:)`, `navigationSubtitle(_:below:)` and, for
+  iOS 27.1, `horizontalSheetToolbar()` and `TrailingBarColumn`.
 - **A fallback with logic in it is tested on the current simulator.** Each
   wrapper exposes its earlier form, so a suite can hold it to the same
   contract on a release that would never run it: `EarlierObservations`,
@@ -920,7 +922,7 @@ is promoted, and stamps the version at build time: the tags, not
   rewritten for it** (`MapChoice`): the stored id travels through iCloud, so
   two devices would rewrite it for each other without end. A screen reads the
   map drawn from `StoredSettings.tileProviderID`, never from the key, and
-  `PhoneAppearanceReader` alone reads the appearance.
+  `PhoneAppearanceReader` alone reads the phone's appearance for it.
 - **The primary surface has two shapes: a sheet in a narrow window, a panel
   beside the map in a wide or a short one** (`SheetLayout`, `MapSidePanel`),
   both drawing the same `MapSheet`. `verticalSizeClass` and the window's size
@@ -1007,8 +1009,6 @@ is promoted, and stamps the version at build time: the tags, not
   `tile.openstreetmap.org`**, but never on a failure of the device's own
   connection, over a saved tile, or for a map not in Carto's colors
   (`VectorTileClient.Drawing`, `TileProvider.rasterURL(forKey:)`).
-- **No suite reaches the tile server**, but for the App Store frames, which ask
-  for it with `--ui-test-tile-server`.
 - **A new build gets a new archive name**, carrying its date, and the extras
   the hour too: the server's cache holds a tile for a day, so a build
   overwritten in place would mix two builds on screen.
@@ -1789,9 +1789,10 @@ Reopening one needs new evidence, not a fresh reading of the same code.
   two averages are named for their own, *Overall* and *Moving*, so after a
   pause the live figure matches neither. Moving time live would need a rule for
   the watch in `OpenHikesShared` and a mirrored `HikeWalk` column.
-- **Two foreground location managers, on purpose.** iOS coalesces demand to the
-  most demanding request, so the second costs no power, and keeps background
-  semantics out of browsing. Revisit only with a device energy trace.
+- **Browsing has a location manager of its own, beside the recording's and the
+  junction warnings', on purpose.** iOS coalesces demand to the most demanding
+  request, so another costs no power, and it keeps background semantics out of
+  browsing. Revisit only with a device energy trace.
 - **Info.plists are written by hand** (`GENERATE_INFOPLIST_FILE = NO` on the
   shipping targets), because Xcode 27.0's target editor crashed on a generated
   plist holding dictionaries. Re-test before flipping it back. Until then
