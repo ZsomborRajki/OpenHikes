@@ -95,8 +95,8 @@ struct OfflineCountriesTrailsTests {
             #expect(harness.downloader.requests.map(\.key.role) == [.trails])
 
             harness.downloader.fail(.trails, resumeData: nil)
-            await harness.countries.retry("SI")
-            #expect(harness.downloader.requests.map(\.key.role) == [.trails, .trails], "and so does a retry")
+            await harness.countries.refreshList()
+            #expect(harness.downloader.requests.map(\.key.role) == [.trails, .trails], "and so the next read does")
             try harness.land([.trails: trails])
             await settleDelegateHop(until: "the day hikes are in") {
                 harness.countries.downloads["SI"] == nil

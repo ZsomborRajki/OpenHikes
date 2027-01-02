@@ -149,13 +149,6 @@ final class OfflineCountryDownload {
             file.resumeData = data
             if data == nil { file.writtenBytes = 0 }
         }
-        phase = .failed(.connection)
-    }
-
-    /// The file in `role` came down and is not the one the manifest describes.
-    func discard(_ role: OfflineCountryManifest.Role) {
-        forget(role)
-        phase = .failed(.damaged)
     }
 
     /// Nothing of the file in `role` is left where it was staged, so the next
