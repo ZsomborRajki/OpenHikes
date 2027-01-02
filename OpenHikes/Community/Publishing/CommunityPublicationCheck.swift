@@ -23,7 +23,7 @@ enum CommunityPublicationCheck {
     ///
     /// Throws, because a hiker who asked is owed the failure. Writes nothing:
     /// queries are eventually consistent, so the screen confirms before
-    /// ``forgetPublication(_:save:)`` acts on it.
+    /// ``forgetPublication(_:submissionID:save:)`` acts on it.
     static func liveness(
         of hike: Hike,
         transport: any CommunityPublishing
@@ -41,20 +41,24 @@ enum CommunityPublicationCheck {
               hike.communityListingID != nil
         else { return .notPublished }
 
-        return listingID == nil ? .takenDown : .live
+        return listingID == nil ? .takenDown(submissionID: submissionID) : .live
     }
 
     /// Forgets that `hike` was ever shared, so that a corrected walk can be
     /// sent. Only for a listing that was just seen to be gone, because what
     /// goes is the two record names a removal request quotes.
     ///
+    /// - Parameter submissionID: The one the answer was about. An upload that
+    ///   took its place since, from another device, is kept.
     /// - Returns: Whether the hike was reset and the reset saved
     ///   (``CommunityUploadCheck/forget(_:of:save:)``).
     @discardableResult static func forgetPublication(
         _ hike: Hike,
+        submissionID: String,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> Bool {
-        CommunityUploadCheck.forget(.route, of: hike, save: save)
+        guard hike.isAttached, hike.communitySubmissionID == submissionID else { return false }
+        return CommunityUploadCheck.forget(.route, of: hike, save: save)
     }
 }
 
@@ -67,7 +71,7 @@ extension CommunityPublicationCheck {
         /// A listing still points at the submission.
         case live
         /// None does any more, and one did once.
-        case takenDown
+        case takenDown(submissionID: String)
         /// This hike is not published, so the question did not apply.
         case notPublished
     }

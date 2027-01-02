@@ -44,7 +44,10 @@ struct CommunityLivenessAnswerTests {
         transport.publicationResults = [.route: .success("listing-1")]
         #expect(await CommunityLivenessAnswer.forListing(of: hike, transport: transport) == .live)
         transport.publicationResults = [.route: .success(nil)]
-        #expect(await CommunityLivenessAnswer.forListing(of: hike, transport: transport) == .takenDown)
+        #expect(
+            await CommunityLivenessAnswer.forListing(of: hike, transport: transport)
+                == .takenDown(submissionID: "sub-1")
+        )
         transport.publicationResults = [.route: .failure(.unreachable)]
         #expect(await CommunityLivenessAnswer.forListing(of: hike, transport: transport) == .failed)
     }
@@ -93,7 +96,7 @@ struct CommunityLivenessAnswerTests {
         #expect(kind.state(of: waiting) == .notShared)
 
         let published = sentHike(.route, result: "listing-1")
-        #expect(CommunityLivenessAnswer.takenDown.reset(published))
+        #expect(CommunityLivenessAnswer.takenDown(submissionID: "sub-1").reset(published))
         #expect(CommunityUploadKind.route.state(of: published) == .notShared)
     }
 
@@ -105,7 +108,7 @@ struct CommunityLivenessAnswerTests {
         #expect(kind.state(of: waiting) == .awaitingReview)
 
         let published = sentHike(.route, result: "listing-1")
-        #expect(!CommunityLivenessAnswer.takenDown.reset(published, save: Self.refuse))
+        #expect(!CommunityLivenessAnswer.takenDown(submissionID: "sub-1").reset(published, save: Self.refuse))
         #expect(CommunityUploadKind.route.state(of: published) == .published)
     }
 
@@ -126,12 +129,29 @@ struct CommunityLivenessAnswerTests {
         let gone = CommunityLivenessAnswer.gone(kind, submissionID: "sub-1")
         let forgotten = Fixture.hike(in: context)
         #expect(gone.reset(forgotten, save: Self.refuse))
-        #expect(CommunityLivenessAnswer.takenDown.reset(forgotten, save: Self.refuse))
+        #expect(CommunityLivenessAnswer.takenDown(submissionID: "sub-1").reset(forgotten, save: Self.refuse))
 
         let resent = sentHike(kind, result: nil)
         resent[keyPath: kind.submission] = "sub-2"
         #expect(gone.reset(resent, save: Self.refuse))
         #expect(resent[keyPath: kind.submission] == "sub-2")
+    }
+
+    /// Reset and shared again on another device while the alert is up. No
+    /// removal request could name that copy once the columns let go of it.
+    @Test("a reset leaves the upload that took the place of the one that is gone", arguments: [nil, "listing-2"])
+    func aNewerShareOutlivesTheReset(listingID: String?) async throws {
+        let hike = sentHike(.route, result: "listing-1")
+        let asked = await CommunityLivenessAnswer.forListing(of: hike, transport: StubCommunityTransport())
+        let answer = try #require(asked)
+        #expect(answer.offersReset)
+
+        hike.communitySubmissionID = "sub-2"
+        hike.communityListingID = listingID
+
+        #expect(answer.reset(hike), "nothing is left to forget, which is no refusal")
+        #expect(hike.communitySubmissionID == "sub-2")
+        #expect(hike.communityListingID == listingID)
     }
 
     @Test("an answer that offers no reset forgets nothing", arguments: kinds)

@@ -367,7 +367,7 @@ struct CommunityUploadQueueingTests {
         hike.communityListingID = "listing-7"
         hike.unqueuedSubmissionID = "submission-7"
 
-        let forgotten = CommunityPublicationCheck.forgetPublication(hike)
+        let forgotten = CommunityPublicationCheck.forgetPublication(hike, submissionID: "submission-7")
 
         #expect(forgotten)
         #expect(hike.communitySubmissionID == nil)
@@ -388,6 +388,7 @@ struct CommunityUploadQueueingTests {
 
         let forgotten = CommunityPublicationCheck.forgetPublication(
             hike,
+            submissionID: "submission-7",
             save: { _ in throw CocoaError(.fileWriteNoPermission) }
         )
 

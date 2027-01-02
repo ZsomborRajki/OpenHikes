@@ -22,7 +22,7 @@ enum CommunityLivenessAnswer: Equatable, Sendable {
     /// An upload that was waiting is live.
     case published(CommunityUploadKind)
     /// A listing that was seen once is no longer there.
-    case takenDown
+    case takenDown(submissionID: String)
     case waiting(CommunityUploadKind)
 
     /// Whether the alert offers *Reset*. The other answers only tell.
@@ -100,7 +100,7 @@ extension CommunityLivenessAnswer {
         do {
             switch try await CommunityPublicationCheck.liveness(of: hike, transport: transport) {
             case .live: return .live
-            case .takenDown: return .takenDown
+            case .takenDown(let submissionID): return .takenDown(submissionID: submissionID)
             case .notPublished: return nil
             }
         } catch {
@@ -137,17 +137,17 @@ extension CommunityLivenessAnswer {
     ///
     /// - Returns: `false` when it could not be done: the save was refused, or
     ///   this device's own row could not be read. A hike that is gone or has
-    ///   nothing left to forget, as one reset on another device has, is no such
-    ///   case: *Couldn’t reset* would be untrue of it.
+    ///   nothing left to forget, as one reset or shared again on another device
+    ///   has, is no such case: *Couldn’t reset* would be untrue of it.
     func reset(_ hike: Hike, save: (ModelContext) throws -> Void = Self.save) -> Bool {
         switch self {
         case let .gone(kind, submissionID):
             CommunityWaitingCheck.forget(kind, submissionID: submissionID, of: hike, save: save)
                 || !kind.isWaiting(for: submissionID, on: hike)
-        case .takenDown:
-            CommunityPublicationCheck.forgetPublication(hike, save: save)
+        case .takenDown(let submissionID):
+            CommunityPublicationCheck.forgetPublication(hike, submissionID: submissionID, save: save)
                 || !hike.isAttached
-                || CommunityUploadKind.route.state(of: hike) == .notShared
+                || hike.communitySubmissionID != submissionID
         case .failed, .live, .published, .waiting:
             true
         }
