@@ -50,20 +50,20 @@ struct OverpassTrailGraphStorageTests {
         #expect(try Data(contentsOf: blocked).isEmpty, "precondition: nothing could be written")
     }
 
-    @Test("a region's file that is not JSON is deleted and the region fetched again")
+    @Test("a region's file that is not one is deleted and the region fetched again")
     func undecodableFileIsAMiss() async throws {
         let directory = Scratch.path()
         let requests = RequestCount()
         try await Self.provider(in: directory, requests: requests).prefetch(around: Self.coordinate)
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let file = try #require(files.first { $0.pathExtension == OverpassCache.fileExtension })
-        try Data("not JSON".utf8).write(to: file)
+        try Data("not a region".utf8).write(to: file)
 
         let nextLaunch = Self.provider(in: directory, requests: requests)
         #expect(try await nextLaunch.cachedGraph(covering: [Self.coordinate]) == nil)
         #expect(!FileManager.default.fileExists(atPath: file.path))
 
-        try Data("not JSON".utf8).write(to: file)
+        try Data("not a region".utf8).write(to: file)
         let assembled = try await nextLaunch.assembledGraph(covering: [Self.coordinate])
 
         #expect(assembled.graph?.edges.count == 1)
