@@ -70,6 +70,31 @@ struct CommunityShareDisclosureTests {
         #expect(Self.disclosure(for: draft).contains("the date you hiked it"))
     }
 
+    /// Every field of a point of the route, which goes up point by point: a new
+    /// one is disclosed, or taken off in ``CommunityPublisher`` as `motion` is.
+    @Test("a point of the route carries nothing the sentence leaves out")
+    func motionStaysOnTheDevice() async throws {
+        let sent: Set<String> = ["latitude", "longitude", "elevation", "timestamp", "provenance", "boundary"]
+        var route = Fixture.ridgeRoute
+        for index in route.indices.prefix(5) { route[index].motion = .nonPedestrian }
+        route[3].provenance = .inferred
+        route[4].boundary = .paused
+        let transport = StubCommunityTransport()
+        let context = try Fixture.modelContext()
+        _ = await CommunityPublisher.share(
+            // The pause takes the route's own length below what can be shared.
+            Fixture.hike(in: context, route: route) { $0.distanceMeters = 5000 },
+            authorName: "Anna",
+            transport: transport
+        )
+
+        let uploaded = try #require(transport.recording.submissions.first).route
+        #expect(uploaded.allSatisfy { $0.motion == nil })
+        for index in route.indices { route[index].motion = nil }
+        #expect(uploaded == route, "and the rest of each point goes as it was")
+        #expect(Set(Mirror(reflecting: route[0]).children.compactMap(\.label)) == sent.union(["motion"]))
+    }
+
     /// The claim the rest of this suite checks.
     @Test("every wording closes the list")
     func everyWordingClosesTheList() {
