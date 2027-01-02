@@ -30,7 +30,7 @@ nonisolated struct HikeActivityPresentation: Sendable, Equatable {
     /// fix.
     var progress: Double?
     var accessibilityLabel: String
-    var accessibilityValue: String
+    var accessibilityValue: WidgetSpokenValue
 
     enum Secondary: Sendable, Equatable {
         /// A running clock, which the system ticks. It cannot be told to stop, so
@@ -100,7 +100,8 @@ nonisolated extension HikeActivityAttributes {
             locale: locale
         )
         let spokenDistance = WidgetFormat.length(meters: state.distanceMeters, locale: locale, width: .wide)
-        let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
+        let elapsed = Self.elapsed(state)
+        let clockStart = state.isTicking && !isOutdated ? state.timerStart : nil
         let status = isOutdated
             ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
             : Self.recordingStatus(for: state.runState)
@@ -110,15 +111,16 @@ nonisolated extension HikeActivityAttributes {
             statusLabel: status.label,
             primaryValue: distance,
             primaryCaption: String(localized: "Distance"),
-            secondary: state.isTicking && !isOutdated
-                ? .clock(since: state.timerStart)
-                : .figure(value: elapsed, caption: String(localized: "Elapsed")),
+            secondary: Self.drawnClock(elapsed, since: clockStart),
             metrics: metrics,
             progress: nil,
             accessibilityLabel: status.label.map { "\(title), \($0)" }
                 ?? title,
             accessibilityValue: Self.spoken(
-                [String(localized: "\(spokenDistance) hiked"), elapsed],
+                [
+                    .words(String(localized: "\(spokenDistance) hiked")),
+                    Self.spokenClock(elapsed, since: clockStart),
+                ],
                 metrics: metrics
             )
         )
@@ -180,7 +182,8 @@ nonisolated extension HikeActivityAttributes {
             limit: metricLimit
         )
         let progress = walk.coveredFraction ?? fractionComplete(for: state)
-        let elapsed = WidgetFormat.duration(seconds: state.elapsedSeconds)
+        let elapsed = Self.elapsed(state)
+        let clockStart = state.isTicking && !isOutdated ? state.timerStart : nil
         let isOnRoute = state.offRouteMeters != nil
         let status = isOutdated
             ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
@@ -192,13 +195,9 @@ nonisolated extension HikeActivityAttributes {
         let total = WidgetFormat.length(meters: totalMeters, locale: locale)
         let spokenTotal = WidgetFormat.length(meters: totalMeters, locale: locale, width: .wide)
         let percentage = progress.map { WidgetFormat.percent($0, locale: locale) }
-        let secondary: HikeActivityPresentation.Secondary? = if walk.isWalking, state.isTicking, !isOutdated {
-            .clock(since: state.timerStart)
-        } else if walk.isWalking {
-            .figure(value: elapsed, caption: String(localized: "Elapsed"))
-        } else {
-            walk.remaining.map { .figure(value: $0.value, caption: String(localized: "Remaining")) }
-        }
+        let secondary = walk.isWalking
+            ? Self.drawnClock(elapsed, since: clockStart)
+            : walk.remaining.map { .figure(value: $0.value, caption: String(localized: "Remaining")) }
         return HikeActivityPresentation(
             title: title,
             symbolName: status.symbolName,
@@ -214,9 +213,13 @@ nonisolated extension HikeActivityAttributes {
                 ?? title,
             accessibilityValue: Self.spoken(
                 [
-                    progress.map { WalkWords.percentage($0, walking: walk.isWalking) }
-                        ?? String(localized: "\(spokenTotal) long"),
-                    walk.isWalking ? elapsed : walk.remaining.map { String(localized: "\($0.spokenValue) remaining") },
+                    .words(
+                        progress.map { WalkWords.percentage($0, walking: walk.isWalking) }
+                            ?? String(localized: "\(spokenTotal) long")
+                    ),
+                    walk.isWalking
+                        ? Self.spokenClock(elapsed, since: clockStart)
+                        : walk.remaining.map { .words(String(localized: "\($0.spokenValue) remaining")) },
                 ],
                 metrics: metrics
             )
@@ -263,12 +266,29 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
+    private static func elapsed(_ state: ContentState) -> TrailWidgetMetric {
+        TrailWidgetMetric(kind: .elapsed, value: WidgetFormat.duration(seconds: state.elapsedSeconds))
+    }
+
+    /// The clock, counting from `start`, or standing still without one.
+    private static func drawnClock(
+        _ elapsed: TrailWidgetMetric,
+        since start: Date?
+    ) -> HikeActivityPresentation.Secondary {
+        start.map { .clock(since: $0) } ?? .figure(value: elapsed.value, caption: elapsed.spokenLabel)
+    }
+
+    /// ``drawnClock(_:since:)``, for VoiceOver.
+    private static func spokenClock(_ elapsed: TrailWidgetMetric, since start: Date?) -> WidgetSpokenValue.Part {
+        start.map { .clock(label: elapsed.spokenLabel, start: $0, written: elapsed.spokenValue) }
+            ?? .words(elapsed.accessibilityPhrase)
+    }
+
     /// The figures and the chips as the one phrase VoiceOver reads.
     private static func spoken(
-        _ parts: [String?],
+        _ parts: [WidgetSpokenValue.Part?],
         metrics: [TrailWidgetMetric]
-    ) -> String {
-        (parts.compactMap(\.self) + metrics.map(\.accessibilityPhrase))
-            .joined(separator: ", ")
+    ) -> WidgetSpokenValue {
+        WidgetSpokenValue(parts + metrics.map { .words($0.accessibilityPhrase) })
     }
 }

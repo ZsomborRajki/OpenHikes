@@ -138,7 +138,7 @@ struct HikeActivityPresentationTests {
         let remaining = WidgetFormat.length(meters: 3800, locale: Self.locale)
         #expect(presentation.secondary == .figure(value: remaining, caption: "Remaining"))
         #expect(presentation.metrics.map(\.kind) == [.currentElevation, .ascent])
-        #expect(presentation.accessibilityValue.contains("62 percent complete"))
+        #expect(presentation.accessibilityValue.words.contains("62 percent complete"))
     }
 
     /// The panel took a locale and drew "62%" whatever it was. The spoken
@@ -154,7 +154,7 @@ struct HikeActivityPresentationTests {
         )
         #expect(plain.primaryValue == "62\u{00A0}%")
         #expect(plain.primaryValue == WidgetFormat.percent(0.62, locale: german))
-        #expect(plain.accessibilityValue.hasPrefix("62 percent complete,"))
+        #expect(plain.accessibilityValue.words.hasPrefix("62 percent complete,"))
 
         let walking = Self.followingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(
@@ -167,7 +167,7 @@ struct HikeActivityPresentationTests {
             locale: german
         )
         #expect(walking.primaryValue == "50\u{00A0}%")
-        #expect(walking.accessibilityValue.hasPrefix("50 percent hiked,"))
+        #expect(walking.accessibilityValue.words.hasPrefix("50 percent hiked,"))
     }
 
     /// VoiceOver reads "km", "ft" and "mph" as letters.
@@ -183,14 +183,38 @@ struct HikeActivityPresentationTests {
             locale: region
         )
         for figure in recorded {
-            #expect(recording.accessibilityValue.contains(figure))
+            #expect(recording.accessibilityValue.words.contains(figure))
         }
         let following = Self.followingAttributes.presentation(
             for: HikeActivityAttributes.ContentState(distanceMeters: 6200, offRouteMeters: 8),
             isStale: false,
             locale: region
         )
-        #expect(following.accessibilityValue.contains(remaining))
+        #expect(following.accessibilityValue.words.contains(remaining))
+    }
+
+    @Test("a running clock goes on counting for VoiceOver, and a still one is said with what it counts")
+    func clockIsSpokenAsDrawn() throws {
+        var walking = HikeActivityAttributes.ContentState(distanceMeters: 6200, offRouteMeters: 8)
+        walking.coveredFractionComplete = 0.5
+        walking.elapsedSeconds = 3600
+        for (attributes, running) in [
+            (Self.recordingAttributes, Self.runningRecording), (Self.followingAttributes, walking),
+        ] {
+            let spoken = attributes.presentation(for: running, isStale: false, locale: Self.locale).accessibilityValue
+            let live = try #require(spoken.live)
+            #expect(live.start == running.timerStart)
+            #expect(live.lead.hasSuffix(" hiked, Elapsed "))
+            #expect(live.rest.hasPrefix(", "))
+
+            for runState in [HikeActivityAttributes.ContentState.RunState.paused, .finished] {
+                var still = running
+                still.runState = runState
+                let value = attributes.presentation(for: still, isStale: false, locale: Self.locale).accessibilityValue
+                #expect(value.live == nil)
+                #expect(value.words == spoken.words)
+            }
+        }
     }
 
     /// Claiming 0% for a hiker who has merely lost the trail would be a
@@ -255,8 +279,8 @@ struct HikeActivityPresentationTests {
             isStale: false,
             locale: Self.locale
         )
-        #expect(!presentation.accessibilityValue.contains(", ,"))
-        #expect(!presentation.accessibilityValue.hasSuffix(", "))
+        #expect(!presentation.accessibilityValue.words.contains(", ,"))
+        #expect(!presentation.accessibilityValue.words.hasSuffix(", "))
     }
 
     /// Counted back from the update by the time already walked, so the clock

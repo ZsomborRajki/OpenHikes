@@ -94,7 +94,8 @@ struct HikeActivityStaleTests {
         #expect(stale.secondary == .figure(value: atTheUpdate, caption: "Elapsed"))
         #expect(stale.primaryValue == ticking.primaryValue)
         #expect(stale.metrics == ticking.metrics)
-        #expect(stale.accessibilityValue == ticking.accessibilityValue)
+        #expect(stale.accessibilityValue.words == ticking.accessibilityValue.words)
+        #expect(stale.accessibilityValue.live == nil)
     }
 
     @Test("a stale walk along a trail stops its clock and says since when")

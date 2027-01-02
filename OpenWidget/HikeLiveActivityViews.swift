@@ -378,7 +378,7 @@ struct HikeActivitySummary: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
-        .accessibilityValue(presentation.accessibilityValue)
+        .accessibilityValue(presentation.accessibilityValue.text)
     }
 }
 
@@ -413,7 +413,7 @@ struct HikeActivityExpandedBottom: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
-        .accessibilityValue(presentation.accessibilityValue)
+        .accessibilityValue(presentation.accessibilityValue.text)
     }
 }
 
