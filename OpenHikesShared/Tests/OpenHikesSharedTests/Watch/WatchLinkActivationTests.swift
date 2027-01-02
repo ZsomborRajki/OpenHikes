@@ -145,6 +145,7 @@ struct WatchLinkActivationTests {
         var activation = Self.activating()
         activation.holdLibraryRequest()
         activation.hold(WatchTrailRequest(hikeID: Self.hike))
+        activation.hold(WatchSentTrailRequest(hikeIDs: [Self.hike], librarySentAt: .now))
         _ = activation.finished(activated: true)
         _ = activation.finished(activated: false)
         _ = activation.begin()
