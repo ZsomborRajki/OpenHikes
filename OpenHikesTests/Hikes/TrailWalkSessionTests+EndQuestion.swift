@@ -193,6 +193,31 @@ extension TrailWalkSessionTests {
         #expect(told.prompts == 1)
     }
 
+    @Test("a walk that finishes under its End question is told as finished when the answer is Cancel")
+    func cancelledUnderAFinishedWalk() async throws {
+        let session = session()
+        let told = Told(session)
+        let hike = hike()
+        let profile = RouteProfile(route: hike.route)
+        let last = profile.coordinates.count - 1
+        walk(session, hike: hike, profile: profile, from: 0, through: last - 1)
+        told.question.ask()
+        told.question.keepWalking()
+        #expect(session.walkedHikeID == hike.id)
+        #expect(await told.endingsSent().isEmpty, "nothing has ended yet")
+
+        told.question.ask()
+        walk(session, hike: hike, profile: profile, from: last, through: last)
+        #expect(session.walkedHikeID == nil, "precondition: the fix ended it")
+        told.question.keepWalking()
+        told.question.keepWalking()
+
+        let kept = try #require(try walks(of: hike).first)
+        #expect(await told.endingsSent() == [.trailFinished(hikeID: hike.id, walkID: kept.id)])
+        #expect(told.felt == [.walkSaved], "felt as it finished, and not again")
+        #expect(told.prompts == 1)
+    }
+
     @Test("a walk too short to keep ends without a summary or a refusal")
     func endQuestionDropsAShortWalk() async {
         let session = session()
