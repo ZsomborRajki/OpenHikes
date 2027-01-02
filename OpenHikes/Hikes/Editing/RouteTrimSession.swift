@@ -179,6 +179,11 @@ final class RouteTrimSession: SheetSession {
             || pausesTakenOff != (sources.edit?.endPausesTakenOff ?? [])
     }
 
+    /// Whether the line on screen is the hike's own, which *Looks Good* is
+    /// for. Not the opposite of ``hasChanges``, which a stretch being picked
+    /// out turns off over changes still unsaved.
+    var isAsSaved: Bool { !isSelectingStretch && !hasChanges }
+
     /// Whether the map has to draw the kept line itself, because the hike's
     /// own line there is another: cut before, stepped, or answered otherwise.
     var drawsKeptLine: Bool {

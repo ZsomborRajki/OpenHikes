@@ -51,7 +51,7 @@ struct RouteLooksGoodButton: View {
     let confirm: (Int) -> Void
 
     var body: some View {
-        if session.isOwedALook, !session.hasChanges {
+        if session.isOwedALook, session.isAsSaved {
             // Read as the button is drawn, so the tap names the checks on
             // screen and not ones that land before it.
             let shown = session.sourcesRevision
