@@ -78,7 +78,10 @@ enum HikeWorkoutExport {
         do {
             try await writer.write(request)
         } catch {
-            outcome = error as? HikeWorkoutFailure == .notAuthorized ? .refused : .failed
+            outcome = switch error as? HikeWorkoutFailure {
+            case .notAuthorized, .tooLong: .refused
+            case .notDetermined, nil: .failed
+            }
             logger.error(
                 """
                 Health export failed for \(hikeID, privacy: .private): \
@@ -101,7 +104,7 @@ enum HikeWorkoutExport {
         /// what it owed along, and any other can come back.
         case failed
         /// Nothing will take it: the hiker does not let this app write
-        /// workouts.
+        /// workouts, or the walk is longer than Health takes.
         case refused
         /// Health has it.
         case written

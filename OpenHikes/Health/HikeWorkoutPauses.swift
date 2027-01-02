@@ -21,13 +21,20 @@ import OpenHikesShared
 nonisolated enum HikeWorkoutPauses {
     /// When the hiker stopped, or the route's last point if that is later or no
     /// stop was written, so that no point falls outside the workout.
+    ///
+    /// A stop too late for ``HealthKitWorkoutWriter/longestWorkout`` gives way
+    /// to the last point, which leaves out only the pause after it.
     static func end(
         stoppedAt: Date?,
         startedAt: Date,
         route: [RouteCoordinate]
     ) -> Date {
         let lastPoint = route.last { $0.timestamp != nil }?.timestamp
-        return [stoppedAt, lastPoint, startedAt].compacted().max() ?? startedAt
+        let end = [stoppedAt, lastPoint, startedAt].compacted().max() ?? startedAt
+        guard let lastPoint, end.timeIntervalSince(startedAt) > HealthKitWorkoutWriter.longestWorkout else {
+            return end
+        }
+        return max(lastPoint, startedAt)
     }
 
     /// The stretches between `start` and `end` the route was not recording:
