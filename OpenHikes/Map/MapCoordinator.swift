@@ -7,6 +7,7 @@
 //  imperatively, keeping continuous updates entirely off SwiftUI's render path.
 //
 
+import Accessibility
 import MapKit
 import OpenHikesShared
 import UIKit
@@ -258,6 +259,9 @@ extension MapView {
         var routeTapRecognizer: UITapGestureRecognizer?
 
         weak var areaSearchControl: MapAreaSearchView?
+        /// Has VoiceOver speak what an area search came to, which is otherwise only
+        /// drawn. A property so a suite can listen.
+        var announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
 
         /// The distance, in points, within which the highlight dot and the "my
         /// location" puck overlap, about the size of either.

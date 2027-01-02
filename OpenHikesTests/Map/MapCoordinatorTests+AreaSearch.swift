@@ -205,6 +205,62 @@ extension MapCoordinatorTests {
         #expect(pill.isEnabled)
     }
 
+    @Test("each search that ends in a caption is spoken once, and the caption coming back is not")
+    func aCaptionedAnswerIsSpoken() async throws {
+        // The one caption that comes back with the tab.
+        let browser = await browsingBrowser(curatedNotice: .incomplete(.unavailable))
+        let coordinator = MapView.Coordinator()
+        var spoken: [String] = []
+        coordinator.announce = { spoken.append($0) }
+        let map = makeMap(mapView(community: browser), coordinator)
+        defer { detach(map) }
+        let pill = try #require(coordinator.areaSearchControl)
+        let caption = CuratedTrailNotice.incomplete(.unavailable).caption.text
+        #expect(spoken.isEmpty, "nothing has been searched for yet")
+
+        await searchThisArea(browser)
+        await settle(until: "the answer to be spoken") { spoken == [caption] }
+        await searchThisArea(browser)
+        await settle(until: "the same answer to be spoken again") { spoken == [caption, caption] }
+
+        browser.stopBrowsing()
+        await settle(until: "the caption to be withdrawn") { pill.notice == nil }
+        browser.startBrowsing()
+        await settle(until: "the caption to return") { pill.notice != nil }
+        #expect(spoken == [caption, caption])
+    }
+
+    @Test("a search that failed does not speak the caption an earlier one left")
+    func aFailedSearchSpeaksNoOldCaption() async throws {
+        let transport = StubCommunityTransport()
+        transport.listingsResult = .success([])
+        transport.curatedNotice = .noTrailsHere
+        let browser = CommunityBrowser(transport: transport, blockList: .scratch())
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+        let coordinator = MapView.Coordinator()
+        var spoken: [String] = []
+        coordinator.announce = { spoken.append($0) }
+        let map = makeMap(mapView(community: browser), coordinator)
+        defer { detach(map) }
+        let pill = try #require(coordinator.areaSearchControl)
+        try #require(pill.notice != nil, "precondition: the earlier caption is up")
+
+        let held = TestGate()
+        defer { held.open() }
+        transport.beforeListingsReturn = { await held.wait() }
+        transport.listingsResult = .failure(.unreachable)
+        browser.regionDidSettle(communityRegion(latitude: Self.pannedLatitude))
+        browser.searchVisibleArea()
+        await settle(until: "the pill to start spinning") { pill.isSearching }
+        held.open()
+        await settle(until: "the pill to stop spinning") { !pill.isSearching }
+
+        #expect(pill.notice != nil)
+        #expect(spoken.isEmpty)
+    }
+
     @Test("leaving the tab takes the caption with the pill")
     func leavingTheTabClearsTheCaption() async throws {
         let browser = await browsingBrowser(curatedNotice: .outage(.unavailable))

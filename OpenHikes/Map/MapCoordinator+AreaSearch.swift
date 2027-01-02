@@ -48,6 +48,13 @@ private enum AreaSearchSource {
         }
     }
 
+    /// What a search that has just ended says. A Community search that failed
+    /// leaves an earlier answer's caption up, which is not its own.
+    var answer: String? {
+        if case let .community(browser) = self, browser.state != .settled { return nil }
+        return caption?.text
+    }
+
     func isWithinCeiling(_ region: MKCoordinateRegion) -> Bool {
         switch self {
         case .community: CommunityQueryPolicy.isWithinCeiling(region)
@@ -144,12 +151,17 @@ extension MapView.Coordinator {
     func applyAreaSearch(animated: Bool) {
         guard let control = areaSearchControl else { return }
         let source = areaSearchSource
+        // The search ending and not the caption changing: a second search of an
+        // empty area leaves the caption as it was.
+        let hasEnded = control.isSearching && source?.isSearching == false
+            && control.identifiers == source?.identifiers
         control.identifiers = source?.identifiers
         control.isSearching = source?.isSearching == true
         control.isEnabled = source?.canSearch == true
         control.notice = source?.caption
         control.fadeMapControl(visible: source != nil, restingAlpha: 1, animated: animated)
         syncMapTips(animated: animated)
+        if hasEnded, let answer = source?.answer { announce(answer) }
     }
 
     private var areaSearchSource: AreaSearchSource? {
