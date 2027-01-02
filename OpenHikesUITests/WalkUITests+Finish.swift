@@ -53,6 +53,33 @@ extension WalkUITests {
         XCTAssertTrue(element("walk-row", in: app).waitForExistence(timeout: UITestTimeout.navigation))
     }
 
+    /// The walk ends under End's question, so *Cancel* has nothing left to
+    /// carry on with.
+    @MainActor
+    func testFinishingTheTrailUnderTheEndQuestionOpensItsSummaryOnCancel() {
+        let app = launchNearTheEnd(at: UITestFixture.offTrailCoordinate)
+        answerLaunchPrompt(in: app)
+        tapWhenReady(element("activity-capsule-stop", in: app))
+        let question = app.alerts["End this hike?"]
+        XCTAssertTrue(question.waitForExistence(timeout: UITestTimeout.navigation))
+        XCTAssertTrue(capsule(in: app).exists, "the hike should still be under way")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(
+            app.wait(for: .runningBackground, timeout: UITestTimeout.navigation)
+                || app.wait(for: .runningBackgroundSuspended, timeout: UITestTimeout.navigation)
+        )
+        setSimulatedLocation(UITestFixture.trailheadCoordinate)
+        app.activate()
+        XCTAssertTrue(
+            capsule(in: app).waitForNonExistence(timeout: UITestTimeout.trace),
+            "the hike should finish under the question"
+        )
+        question.buttons["Cancel"].tap()
+
+        XCTAssertTrue(app.navigationBars["Hike Summary"].waitForExistence(timeout: UITestTimeout.navigation))
+    }
+
     /// Nobody asked for this end, so it takes nobody out of what they are doing.
     @MainActor
     func testFinishingTheTrailLeavesTheMakerOpen() {

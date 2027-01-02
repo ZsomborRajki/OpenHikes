@@ -56,6 +56,10 @@ struct TrailDraftPhotoControllerTests {
         }
     }
 
+    private final class NoPlaceSource: TrailPointSourcing, Sendable {
+        func places(near _: CommunitySearchArea, showing _: Set<TrailPlaceSymbol>) -> [TrailPlace] { [] }
+    }
+
     nonisolated private static let middle = CLLocationCoordinate2D(latitude: 47.6, longitude: 13.0)
     nonisolated private static let camera = CLLocationCoordinate2D(latitude: 47.603, longitude: 13.0)
 
@@ -63,9 +67,11 @@ struct TrailDraftPhotoControllerTests {
     /// switch where a fresh install has it.
     private static func maker(
         root: URL,
-        filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil)
+        filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil),
+        placeSource: (any TrailPointSourcing)? = nil
     ) -> TrailDraftController {
         let maker = TrailDraftController(
+            placeSource: placeSource,
             placeFilter: filter,
             photos: TrailDraftPhotos(source: OnePhotoSource(), root: root)
         )
@@ -110,6 +116,21 @@ struct TrailDraftPhotoControllerTests {
         #expect(maker.canSearchArea)
         maker.setShowsPhotos(false)
         #expect(!maker.canSearchArea)
+    }
+
+    @Test("a search for photographs alone takes down what an earlier one said of places")
+    func photosAloneLeaveNoOldCaption() async {
+        let filter = TrailPlaceFilter(defaults: nil)
+        let maker = Self.maker(root: Scratch.path(), filter: filter, placeSource: NoPlaceSource())
+        maker.searchNearbyPlaces()
+        await settleDelegateHop(until: "the first search to end") { !maker.isSearchingArea }
+        #expect(maker.finder.notice == .nothingHere, "precondition: no place was found")
+
+        for symbol in filter.shown { filter.setShows(false, symbol) }
+        maker.searchNearbyPlaces()
+
+        #expect(maker.photos.isSearching)
+        #expect(maker.finder.notice == nil)
     }
 
     @Test("the chip off asks Commons nothing")
