@@ -63,6 +63,36 @@ struct CommunityOwnListingPhotosTests {
         #expect(target.isYours)
     }
 
+    /// A published hike can have been cut below the length a new share starts
+    /// at, and is no less published.
+    @Test("the form about a hike's own listing says that it is published, however short it is now", arguments: [
+        900.0, 5000,
+    ])
+    func anOwnListingIsPublishedAtAnyLength(meters: Double) throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context) { hike in
+            hike.distanceMeters = meters
+            hike.communityListingID = "listing-7"
+        }
+        let target = try #require(CommunityPhotoTarget.published(listingID: "listing-7", title: "Almbachklamm"))
+
+        for isSpoken in [false, true] {
+            let explanation = CommunityPhotoShareSheet.explanation(for: hike, target: target, isSpoken: isSpoken)
+            #expect(explanation?.hasPrefix("You’ve already published this hike.") == true)
+        }
+    }
+
+    @Test("the form about another listing still says why the walk stays")
+    func aShortWalkForAnotherListingIsTooShort() throws {
+        let context = try Fixture.modelContext()
+        let hike = Fixture.hike(in: context) { $0.distanceMeters = 900 }
+        let target = try #require(CommunityPhotoTarget.published(listingID: "listing-7", title: "Almbachklamm"))
+
+        let explanation = CommunityPhotoShareSheet.explanation(for: hike, target: target)
+
+        #expect(explanation?.hasPrefix("Community hikes start at") == true)
+    }
+
     // MARK: - Which of them go
 
     @Test("sharing a hike stamps the photographs that actually went")

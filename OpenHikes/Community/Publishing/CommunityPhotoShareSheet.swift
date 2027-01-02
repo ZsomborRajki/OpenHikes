@@ -90,8 +90,17 @@ struct CommunityPhotoShareSheet: View {
     /// Whether the trail these are joining is this hike's own listing. Narrower
     /// than ``CommunityPhotoTarget/isYours``, which is also true of a retread
     /// aimed at an earlier hike, while this walk was never published.
-    private var isOwnListing: Bool {
+    private static func isOwnListing(_ target: CommunityPhotoTarget, of hike: Hike) -> Bool {
         target.isYours && hike.communityListingID == target.listingID
+    }
+
+    /// Why the walk itself stays, or `nil` for one that could be shared. Its own
+    /// listing is asked about first: published already, a hike that was cut
+    /// shorter since is no longer one to measure for sharing.
+    static func explanation(for hike: Hike, target: CommunityPhotoTarget, isSpoken: Bool = false) -> String? {
+        isOwnListing(target, of: hike)
+            ? publishedExplanation
+            : reason(for: hike)?.explanation(isSpoken: isSpoken)
     }
 
     /// How many of this hike's pictures are left out because they were already
@@ -187,12 +196,9 @@ private extension CommunityPhotoShareSheet {
         } header: {
             Text("Adding to")
         } footer: {
-            if let reason = Self.reason(for: hike) {
-                Text(reason.explanation())
-                    .accessibilityLabel(reason.explanation(isSpoken: true))
-                    .accessibilityIdentifier("community-photos-reason")
-            } else if isOwnListing {
-                Text(Self.publishedExplanation)
+            if let explanation = Self.explanation(for: hike, target: target) {
+                Text(explanation)
+                    .accessibilityLabel(Self.explanation(for: hike, target: target, isSpoken: true) ?? explanation)
                     .accessibilityIdentifier("community-photos-reason")
             }
         }
@@ -371,8 +377,8 @@ private extension CommunityPhotoShareSheet {
         return String(localized: "Shared by \(author).")
     }
 
-    /// Why the walk itself stays, for a hike of the hiker's own listing. It is
-    /// eligible, so no ``CommunityPublishingEligibility/Reason`` says it.
+    /// Why the walk itself stays, for a hike of the hiker's own listing. No
+    /// ``CommunityPublishingEligibility/Reason`` says it.
     static var publishedExplanation: String {
         String(
             localized: """
