@@ -6,15 +6,13 @@
 //  each tile is loaded once and drawn, because `DrawnTileHold` keeps those the
 //  map is drawing, and only those.
 //
-//  Serialized for the reason `TileRendererSavedTileTests` is.
-//
 
 import Foundation
 import MapKit
 @testable import OpenHikes
 import Testing
 
-@Suite("Tile renderer short of memory", .serialized, .timeLimit(.minutes(1)))
+@Suite("Tile renderer short of memory", .timeLimit(.minutes(1)))
 struct TileRendererShortMemoryTests {
     /// Where the tile comes from.
     nonisolated enum Source: CaseIterable, Sendable {
