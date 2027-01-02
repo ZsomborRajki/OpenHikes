@@ -9,6 +9,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesShared
+import RealModule
 import Testing
 
 @MainActor
@@ -51,13 +52,29 @@ struct LiveActivityRefreshTests {
 
             let sent = try #require(harness.presenter.updatedStates.last)
             #expect(sent.updatedAt == now)
-            #expect(sent.timerStart == LiveActivityHarness.recordingRequest().state.timerStart, "the clock jumped")
+            let jump = sent.timerStart.timeIntervalSince(LiveActivityHarness.recordingRequest().state.timerStart)
+            #expect(jump.isApproximatelyEqual(to: 0, absoluteTolerance: 0.001), "the clock jumped")
             var figures = sent
             figures.updatedAt = LiveActivityHarness.start
             figures.elapsedSeconds = LiveActivityHarness.recordingRequest().state.elapsedSeconds
             #expect(figures == LiveActivityHarness.recordingRequest().state)
         }
         #expect(Self.delay < HikeLiveActivityController.recordingStaleAfter)
+    }
+
+    /// The recorder counts from a clock that a correction does not move.
+    @Test("a wall clock that is set during a rest does not move the recording's", arguments: [3600, -3600])
+    func clockChangeKeepsTheElapsedTime(correction: TimeInterval) async throws {
+        let harness = await recording()
+        harness.now.correction = correction
+        harness.now.date = at(Self.delay + correction)
+        harness.waits.endAll()
+        await settleDelegateHop(until: "the refresh") { !harness.presenter.updatedStates.isEmpty }
+
+        let sent = try #require(harness.presenter.updatedStates.last)
+        let elapsed = LiveActivityHarness.recordingRequest().state.elapsedSeconds + Self.delay
+        #expect(sent.elapsedSeconds.isApproximatelyEqual(to: elapsed, absoluteTolerance: 0.001))
+        #expect(sent.updatedAt == at(Self.delay + correction))
     }
 
     @Test("an update that lands puts the refresh off")

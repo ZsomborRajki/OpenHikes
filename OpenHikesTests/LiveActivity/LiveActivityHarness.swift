@@ -60,8 +60,19 @@ enum LiveActivityHarness {
         /// measuring `Task.sleep`.
         final class Clock {
             var date: Date
+            /// How far the wall clock has been set forward, which no time passed for.
+            var correction: TimeInterval = 0
+            private let origin = ContinuousClock.now
+            private let start: Date
 
-            init(_ date: Date) { self.date = date }
+            var uptime: ContinuousClock.Instant {
+                origin + .seconds(date.timeIntervalSince(start) - correction)
+            }
+
+            init(_ date: Date) {
+                self.date = date
+                start = date
+            }
         }
 
         /// The waits the controller asked for, each held until ``endAll()``,
@@ -105,6 +116,7 @@ enum LiveActivityHarness {
             presenter: presenter,
             defaults: suite,
             clock: { MainActor.assumeIsolated { clock.date } },
+            uptime: { MainActor.assumeIsolated { clock.uptime } },
             lifecycleCenter: center,
             sleep: { try await waits.wait($0) }
         )

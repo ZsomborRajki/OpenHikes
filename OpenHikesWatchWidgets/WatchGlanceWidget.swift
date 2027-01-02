@@ -129,7 +129,7 @@ struct WatchGlanceView: View {
                     .foregroundStyle(.secondary)
             case let .paused(distance, elapsed):
                 Text(distance.text).accessibilityLabel(distance.spoken)
-                Text(elapsed).foregroundStyle(.secondary)
+                Text(elapsed.text).accessibilityLabel(elapsed.spoken).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)

@@ -40,8 +40,15 @@ struct WatchGlanceTests {
         let display = WatchGlanceDisplay(Self.glance(.paused), now: Self.now, locale: Self.locale)
         #expect(display == .paused(
             distance: .init(meters: 4200, locale: Self.locale),
-            elapsed: WidgetFormat.duration(seconds: 3600)
+            elapsed: .init(seconds: 3600, locale: Self.locale)
         ))
+    }
+
+    @Test("a stopped clock is drawn in digits and spoken in words")
+    func elapsedIsSpokenInWords() {
+        let elapsed = WatchGlanceDisplay.Elapsed(seconds: 3900, locale: Self.locale)
+        #expect(elapsed.text == "1:05:00")
+        #expect(elapsed.spoken == "1 hour, 5 minutes")
     }
 
     /// VoiceOver reads "km" and "mi" as letters.
