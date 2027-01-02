@@ -4045,120 +4045,120 @@
         }
       }
     },
-    "%@, %@, last updated %@ ago" : {
+    "%@, %@, last updated %@" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, stáří údajů: %3$@"
+            "value" : "%1$@, %2$@, poslední aktualizace: %3$@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, zuletzt aktualisiert vor %3$@"
+            "value" : "%1$@, %2$@, zuletzt aktualisiert: %3$@"
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, τελευταία ενημέρωση πριν από %3$@"
+            "value" : "%1$@, %2$@, τελευταία ενημέρωση: %3$@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$@, %2$@, last updated %3$@ ago"
+            "value" : "%1$@, %2$@, last updated %3$@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, última actualización hace %3$@"
+            "value" : "%1$@, %2$@, última actualización: %3$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, dernière mise à jour il y a %3$@"
+            "value" : "%1$@, %2$@, dernière mise à jour : %3$@"
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, ažurirano prije %3$@"
+            "value" : "%1$@, %2$@, zadnje ažurirano: %3$@"
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, utoljára frissítve %3$@ ezelőtt"
+            "value" : "%1$@, %2$@, utoljára frissítve: %3$@"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, ultimo aggiornamento %3$@ fa"
+            "value" : "%1$@, %2$@, ultimo aggiornamento: %3$@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@、%2$@、%3$@前に更新"
+            "value" : "%1$@、%2$@、最終更新: %3$@"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, %3$@ geleden bijgewerkt"
+            "value" : "%1$@, %2$@, laatst bijgewerkt: %3$@"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, wiek danych: %3$@"
+            "value" : "%1$@, %2$@, ostatnia aktualizacja: %3$@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, atualizado há %3$@"
+            "value" : "%1$@, %2$@, última atualização: %3$@"
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, atualizado há %3$@"
+            "value" : "%1$@, %2$@, última atualização: %3$@"
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, ultima actualizare acum %3$@"
+            "value" : "%1$@, %2$@, ultima actualizare: %3$@"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, давность данных: %3$@"
+            "value" : "%1$@, %2$@, последнее обновление: %3$@"
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, senast uppdaterad för %3$@ sedan"
+            "value" : "%1$@, %2$@, senast uppdaterad: %3$@"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, son güncelleme %3$@ önce"
+            "value" : "%1$@, %2$@, son güncelleme: %3$@"
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, давність даних: %3$@"
+            "value" : "%1$@, %2$@, останнє оновлення: %3$@"
           }
         }
       }

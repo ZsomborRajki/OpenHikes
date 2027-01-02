@@ -300,6 +300,17 @@ extension WeatherSnapshot {
         WeatherReadingFormat.age(age(asOf: now), locale: locale)
     }
 
+    /// When this reading was taken, for a surface that nothing redraws as it
+    /// ages. With the weekday, because it can be yesterday's.
+    func formattedCaptureTime(
+        locale: Locale = .autoupdatingCurrent,
+        timeZone: TimeZone = .autoupdatingCurrent
+    ) -> String {
+        capturedAt.formatted(
+            Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.wide).hour().minute()
+        )
+    }
+
     /// When this reading stops counting as the current conditions, and the
     /// badge dims.
     func stalenessDate(policy: WeatherPollingPolicy = .standard) -> Date {

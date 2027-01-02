@@ -98,6 +98,16 @@ struct WeatherFreshnessTests {
         ) == "20 seconds")
     }
 
+    @Test("the badge says when a stale reading was taken, with its day")
+    func captureTimeNamesItsDay() throws {
+        let snapshot = reading(capturedAt: capturedAt)
+        let utc = try #require(TimeZone(identifier: "UTC"))
+
+        #expect(
+            snapshot.formattedCaptureTime(locale: Locale(identifier: "de_DE"), timeZone: utc) == "Freitag, 13:46"
+        )
+    }
+
     private func reading(capturedAt: Date) -> WeatherSnapshot {
         WeatherSnapshot(
             symbolName: "cloud.sun.fill",
