@@ -137,8 +137,14 @@ private struct RecordAlongTrailButton: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
+                if case .failed(let message) = model.recorder.phase {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .multilineTextAlignment(.center)
+                }
                 Button {
-                    Task { await model.startRecording(alongTrail: true) }
+                    Task { await startRecording() }
                 } label: {
                     Label("Record This Hike", systemImage: "record.circle")
                 }
@@ -163,5 +169,13 @@ private struct RecordAlongTrailButton: View {
                 .font(.footnote)
                 .foregroundStyle(.red)
         }
+    }
+
+    /// Starts, and tells VoiceOver why it could not: the reason comes up above
+    /// the button, where nothing would read it out.
+    private func startRecording() async {
+        await model.startRecording(alongTrail: true)
+        guard case .failed(let message) = model.recorder.phase else { return }
+        AccessibilityNotification.Announcement(message).post()
     }
 }
