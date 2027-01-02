@@ -51,3 +51,31 @@ if expect_status 1 && expect_contains "$output" "held by [$(cat "$SECOND_WAITER.
         fail "the second waiter's lock was taken from it"
     fi
 fi
+
+# An earlier copy of lock.sh takes over without waiting for `lockf`. `rm` is a
+# stub that has one do so between the reading of the dead PID and its removal.
+rm -rf "$taken_lock"
+mkdir "$taken_lock"
+printf '%s\n' "$dead_pid" > "$taken_lock/pid"
+export LIVE_PID="$$"
+mkdir "$work/racing-bin"
+cat > "$work/racing-bin/rm" <<'STUB'
+#!/usr/bin/env bash
+/bin/rm -rf "$TAKEN_LOCK"
+mkdir "$TAKEN_LOCK"
+echo "$LIVE_PID" > "$TAKEN_LOCK/pid"
+exec /bin/rm "$@"
+STUB
+chmod +x "$work/racing-bin/rm"
+run_script "take_lock leaves a lock an earlier copy of it took over while it removed the dead holder's" bash -c '
+    source "$LOCK_LIBRARY"
+    PATH="$1:$PATH"
+    take_lock "$TAKEN_LOCK" || { echo "held by [$lock_holder]"; exit 1; }' _ "$work/racing-bin"
+check 1 output+ "held by [$$]"
+
+# The pool's folder can be given as a relative path.
+printf '%s\n' "$dead_pid" > "$taken_lock/pid"
+run_script "take_lock takes over an abandoned lock named by a relative path" bash -c '
+    source "$LOCK_LIBRARY"
+    cd "$1" && take_lock taken.lock && [[ "$(cat taken.lock/pid)" == "$$" ]]' _ "$work"
+check 0
