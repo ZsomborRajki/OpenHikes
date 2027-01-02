@@ -139,6 +139,28 @@ cat > "$countries_work/out/manifest.json" <<EOF
 EOF
 cp "$r2_keys" "$countries_work/r2.env"
 
+# An upload holds a lock under the home folder, so these have one of their own.
+export HOME="$work/home"
+upload_lock="$HOME/Library/Caches/OpenHikes/offline-countries/upload.lock"
+
+# Two at once would each write the server's list without the other's areas.
+mkdir -p "$upload_lock"
+printf '%s\n' "$$" > "$upload_lock/pid"
+for writer in "upload $countries_work/out" publish; do
+    # shellcheck disable=SC2086
+    OPENHIKES_R2_ENV="$countries_work/r2.env" \
+        run_script "offline-countries ${writer%% *} sends nothing while another upload runs" \
+        "$offline_countries" $writer
+    if expect_status 1 && expect_contains "$output" "another upload is running (PID $$)" "the error"; then
+        if [[ -z "$calls" ]]; then pass; else fail "sent something" "$calls"; fi
+    fi
+done
+OPENHIKES_R2_ENV="$countries_work/r2.env" \
+    run_script "offline-countries upload --dry-run needs no turn of its own" \
+    "$offline_countries" upload "$countries_work/out" --dry-run
+check 0 output+ "would write the merged manifest"
+rm -rf "$upload_lock"
+
 OPENHIKES_R2_ENV="$countries_work/r2.env" OPENHIKES_R2_MIB_PER_SECOND=40 \
     run_script "offline-countries upload names a new archive's SHA-256 beside it, no faster than it is told" \
     "$offline_countries" upload "$countries_work/out"
@@ -146,6 +168,8 @@ check 0 \
     calls+ "-H x-amz-meta-sha256: $country_sha256 -T $countries_work/out/SI-20261117.pmtiles" \
     calls+ "--limit-rate 41943040" \
     output+ "wrote countries/manifest.json"
+current="offline-countries upload lets go of its lock"
+if [[ -e "$upload_lock" ]]; then fail "the lock outlived the upload"; else pass; fi
 
 OPENHIKES_R2_ENV="$countries_work/r2.env" \
     STUB_CURL_HEADERS="HTTP/1.1 200 OK\r\nContent-Length: 7\r\nx-amz-meta-sha256: $country_sha256\r\n\r\n" \
