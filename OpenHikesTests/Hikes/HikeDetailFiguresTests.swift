@@ -2,11 +2,10 @@
 //  HikeDetailFiguresTests.swift
 //  OpenHikesTests
 //
-//  Where the hike's own screen draws each of its figures. They were one list
-//  cut in two, and are sorted by name now: three in the strip beside the
-//  graph, a handful two to a row under *Statistics*, two in *About*, the
-//  highest and the lowest on the graph's readout, and the first and the last
-//  moment as the hours under the hike's name.
+//  Where the hike's own screen draws each of its figures. Three in the strip
+//  beside the graph, a handful two to a row under *Statistics*, two in
+//  *About*, the highest and the lowest on the graph's readout, and the first
+//  and the last moment as the hours under the hike's name.
 //
 //  What the community preview draws is held here too: every figure, the
 //  strip's three first and the rest in one list.

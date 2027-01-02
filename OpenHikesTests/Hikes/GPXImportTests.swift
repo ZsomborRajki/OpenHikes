@@ -2,12 +2,10 @@
 //  GPXImportTests.swift
 //  OpenHikesTests
 //
-//  GPX import is the app's only way to get a hike in, and its only untrusted
-//  input: an arbitrary file picked from Files/iCloud, written by any of a
-//  hundred different exporters. So there are two things to check here — that
-//  a well-formed file yields everything the detail view will ask for, and
-//  that a badly-formed one is refused at the door rather than turned into a
-//  Hike that breaks something later.
+//  A GPX file is untrusted: any of a hundred exporters can have written it.
+//  So two things are checked. A well-formed file yields everything the hike's
+//  screen asks for, and a badly formed one is refused, and never becomes a
+//  hike that breaks something later.
 //
 
 import CoreLocation

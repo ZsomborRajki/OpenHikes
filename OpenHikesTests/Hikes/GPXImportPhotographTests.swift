@@ -2,9 +2,8 @@
 //  GPXImportPhotographTests.swift
 //  OpenHikesTests
 //
-//  The read-back half of #473: a `<wpt>` the file marked as a photograph
-//  becomes a place on the trail, and every waypoint that is not one is left
-//  exactly where it was.
+//  A `<wpt>` the file marked as a photograph becomes a photograph with a
+//  place and no picture (``HikePhoto/isPlaceOnly``), and any other does not.
 //
 //  A suite of its own rather than an extension on `GPXImportTests`, because
 //  what it needs is not that suite's fixtures: almost every case here is a
@@ -105,10 +104,9 @@ struct GPXImportPhotographTests {
 
     // MARK: What is not read
 
-    /// The one that keeps the fallback honest. `GPXImport.track(from:)` reads
-    /// `<wpt>` as track points for a file with no `<trk>` and no `<rte>`; a
-    /// file like that must not then have the same elements read a second time
-    /// as photographs.
+    /// A file with no `<trk>` and no `<rte>` has its `<wpt>`s read as the line
+    /// (``GPXImport/loadAll(from:limits:)``). They must not be read a second
+    /// time as photographs.
     @Test("waypoints that are the file's only geometry are not also photographs")
     func ignoresWaypointsThatAreTheGeometry() throws {
         let onlyWaypoints = """

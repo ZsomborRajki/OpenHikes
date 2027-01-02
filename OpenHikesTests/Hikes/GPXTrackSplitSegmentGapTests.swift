@@ -5,13 +5,10 @@
 //  A multi-track file's waypoints are shared out along the ground each track
 //  walked, never along the leg between two of its `<trkseg>`s (#991).
 //
-//  A segment break is a pause, and a paused leg is not trail (#962): the
-//  saved hike's `RouteProfile` never matches onto it. The split used to
-//  measure each track as one flat line, so a waypoint on the straight join
-//  between two segments — kilometres from either — was pinned to that track
-//  and counted as placed, and it beat another track that really passed it.
-//  The fixes either side of the join are still the track's, though, a
-//  one-point segment's included.
+//  A segment break is a pause, and a paused leg is not trail. Measured along
+//  it, a waypoint on the join would go to a track kilometres away and not to
+//  the one that passed it. The fixes either side of the join are still the
+//  track's, a one-point segment's included.
 //
 
 import CoreLocation

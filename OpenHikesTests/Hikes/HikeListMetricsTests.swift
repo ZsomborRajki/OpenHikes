@@ -73,14 +73,6 @@ struct HikeListMetricsTests {
     /// The row as a *fresh* context sees it, which is the only way to tell a
     /// value that was written from one that is merely sitting in the context
     /// the sweep used.
-    ///
-    /// Not named `saved`, which is what the callers below call their results:
-    /// a local of the same name shadows this inside its own initializer, and
-    /// Xcode 26.6 reads `saved(…)` as a call on the `Hike` being bound rather
-    /// than on this, where 27 resolves it here. CI ran 26.6 when that was
-    /// found and runs 27 now, so the name is no longer load-bearing — it stays
-    /// because a helper that says what it fetches beats one that collides with
-    /// every caller's local.
     private func refetched(_ hikeID: UUID, in container: ModelContainer) throws -> Hike {
         try Fixture.hike(hikeID, in: ModelContext(container))
     }

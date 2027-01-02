@@ -39,12 +39,8 @@ struct HikeRenameTests {
         #expect(hike.displayTitle == "Ridge Loop")
     }
 
-    /// The name this test used to carry ("falls back to title when customName
-    /// is whitespace only") described the opposite of what it asserts, and of
-    /// what ``Hike/displayTitle`` does. The behaviour is deliberate — the
-    /// getter tests `isEmpty`, not blankness, and trimming belongs to the UI
-    /// layer, which `commitWhitespaceDraftClearsCustomName` below covers — so
-    /// the name moved rather than the assertion.
+    /// On purpose: the getter tests `isEmpty` and not blankness. Trimming is the
+    /// field's (`commitWhitespaceDraftClearsCustomName` below).
     @Test("displayTitle uses a whitespace-only customName as written")
     func displayTitleKeepsBlankCustomName() {
         let hike = Hike(title: "Ridge Loop", distanceMeters: 1000)

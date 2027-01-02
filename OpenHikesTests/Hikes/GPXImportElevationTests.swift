@@ -4,12 +4,8 @@
 //
 //  What happens to a `<ele>` that isn't a number.
 //
-//  A height is the one field in a GPX point that reaches arithmetic without
-//  passing through a projection first — a coordinate is checked against Web
-//  Mercator's range on the way in, and an elevation used to be taken at its
-//  word. `Double.init` accepts "nan", "inf" and "1e400" from ordinary text, so
-//  a single such point put the whole hike detail screen a tap away from a
-//  precondition failure.
+//  `Double.init` accepts "nan", "inf" and "1e400" from ordinary text, and a
+//  height reaches arithmetic without a projection to refuse it first.
 //
 
 import Foundation
@@ -33,12 +29,8 @@ struct GPXImportElevationTests {
         return xml
     }
 
-    /// The regression this suite exists for. NaN loses every comparison, so a
-    /// leading one survives both `min()` and `max()` — `RouteProfile`'s
-    /// elevation bounds became `nan...nan`, which is a `ClosedRange`
-    /// precondition failure the moment the chart asks for its y-domain rather
-    /// than an axis that merely looks wrong. An infinity took the quieter
-    /// route and rendered "∞ m" as the hike's climb.
+    /// A leading NaN survives both `min()` and `max()`, and a `ClosedRange` of
+    /// two NaNs traps when the chart asks for its y-domain.
     @Test("a height that isn't a number is dropped while its point survives", arguments: [
         "nan", "NaN", "-nan", "inf", "infinity", "1e400", "-1e400",
     ])

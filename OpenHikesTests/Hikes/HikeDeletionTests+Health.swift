@@ -6,9 +6,7 @@
 //
 //  The invariant these pin is the one `HikeRecorder.exportToHealth` states:
 //  Health is a second store and it must never hold a walk this app does not.
-//  Deleting a hike used to invert it — the row, the sidecar, the photographs
-//  and the walk history all went, the `HKWorkout` stayed, and the app threw
-//  away the only handle it had in the same breath.
+//  So a deleted hike takes its workout with it.
 //
 //  An extension rather than a suite of its own, for the reason
 //  `HikeDeletionTests+Photos.swift` is one: the ordering against the commit is

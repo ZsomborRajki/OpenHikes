@@ -6,12 +6,6 @@
 //  hiker chooses, once they have chosen — never on a waypoint that lies on no
 //  track, and never on a track left unticked (#1037).
 //
-//  The cap used to take the file's first ``GPXImport/maximumPlaces`` places
-//  before the split asked which track each lay on, so waypoints on no track
-//  used up the slots and a later track could arrive with none of the places
-//  lying on it. Spent after the split but before the choice, it still did
-//  the same to a ticked day whose places came after an unticked day's.
-//
 
 import CoreLocation
 import Foundation

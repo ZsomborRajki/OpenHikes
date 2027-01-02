@@ -2,14 +2,13 @@
 //  LibraryTotalsSameGroundTests.swift
 //  OpenHikesTests
 //
-//  Which clocked hikes take time out of a followed walk in *Totals*. Every
-//  clock in the library used to: a friend's timed GPX from another trail,
-//  imported for the same afternoon, cut the hiker's own walk down or out of
-//  the totals altogether. A clock now counts against a walk only when its
-//  hike lay where the walk went — the recording *Record Instead* began with
-//  the walk's ground, the watch's recording of the same walk — or when where
-//  either lay is not known. Each side is the ground of the hours weighed:
-//  the stretches the walk covered, and the hike's line over its clock.
+//  Which clocked hikes take time out of a followed walk in *Totals*. A
+//  friend's timed GPX from another trail, imported for the same afternoon,
+//  must not cut the hiker's own walk down. So a clock counts against a walk
+//  only when its hike lay where the walk went — the recording *Record Instead*
+//  began with the walk's ground, the watch's recording of the same walk — or
+//  when where either lay is not known. Each side is the ground of the hours
+//  weighed: the stretches the walk covered, and the hike's line over its clock.
 //
 //  How a box is read off a line, and when two meet, is
 //  `LibraryFootprintTests`.

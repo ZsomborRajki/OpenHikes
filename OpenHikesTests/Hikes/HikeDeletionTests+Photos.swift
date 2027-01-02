@@ -5,11 +5,8 @@
 //  The half of a deletion that cannot be rolled back: the photo files.
 //
 //  `HikePhotoImportTests+Removal` pins this ordering for one photo leaving a
-//  hike. These pin it for the hike itself, which is where it used to be the
-//  other way round — every whole-hike path erased the pixels first and then
-//  asked the store to accept the deletion, so a save that failed, or a
-//  process that stopped in that window, left rows claiming files that were
-//  already gone.
+//  hike. These pin it for the hike itself, because files erased before a save
+//  that is then refused leave rows that claim them.
 //
 //  The store here is always rooted in a temporary directory, never
 //  `HikePhotoStore.shared`: these suites run in parallel with the host app,
