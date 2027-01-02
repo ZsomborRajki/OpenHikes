@@ -11,6 +11,8 @@
 //  - **A listing is saved before its notice is deleted**, and a takedown
 //    deletes the listing before the submission. Either way a failure in between
 //    leaves something a reviewer can finish.
+//  - **A review acts on uploads alone.** The type of the record a notice names
+//    is checked as the queue is read, and again before each write or delete.
 //  - ``keepOnlyPhotos(_:of:submissionID:staging:)`` and ``publish(_:reviewed:)``
 //    are the two places that edit a submission: its photographs and its outline,
 //    before any listing names the record.
@@ -156,6 +158,31 @@ nonisolated extension CloudKitCommunityTransport {
         Array(notices.compactMap { ($0[field] as? CKRecord.Reference)?.recordID }.uniqued())
     }
 
+    /// The upload a notice names, or `nil` when it is gone, could not be read or
+    /// is another type of record. The notice stays: after a failure that passes,
+    /// it is the only pointer to somebody's upload.
+    private static func upload(
+        namedBy notice: CKRecord,
+        of kind: CommunityUploadKind,
+        in submissions: [CKRecord.ID: Result<CKRecord, any Error>]
+    ) -> CKRecord? {
+        guard let reference = notice[kind.noticeField] as? CKRecord.Reference,
+              let record = try? submissions[reference.recordID]?.get()
+        else { return nil }
+        guard record.recordType == kind.submissionType else {
+            logSkipped(notice)
+            return nil
+        }
+        return record
+    }
+
+    /// No row shows such a notice, so this is all that says it is there.
+    private static func logSkipped(_ notice: CKRecord) {
+        logger.error(
+            "Left a review notice out that names no upload: \(notice.recordID.recordName, privacy: .public)"
+        )
+    }
+
     /// The hike half of one look at the queue.
     private func pendingHikes(
         from notices: [CKRecord],
@@ -230,19 +257,17 @@ nonisolated extension CloudKitCommunityTransport {
         in submissions: [CKRecord.ID: Result<CKRecord, any Error>],
         skipping alreadyPublished: Set<CKRecord.ID>
     ) -> CommunityPendingPhotos? {
-        guard let reference = notice[CommunitySchema.Notice.photoSubmission]
-            as? CKRecord.Reference,
-            let record = try? submissions[reference.recordID]?.get(),
-            let listingID = record[CommunitySchema.PhotoSubmission.listing] as? String,
-            !listingID.isEmpty,
-            // Published already (``pendingPhotos(from:ids:)``).
-            !alreadyPublished.contains(reference.recordID)
+        guard let record = upload(namedBy: notice, of: .photos, in: submissions),
+              let listingID = record[CommunitySchema.PhotoSubmission.listing] as? String,
+              !listingID.isEmpty,
+              // Published already (``pendingPhotos(from:ids:)``).
+              !alreadyPublished.contains(record.recordID)
         else { return nil }
 
         let location = record[CommunitySchema.PhotoSubmission.location] as? CLLocation
         return CommunityPendingPhotos(
             id: notice.recordID.recordName,
-            photoSubmissionID: reference.recordID.recordName,
+            photoSubmissionID: record.recordID.recordName,
             listingID: listingID,
             // A stranger wrote it, and publishing copies it as it is.
             authorName: BoundedText.boundedOrEmpty(
@@ -268,20 +293,16 @@ nonisolated extension CloudKitCommunityTransport {
         in submissions: [CKRecord.ID: Result<CKRecord, any Error>],
         skipping alreadyPublished: Set<CKRecord.ID>
     ) -> CommunityPendingSubmission? {
-        guard let reference = notice[CommunitySchema.Notice.submission] as? CKRecord.Reference,
-              // The submission is gone, or could not be read. The notice stays:
-              // after a failure that passes, it is the only pointer to
-              // somebody's upload.
-              let record = try? submissions[reference.recordID]?.get(),
+        guard let record = upload(namedBy: notice, of: .route, in: submissions),
               // Published already, and its notice could not be deleted then
               // (``publish(_:reviewed:)``). Offered again, it could be
               // published again.
-              !alreadyPublished.contains(reference.recordID)
+              !alreadyPublished.contains(record.recordID)
         else { return nil }
 
         return CommunityPendingSubmission(
             id: notice.recordID.recordName,
-            submissionID: reference.recordID.recordName,
+            submissionID: record.recordID.recordName,
             // A stranger wrote it, and publishing copies it onto the listing as
             // it is.
             title: BoundedText.boundedOrEmpty(
@@ -418,7 +439,9 @@ nonisolated extension CloudKitCommunityTransport {
     ///
     /// A hike named as a curated route is refused, because no published one is
     /// (``CommunityListing/init(record:)``). A review notice can be, by whoever
-    /// sent it (``CommunityPendingSubmission/prospectiveListing``). 
+    /// sent it (``CommunityPendingSubmission/prospectiveListing``). So is a name
+    /// that is not a published record's. A listing that names something other
+    /// than an upload is taken down, and what it names is left alone.
     @concurrent
     func takeDown(
         _ kind: CommunityUploadKind,
@@ -432,7 +455,9 @@ nonisolated extension CloudKitCommunityTransport {
             throw CommunityFailure.notPermitted
         }
         do {
-            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: publishedID))
+            let id = CKRecord.ID(recordName: publishedID)
+            guard try await isThere(id, as: kind.publishedType) else { throw CommunityFailure.notPermitted }
+            _ = try await database.deleteRecord(withID: id)
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """
@@ -445,7 +470,9 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "taking a \(kind.publishedType) down")
         }
         do {
-            _ = try await database.deleteRecord(withID: CKRecord.ID(recordName: submissionID))
+            let id = CKRecord.ID(recordName: submissionID)
+            guard try await isThere(id, as: kind.submissionType) else { return .complete }
+            _ = try await database.deleteRecord(withID: id)
         } catch let error where Self.isAlreadyGone(error) {
             Self.logger.info(
                 """

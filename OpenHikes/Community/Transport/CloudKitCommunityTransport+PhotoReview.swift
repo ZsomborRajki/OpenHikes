@@ -135,6 +135,7 @@ nonisolated extension CloudKitCommunityTransport {
             let fetched = try await database.records(for: [id], desiredKeys: [kind.smallField])
             guard let result = fetched[id] else { throw CommunityFailure.noLongerAvailable }
             record = try result.get()
+            guard record.recordType == kind.submissionType else { throw CommunityFailure.noLongerAvailable }
         } catch {
             throw Self.thrown(from: error, while: "reading a submission to edit its photos")
         }
