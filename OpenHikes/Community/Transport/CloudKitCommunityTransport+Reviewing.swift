@@ -58,7 +58,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// work behind them for good.
     static var queuePages: Int { 4 }
 
-    /// How many pages one look may read in all, whatever they held.
+    /// How many pages one look may read in all, whatever they held. A look that
+    /// stops here says so (``CommunityReviewBatch/mayHaveMore``).
     static var queuePageCeiling: Int { 20 }
 
     @concurrent
@@ -102,11 +103,13 @@ nonisolated extension CloudKitCommunityTransport {
                     \(error.localizedDescription, privacy: .public)
                     """
                 )
+                batch.mayHaveMore = true
                 break
             }
             let found = batch.count
             batch.add(read.entries)
             if batch.count > found { pagesWithWork += 1 }
+            batch.mayHaveMore = read.next != nil
             guard let next = read.next,
                   batch.count < Self.queueLimit,
                   pagesWithWork < Self.queuePages
@@ -275,8 +278,11 @@ nonisolated extension CloudKitCommunityTransport {
         skipping alreadyPublished: Set<CKRecord.ID>
     ) -> CommunityPendingPhotos? {
         guard let record = upload(namedBy: notice, of: .photos, in: submissions),
-              let listingID = record[CommunitySchema.PhotoSubmission.listing] as? String,
-              !listingID.isEmpty,
+              // Longer than any record's name, so a real one is never cut.
+              let listingID = BoundedText.bounded(
+                  record[CommunitySchema.PhotoSubmission.listing] as? String,
+                  to: .keywords
+              ),
               // Published already (``pendingPhotos(from:ids:)``).
               !alreadyPublished.contains(record.recordID)
         else { return nil }

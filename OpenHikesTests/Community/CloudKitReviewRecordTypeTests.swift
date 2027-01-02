@@ -57,6 +57,21 @@ struct CloudKitReviewRecordTypeTests {
         #expect(database.deletions.isEmpty)
     }
 
+    /// The review draws it whole, and publishing copies it.
+    @Test("the hike a set of photographs names is bounded, and a real one is whole")
+    func boundedTarget() async throws {
+        let real = CommunitySchema.Listing.recordName(forSubmission: Self.published)
+        let database = ScriptedCommunityDatabase(
+            records: ReviewQueueFixture.photos(Self.name, onto: String(repeating: "a", count: 100_000))
+                + ReviewQueueFixture.photos(Self.published, onto: real)
+        )
+
+        let targets = try await database.transport.reviewQueue().photographs.map(\.listingID)
+
+        #expect(targets.map(\.count) == [256, real.count])
+        #expect(targets.last == real)
+    }
+
     @Test("declining deletes only an upload of its kind", arguments: kinds, types)
     func declines(_ kind: CommunityUploadKind, naming recordType: String) async throws {
         let database = ScriptedCommunityDatabase(records: [Self.record(ofType: recordType)])

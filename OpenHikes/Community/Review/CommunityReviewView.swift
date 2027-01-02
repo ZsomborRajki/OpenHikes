@@ -105,7 +105,9 @@ private extension CommunityReviewView {
             CommunityReviewPlaceSection(places: detail.places, route: detail.route, review: review)
         }
 
-        if detail.photoFileURLs.isEmpty {
+        // By the record and not by what arrived: a photograph that did not
+        // download is published too.
+        if detail.photoFileURLs.isEmpty, detail.photosOnRecord == 0 {
             Section("Photos") {
                 Text("None.")
                     .foregroundStyle(.secondary)
@@ -132,7 +134,7 @@ private extension CommunityReviewView {
             decisions: decisions,
             // Leaving every photograph out still publishes the walk.
             emptiedMessage: nil,
-            emptyMessage: nil,
+            emptyMessage: "None arrived.",
             showOnMap: showPhotosOnMap
         )
     }

@@ -19,15 +19,14 @@ struct CommunityReviewPhotoStrip<Subject: CommunityReviewSubject>: View {
     /// What to say when every photograph has been struck off, or `nil` for a
     /// hike, which can be published without any.
     var emptiedMessage: LocalizedStringKey?
-    /// What to say when nothing arrived at all, or `nil` for a screen that
-    /// handles that before it gets here.
-    var emptyMessage: LocalizedStringKey?
+    /// What to say when nothing arrived at all.
+    let emptyMessage: LocalizedStringKey
     /// Tells the map what the strip now shows.
     let showOnMap: (Subject) -> Void
 
     var body: some View {
         Section {
-            if subject.photoFileURLs.isEmpty, let emptyMessage {
+            if subject.photoFileURLs.isEmpty {
                 Text(emptyMessage)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("review-photos-empty")
@@ -97,7 +96,8 @@ struct CommunityReviewPhotoStrip<Subject: CommunityReviewSubject>: View {
 
     /// What the strip needs saying about it, in the order it matters.
     @ViewBuilder private var footer: some View {
-        if !subject.hasEveryPhoto, !subject.photoFileURLs.isEmpty {
+        // A set with nothing in it cannot be published, and a hike can.
+        if !subject.hasEveryPhoto, emptiedMessage == nil || !subject.photoFileURLs.isEmpty {
             // Removal is withheld: publishing rebuilds the record from the
             // copies on this device, so it would delete the missing photograph
             // too (``CommunityReviewSubject/hasEveryPhoto``).

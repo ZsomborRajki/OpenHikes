@@ -109,6 +109,7 @@ struct CloudKitReviewQueuePagingTests {
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...min(count, 50)))
+        #expect(queue.mayHaveMore == (count > 50))
         #expect(Self.noticePages(in: database) == [50])
     }
 
@@ -124,6 +125,7 @@ struct CloudKitReviewQueuePagingTests {
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(9999...9999))
+        #expect(!queue.mayHaveMore, "it was read to its end")
     }
 
     /// What bounds the cost of a queue of nothing but leftovers.
@@ -136,6 +138,8 @@ struct CloudKitReviewQueuePagingTests {
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.isEmpty)
+        #expect(queue.mayHaveMore, "or the upload behind them would be missed without a word")
+        #expect(queue.excluding(submissions: [Self.hikeIDs(1...1)[0]]).mayHaveMore)
         #expect(Self.noticePages(in: database) == Array(repeating: 50, count: pages))
     }
 
@@ -150,9 +154,10 @@ struct CloudKitReviewQueuePagingTests {
         }
         let database = ScriptedCommunityDatabase(records: records)
 
-        _ = try await database.transport.reviewQueue()
+        let queue = try await database.transport.reviewQueue()
 
         #expect(Self.noticePages(in: database).count == pages)
+        #expect(queue.mayHaveMore)
     }
 
     @Test("several notices for one upload make one row, on one page or on two")
@@ -186,6 +191,7 @@ struct CloudKitReviewQueuePagingTests {
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...5))
+        #expect(queue.mayHaveMore)
     }
 
     /// The first page is still the reviewer check: a refusal there is thrown,
