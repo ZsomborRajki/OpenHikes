@@ -292,21 +292,20 @@ extension RouteStepsTests {
 
         let cutThenTurned = RouteSteps.applying([cut, .reverse], to: Self.line)
 
-        #expect(cutThenTurned.clockedRoute == RouteSteps.applying(cut, to: Self.line))
-        #expect(RouteSteps.applying([cut], to: Self.line).clockedRoute.isEmpty)
-        #expect(RouteSteps.applying([.reverse, cut], to: Self.line).clockedRoute == Self.line)
+        #expect(cutThenTurned.clockedLine?.workoutRoute() == RouteSteps.applying(cut, to: Self.line))
+        #expect(RouteSteps.applying([cut], to: Self.line).clockedLine == nil)
+        #expect(RouteSteps.applying([.reverse, cut], to: Self.line).clockedLine?.workoutRoute()
+            == Array(Self.line[4...10]))
     }
 
     @Test("a workout leaves out what a cut after the clock was taken away took off the line")
     func theClockedLineLosesWhatWasCutAfter() {
         let turned = RouteSteps.applying([.reverse], to: Self.line)
         // Turned round, the line's first two legs are the clocked line's last.
-        let kept = RouteTrim.trimmed(turned.route, keeping: (Self.step * 2)...Self.total)
+        let cut = RouteStep.trim((Self.step * 2)...Self.total, endPauses: [])
 
-        let walked = RouteSteps.walked(turned.clockedRoute, stillOn: kept)
-
-        #expect(walked == Array(Self.line.dropLast(2)))
-        #expect(RouteSteps.walked(turned.clockedRoute, stillOn: turned.route) == Self.line)
+        #expect(turned.clockedLine?.workoutRoute(cutBy: cut) == Array(Self.line.dropLast(2)))
+        #expect(turned.clockedLine?.workoutRoute() == Self.line)
     }
 
     @Test("an end cut moves the walk's time there, whatever is done to the line before or after it")
