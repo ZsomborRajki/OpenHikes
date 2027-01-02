@@ -133,115 +133,115 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes používá fotoaparát, abyste mohli fotit během túry. Fotky se ukládají k dané túře a připnou se k bodu na trase, který jste měli vybraný."
+            "value" : "OpenHikes používá fotoaparát, abyste mohli fotit během túry. Fotky se ukládají k dané túře a připnou se k bodu na trase, kde jste je pořídili."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes verwendet die Kamera, damit du unterwegs Fotos deiner Wanderung aufnehmen kannst. Fotos werden bei dieser Wanderung aufbewahrt und an der Stelle des Weges verortet, die du ausgewählt hattest."
+            "value" : "OpenHikes verwendet die Kamera, damit du unterwegs Fotos deiner Wanderung aufnehmen kannst. Fotos werden bei dieser Wanderung aufbewahrt und an der Stelle des Weges verortet, an der du sie aufgenommen hast."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Το OpenHikes χρησιμοποιεί την κάμερα για να μπορείτε να φωτογραφίζετε μια πεζοπορία ενώ βρίσκεστε σε αυτήν. Οι φωτογραφίες φυλάσσονται με εκείνη την πεζοπορία και καρφιτσώνονται στο σημείο του μονοπατιού που είχατε επιλέξει."
+            "value" : "Το OpenHikes χρησιμοποιεί την κάμερα για να μπορείτε να φωτογραφίζετε μια πεζοπορία ενώ βρίσκεστε σε αυτήν. Οι φωτογραφίες φυλάσσονται με εκείνη την πεζοπορία και καρφιτσώνονται στο σημείο του μονοπατιού όπου τις τραβήξατε."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "OpenHikes uses the camera so you can photograph a hike while you are on it. Photos are kept with that hike, and pinned to the point on the trail you had selected."
+            "value" : "OpenHikes uses the camera so you can photograph a hike while you are on it. Photos are kept with that hike, and pinned to the trail where you took them."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes usa la cámara para que puedas fotografiar una excursión mientras la haces. Las fotos se guardan con esa excursión, en el punto del sendero que tenías seleccionado."
+            "value" : "OpenHikes usa la cámara para que puedas fotografiar una excursión mientras la haces. Las fotos se guardan con esa excursión, en el punto del sendero donde las tomaste."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes utilise l’appareil photo pour que vous puissiez photographier une randonnée en cours. Les photos sont conservées avec cette randonnée et placées au point du sentier que vous aviez sélectionné."
+            "value" : "OpenHikes utilise l’appareil photo pour que vous puissiez photographier une randonnée en cours. Les photos sont conservées avec cette randonnée et placées au point du sentier où vous les avez prises."
           }
         },
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes koristi kameru kako biste mogli fotografirati turu dok ste na njoj. Fotografije se čuvaju uz tu turu i pričvršćuju na točku staze koju ste odabrali."
+            "value" : "OpenHikes koristi kameru kako biste mogli fotografirati turu dok ste na njoj. Fotografije se čuvaju uz tu turu i pričvršćuju na točku staze na kojoj ste ih snimili."
           }
         },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Az OpenHikes a kamerát arra használja, hogy túra közben fényképezhessen. A fotók a túrával együtt maradnak, és az útvonalnak ahhoz a pontjához kötődnek, amelyet kiválasztott."
+            "value" : "Az OpenHikes a kamerát arra használja, hogy túra közben fényképezhessen. A fotók a túrával együtt maradnak, és az útvonalnak ahhoz a pontjához kötődnek, ahol készítette őket."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes usa la fotocamera per permetterti di fotografare un’escursione mentre sei in cammino. Le foto restano con quell’escursione, nel punto del sentiero che avevi selezionato."
+            "value" : "OpenHikes usa la fotocamera per permetterti di fotografare un’escursione mentre sei in cammino. Le foto restano con quell’escursione, nel punto del sentiero in cui le hai scattate."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikesはカメラを使用して、ハイキング中に写真を撮影できるようにします。写真はそのハイキングと一緒に保存され、選択していたトレイル上の地点にピンで留められます。"
+            "value" : "OpenHikesはカメラを使用して、ハイキング中に写真を撮影できるようにします。写真はそのハイキングと一緒に保存され、撮影したトレイル上の地点にピンで留められます。"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes gebruikt de camera zodat je onderweg foto’s van een wandeling kunt maken. Foto’s worden bij die wandeling bewaard en vastgezet op het punt op het pad dat je had geselecteerd."
+            "value" : "OpenHikes gebruikt de camera zodat je onderweg foto’s van een wandeling kunt maken. Foto’s worden bij die wandeling bewaard en vastgezet op het punt op het pad waar je ze hebt gemaakt."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes używa aparatu, aby można było fotografować wędrówkę w jej trakcie. Zdjęcia są przechowywane razem z tą wędrówką i przypinane do punktu na szlaku, który był wtedy zaznaczony."
+            "value" : "OpenHikes używa aparatu, aby można było fotografować wędrówkę w jej trakcie. Zdjęcia są przechowywane razem z tą wędrówką i przypinane do punktu na szlaku, w którym je zrobiono."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes usa a câmera para você fotografar uma trilha enquanto a percorre. As fotos ficam com essa trilha, fixadas no ponto da trilha que você selecionou."
+            "value" : "O OpenHikes usa a câmera para você fotografar uma trilha enquanto a percorre. As fotos ficam com essa trilha, fixadas no ponto da trilha em que você as tirou."
           }
         },
         "pt-PT" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O OpenHikes usa a câmara para que possa fotografar uma caminhada enquanto a faz. As fotografias ficam com essa caminhada, fixadas no ponto do trilho que tinha selecionado."
+            "value" : "O OpenHikes usa a câmara para que possa fotografar uma caminhada enquanto a faz. As fotografias ficam com essa caminhada, fixadas no ponto do trilho em que as tirou."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes folosește camera pentru a vă permite să fotografiați o drumeție în timp ce o parcurgeți. Pozele sunt păstrate împreună cu drumeția respectivă și fixate în punctul de pe traseu pe care îl aveați selectat."
+            "value" : "OpenHikes folosește camera pentru a vă permite să fotografiați o drumeție în timp ce o parcurgeți. Pozele sunt păstrate împreună cu drumeția respectivă și fixate în punctul de pe traseu în care le-ați făcut."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes использует камеру, чтобы вы могли фотографировать во время похода. Фото хранятся вместе с этим походом и привязываются к той точке тропы, которую вы выбрали."
+            "value" : "OpenHikes использует камеру, чтобы вы могли фотографировать во время похода. Фото хранятся вместе с этим походом и привязываются к той точке тропы, где вы их сняли."
           }
         },
         "sv" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes använder kameran så att du kan fotografera en vandring medan du är ute på den. Bilderna sparas med vandringen och fästs vid den punkt på leden som du hade valt."
+            "value" : "OpenHikes använder kameran så att du kan fotografera en vandring medan du är ute på den. Bilderna sparas med vandringen och fästs vid den punkt på leden där du tog dem."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes, bir yürüyüşteyken onu fotoğraflayabilmeniz için kamerayı kullanır. Fotoğraflar o yürüyüşle birlikte saklanır ve parkurda seçtiğiniz noktaya sabitlenir."
+            "value" : "OpenHikes, bir yürüyüşteyken onu fotoğraflayabilmeniz için kamerayı kullanır. Fotoğraflar o yürüyüşle birlikte saklanır ve parkurda onları çektiğiniz noktaya sabitlenir."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OpenHikes використовує камеру, щоб ви могли фотографувати під час походу. Фото зберігаються разом із цим походом і привʼязуються до тієї точки на стежці, яку ви вибрали."
+            "value" : "OpenHikes використовує камеру, щоб ви могли фотографувати під час походу. Фото зберігаються разом із цим походом і привʼязуються до тієї точки на стежці, де ви їх зняли."
           }
         }
       }
