@@ -29,6 +29,8 @@ nonisolated final class ScriptedTrailGraph: TrailGraphProviding {
         var fetched: [TrailGraphRegion] = []
         var downloadsRead: [TrailGraphRegion] = []
         var reads = 0
+        var held: Set<TrailGraphRegion> = []
+        var releases = 0
     }
 
     /// Both are open until a suite closes one.
@@ -82,6 +84,10 @@ nonisolated final class ScriptedTrailGraph: TrailGraphProviding {
     var downloadsRead: [TrailGraphRegion] { state.withLock(\.downloadsRead) }
     /// How many times ``cachedGraph(covering:)`` has answered.
     var reads: Int { state.withLock(\.reads) }
+    /// The regions held for a recording as things stand.
+    var held: Set<TrailGraphRegion> { state.withLock(\.held) }
+    /// How many times it was asked to let go of its memory.
+    var releases: Int { state.withLock(\.releases) }
 
     // MARK: What changes
 
@@ -170,5 +176,13 @@ nonisolated final class ScriptedTrailGraph: TrailGraphProviding {
 
     func downloadArrival(of region: TrailGraphRegion) -> Date? {
         state.withLock { $0.arrivals[region] }
+    }
+
+    func holdForRecording(_ regions: Set<TrailGraphRegion>) {
+        state.withLock { $0.held = regions }
+    }
+
+    func releaseMemory() {
+        state.withLock { $0.releases += 1 }
     }
 }

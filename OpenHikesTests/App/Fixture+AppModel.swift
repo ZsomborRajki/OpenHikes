@@ -17,8 +17,10 @@ extension Fixture {
         weather: WeatherManager? = nil,
         lines: SelectedLine = SelectedLine(),
         walk: TrailWalkSession? = nil,
+        trailGraph: (any TrailGraphProviding)? = nil,
         routingGraph: (any TrailGraphProviding)? = nil,
         defaults: UserDefaults = Scratch.defaults(),
+        lifecycleCenter: NotificationCenter = NotificationCenter(),
         startupIssue: StorageStartupIssue? = nil
     ) -> OpenHikesModel {
         OpenHikesModel(
@@ -36,10 +38,12 @@ extension Fixture {
             hikeRecorder: recorder ?? Self.recorder(in: container),
             locationManager: location ?? LocationManager(manager: DormantLocationSource()),
             weatherManager: weather ?? WeatherManager(widgetPublisher: .inert, readings: PromptForecasts()),
+            trailGraphProvider: trailGraph,
             routingGraphProvider: routingGraph,
             walkSession: walk,
             selectedLine: lines,
             defaults: defaults,
+            lifecycleCenter: lifecycleCenter,
             startupIssue: startupIssue
         )
     }

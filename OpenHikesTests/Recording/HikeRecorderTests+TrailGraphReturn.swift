@@ -77,6 +77,36 @@ extension HikeRecorderTests {
         #expect(provider.asked == [region, region])
     }
 
+    /// The walk out is matched again at Stop, and the region underfoot at
+    /// every fix, whatever else the hiker opens meanwhile.
+    @Test("every region a recording has walked in is held for it, through a pause and until it ends")
+    func walkedRegionsAreHeld() async throws {
+        let provider = ScriptedTrailGraph(.empty)
+        let recorder = makeRecorder(
+            trailGraphProvider: provider,
+            trailGraphNetworkDecision: Self.denyingSpeculativeFetches
+        )
+        await recorder.start()
+        let home = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.86)
+        let away = CLLocationCoordinate2D(latitude: 47.63, longitude: 12.96)
+        let homeRegion = try #require(provider.region(containing: home))
+        let awayRegion = try #require(provider.region(containing: away))
+        #expect(provider.held.isEmpty)
+
+        deliverFix(at: home)
+        #expect(provider.held == [homeRegion], "held before its fetch has landed")
+        await waitUntilLoaded(homeRegion, recorder: recorder)
+        clock.advance(by: 4000)
+        deliverFix(at: away)
+        await waitUntilLoaded(awayRegion, recorder: recorder)
+        recorder.pause()
+
+        #expect(provider.held == [homeRegion, awayRegion])
+
+        await recorder.discard()
+        #expect(provider.held.isEmpty)
+    }
+
     // MARK: Harness
 
     /// Keeps the provider's log to the regions the hiker is in: the sweep of

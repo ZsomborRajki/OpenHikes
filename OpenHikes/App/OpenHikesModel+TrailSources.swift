@@ -39,6 +39,19 @@ extension OpenHikesModel {
         )
     }
 
+    /// Has `providers` let go of the regions they hold in memory whenever the
+    /// system is short of it, for as long as the answer is kept.
+    static func releaseOnMemoryWarning(
+        _ providers: [(any TrailGraphProviding)?],
+        on center: NotificationCenter
+    ) -> LifecycleObservation {
+        LifecycleObservation(.didReceiveMemoryWarning, on: center) {
+            Task {
+                for provider in providers { await provider?.releaseMemory() }
+            }
+        }
+    }
+
     /// Where the maker's *Search this area* asks, or `nil` under test, where
     /// no suite may spend the slots a volunteer-run API gives an address. A
     /// scenario can ask for ``SeededTrailPointSource`` by name. `nil`
