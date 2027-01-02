@@ -232,6 +232,7 @@ private struct RecordingFigures: View {
             Text(WidgetFormat.duration(seconds: walk.activeSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
+                .accessibilityValue(WidgetFormat.duration(seconds: walk.activeSeconds))
             // Top-aligned, so that a caption that wraps does not lower the
             // value beside it.
             Grid(alignment: .top, horizontalSpacing: 8, verticalSpacing: 4) {
@@ -320,10 +321,14 @@ private struct PhoneRecordingPanel: View {
             Text(anchor, style: .timer)
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
+                // The timer itself, which the system ticks: words would stand
+                // still until the phone's next update.
+                .accessibilityValue(Text(anchor, style: .timer))
         } else {
             Text(WidgetFormat.duration(seconds: recording.elapsedSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
+                .accessibilityValue(WidgetFormat.duration(seconds: recording.elapsedSeconds))
         }
     }
 
