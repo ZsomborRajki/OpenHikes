@@ -89,7 +89,7 @@ struct HikePlaceAdder: View {
                 // A view of its own: a `.toolbar` closure is evaluated with the
                 // body around it, so reading the staging count here would
                 // re-run the form at every photograph's arrival.
-                HikePlaceAdderAddButton(session: session, add: add)
+                HikePlaceAdderAddButton(session: session, placePins: placePins, add: add)
             }
         }
         .background {
@@ -126,7 +126,8 @@ struct HikePlaceAdder: View {
     /// opens it, after the alert if a photograph did not make it. A refused
     /// save leaves the form and its photographs as they were.
     private func add() {
-        guard !session.isAdding, session.stagingCount == 0, hike.isAttached else { return }
+        guard !session.isAdding, session.stagingCount == 0, hike.isAttached,
+              placePins?.isPlaceholderLifted != true else { return }
         // Where the pin stands now, not where the form opened.
         let place = session.draft.place(at: placePins?.placement(of: spot) ?? spot)
         do throws(HikePlaceRefusal) {
@@ -271,9 +272,11 @@ private struct HikePlaceAdderPinClaim: View {
 }
 
 /// *Add*, or a spinner while photographs are being read into the strip or filed
-/// under the new place.
+/// under the new place. Held back while the map moves under the pin, because
+/// the place would go where the map was before.
 private struct HikePlaceAdderAddButton: View {
     let session: HikePlaceAdderSession
+    let placePins: TrailPlacePinController?
     let add: () -> Void
 
     var body: some View {
@@ -281,6 +284,7 @@ private struct HikePlaceAdderAddButton: View {
             ProgressView()
         } else {
             RoleButton(.confirm, title: "Add", action: add)
+                .disabled(placePins?.isPlaceholderLifted == true)
                 .accessibilityIdentifier("hike-place-adder-add")
         }
     }

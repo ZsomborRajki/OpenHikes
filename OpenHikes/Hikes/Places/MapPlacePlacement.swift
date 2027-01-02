@@ -72,6 +72,7 @@ extension MapView.Coordinator {
 
     /// Reads where the map came to rest under the pin.
     func placePlacementRegionDidSettle(on mapView: MKMapView) {
+        hikePlaceController?.lowerPlaceholder()
         guard let pin = placePlacement.pin, let controller = hikePlaceController,
               let spot = Self.heldSpot(of: controller), spot.id == placePlacement.placeholderID
         else { return }
@@ -104,7 +105,10 @@ extension MapView.Coordinator {
 
     /// Lifts the pin off the map while the map moves under it.
     func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
-        placePlacement.pin?.lift()
+        if let pin = placePlacement.pin {
+            pin.lift()
+            hikePlaceController?.liftPlaceholder()
+        }
         notePlacesAroundMove(of: mapView)
     }
 

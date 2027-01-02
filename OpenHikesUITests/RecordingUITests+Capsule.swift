@@ -63,7 +63,7 @@ extension RecordingUITests {
 
         openRecordingPlaces(in: app)
         scrollToTap(app.buttons["recording-place-add-own"], in: app)
-        tapWhenReady(app.buttons["hike-place-adder-add"])
+        tapAddOnPlaceAdder(in: app)
         let place = element("hike-place-title", in: app)
         XCTAssertTrue(
             place.waitForExistence(timeout: UITestTimeout.navigation),
