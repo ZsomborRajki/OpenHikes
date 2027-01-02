@@ -39,13 +39,20 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     }
 
     /// What a write saves, and so what a deletion takes back.
-    private static var savedTypes: [HKSampleType] {
+    nonisolated private static var savedTypes: [HKSampleType] {
         [
             HKQuantityType.workoutType(),
             HKSeriesType.workoutRoute(),
             HKQuantityType(.distanceWalkingRunning),
         ]
     }
+
+    /// The longest walk Health takes, four days on iOS 27. HealthKit answers a
+    /// longer sample with an Objective-C exception, which Swift cannot catch.
+    nonisolated static let longestWorkout = savedTypes
+        .filter(\.isMaximumDurationRestricted)
+        .map(\.maximumAllowedDuration)
+        .min() ?? .infinity
 
     /// Write-only: see ``HikeWorkoutWriting``.
     private var shareTypes: Set<HKSampleType> { Set(Self.savedTypes) }
@@ -70,6 +77,10 @@ final class HealthKitWorkoutWriter: HikeWorkoutWriting {
     }
 
     func write(_ request: HikeWorkoutRequest) async throws {
+        guard request.endedAt.timeIntervalSince(request.startedAt) <= Self.longestWorkout else {
+            throw HikeWorkoutFailure.tooLong
+        }
+
         // Asked at the first write and not when the switch is flipped, and
         // once: HealthKit answers a second request for a refused type by doing
         // nothing.
@@ -381,4 +392,6 @@ nonisolated enum HikeWorkoutFailure: Error, Equatable {
     /// in the background, leaves it open. Not an answer, so the walk stays
     /// owed.
     case notDetermined
+    /// The walk is longer than Health takes, and always will be.
+    case tooLong
 }

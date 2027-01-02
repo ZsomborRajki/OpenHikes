@@ -330,20 +330,20 @@ struct WatchWalkImportTests {
 
         /// A fix, then one a kilometre north marked as ending a pause, then
         /// `walkedAfter` steps of about 11 m walked on from it.
-        static func pausedWalk(walkedAfter: Int = 1) -> WatchRecordedWalk {
+        static func pausedWalk(walkedAfter: Int = 1, pausedSeconds: TimeInterval = 3600) -> WatchRecordedWalk {
             let walked = (0..<walkedAfter).map { index in
                 let step = Double(index + 1)
                 return WatchRecordedFix(
                     latitude: latitude + 0.01 + step * 0.0001,
                     longitude: longitude,
-                    timestamp: start.addingTimeInterval(3600 + step * 8),
+                    timestamp: start.addingTimeInterval(pausedSeconds + step * 8),
                     horizontalAccuracy: 5
                 )
             }
             return WatchRecordedWalk(
                 sessionID: UUID(),
                 startedAt: start,
-                endedAt: start.addingTimeInterval(3600 + Double(walkedAfter) * 8),
+                endedAt: start.addingTimeInterval(pausedSeconds + Double(walkedAfter) * 8),
                 distanceMeters: 0,
                 activeSeconds: Double(walkedAfter) * 8,
                 fixes: [
@@ -356,7 +356,7 @@ struct WatchWalkImportTests {
                     WatchRecordedFix(
                         latitude: latitude + 0.01,
                         longitude: longitude,
-                        timestamp: start.addingTimeInterval(3600),
+                        timestamp: start.addingTimeInterval(pausedSeconds),
                         horizontalAccuracy: 5,
                         resumesAfterPause: true
                     ),

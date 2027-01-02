@@ -136,4 +136,25 @@ struct HikeWorkoutPausesTests {
         )
         #expect(HikeWorkoutPauses.end(stoppedAt: nil, startedAt: Self.start, route: []) == Self.start)
     }
+
+    /// A recording paused and then forgotten: Health takes the walk, though
+    /// not the days after it.
+    @Test("a stop days after the last point ends the workout at that point")
+    func aForgottenStopEndsAtTheLastPoint() {
+        let days: TimeInterval = 24 * 60 * 60
+        let stop = Self.start.addingTimeInterval(6 * days)
+        let end = { (route: [RouteCoordinate]) in
+            HikeWorkoutPauses.end(stoppedAt: stop, startedAt: Self.start, route: route)
+        }
+        #expect(end([Self.point(0), Self.point(100), Self.point(nil)]) == Self.start.addingTimeInterval(100))
+        #expect(end([Self.point(nil)]) == stop, "no point says when the walk ended")
+        #expect(
+            HikeWorkoutPauses.end(
+                stoppedAt: Self.start.addingTimeInterval(3 * days),
+                startedAt: Self.start,
+                route: [Self.point(0), Self.point(100)]
+            ) == Self.start.addingTimeInterval(3 * days),
+            "a stop Health has room for is kept"
+        )
+    }
 }

@@ -175,6 +175,34 @@ struct HealthKitWorkoutWriterTests {
         #expect(store.deletions.isEmpty)
     }
 
+    // MARK: - Length
+
+    /// HealthKit answers a longer sample with an Objective-C exception, which
+    /// ends the process.
+    @Test("a walk longer than Health takes is refused before Health is asked anything")
+    func aWalkTooLongIsRefused() async throws {
+        let store = ScriptedHealthStore()
+        store.isUnanswered = true
+        let harness = try Harness(store: store)
+
+        await #expect(throws: HikeWorkoutFailure.tooLong) {
+            try await harness.writer.write(harness.request(lasting: 5 * 24 * 60 * 60))
+        }
+
+        #expect(store.requests == 0)
+        #expect(store.buildersMade == 0)
+    }
+
+    @Test("a walk of exactly four days is written")
+    func aWalkAtTheLimitIsWritten() async throws {
+        let store = ScriptedHealthStore()
+        let harness = try Harness(store: store)
+
+        try await harness.writer.write(harness.request(lasting: 4 * 24 * 60 * 60))
+
+        #expect(store.heldTypes == [Self.distance, Self.workout, Self.route])
+    }
+
     // MARK: - Replacing
 
     /// A hiker who lets this app write workouts and not their routes, which
@@ -250,7 +278,9 @@ struct HealthKitWorkoutWriterTests {
 
         /// An hour's walk with three timed points, which is enough for a
         /// route, and a climb, so the workout carries metadata of its own.
-        var request: HikeWorkoutRequest {
+        var request: HikeWorkoutRequest { request(lasting: HealthKitWorkoutWriterTests.walkSeconds) }
+
+        func request(lasting seconds: TimeInterval) -> HikeWorkoutRequest {
             let start = HealthKitWorkoutWriterTests.startedAt
             let points = (0..<3).map { index in
                 RouteCoordinate(
@@ -263,7 +293,7 @@ struct HealthKitWorkoutWriterTests {
             return HikeWorkoutRequest(
                 hikeID: hike.id,
                 startedAt: start,
-                endedAt: start.addingTimeInterval(HealthKitWorkoutWriterTests.walkSeconds),
+                endedAt: start.addingTimeInterval(seconds),
                 pauses: [],
                 distanceMeters: HealthKitWorkoutWriterTests.walkMeters,
                 elevationGainMeters: HealthKitWorkoutWriterTests.climbMeters,

@@ -182,6 +182,23 @@ struct HealthWorkoutRetryTests {
         #expect(!harness.isOwed(saved.hikeID))
     }
 
+    /// A trek of more days than Health takes in one workout. Left owed, it
+    /// would be tried at every return to the front.
+    @Test("a line too long for Health is forgotten after one retry")
+    func aLineTooLongIsForgotten() async throws {
+        let store = ScriptedHealthStore()
+        let trek = WatchWalkImportTests.Fixture.pausedWalk(pausedSeconds: 5 * 24 * 60 * 60)
+        let harness = try Harness(store: store, walk: trek)
+        let outcome = await WatchWalkImport.store(harness.walk, in: harness.container, owingHealth: true)
+        let saved = try Harness.saved(outcome)
+        try #require(harness.isOwed(saved.hikeID))
+
+        await harness.retry()
+
+        #expect(store.held.isEmpty)
+        #expect(!harness.isOwed(saved.hikeID))
+    }
+
     /// One workout, one distance and one route, all of them the hike's.
     private static func expectOneWorkout(in store: ScriptedHealthStore, of hikeID: UUID) {
         #expect(store.held.count { $0.type == workout } == 1, "Health holds \(store.heldTypes)")
@@ -200,9 +217,13 @@ struct HealthWorkoutRetryTests {
         let writer: HealthKitWorkoutWriter
         let queue = HikeWorkoutQueue()
         let defaults: UserDefaults
-        let walk = WatchWalkImportTests.Fixture.walk()
+        let walk: WatchRecordedWalk
 
-        init(store: ScriptedHealthStore) throws {
+        init(
+            store: ScriptedHealthStore,
+            walk: WatchRecordedWalk = WatchWalkImportTests.Fixture.walk()
+        ) throws {
+            self.walk = walk
             container = try Fixture.modelContainer()
             writer = HealthKitWorkoutWriter(store: store)
             defaults = Scratch.defaults()
