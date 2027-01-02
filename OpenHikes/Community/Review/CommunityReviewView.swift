@@ -191,13 +191,14 @@ extension CommunityReviewView {
                 )
             }
             var decided = pending
-            // The reviewer's title, which is the listing's alone.
+            // The reviewer's title, which is the listing's alone. The start and
+            // the length are the transport's, from the route that was shown.
             decided.title = review.publishedTitle
             // What the record will serve. A listing that claims more opens a
             // shorter gallery than it said, and one that claims fewer hides a
             // photograph anybody can still fetch.
             decided.photoCount = count
-            try await transport.publish(decided)
+            try await transport.publish(decided, reviewed: detail.route)
         } thenForgetting: {
             decisions.queue.forget(pending)
         }

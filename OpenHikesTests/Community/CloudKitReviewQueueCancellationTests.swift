@@ -23,10 +23,10 @@ struct CloudKitReviewQueueCancellationTests {
     /// Fifty published hikes whose notices were left behind, then real work,
     /// so a look needs a second page of notices to find any.
     private static func leftoversThenWork() -> [CKRecord] {
-        let leftovers = (1...50).map { "hike-\($0)" }
+        let leftovers = (1...50).map(ReviewQueueFixture.uploadName)
         return leftovers.flatMap(ReviewQueueFixture.hike)
             + leftovers.map(ReviewQueueFixture.listing(publishing:))
-            + ReviewQueueFixture.hike("hike-51")
+            + ReviewQueueFixture.hike(ReviewQueueFixture.uploadName(51))
     }
 
     @Test("CloudKit's cancellation of a later page is a cancellation, not a short queue")
@@ -41,7 +41,7 @@ struct CloudKitReviewQueueCancellationTests {
 
     @Test("a cancelled fetch of the submissions is a cancellation, not a failure")
     func cancelledSubmissionFetch() async throws {
-        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike(ReviewQueueFixture.uploadName(1)))
         database.refuseFetches(with: CancellationError())
 
         await #expect(throws: CancellationError.self) {
@@ -51,7 +51,7 @@ struct CloudKitReviewQueueCancellationTests {
 
     @Test("a page that arrives after its task was cancelled fetches nothing it names")
     func cancelledWhileQueryWasOnTheWire() async throws {
-        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("hike-1"))
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike(ReviewQueueFixture.uploadName(1)))
         database.cancelDuringNoticeQueries()
 
         await #expect(throws: CancellationError.self) {

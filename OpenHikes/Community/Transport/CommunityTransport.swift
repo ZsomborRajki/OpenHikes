@@ -12,6 +12,7 @@
 //
 
 import Foundation
+import OpenHikesData
 
 /// Why a community request did not do what was asked.
 ///
@@ -249,13 +250,14 @@ nonisolated protocol CommunityPublishing: Sendable {
     /// CloudKit cannot drop one element of an asset field, so the kept ones are
     /// sent again.
     ///
-    /// **Call this before ``publish(_:)`` or ``publishPhotos(_:)``, never
-    /// after.** Until a published record exists nobody but a reviewer can reach
+    /// **Call this before ``publish(_:reviewed:)`` or ``publishPhotos(_:)``,
+    /// never after.** Until a published record exists nobody but a reviewer can reach
     /// the submission. The other order edits a record people are already
     /// reading.
     ///
-    /// Only the two photo fields are written. This is the one exception to a
-    /// submission being write-once (``CommunitySchema``).
+    /// Only the two photo fields are written. This and the outline
+    /// ``publish(_:reviewed:)`` writes are the exceptions to a submission being
+    /// write-once (``CommunitySchema``).
     ///
     /// - Parameters:
     ///   - kept: The photographs to keep, in the order they should end up in.
@@ -274,22 +276,27 @@ nonisolated protocol CommunityPublishing: Sendable {
     /// Publishes `pending`, making it visible to everybody, and takes it out of
     /// the queue.
     ///
-    /// It writes what is on `pending`, a reviewer's corrections included, and
-    /// nothing off the submission: what was reviewed is what is published. The
-    /// submission only has to be there: one another reviewer has deleted throws
-    /// ``CommunityFailure/noLongerAvailable``, and nothing is saved.
+    /// What was reviewed is what is published. The words are `pending`'s, a
+    /// reviewer's corrections included. The start, the length and the
+    /// outline come from `route`, and one on the submission that is not this
+    /// route's is replaced. One another reviewer has
+    /// deleted throws ``CommunityFailure/noLongerAvailable``, and nothing is
+    /// saved.
     ///
     /// The listing is saved before the notice is deleted, so a failure between
     /// the two leaves the hike in the queue and not lost from both places.
     ///
     /// Repeatable: an attempt whose answer was lost left a listing, and the
-    /// next one updates its title and photograph count and makes no second.
+    /// next one corrects it and makes no second.
+    ///
+    /// - Parameter route: The one ``detail(ofPending:downloadingInto:)`` gave
+    ///   the reviewer.
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws
+    func publish(_ pending: CommunityPendingSubmission, reviewed route: [RouteCoordinate]) async throws
 
     /// Deletes a submission and its notice, publishing nothing, and first any
-    /// published record a failed ``publish(_:)`` or ``publishPhotos(_:)`` left
-    /// behind.
+    /// published record a failed ``publish(_:reviewed:)`` or ``publishPhotos(_:)``
+    /// left behind.
     ///
     /// A decline leaves no record, as the privacy policy and the terms say. The
     /// submission has to go now, because nothing lists submissions: one left
@@ -340,7 +347,7 @@ nonisolated protocol CommunityPublishing: Sendable {
     ) async throws -> CommunityPhotoContribution
 
     /// Publishes `pending`, putting its photographs on the hike it names, and
-    /// takes it out of the queue, on ``publish(_:)``'s terms.
+    /// takes it out of the queue, on ``publish(_:reviewed:)``'s terms.
     ///
     /// The listing is not touched: ``CommunitySchema/Listing/photoCount``
     /// counts the author's own photographs.

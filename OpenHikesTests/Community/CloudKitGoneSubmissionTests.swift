@@ -15,7 +15,7 @@ import Testing
 @MainActor
 @Suite("Review: publishing a submission that may be gone")
 struct CloudKitGoneSubmissionTests {
-    private static let upload = "upload-1"
+    private static let upload = ReviewQueueFixture.uploadName(1)
     /// What can come back in place of the submission. `nil` is an answer that
     /// leaves it out.
     nonisolated private static let noAnswers: [(error: CKError?, expected: CommunityFailure)] = [
@@ -37,7 +37,7 @@ struct CloudKitGoneSubmissionTests {
         switch kind {
         case .route:
             let row = ReviewQueueFixture.stamped(try #require(queue.hikes.first))
-            return (database, { try await database.transport.publish(row) })
+            return (database, { try await database.transport.publish(row, reviewed: Fixture.ridgeRoute) })
         case .photos:
             let row = ReviewQueueFixture.stamped(try #require(queue.photographs.first))
             return (database, { try await database.transport.publishPhotos(row) })
@@ -100,8 +100,12 @@ struct CloudKitGoneSubmissionTests {
 
         try await publish()
 
-        #expect(database.requests == [
-            .fetch(recordNames: [Self.upload], desiredKeys: [kind.smallField]),
+        // The fixture's hike has no outline, so its route's is written.
+        let isHike = kind == .route
+        let keys = [kind.smallField] + (isHike ? [CommunitySchema.Submission.routeOutline] : [])
+        let edit: [ScriptedCommunityDatabase.Request] = isHike
+            ? [.modify(saving: [Self.upload], deleting: [], savePolicy: .changedKeys, atomically: true)] : []
+        #expect(database.requests == [.fetch(recordNames: [Self.upload], desiredKeys: keys)] + edit + [
             .save(recordType: kind.publishedType),
             .delete(recordName: ReviewQueueFixture.noticeName(for: Self.upload)),
         ])

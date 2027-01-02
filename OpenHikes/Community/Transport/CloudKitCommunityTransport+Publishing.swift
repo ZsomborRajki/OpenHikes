@@ -16,6 +16,7 @@
 //
 
 import CloudKit
+import CoreLocation
 import Foundation
 import os
 
@@ -31,16 +32,29 @@ nonisolated extension CloudKitCommunityTransport {
     /// Even a name collision needs a check that this submission owns the
     /// publication. Anybody signed in may choose the name of a record they create.
     ///
-    /// - Parameter corrections: The fields a reviewer can have changed between
-    ///   two attempts. The record that is there takes them from `record`, or
-    ///   what a second *Publish* corrected would never be live.
+    /// - Parameters:
+    ///   - corrections: The fields that can differ between two attempts. The
+    ///     record that is there takes them from `record`, or what a second
+    ///     *Publish* corrected would never be live.
+    ///   - outline: A hike's, drawn from the route that was reviewed. The lists
+    ///     draw the one on the upload, so a different one is replaced before the
+    ///     listing makes it public.
     func savePublication(
         _ record: CKRecord,
         of kind: CommunityUploadKind,
         submissionID: String,
-        corrections: [CKRecord.FieldKey]
+        corrections: [CKRecord.FieldKey],
+        outline: String? = nil
     ) async throws -> CKRecord {
-        _ = try await fetch(CKRecord.ID(recordName: submissionID), reading: [kind.smallField])
+        let outlineField = CommunitySchema.Submission.routeOutline
+        let submission = try await fetch(
+            CKRecord.ID(recordName: submissionID),
+            reading: outline == nil ? [kind.smallField] : [kind.smallField, outlineField]
+        )
+        if let outline, submission[outlineField] as? String != outline {
+            submission[outlineField] = outline
+            try await saveEdit(of: submission)
+        }
         do {
             return try await database.save(record)
         } catch where CKError.isAlreadySaved(error, recordID: record.recordID) {
@@ -51,11 +65,33 @@ nonisolated extension CloudKitCommunityTransport {
                 reading: record.allKeys()
             ) else { throw error }
             Self.logger.info("Already published by an earlier attempt: \(submissionID, privacy: .public)")
-            let changed = corrections.filter { (live[$0] as? NSObject) != (record[$0] as? NSObject) }
+            let changed = corrections.filter { !Self.isSameValue(live[$0], record[$0]) }
             guard !changed.isEmpty else { return live }
             for key in changed { live[key] = record[key] }
             return try await database.save(live)
         }
+    }
+
+    /// Two locations of one place are not equal objects.
+    private static func isSameValue(_ live: (any CKRecordValue)?, _ new: (any CKRecordValue)?) -> Bool {
+        if let there = live as? CLLocation, let wanted = new as? CLLocation {
+            return there.coordinate.latitude == wanted.coordinate.latitude
+                && there.coordinate.longitude == wanted.coordinate.longitude
+        }
+        return (live as? NSObject) == (new as? NSObject)
+    }
+
+    /// Writes the fields changed on a fetched submission. `.changedKeys`, so
+    /// that the others are not written back over what somebody has made of them
+    /// since the fetch.
+    func saveEdit(of submission: CKRecord) async throws {
+        let (saved, _) = try await database.modifyRecords(
+            saving: [submission],
+            deleting: [],
+            savePolicy: .changedKeys,
+            atomically: true
+        )
+        if let result = saved[submission.recordID] { _ = try result.get() }
     }
 
     /// Deletes the queue entry of a submission that has just been published.

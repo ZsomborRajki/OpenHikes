@@ -33,9 +33,9 @@ import Foundation
 /// with `invalidArguments`.
 nonisolated enum CommunitySchema {
     /// What a hiker uploads: written once, then fetched by record name and
-    /// never queried. The role's `WRITE` is what a reviewer's decline, takedown
-    /// and ``CommunityPublishing/keepOnlyPhotos(_:of:submissionID:staging:)``
-    /// need.
+    /// never queried. The role's `WRITE` is what a reviewer's decline, takedown,
+    /// ``CommunityPublishing/keepOnlyPhotos(_:of:submissionID:staging:)`` and
+    /// ``CommunityPublishing/publish(_:reviewed:)`` need.
     static let submissionType = "CommunityHikeSubmission"
     /// What a reviewer publishes, and the only hike type the browse path
     /// queries. No query needs `___recordID` QUERYABLE here, but the Console
@@ -138,14 +138,16 @@ nonisolated enum CommunitySchema {
         /// from one fetch of this alone.
         ///
         /// It needs no index: that fetch is by the record names listings carry.
-        /// Absent on early uploads and on a route too short to draw.
+        /// Absent on early uploads and on a route too short to draw. Publishing
+        /// writes it again from the reviewed route where the two differ.
         static let routeOutline = "routeOutline"
         /// The photographs, in the order ``photoPins`` describes them.
         static let photos = "photos"
         /// Each photograph's capture time and coordinate, as JSON in the order
         /// of ``photos``, because an asset carries no metadata of its own.
         static let photoPins = "photoPins"
-        /// Where the route starts, copied onto the listing at publication.
+        /// Where the sender says the route starts. The listing's comes from the
+        /// reviewed route.
         static let startLocation = "startLocation"
     }
 
@@ -220,8 +222,8 @@ nonisolated enum CommunitySchema {
         }
     }
 
-    /// Fields on ``listingType``, copied from the submission because a query
-    /// filters and sorts only on fields of the type it asks.
+    /// Fields on ``listingType``, which repeat what the submission holds because
+    /// a query filters and sorts only on fields of the type it asks.
     enum Listing {
         /// The submission this was published from. QUERYABLE, so that an
         /// author's device can ask whether its own upload is live.
@@ -243,8 +245,8 @@ nonisolated enum CommunitySchema {
         /// SORTABLE, the order of a search by name.
         static let publishedAt = "publishedAt"
         /// The submission's creator as CloudKit stamped it, which
-        /// ``CommunityPublishing/publish(_:)`` copies here. A block is keyed on
-        /// it, because a hiker types ``authorName`` freely and cannot choose
+        /// ``CommunityPublishing/publish(_:reviewed:)`` copies here. A block is
+        /// keyed on it, because a hiker types ``authorName`` freely and cannot choose
         /// this, and a listing without one is dropped
         /// (``CommunityListing/init(record:)``).
         ///

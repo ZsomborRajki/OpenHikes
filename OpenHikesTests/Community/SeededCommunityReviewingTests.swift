@@ -154,7 +154,7 @@ struct SeededCommunityReviewingTests {
         let name = kind == .route ? hike.submissionID : photos.photoSubmissionID
         let publish = { (transport: SeededCommunityTransport) in
             switch kind {
-            case .route: try await transport.publish(hike)
+            case .route: try await transport.publish(hike, reviewed: Fixture.ridgeRoute)
             case .photos: try await transport.publishPhotos(photos)
             }
         }

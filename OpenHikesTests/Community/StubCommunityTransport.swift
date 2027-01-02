@@ -50,6 +50,8 @@ final class StubCommunityTransport: CommunityReading, CommunityPublishing, @unch
         /// What was published, held whole: the values the reviewer saw are the
         /// ones that have to go.
         var published: [CommunityPendingSubmission] = []
+        /// The route each of ``published`` was sent with.
+        var reviewedRoutes: [[RouteCoordinate]] = []
         /// The submissions declined, by kind.
         var declined: [CommunityUploadKind: [String]] = [:]
         var takenDown: [Takedown] = []
@@ -272,8 +274,9 @@ final class StubCommunityTransport: CommunityReading, CommunityPublishing, @unch
     }
 
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws {
+    func publish(_ pending: CommunityPendingSubmission, reviewed route: [RouteCoordinate]) async throws {
         state.withLock { $0.published.append(pending) }
+        state.withLock { $0.reviewedRoutes.append(route) }
         await beforePublishReturns?()
         try publishResult.get()
     }
