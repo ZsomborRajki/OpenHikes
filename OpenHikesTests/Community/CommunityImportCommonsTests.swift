@@ -187,9 +187,9 @@ struct CommunityImportCommonsTests {
         #expect(CommunityPublisher.shareablePhotos(of: hike).map(\.id) == [own.id])
     }
 
-    /// The licence keeps a copy out on its own, whatever the listing stamp
-    /// says — so a Commons photograph that ever reaches a hike some other way
-    /// is still not the hiker's to send.
+    /// The licence keeps a copy out on its own, so a Commons photograph that
+    /// ever reaches a hike some other way than a listing is still not the
+    /// hiker's to send.
     @Test("a photograph under somebody else's licence is never the hiker's own")
     func licenseAloneKeepsItOut() throws {
         let license = try #require(Self.license("anywhere"))

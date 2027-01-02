@@ -123,17 +123,9 @@ struct HikePhotoLicenseTests {
         #expect(!HikePhoto(license: Self.license).isOwn)
         #expect(HikePhoto().isOwn)
         #expect(!HikePhoto(importedFromListingID: "osm:r/1").isOwn)
-    }
-
-    @Test("a licensed copy is somebody else's by the rule a build without the licence field applies")
-    func previousBuildsRuleKeepsItOut() throws {
-        let photo = HikePhoto(importedAuthorName: "Anna", license: Self.license)
-
-        let decoded = try JSONDecoder().decode([HikePhoto].self, from: JSONEncoder().encode([photo]))
-
-        // `isOwn` before 183ea3e7, which is what a 1.3 build 4 device applies.
-        #expect(decoded.first?.importedFromListingID != nil)
-        #expect(HikePhoto(importedFromListingID: "osm:r/1", license: Self.license).importedFromListingID == "osm:r/1")
-        #expect(HikePhoto().importedFromListingID == nil)
+        #expect(HikePhoto(license: Self.license).importedFromListingID == nil, "a Commons page is no listing")
+        // What a copy saved by 1.8.1 says of itself.
+        let page = "commons:\(Self.license.sourceURL.absoluteString)"
+        #expect(!HikePhoto(importedFromListingID: page, license: Self.license).isOwn)
     }
 }
