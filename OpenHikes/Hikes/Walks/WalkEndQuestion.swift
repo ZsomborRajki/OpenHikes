@@ -54,9 +54,9 @@ final class WalkEndQuestion {
     /// hike's screen, and while the alert is up a matched fix can end that
     /// walk and start one along the trail on screen, which *End* must not end.
     @ObservationIgnored private var askedWalk: WalkIdentity?
-    /// What the walk asked about came to, when it finished its trail while the
-    /// question was up. An End answered then still opens the summary.
-    @ObservationIgnored private var finishedWhileAsking: ActivityEnding?
+    /// The record of the walk asked about, when it finished its trail while the
+    /// question was up. Told by the answer: see ``end()`` and ``keepWalking()``.
+    @ObservationIgnored private var finishedWhileAsking: (hikeID: UUID, walkID: UUID)?
 
     /// - Parameter feel: How an end is felt, for a suite to count.
     init(
@@ -89,7 +89,7 @@ final class WalkEndQuestion {
     func end() {
         if let finishedWhileAsking {
             self.finishedWhileAsking = nil
-            endings.send(finishedWhileAsking)
+            endings.send(.walkKept(hikeID: finishedWhileAsking.hikeID, walkID: finishedWhileAsking.walkID))
             return
         }
         guard askedWalk != nil, session.walkIdentity == askedWalk else {
@@ -107,6 +107,14 @@ final class WalkEndQuestion {
         case .discarded: break
         case .refused: isRefused = true
         }
+    }
+
+    /// *Cancel*. A walk that finished its trail meanwhile cannot go on, and is
+    /// told as one that finished with no question up.
+    func keepWalking() {
+        guard let finishedWhileAsking else { return }
+        self.finishedWhileAsking = nil
+        endings.send(.trailFinished(hikeID: finishedWhileAsking.hikeID, walkID: finishedWhileAsking.walkID))
     }
 
     /// To the whole foot, yard or meter. ``HikeFormat/length(_:locale:)`` rounds
@@ -128,7 +136,7 @@ final class WalkEndQuestion {
         if walk.endReason == .reachedEnd {
             feel(TrailWalkEnd.kept(walk).hapticMoment)
             if isAsking, askedWalk == WalkIdentity(hikeID: walk.hikeID, startedAt: walk.startedAt) {
-                finishedWhileAsking = .walkKept(hikeID: walk.hikeID, walkID: walk.id)
+                finishedWhileAsking = (walk.hikeID, walk.id)
             } else {
                 endings.send(.trailFinished(hikeID: walk.hikeID, walkID: walk.id))
             }
@@ -163,7 +171,7 @@ private struct WalkEndAlerts: ViewModifier {
             .photoGalleryGivesWay(while: question.isAsking)
             .alert("End this hike?", isPresented: modals.binding($question.isAsking, for: presenter)) {
                 Button("End and Save Hike", role: .destructive) { question.end() }
-                Button("Cancel", role: .cancel) { /* no-op */ }
+                Button("Cancel", role: .cancel) { question.keepWalking() }
             } message: {
                 Text(WalkEndQuestion.message())
             }
