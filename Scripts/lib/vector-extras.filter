@@ -19,7 +19,7 @@ w/historic=citywalls
 nwr/man_made=ceremonial_gate,chimney,communications_tower,crane,lighthouse,mast,obelisk,silo,storage_tank,telescope,tower,wastewater_plant,water_tower,water_works,windmill,works,cross
 nwr/office
 # Information points carry their type, which the basemap drops.
-nw/tourism=information
+nwr/tourism=information
 n/waterway=waterfall
 # One-way ways, for their arrows, and roundabouts, which Carto takes to be
 # one-way; the schema keeps the highways among them.
@@ -36,18 +36,18 @@ n/power=tower,pole
 wr/man_made=bridge
 # Aerial lifts other than the cable cars the basemap keeps, and their stations.
 w/aerialway=gondola,mixed_lift,goods,chair_lift,drag_lift,t-bar,j-bar,platter,rope_tow,zip_line
-nw/aerialway=station
+nwr/aerialway=station
 # The railways the basemap keeps only from zoom 14.
 w/railway=narrow_gauge,light_rail,funicular,tram,subway
 # The stops, huts and summits Carto draws from a wider zoom than the basemap
 # keeps them at, and the passes and fords the basemap has no kind for.
-nw/railway=station,halt,tram_stop
-nw/tourism=alpine_hut,wilderness_hut
+nwr/railway=station,halt,tram_stop
+nwr/tourism=alpine_hut,wilderness_hut
 n/natural=peak,volcano,spring,cape
 n/mountain_pass=yes
 n/ford=yes,stepping_stones
 # Carto's historic points, for those also tagged as an attraction.
-nw/historic=castle,fort,manor,monument,memorial,archaeological_site,city_gate,wayside_cross,wayside_shrine
+nwr/historic=castle,fort,manor,monument,memorial,archaeological_site,city_gate,wayside_cross,wayside_shrine
 # Ground the basemap has no kind for, named or not.
 wr/natural=scree,heath,shingle,mud
 wr/landuse=retail,quarry,vineyard,orchard,plant_nursery,farmyard,construction,brownfield,landfill,garages,greenhouse_horticulture,religious
