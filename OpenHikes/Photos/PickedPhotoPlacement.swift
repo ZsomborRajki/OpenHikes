@@ -53,7 +53,8 @@ nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
     ///
     /// - Parameter timeZone: The zone a capture time is read in when the file
     ///   does not say. `DateTimeOriginal` is wall-clock with no zone, and an
-    ///   iPhone writes `OffsetTimeOriginal` beside it, which wins.
+    ///   iPhone writes `OffsetTimeOriginal` beside it, which wins. Without one,
+    ///   the GPS block's clock, which is UTC, can still tell.
     static func read(_ data: Data, timeZone: TimeZone = .current) -> Self {
         assertOffMainThread("Reading a picked photo's metadata must stay off the main thread")
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -65,14 +66,25 @@ nonisolated struct PickedPhotoMetadata: Equatable, Sendable {
 
     init(properties: [String: Any], timeZone: TimeZone = .current) {
         let exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any]
+        let gps = properties[kCGImagePropertyGPSDictionary as String] as? [String: Any] ?? [:]
         let zone = (exif?[kCGImagePropertyExifOffsetTimeOriginal as String] as? String)
-            .flatMap(PhotoCaptureDate.zone(fromOffset:)) ?? timeZone
+            .flatMap(PhotoCaptureDate.zone(fromOffset:))
+            ?? Self.zone(ofWallClockIn: properties, gps: gps)
+            ?? timeZone
         self.init(
             capturedAt: CameraCaptureMetadata.capturedAt(in: properties, timeZone: zone),
-            coordinate: Self.coordinate(
-                in: properties[kCGImagePropertyGPSDictionary as String] as? [String: Any] ?? [:]
-            )
+            coordinate: Self.coordinate(in: gps)
         )
+    }
+
+    /// The zone the camera's clock was set to, by the GPS block's.
+    private static func zone(ofWallClockIn properties: [String: Any], gps: [String: Any]) -> TimeZone? {
+        guard let day = gps[kCGImagePropertyGPSDateStamp as String] as? String,
+              let time = gps[kCGImagePropertyGPSTimeStamp as String] as? String,
+              let utc = CameraCaptureMetadata.date(from: "\(day) \(time)", in: .gmt),
+              let wallClock = CameraCaptureMetadata.capturedAt(in: properties, timeZone: .gmt)
+        else { return nil }
+        return PhotoCaptureDate.zone(ofWallClock: wallClock, at: utc)
     }
 
     /// Unsigned magnitudes and a hemisphere beside each, as

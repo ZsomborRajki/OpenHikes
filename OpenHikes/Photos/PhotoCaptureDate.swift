@@ -24,6 +24,9 @@ nonisolated enum PhotoCaptureDate {
     private static let offsetMinutes = 0...59
     private static let minutesPerHour = 60
     private static let secondsPerMinute = 60
+    private static let offsetStep: TimeInterval = 15 * 60
+    /// How far apart a camera's two clocks may be and still be one moment.
+    private static let clockTolerance: TimeInterval = 2 * 60
 
     /// Complete numeric fields naming a real day, read in the supplied zone.
     static func date(from components: DateComponents, in timeZone: TimeZone) -> Date? {
@@ -51,5 +54,19 @@ nonisolated enum PhotoCaptureDate {
         else { return nil }
         let sign = fields.1 == "+" ? 1 : -1
         return TimeZone(secondsFromGMT: sign * (hour * minutesPerHour + minute) * secondsPerMinute)
+    }
+
+    /// The zone a wall clock was in at `utc`, given the clock read as though it
+    /// were UTC itself. `nil` where no place keeps that difference: a camera can
+    /// write the time of an older fix, and that is not the shutter's.
+    static func zone(ofWallClock wallClock: Date, at utc: Date) -> TimeZone? {
+        let difference = wallClock.timeIntervalSince(utc)
+        let offset = (difference / offsetStep).rounded() * offsetStep
+        guard abs(difference - offset) <= clockTolerance,
+              TimeZone.knownTimeZoneIdentifiers.contains(where: { identifier in
+                  TimeZone(identifier: identifier)?.secondsFromGMT(for: utc) == Int(offset)
+              })
+        else { return nil }
+        return TimeZone(secondsFromGMT: Int(offset))
     }
 }

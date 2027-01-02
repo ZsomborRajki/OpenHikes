@@ -18,6 +18,8 @@ import ImageIO
 @testable import OpenHikes
 import RealModule
 import Testing
+import UIKit
+import UniformTypeIdentifiers
 
 @Suite("Picked photo metadata")
 struct PickedPhotoMetadataTests {
@@ -169,5 +171,85 @@ struct PickedPhotoMetadataTests {
             ISO8601DateFormatter().date(from: "2025-06-15T10:00:00Z")
         )
         #expect(metadata.capturedAt == expected)
+    }
+
+    /// A wall clock of 10:00 on 15 June 2025 with no offset beside it, read by
+    /// a phone in Berlin, where that is 08:00 UTC.
+    private static func metadata(gpsClock: String, day: String = "2025:06:15") throws -> PickedPhotoMetadata {
+        PickedPhotoMetadata(
+            properties: [
+                kCGImagePropertyExifDictionary as String: [
+                    kCGImagePropertyExifDateTimeOriginal as String: "2025:06:15 10:00:00",
+                ],
+                kCGImagePropertyGPSDictionary as String: [
+                    kCGImagePropertyGPSDateStamp as String: day,
+                    kCGImagePropertyGPSTimeStamp as String: gpsClock,
+                ],
+            ],
+            timeZone: try #require(TimeZone(identifier: "Europe/Berlin"))
+        )
+    }
+
+    private static func utc(_ text: String) throws -> Date {
+        try #require(ISO8601DateFormatter().date(from: text))
+    }
+
+    /// The fix is a few seconds older or newer than the shutter.
+    @Test(
+        "without an offset the GPS clock says which zone the wall clock was in",
+        arguments: [
+            ("2025:06:15", "09:00:12", "2025-06-15T09:00:00Z"),
+            ("2025:06:15", "08:59:40", "2025-06-15T09:00:00Z"),
+            ("2025:06:15", "04:15:03", "2025-06-15T04:15:00Z"),
+            ("2025:06:14", "22:00:00", "2025-06-14T22:00:00Z"),
+        ]
+    )
+    func gpsClockNamesTheZone(day: String, clock: String, expected: String) throws {
+        let metadata = try Self.metadata(gpsClock: clock, day: day)
+
+        #expect(metadata.capturedAt == (try Self.utc(expected)))
+    }
+
+    /// Forty minutes is no zone's distance from anything, and half an hour is
+    /// one nobody keeps beside Berlin's two hours.
+    @Test(
+        "a GPS clock that is not the shutter's leaves the wall clock in the zone given",
+        arguments: [
+            ("2025:06:15", "07:20:00"),
+            ("2025:06:15", "07:30:00"),
+            ("2025:06:13", "09:00:00"),
+            ("", "09:00:00"),
+        ]
+    )
+    func olderGPSClockIsIgnored(day: String, clock: String) throws {
+        let metadata = try Self.metadata(gpsClock: clock, day: day)
+
+        #expect(metadata.capturedAt == (try Self.utc("2025-06-15T08:00:00Z")))
+    }
+
+    /// In the spelling ImageIO gives a file's own GPS block.
+    @Test("the GPS clock is read out of a file's bytes")
+    func gpsClockIsReadFromAFile() async throws {
+        let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let metadata = try await offMain {
+            let image = try #require(SamplePhoto.image().cgImage)
+            let data = NSMutableData()
+            let destination = try #require(
+                CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil)
+            )
+            CGImageDestinationAddImage(destination, image, [
+                kCGImagePropertyExifDictionary: [
+                    kCGImagePropertyExifDateTimeOriginal: "2025:06:15 10:00:00",
+                ],
+                kCGImagePropertyGPSDictionary: [
+                    kCGImagePropertyGPSDateStamp: "2025:06:15",
+                    kCGImagePropertyGPSTimeStamp: "09:00:12",
+                ],
+            ] as CFDictionary)
+            try #require(CGImageDestinationFinalize(destination))
+            return PickedPhotoMetadata.read(data as Data, timeZone: berlin)
+        }
+
+        #expect(metadata.capturedAt == (try Self.utc("2025-06-15T09:00:00Z")))
     }
 }
