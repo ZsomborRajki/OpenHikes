@@ -179,7 +179,7 @@ nonisolated extension DrawnRouteSquare {
 // MARK: - Measuring
 
 nonisolated private extension DrawnRouteSquare {
-    /// The edge of the square map of the world.
+    /// Just inside the edge of the square map of the world, in degrees.
     static let mapLatitudeLimit: Double = 85
 
     static func bounds(of points: [MKMapPoint]) -> MKMapRect {
