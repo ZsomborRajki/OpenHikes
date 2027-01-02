@@ -170,25 +170,14 @@ nonisolated public struct HikePhoto: Codable, Hashable, Identifiable, Sendable {
         longitude = coordinate?.longitude
         self.assetLocalIdentifier = assetLocalIdentifier
         self.matchEvidence = matchEvidence
-        self.importedFromListingID = importedFromListingID ?? license.map(Self.legacyOwnershipStamp)
+        self.importedFromListingID = importedFromListingID
         self.importedAuthorName = importedAuthorName
         self.isPlaceOnly = isPlaceOnly
         self.license = license
     }
 
-    /// The listing stamp a licensed copy carries so a build that predates
-    /// ``license`` still reads it as somebody else's. Such a build answers
-    /// ``isOwn`` from ``importedFromListingID`` alone, and would offer the
-    /// photograph for publishing with no credit.
-    ///
-    /// It names the Commons page, and nothing reads it as a listing.
-    static func legacyOwnershipStamp(for license: HikePhotoLicense) -> String {
-        "commons:\(license.sourceURL.absoluteString)"
-    }
-
     /// Whether this photograph is the hiker's own to publish, the question
-    /// every community path asks. ``license`` answers it on its own;
-    /// ``legacyOwnershipStamp(for:)`` is for older builds only.
+    /// every community path asks.
     public var isOwn: Bool { importedFromListingID == nil && license == nil }
 
     /// Whether this row is a place on the trail rather than a picture.
