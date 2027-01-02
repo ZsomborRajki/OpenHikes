@@ -33,6 +33,7 @@ struct HikeOfflineCountryTile: View {
         let missing = countries?.missing(from: coverage) ?? []
         let download = coverage.crossed.lazy.compactMap { countries?.downloads[$0.id] }.first
         let saving = countries?.saving(coverage) ?? .unsaved
+        let key = TaskKey(line, catalog: countries?.catalogRevision)
         Button {
             if download != nil || !missing.isEmpty { isAsking = true }
         } label: {
@@ -68,10 +69,10 @@ struct HikeOfflineCountryTile: View {
                 Text("The OpenHikes map draws a downloaded country with no signal. Downloads use Wi-Fi.")
             }
         }
-        .task(id: TaskKey(revision: line.revision, catalog: countries?.catalogRevision)) {
-            guard let countries else { return }
+        .task(id: key) {
+            guard let countries, let route = key.route else { return }
             if countries.listPhase == .idle, countries.listsNothing { await countries.refreshList() }
-            guard let measured = try? await countries.coverage(alongRoute: line.current?.route ?? []),
+            guard let measured = try? await countries.coverage(alongRoute: route),
                   !Task.isCancelled
             else { return }
             coverage = measured
@@ -83,9 +84,17 @@ struct HikeOfflineCountryTile: View {
         return failure
     }
 
-    private struct TaskKey: Equatable {
-        let revision: Int
+    /// The line itself and not ``ShownLine/revision``, which its first landing
+    /// does not move. Compared as ``WalkSummaryRouteKey`` compares it.
+    struct TaskKey: Equatable {
+        /// `nil` until the line has been read.
+        let route: [RouteCoordinate]? // swiftlint:disable:this discouraged_optional_collection
         let catalog: Int?
+
+        init(_ line: ShownLine, catalog: Int?) {
+            route = line.current?.route
+            self.catalog = catalog
+        }
     }
 
     @ViewBuilder
