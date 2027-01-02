@@ -358,11 +358,10 @@ extension HikeRecorder {
     /// Downloads the region `coordinate` falls in, unless it is being fetched,
     /// is backing off, or was loaded and the hiker has not just arrived in it.
     ///
-    /// `.loaded` means the provider had the region, not that it still does: it
-    /// lets go of the least recently used. One the hiker is walking in stays,
-    /// because live matching reads it on every fix, but one left behind can be
-    /// gone on the way back. So arriving asks again, which costs no request
-    /// while the region is still kept.
+    /// `.loaded` means the provider had the region, not that it still does:
+    /// what a recording holds it still drops past its count, and a copy can
+    /// expire. So arriving asks again, which costs no request while the region
+    /// is still kept.
     ///
     /// - Parameter previous: The fix accepted before this one, or `nil` for
     ///   the first fix of a recording or of a resumed leg, which arrives too.

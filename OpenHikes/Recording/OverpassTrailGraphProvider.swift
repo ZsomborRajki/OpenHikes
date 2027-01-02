@@ -14,6 +14,7 @@ import CoreLocation
 import Foundation
 import OpenHikesShared
 import OrderedCollections
+import Synchronization
 
 nonisolated struct TrailGraphRegion: Codable, Hashable, Sendable {
     let zoom: Int
@@ -65,6 +66,13 @@ nonisolated protocol TrailGraphProviding: Sendable {
     /// ``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``. Cheap
     /// enough to ask on every answer.
     func downloadArrival(of region: TrailGraphRegion) -> Date?
+    /// Keeps `regions`, those the recording under way has walked in, in memory
+    /// until the next call names others. Synchronous, so that the region a fix
+    /// arrives in is held before anything is read for it.
+    func holdForRecording(_ regions: Set<TrailGraphRegion>)
+    /// Lets go of every region in memory but those held for a recording. Each
+    /// is read from disk again when it is next asked for.
+    func releaseMemory() async
 }
 
 nonisolated extension TrailGraphProviding {
@@ -84,6 +92,16 @@ nonisolated extension TrailGraphProviding {
 
     /// None, for the same provider.
     func downloadArrival(of _: TrailGraphRegion) -> Date? { nil }
+
+    /// Nothing, for a provider whose regions never leave memory.
+    func holdForRecording(_: Set<TrailGraphRegion>) {
+        // It lets go of none.
+    }
+
+    /// Nothing, for the same provider.
+    func releaseMemory() {
+        // It has none to let go of.
+    }
 
     /// Downloads whatever the route crosses that isn't cached yet, then
     /// returns the merged graph. For explicit, user-initiated work, because it
@@ -175,35 +193,6 @@ nonisolated extension TrailGraphProviding {
     }
 }
 
-/// A route's graph as ``TrailGraphProviding/assembledGraph(covering:)``
-/// assembled it, and whether a region it crosses could not be fetched.
-nonisolated struct AssembledTrailGraph: Sendable {
-    /// Every region that could be read, merged, or `nil` when none could.
-    let graph: TrailGraph?
-    /// The first region fetch that failed, or `nil` when none did. Beside a
-    /// graph, it means the graph may lack that region or hold only an expired
-    /// copy of it.
-    let failure: (any Error)?
-    /// The regions the route crosses that a later read could add: each one
-    /// whose fetch failed, and each one past
-    /// ``TrailGraphProviding/maximumPrefetchRegions`` that no download holds
-    /// and the cache has no current copy of.
-    ///
-    /// Past ``TrailGraphProviding/maximumAssembledRegions`` nothing is read,
-    /// ever, so none of those is named.
-    let missingRegions: Set<TrailGraphRegion>
-
-    /// Whether the graph may lack ground a later read could add.
-    var isPartial: Bool { !missingRegions.isEmpty }
-
-    /// Whatever could be assembled, and the first failure thrown only when
-    /// nothing could.
-    func graphUnlessNothingCouldBeRead() throws -> TrailGraph? {
-        if graph == nil, let failure { throw failure }
-        return graph
-    }
-}
-
 nonisolated enum TrailGraphProviderError: LogOnlyError, Equatable, Sendable {
     /// Overpass began the query and gave up on it, with its own `remark`. It
     /// arrives as a `200`: see ``OverpassRequest/abort(_:)``.
@@ -232,6 +221,15 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     /// disk again, so no caller may treat a region it was given as kept: see
     /// ``HikeRecorder/prefetchTrailGraphIfNeeded(around:after:)``.
     private static let maximumMemoryRegions = maximumCacheFiles
+    /// How many edges the regions in memory may have between them. One is 200
+    /// to 400 bytes of heap with its share of the nodes and names, measured on
+    /// a Mac, so this is 50 to 100 MB: some 16 regions of a well-mapped valley
+    /// at 15,000 edges each, where a day's walk crosses fewer than ten.
+    static let maximumMemoryEdges = 250_000
+    /// The newest regions kept however many edges they have: as many as meet
+    /// at a corner, or a line round one in a city would be read from disk
+    /// again at every ask.
+    private static let minimumMemoryRegions = 4
     /// How long Overpass may spend on one tile's graph, in seconds. The
     /// client's own patience is derived from it: see
     /// ``OverpassRequest/idleTimeout(forServerTimeout:)``.
@@ -278,9 +276,17 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     private let squares: TrailGraphSquareLibrary?
     /// Ordered least to most recently used, for ``remember(_:for:)``.
     private var memory: OrderedDictionary<TrailGraphRegion, CachedGraph> = [:]
+    /// The regions whose last write failed, so that disk has no copy, or an
+    /// older one.
+    private var unfiled: Set<TrailGraphRegion> = []
+    /// The files being read, for a second caller to wait on.
+    private var readings: [TrailGraphRegion: Task<CachedGraph?, Never>] = [:]
+    /// See ``holdForRecording(_:)``.
+    private let recordingRegions = Mutex<Set<TrailGraphRegion>>([])
     private var inFlight: [FetchKey: InFlightFetch] = [:]
     /// Overpass's `429`, shared with every other caller in the launch.
     private let retryDeadline: OverpassRetryDeadline
+    private let maximumMemoryEdges: Int
     /// Every caller suspended in ``joinFetch(for:startingIfNeeded:)``, keyed
     /// by its claim in ``InFlightFetch/waiters``. Apart from `inFlight`, which
     /// a fetch leaves before its waiters have been handed the result.
@@ -297,6 +303,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         clock: @escaping @Sendable () -> Date = { Date() },
         squares: TrailGraphSquareLibrary? = nil,
         retryDeadline: OverpassRetryDeadline = OverpassRetryDeadline(),
+        maximumMemoryEdges: Int = OverpassTrailGraphProvider.maximumMemoryEdges,
         transport: Transport? = nil
     ) {
         self.directory = directory
@@ -306,6 +313,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         self.clock = clock
         self.squares = squares
         self.retryDeadline = retryDeadline
+        self.maximumMemoryEdges = maximumMemoryEdges
         self.transport = transport ?? OverpassRequest.liveTransport()
     }
 
@@ -330,7 +338,7 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
 
     func prefetch(around coordinate: CLLocationCoordinate2D) async throws {
         guard let key = region(containing: coordinate) else { return }
-        if cachedGraph(for: key, allowExpired: false) != nil { return }
+        if await cachedGraph(for: key, allowExpired: false) != nil { return }
         try Task.checkCancellation()
         _ = try await joinFetch(for: fetchKey(for: key), startingIfNeeded: true)
     }
@@ -468,8 +476,8 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         guard squares?.downloadSupersedes(key.region, readOver: key.arrival) != true else { return }
         var cached = CachedGraph(fetchedAt: clock(), graph: graph, format: Self.cacheFormat)
         cached.downloadArrival = key.arrival
-        remember(cached, for: key.region)
         write(cached, for: key.region)
+        remember(cached, for: key.region)
         OverpassCache.trim(directory, keeping: Self.maximumCacheFiles, at: clock())
     }
 
@@ -497,16 +505,26 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
         covering coordinates: [CLLocationCoordinate2D]
     ) async throws -> TrailGraph? {
         var graphs: [TrailGraph] = []
-        for key in Set(coordinates.compactMap(region(containing:))) {
+        // Those in memory first, or reading the others would let go of them,
+        // and each would be read from disk in its turn.
+        let (absent, held) = Set(coordinates.compactMap(region(containing:)))
+            .partitioned { memory[$0] != nil }
+        for key in held + absent {
             if let graph = try await heldGraph(for: key) { graphs.append(graph) }
         }
-        return TrailGraph.merged(graphs)
+        return graphs.count > 1 ? await Self.merged(graphs) : graphs.first
+    }
+
+    /// Off the actor, for the reason ``storedGraph(for:)`` reads off it.
+    @concurrent
+    nonisolated private static func merged(_ graphs: [TrailGraph]) async -> TrailGraph? {
+        TrailGraph.merged(graphs)
     }
 
     /// `key`'s current copy, else the one on its way, else an expired one. A
     /// fetch that fails is thrown only where there is no expired copy.
     private func heldGraph(for key: TrailGraphRegion) async throws -> TrailGraph? {
-        if let current = cachedGraph(for: key, allowExpired: false) { return current.graph }
+        if let current = await cachedGraph(for: key, allowExpired: false) { return current.graph }
         do {
             // Joins as a waiter, so that a recording that stops does not
             // cancel the download under a measurement reading the same region.
@@ -514,53 +532,111 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
                 return landed
             }
         } catch {
-            guard let expired = cachedGraph(for: key, allowExpired: true) else { throw error }
+            guard let expired = await cachedGraph(for: key, allowExpired: true) else { throw error }
             return expired.graph
         }
-        return cachedGraph(for: key, allowExpired: true)?.graph
+        return await cachedGraph(for: key, allowExpired: true)?.graph
     }
 
     /// An expired copy doesn't count, though ``cachedGraph(covering:)`` falls
     /// back to it: ``assembledGraph(covering:)`` then looks for a newer one in
     /// a downloaded area.
-    func isKept(around coordinate: CLLocationCoordinate2D) -> Bool {
+    func isKept(around coordinate: CLLocationCoordinate2D) async -> Bool {
         guard let key = region(containing: coordinate) else { return false }
-        return cachedGraph(for: key, allowExpired: false) != nil
+        return await cachedGraph(for: key, allowExpired: false) != nil
+    }
+}
+
+// MARK: - The regions in memory and on disk
+
+extension OverpassTrailGraphProvider {
+    /// The region kept in memory or on disk, or `nil`.
+    private func cachedGraph(for key: TrailGraphRegion, allowExpired: Bool) async -> CachedGraph? {
+        guard let cached = await storedGraph(for: key),
+              allowExpired || isCurrent(cached, for: key) else { return nil }
+        touch(key)
+        return cached
     }
 
-    /// The region kept in memory or on disk, or `nil`. A file that will not
-    /// decode is a miss too, and is deleted.
-    private func cachedGraph(
-        for key: TrailGraphRegion,
-        allowExpired: Bool
-    ) -> CachedGraph? {
-        if let cached = memory[key] {
-            guard allowExpired || isCurrent(cached, for: key) else { return nil }
-            touch(key)
-            return cached
-        }
+    /// `key`'s copy, whatever its age. Read off the actor, because a file
+    /// takes a tenth of a second and more to decode, a line can need two
+    /// dozen, and live matching would wait behind them all.
+    private func storedGraph(for key: TrailGraphRegion) async -> CachedGraph? {
+        if let held = memory[key] { return held }
+        let reading = readings[key] ?? beginReading(key)
+        let stored = await reading.value
+        // A fetch that landed meanwhile is newer than the file.
+        return memory[key] ?? stored
+    }
 
+    private func beginReading(_ key: TrailGraphRegion) -> Task<CachedGraph?, Never> {
         let url = fileURL(for: key)
+        let reading = Task {
+            let stored = await Self.decodeFile(at: url)
+            readings[key] = nil
+            if let stored, memory[key] == nil { remember(stored, for: key) }
+            return stored
+        }
+        readings[key] = reading
+        return reading
+    }
+
+    /// A file that will not decode is a miss, and is deleted.
+    @concurrent
+    nonisolated private static func decodeFile(at url: URL) async -> CachedGraph? {
         guard let data = try? Data(contentsOf: url) else { return nil }
         guard let cached = try? JSONDecoder().decode(CachedGraph.self, from: data) else {
             try? FileManager.default.removeItem(at: url)
             return nil
         }
-        guard allowExpired || isCurrent(cached, for: key) else { return nil }
-        remember(cached, for: key)
         return cached
     }
 
-    /// Keeps `cached` as the most recently used region, dropping the least
-    /// recently used past ``maximumMemoryRegions``. Assigned and then moved,
-    /// because the subscript leaves a replaced entry at its old place in the
-    /// order.
+    /// Keeps `cached` as the most recently used region, and lets go of the
+    /// least recently used past the bounds. Assigned and then moved, because
+    /// the subscript leaves a replaced entry at its old place in the order.
     private func remember(_ cached: CachedGraph, for key: TrailGraphRegion) {
         memory[key] = cached
         touch(key)
+        var edges = memory.values.reduce(0) { $0 + $1.graph.edges.count }
+        for old in releasableRegions().dropLast(Self.minimumMemoryRegions)
+            where edges > maximumMemoryEdges || memory.count > Self.maximumMemoryRegions {
+            let count = memory[old]?.graph.edges.count ?? 0
+            if letGo(of: old) { edges -= count }
+        }
+        // The count holds whatever a recording holds and the disk refuses.
         if memory.count > Self.maximumMemoryRegions {
             memory.removeFirst(memory.count - Self.maximumMemoryRegions)
         }
+    }
+
+    /// The regions in memory that no recording holds, least recently used
+    /// first.
+    private func releasableRegions() -> [TrailGraphRegion] {
+        let held = recordingRegions.withLock(\.self)
+        return memory.keys.filter { !held.contains($0) }
+    }
+
+    nonisolated func holdForRecording(_ regions: Set<TrailGraphRegion>) {
+        recordingRegions.withLock { $0 = regions }
+    }
+
+    func releaseMemory() {
+        for key in releasableRegions() { letGo(of: key) }
+    }
+
+    /// Takes `key` out of memory, unless disk has no copy of it and will not
+    /// take one: the next ask would download it again. Its file is stamped as
+    /// used now, or the trim would delete it by the day it was written.
+    @discardableResult private func letGo(of key: TrailGraphRegion) -> Bool {
+        guard let cached = memory[key] else { return false }
+        let isFiled = !unfiled.contains(key) && (try? FileManager.default.setAttributes(
+            [.modificationDate: Date()],
+            ofItemAtPath: fileURL(for: key).path
+        )) != nil
+        guard isFiled || write(cached, for: key) else { return false }
+        memory[key] = nil
+        return true
     }
 
     /// Moves `key` to the newest end of the eviction order.
@@ -579,12 +655,19 @@ actor OverpassTrailGraphProvider: TrailGraphProviding {
     }
 
     /// Best effort: the caller already has the graph, so a write that fails
-    /// must not fail the fetch.
-    private func write(_ cached: CachedGraph, for key: TrailGraphRegion) {
+    /// must not fail the fetch. Answers whether the file was written.
+    @discardableResult private func write(_ cached: CachedGraph, for key: TrailGraphRegion) -> Bool {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         // On every write, because a write is what makes the directory.
         try? directory.excludeFromBackup()
-        try? JSONEncoder().encode(cached).write(to: fileURL(for: key), options: .atomic)
+        do {
+            try JSONEncoder().encode(cached).write(to: fileURL(for: key), options: .atomic)
+            unfiled.remove(key)
+            return true
+        } catch {
+            unfiled.insert(key)
+            return false
+        }
     }
 
     private func fileURL(for key: TrailGraphRegion) -> URL {

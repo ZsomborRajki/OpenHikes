@@ -46,6 +46,9 @@ final class OpenHikesModel {
     /// double. The trail maker has the one other provider. See
     /// ``TrailGraphProviders``.
     let trailGraphProvider: (any TrailGraphProviding)?
+    // periphery:ignore - held and never read: releasing it ends the
+    // observation.
+    @ObservationIgnored private let trailGraphRelease: LifecycleObservation
     /// Reports on the CloudKit mirroring SwiftData does for the store built
     /// above, and remembers whether the user wants it at all. It carries
     /// nothing about this device: see ``HikeLocalState``.
@@ -192,6 +195,7 @@ final class OpenHikesModel {
         hikingRouteSquares: HikingRouteSquares? = nil,
         selectedLine: SelectedLine = SelectedLine(),
         defaults: UserDefaults = .standard,
+        lifecycleCenter: NotificationCenter = .default,
         startupIssue: StorageStartupIssue? = nil,
         isSyncingThisLaunch: Bool = false
     ) {
@@ -252,15 +256,14 @@ final class OpenHikesModel {
         // the first frame: see *A launch* in `OpenHikesModel+Weather.swift`.
         weatherFocus = WeatherFocus(subject: weatherManager.state.subject)
         self.trailGraphProvider = trailGraphProvider
+        trailGraphRelease = Self.releaseOnMemoryWarning([trailGraphProvider, routingGraphProvider], on: lifecycleCenter)
         self.defaults = defaults
         storedSettings = StoredSettings(defaults: defaults)
         self.startupIssue = startupIssue
         // A store that failed to open leaves the in-memory fallback, which
         // mirrors nothing whatever the switch says.
         cloudSync = CloudSyncCoordinator(
-            defaults: defaults,
-            isSyncingThisLaunch: isSyncingThisLaunch,
-            storageIsDurable: storageIsDurable
+            defaults: defaults, isSyncingThisLaunch: isSyncingThisLaunch, storageIsDurable: storageIsDurable
         )
         // Before the launch work, which opens the downloads while it adopts
         // the walk under way.
