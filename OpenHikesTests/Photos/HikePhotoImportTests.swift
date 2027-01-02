@@ -111,24 +111,22 @@ struct HikePhotoImportTests {
         let sandbox = PhotoStoreSandbox()
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context)
-        let data = SamplePhoto.png
 
-        // Deleted while the bytes are being written: the `await` inside `add`
-        // is the window, and an unstructured task on this same actor is what
-        // makes the two interleave deterministically rather than by luck —
-        // it cannot start until this test suspends, which it does at `value`.
-        let importing = Task { @MainActor in
-            await HikePhotoImport.add(
-                data,
-                to: hike,
-                coordinate: nil,
-                store: sandbox.store
-            )
-        }
-        context.delete(hike)
-        try context.save()
-        let stored = await importing.value
+        var photosOnDiskWhenDeleted: Int?
+        let stored = await HikePhotoImport.add(
+            SamplePhoto.png,
+            to: hike,
+            coordinate: nil,
+            pinStillHolds: {
+                photosOnDiskWhenDeleted = Self.fileCount(in: sandbox.store.directory)
+                context.delete(hike)
+                try? context.save()
+                return true
+            },
+            store: sandbox.store
+        )
 
+        #expect(photosOnDiskWhenDeleted == 1)
         #expect(stored == nil)
         #expect(!hike.isAttached)
         #expect(hike.photos.isEmpty, "a detached model must not be written to")
