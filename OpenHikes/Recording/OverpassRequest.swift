@@ -68,9 +68,10 @@ nonisolated enum OverpassRequest {
 
     /// A POST of `query` to `endpoint`.
     ///
-    /// The body goes through `URLComponents.percentEncodedQuery`, because `;`,
-    /// `=`, `&` and `+` all appear in ordinary filters, and one left unescaped
-    /// truncates the query into something that still parses.
+    /// The body goes through `URLComponents.percentEncodedQuery`, which escapes
+    /// the `=` and `&` of the filters: a bare `&` would end the query there. It
+    /// leaves `;`, which Overpass takes, and `+`, which a form reads as a space,
+    /// so a query must not hold one.
     ///
     /// - Parameter serverTimeout: The `[timeout:]` the query itself carries:
     ///   see ``idleTimeout(forServerTimeout:)``.

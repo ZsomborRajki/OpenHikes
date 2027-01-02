@@ -2,9 +2,8 @@
 //  HikeRecorder+Persistence.swift
 //  OpenHikes
 //
-//  Persistence, session lifecycle, and failure/reset helpers for
-//  HikeRecorder, split out to keep HikeRecorder+Helpers.swift under the
-//  file-length limit.
+//  From a stopped journal to a saved hike, and how a failure or a reset
+//  leaves the recorder.
 //
 
 import CoreLocation

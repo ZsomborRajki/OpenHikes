@@ -2,8 +2,8 @@
 //  HikeRecorder+Lifecycle.swift
 //  OpenHikes
 //
-//  Session lifecycle methods for HikeRecorder, split out to keep companion
-//  files under the file-length limit.
+//  How a recording comes back at a launch and how a Start becomes one, what
+//  happens to each fix, and the trail graph fetched ahead of the walk.
 //
 
 import CoreLocation
