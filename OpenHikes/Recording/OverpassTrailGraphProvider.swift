@@ -563,12 +563,18 @@ extension OverpassTrailGraphProvider {
     /// decoding takes beside the graphs themselves is never taken twice over.
     private func beginReading(_ key: TrailGraphRegion) -> Task<CachedTrailGraph?, Never> {
         let url = fileURL(for: key)
-        let reading = Task { [ahead = Array(readings.values)] in
+        let reading = Task { [ahead = Array(readings.values)] () -> CachedTrailGraph? in
             for earlier in ahead { _ = await earlier.value }
-            let stored = await Self.decodeFile(at: url)
+            let file = await Self.decodeFile(at: url)
             readings[key] = nil
-            if let stored, memory[key] == nil { remember(stored, for: key) }
-            return stored
+            guard let file else { return nil }
+            if memory[key] == nil {
+                // An earlier build's JSON is decoded once, and read packed
+                // from then on.
+                if !file.isPacked { write(file.cached, for: key) }
+                remember(file.cached, for: key)
+            }
+            return file.cached
         }
         readings[key] = reading
         return reading
@@ -576,13 +582,13 @@ extension OverpassTrailGraphProvider {
 
     /// A file that will not decode is a miss, and is deleted.
     @concurrent
-    nonisolated private static func decodeFile(at url: URL) async -> CachedTrailGraph? {
+    nonisolated private static func decodeFile(at url: URL) async -> (cached: CachedTrailGraph, isPacked: Bool)? {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
         guard let cached = try? CachedTrailGraph(decoding: data) else {
             try? FileManager.default.removeItem(at: url)
             return nil
         }
-        return cached
+        return (cached, CachedTrailGraph.isPacked(data))
     }
 
     /// Keeps `cached` as the most recently used region, and lets go of the

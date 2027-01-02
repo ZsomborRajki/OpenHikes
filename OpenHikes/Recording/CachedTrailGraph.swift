@@ -48,10 +48,10 @@ nonisolated extension CachedTrailGraph {
     /// very same `Double`s, and an edge's length is worked out from them again
     /// as each source worked it out.
     private static let coordinateScale: Int32 = 10_000_000
-    /// The largest JSON file still read, some 30,000 edges. Decoding one takes
-    /// more than five times its size in memory, so a city's is refused and the
-    /// region fetched again.
-    static let maximumJSONBytes = 8_000_000
+    /// The largest JSON file still read, some 140,000 edges: twice the region
+    /// of Innsbruck. Decoding one takes five to seven times its size in memory,
+    /// so a metropolis's is refused and the region fetched again.
+    static let maximumJSONBytes = 32_000_000
 }
 
 // MARK: - Writing
@@ -136,7 +136,7 @@ nonisolated extension CachedTrailGraph {
     /// from being asked for again; it can go once a release that packs its
     /// files has been out for longer than ``OverpassCache/lifetime``.
     init(decoding file: Data) throws {
-        guard file.starts(with: Self.magic) else {
+        guard Self.isPacked(file) else {
             guard file.count <= Self.maximumJSONBytes else { throw PackedFileError.wrongFormat }
             self = try JSONDecoder().decode(Self.self, from: file)
             return
@@ -145,12 +145,19 @@ nonisolated extension CachedTrailGraph {
             bytes: try PackedEnvelope.body(of: file, magic: Self.magic, version: Self.formatVersion)
         )
         fetchedAt = try reader.readDate()
-        format = Int(truncatingIfNeeded: try reader.readVarint())
+        guard let format = Int(exactly: try reader.readVarint()) else { throw PackedFileError.corrupt }
+        self.format = format
         downloadArrival = try reader.readVarint() == 0 ? nil : reader.readDate()
         let strings = try reader.readStrings()
         let nodes = try reader.readNodes(scale: Self.coordinateScale)
         graph = TrailGraph(nodes: nodes, edges: try reader.readEdges(between: nodes, strings: strings))
         guard reader.isAtEnd else { throw PackedFileError.corrupt }
+    }
+}
+
+nonisolated extension CachedTrailGraph {
+    static func isPacked(_ file: Data) -> Bool {
+        file.starts(with: magic)
     }
 }
 
@@ -191,7 +198,8 @@ nonisolated private extension PackedReader {
                 let from = end &+ (try readStep())
                 end = from &+ (try readStep())
                 let places = Int64(nodes.startIndex)..<Int64(nodes.endIndex)
-                guard places.contains(from), places.contains(end) else { throw PackedFileError.corrupt }
+                guard places.contains(from), places.contains(end), (0...Int64(Int32.max)).contains(segment)
+                else { throw PackedFileError.corrupt }
                 edges.append(TrailGraphEdge(
                     id: TrailGraphEdgeID(wayID: way, segmentIndex: Int(segment)),
                     from: nodes[Int(from)],

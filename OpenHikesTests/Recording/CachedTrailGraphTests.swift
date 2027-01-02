@@ -129,8 +129,54 @@ struct CachedTrailGraphTests {
         #expect(throws: PackedFileError.unsupportedVersion(CachedTrailGraph.formatVersion + 1)) {
             try CachedTrailGraph(decoding: nextVersion)
         }
-        #expect(throws: PackedFileError.self) { try CachedTrailGraph(decoding: bytes.dropLast(4)) }
+        for length in 0..<bytes.count {
+            #expect(throws: (any Error).self) { try CachedTrailGraph(decoding: bytes.prefix(length)) }
+        }
         #expect(throws: (any Error).self) { try CachedTrailGraph(decoding: Data("not a region".utf8)) }
+    }
+
+    /// The envelope has no checksum, so a changed number can read as another
+    /// graph. It must never trap, here or as the graph is filed again.
+    @Test("a number out of place in a file never traps its reader")
+    func damagedNumbersNeverTrap() throws {
+        let file = try Self.file(of: OverpassTrailGraphProvider.decodeGraph(from: Data(Self.gappedAnswer.utf8)))
+        let body = try PackedEnvelope.body(
+            of: file.encoded(),
+            magic: CachedTrailGraph.magic,
+            version: CachedTrailGraph.formatVersion
+        )
+        for place in body.indices {
+            for number: UInt64 in [.max, .max - 1, 1 << 63, 1 << 32, 1000] {
+                var damaged = body
+                damaged.replaceSubrange(place...place, with: PackedVarint.bytes(of: number))
+                let bytes = PackedEnvelope.file(
+                    magic: CachedTrailGraph.magic,
+                    version: CachedTrailGraph.formatVersion,
+                    body: Data(damaged)
+                )
+                guard let read = try? CachedTrailGraph(decoding: bytes) else { continue }
+                _ = try? read.encoded()
+            }
+        }
+    }
+
+    @Test("names with an emoji, a null or nothing in them, and ground at the date line, are read back")
+    func oddNamesAndGroundRoundTrip() throws {
+        let answer = """
+        {"elements": [
+            {"type":"node","id":1,"lat":85.0511287,"lon":179.9999999},
+            {"type":"node","id":2,"lat":85.0511286,"lon":-180},
+            {"type":"node","id":3,"lat":-85.0511287,"lon":180},
+            {"type":"way","id":1,"nodes":[1,2],"tags":{"highway":"path","name":"🥾👨‍👩‍👧 Weg"}},
+            {"type":"way","id":2,"nodes":[2,3],"tags":{"highway":"path","name":"a\\u0000b"}},
+            {"type":"way","id":3,"nodes":[3,1],"tags":{"highway":"path","name":""}}
+        ]}
+        """
+        let graph = try OverpassTrailGraphProvider.decodeGraph(from: Data(answer.utf8))
+        try #require(graph.edges.map(\.name) == ["🥾👨‍👩‍👧 Weg", "a\0b", ""])
+        let filed = Self.file(of: graph)
+
+        #expect(try CachedTrailGraph(decoding: filed.encoded()) == filed)
     }
 
     @Test("an edge whose node the graph lacks is refused, never filed as another")
