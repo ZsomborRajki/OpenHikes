@@ -226,8 +226,9 @@ nonisolated protocol CommunityPublishing: Sendable {
     /// without an account), never flattened into an empty queue. Nothing about
     /// being a reviewer is stored.
     ///
-    /// A notice whose submission is missing or already published is left out,
-    /// and the read pages past it: the ceiling is on entries a reviewer can act
+    /// A notice whose submission is missing or already published, or that names
+    /// something else, is left out, and the read pages past it. Several for one
+    /// submission are one entry: the ceiling is on entries a reviewer can act
     /// on, not on notices.
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch
