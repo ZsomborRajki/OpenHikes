@@ -2,10 +2,9 @@
 //  PausedLegEdgeTests.swift
 //  OpenHikesDataTests
 //
-//  The paused-leg rule (#962) at the edges where the readings of it used to
-//  disagree without anything saying so (#1035): a lone fix between two
-//  pauses, a pause on a route's first or last leg, a route made of nothing
-//  but lone fixes, and routes of one point or none.
+//  The paused-leg rule at its edges: a lone fix between two pauses, a pause on
+//  a route's first or last leg, a route made of nothing but lone fixes, and
+//  routes of one point or none.
 //
 //  Every consumer here reads the rule through ``TrailRuns``. What each one
 //  does with a lone fix is its own decision, and these pin it: the profile

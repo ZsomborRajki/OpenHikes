@@ -2,7 +2,7 @@
 //  RouteProfilePreferredTieTests.swift
 //  OpenHikesDataTests
 //
-//  A projection that lets the caller say which stretches count (#1114). On an
+//  A projection that lets the caller say which stretches count. On an
 //  out-and-back every point has a twin on the other leg, and the plain search
 //  answers the outbound one; a caller that knows the return leg is the one
 //  that matters gets it — and gets nothing else, because a preferred stretch
@@ -59,8 +59,8 @@ struct RouteProfilePreferredTieTests {
         #expect(preferred.offRouteMeters == plain.offRouteMeters)
     }
 
-    /// The picker's positional tier asks this way only for the coordinate
-    /// (#1334), so with nothing preferred a tie must go where the plain
+    /// The picker's positional tier asks this way only for the coordinate,
+    /// so with nothing preferred a tie must go where the plain
     /// search sends it, to the start of the route.
     @Test("with nothing preferred a tie goes where the plain search sends it")
     func nothingPreferredIsThePlainSearch() throws {

@@ -4,7 +4,7 @@
 //
 //  `OpenHikesModel` follows the selected hike in the store, so a line another
 //  device saved for it reaches the readers the model owns, and lets the hike
-//  go when nothing is selected (#1228). The watch's own behaviour is
+//  go when nothing is selected. The watch's own behaviour is
 //  `SelectedLineStoreWatchTests`', and the four readers' is
 //  `SelectedLineImportTests`'; this is the wiring between the selection and
 //  the watch, through a real model.

@@ -5,14 +5,9 @@
 //  Whether the iCloud row matches each mirroring event's end to its own
 //  beginning.
 //
-//  The reducer used to hear an outcome with no event attached, and kept one
-//  flag for "under way" and one slot for a failure across all of them. So an
-//  export that ended while an import was still running put "Synced with
-//  iCloud" over the import, and a failure one event raised kept an
-//  overlapping event's success from stamping its time. These cases hand the
-//  reducer overlapping events, in both orders, the way the mirroring observer
-//  would, each built from its kind so that an import, an export and a setup
-//  are told apart as they are in the app.
+//  These cases hand the reducer overlapping events, in both orders, the way
+//  the mirroring observer would, each built from its kind so that an import,
+//  an export and a setup are told apart as they are in the app.
 //
 
 import CloudKit

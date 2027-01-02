@@ -2,14 +2,9 @@
 //  RouteGeometryLengthTests.swift
 //  OpenHikesDataTests
 //
-//  The one length of a line.
-//
-//  An imported file's distance, a downloaded route's, a drawn leg's and a
-//  review section's used to be summed by six private copies of the same loop,
-//  and ``CommunityImport`` could only promise in a comment that its sum was
-//  ``GPXImport``'s. Now both read ``RouteGeometry/lengthMeters(of:)``, and
-//  what it adds up is pinned here, beside the one length of a degree of
-//  longitude that every buffer is sized with.
+//  The one length of a line, which an import, a downloaded route, a drawn leg
+//  and a review section all read, and the one length of a degree of longitude
+//  that every buffer is sized with.
 //
 
 import CoreLocation
@@ -41,7 +36,7 @@ struct RouteGeometryLengthTests {
 
     /// The stored route's spelling is the same sum, less the legs a pause
     /// opened: the ground between where the hiker stopped and where they
-    /// started again is not distance (#962) — see ``RouteBoundary``.
+    /// started again is not distance — see ``RouteBoundary``.
     @Test("a stored route measures the same line, less its pauses")
     func storedRouteMatches() {
         let route = [

@@ -382,7 +382,7 @@ enum RouteEditSave {
 
     /// In a commit of its own: this is the shared main context, and a rename
     /// waiting there for its autosave is not this edit's to roll back.
-    /// ``HikeDeletion/delete(_:store:workouts:save:)`` does the same.
+    /// ``HikeDeletion/delete(_:store:workouts:deletedAt:save:)`` does the same.
     private static func commitPending(in context: ModelContext, save: (ModelContext) throws -> Void) -> Bool {
         do {
             if context.hasChanges { try save(context) }

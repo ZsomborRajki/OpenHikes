@@ -2,7 +2,7 @@
 //  AutoPausePolicyParityTests.swift
 //  OpenHikesDataTests
 //
-//  Holds Auto-Pause's figures for standing still to the recorder's (#1470).
+//  Holds Auto-Pause's figures for standing still to the recorder's.
 //
 //  A silence with no motion answer is called a stop only when the fixes
 //  before it showed the hiker standing, because that is when the recorder's

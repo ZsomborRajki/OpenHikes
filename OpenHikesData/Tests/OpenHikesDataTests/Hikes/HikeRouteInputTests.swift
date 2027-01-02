@@ -2,15 +2,10 @@
 //  HikeRouteInputTests.swift
 //  OpenHikesDataTests
 //
-//  What a hike looks like off the main actor, and the one decision in it.
-//
-//  The widget's trail snapshot and the watch's trail package used to start
-//  from two copies of this type with the same five fields, and they disagreed
-//  about the name: the watch was sent the one the hiker had given the hike,
-//  and the widget drew the one it was imported under. The name is what is
-//  pinned here, because it is the field a copy can get wrong while still
-//  compiling — and so is where it may be read from, because one of the three
-//  reads it off the main actor.
+//  What a hike looks like off the main actor. The name is what is pinned: the
+//  widget and the watch draw the one the hiker gave it, not the one it was
+//  imported under. So is where it may be read from: a context of its own, off
+//  the main actor.
 //
 
 import Foundation

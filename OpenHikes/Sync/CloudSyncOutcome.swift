@@ -69,8 +69,8 @@ nonisolated enum CloudSyncOutcome: Equatable, Sendable {
     /// first import begins, so it earns no "Last synced" time. An event of a
     /// kind this build does not know ends here too.
     case setUpFinished
-    /// The same for an export, which says nothing of what iCloud holds and this
-    /// device does not.
+    /// An export finished, and nothing failed. It says nothing of what iCloud
+    /// holds and this device does not.
     case succeeded
     /// Something that clears itself: see ``isTransient(_:)``.
     case transientFailure(String)

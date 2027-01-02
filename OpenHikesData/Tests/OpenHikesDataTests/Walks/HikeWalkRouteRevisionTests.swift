@@ -5,9 +5,8 @@
 //  Whether a finished walk's stretches can still be read along the hike's
 //  route. The summary draws them, and the share card climbs them, on the
 //  current line, so a line that moved under the walk has to say so even when
-//  its length did not: a reversed route used to pass, and a walk over the
-//  first quarter of it was drawn over the opposite end (#880). A pause
-//  moves the distances without moving a point (#1080).
+//  its length did not: a reversed route is as long, and a pause moves the
+//  distances without moving a point.
 //
 
 import Foundation

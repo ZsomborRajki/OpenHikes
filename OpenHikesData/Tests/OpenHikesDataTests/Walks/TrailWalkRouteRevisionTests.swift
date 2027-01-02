@@ -6,10 +6,9 @@
 //  route stops being that line, so the revision has to change for every edit
 //  that moves a distance along the route and for nothing that does not — an
 //  end over a filled-in height is a walk lost for no reason, and a missed
-//  edit is the walk that completed halfway along an extended trail (#722).
+//  edit is the walk that completed halfway along an extended trail.
 //  A pause is such an edit with no position moved: the leg it opens is no
-//  distance, so adding, dropping or moving one moves every metre after it
-//  (#1080).
+//  distance, so adding, dropping or moving one moves every metre after it.
 //
 
 import Foundation
@@ -121,7 +120,7 @@ struct TrailWalkRouteRevisionTests {
 
     /// A hike's screen works the revision out off the main actor and hands
     /// it in, so asking with the revision has to answer as asking with the
-    /// line would (#1252).
+    /// line would.
     @Test("asked with a line's revision, a record answers as it does for the line")
     func revisionAnswersAsTheLineDoes() {
         var moved = Self.route

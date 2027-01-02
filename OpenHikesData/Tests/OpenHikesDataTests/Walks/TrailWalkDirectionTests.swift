@@ -6,7 +6,7 @@
 //  it never cared which way: a walk from the stored end finishes like any
 //  other. The climb does care — a hill walked down is a descent — so each
 //  stretch is kept the way it was walked, in the same flat pairs, and the
-//  union every other reader wants is unchanged (#993).
+//  union every other reader wants is unchanged.
 //
 
 import Foundation

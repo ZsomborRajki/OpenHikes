@@ -92,7 +92,7 @@ struct InfoPlistContractTests {
     /// fail. That is the same class of silence every other key in this file is
     /// here for.
     ///
-    /// It matters more than a blank row looks: #340 makes an archived build
+    /// It matters more than a blank row looks: an archived build is
     /// tagged `v<marketing>-<build>`, so these two strings are the only thing
     /// that turns a crash report or a bug report into a revision.
     @Test("the bundle says which version and build it is", arguments: [
