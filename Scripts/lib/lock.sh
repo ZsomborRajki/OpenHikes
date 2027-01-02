@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # A lock between processes: a directory with its holder's PID in `pid`, sourced
-# by Scripts/run-ui-tests.sh and Scripts/sim-pool.sh and by
-# Scripts/lib/simulator-templates.sh. Not executable on its own.
+# by Scripts/run-ui-tests.sh, Scripts/sim-pool.sh, Scripts/offline-countries.sh
+# and Scripts/lib/simulator-templates.sh. Not executable on its own.
 #
 # Sessions in other checkouts take the same locks with their own copy of this,
 # so the directory, the file's name and the bare PID in it stay as they are.

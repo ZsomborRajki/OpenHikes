@@ -100,8 +100,8 @@
 #             file the server lists for the same build in a role <dir>'s
 #             manifest lacks stays listed. The server's tile route serves only
 #             the names it knows (OpenHikesTiles/worker.js), so a
-#             file of a new role needs the route first. --dry-run says what it
-#             would do.
+#             file of a new role needs the route first. One upload or publish
+#             runs at a time. --dry-run says what it would do.
 #   prune     Delete every archive under countries/ of a build earlier than the
 #             one the server's manifest lists for its area, and keep any other
 #             the manifest does not list, since an upload puts its files up
@@ -143,6 +143,8 @@ largest_put="${OPENHIKES_R2_LARGEST_PUT_BYTES:-$(( 5 * 1024 * 1024 * 1024 ))}"
 source "$repository_root/Scripts/lib/r2.sh"
 # shellcheck source=lib/args.sh
 source "$repository_root/Scripts/lib/args.sh"
+# shellcheck source=lib/lock.sh
+source "$repository_root/Scripts/lib/lock.sh"
 # shellcheck source=lib/swift-tool.sh
 source "$repository_root/Scripts/lib/swift-tool.sh"
 die_prefix="offline-countries"
@@ -651,15 +653,25 @@ areas() {
         --regions "$(natural_earth_file "$regions_url" "$regions_sha256")" "$@"
 }
 
+# One `publish` or `upload` at a time on this Mac. Each reads the server's list,
+# adds its areas and writes the whole back, so of two at once the later would
+# drop the earlier's areas.
+take_upload_lock() {
+    local lock="$cache/upload.lock"
+    mkdir -p "$cache"
+    take_lock "$lock" || die "another upload is running (PID ${lock_holder:-unknown}), which holds $lock"
+    trap 'rm -rf "$cache/upload.lock"' EXIT
+}
+
 [[ $# -ge 1 ]] || usage
 command="$1"
 shift
 case "$command" in
-    publish) publish "$@" ;;
+    publish) take_upload_lock; publish "$@" ;;
     build) build "$@" ;;
     trails | elevation | routing | places) add_role "$command" "$@" ;;
     areas) areas ;;
-    upload) upload "$@" ;;
+    upload) [[ "${2:-}" == "--dry-run" ]] || take_upload_lock; upload "$@" ;;
     prune) prune "$@" ;;
     inspect) prepare_tool "$tool" "${tool_flags[@]}"; "$tool" inspect "$@" ;;
     selftest) prepare_tool "$tool" "${tool_flags[@]}"; "$tool" selftest ;;
