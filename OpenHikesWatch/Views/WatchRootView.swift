@@ -68,8 +68,9 @@ struct WatchRootView: View {
             }
         }
         .tabViewStyle(.verticalPage)
-        // Over every screen, because a junction comes whichever is up. A view
-        // of its own, so the cue's read is not this body's.
+        // Over every screen, because a junction comes whichever is up. A sheet
+        // covers it and needs a banner of its own. A view of its own, so the
+        // cue's read is not this body's.
         .overlay(alignment: .top) { JunctionCueBanner() }
         .background { RecordingHaptics() }
         // The complication's tap. It shows the tab and presses nothing on it.
