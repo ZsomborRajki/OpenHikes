@@ -5,12 +5,10 @@
 //  A pause is the one gap in a route whose rise was not walked: the receiver
 //  may be somewhere else when it resumes, and the height difference across the
 //  gap is a lift, a drive or a drifting barometer rather than ground covered.
-//  The watch ends its elevation run at a pause; the phone's figures used to
-//  read straight across it, so a recording paused at 110 m and resumed at
-//  1,110 m reported a 1,020 m climb for what was 20 m of walking (#910).
+//  So the climb ends at a pause and starts again after it, as the watch's does.
 //
 //  What these pin is the climb only. The paused leg has no length on the
-//  distance axis (#962, pinned in `RouteProfilePausedTransferTests`), so the
+//  distance axis (`RouteProfilePausedTransferTests`), so the
 //  fix before a pause and the fix after it stand at one distance, and the
 //  height a resume reports is still an observation — it is the new run's
 //  start, and it belongs in the hike's extremes.
@@ -156,7 +154,7 @@ struct PauseElevationTests {
     /// The chart's series is thinned to its drawing budget, and the bucket
     /// holding the resume keeps its lowest and highest points, neither of
     /// which need be the resumed one. ``RouteProfile/climb(from:to:)`` reads
-    /// every height instead (#963), so the pause stays closed and the stretch
+    /// every height instead, so the pause stays closed and the stretch
     /// is the route's own figure to the metre.
     @Test("a pause stays closed when downsampling dropped the sample that resumed")
     func downsamplingKeepsThePauseClosed() throws {

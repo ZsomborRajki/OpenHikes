@@ -66,7 +66,7 @@ struct HikePhotoLicenseTests {
     }
 
     /// The property is spelled `license` and the blob still says `licence`,
-    /// the key every copy saved before #847 was written with. A key that
+    /// the key every copy is saved with. A key that
     /// followed the rename would read those copies as having no licence, and
     /// so as the hiker's own to publish.
     @Test("the licence is kept under the key it was first saved with")

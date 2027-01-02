@@ -5,8 +5,7 @@
 //  Which way a walk is going now, read off its matches in the order they
 //  landed. The stretches keep which way each one was walked and not when, so
 //  one union is both a walk on its way up and a walk on its way back down,
-//  and the time left times one end of the trail or the other on the answer
-//  (#1195).
+//  and the time left times one end of the trail or the other on the answer.
 //
 
 import Foundation

@@ -7,7 +7,7 @@
 //  lowest and highest point, which is the right picture and the wrong sum:
 //  every rise between two plotted points is gone. On a rolling route past the
 //  plot budget the walk's estimates and share card read a fraction of the
-//  climb the hike's own statistics report (#963).
+//  climb the hike's own statistics report.
 //
 
 import Foundation

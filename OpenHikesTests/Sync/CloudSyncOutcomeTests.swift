@@ -123,7 +123,7 @@ struct CloudSyncOutcomeTests {
 
     /// The shape a refused save takes: the records that did not fit, and the
     /// rest of the batch failing with them. The wrapper's own description is
-    /// only `Partial Failure`, which is what the row used to show.
+    /// only `Partial Failure`.
     @Test("a full account inside a partial failure is still named as one")
     func fullAccountInsidePartialFailureIsNamed() {
         let errors = [0: CKError(.batchRequestFailed), 1: CKError(.quotaExceeded)]

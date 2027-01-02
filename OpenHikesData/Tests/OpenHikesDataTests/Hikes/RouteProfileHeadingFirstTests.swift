@@ -3,11 +3,11 @@
 //  OpenHikesDataTests
 //
 //  The background feed's matcher, on the shape continuity alone gets wrong:
-//  an out-and-back whose two legs are a few metres apart (#836). Held by
+//  an out-and-back whose two legs are a few metres apart. Held by
 //  continuity, a hiker walking home is placed on the outbound leg's mirror,
 //  so the walk's coverage stops at the turn and never reaches the end. The
 //  foreground answers that with patience — `FollowAnchor` waits for three
-//  fixes that disagree (#865) — which a significant-location-change feed, a
+//  fixes that disagree — which a significant-location-change feed, a
 //  fix every five hundred metres at best, cannot afford.
 //
 //  One fix at a time on the foreground's matcher is
@@ -142,7 +142,7 @@ struct RouteProfileHeadingFirstTests {
 
     /// The rule is the watch's, so the two should put the hiker in the same
     /// place on every fix — which the constants `WatchFixPolicyParityTests`
-    /// holds equal cannot show. The walk is #836's reproduction, a fix every
+    /// holds equal cannot show. The walk is a fix every
     /// ten metres with an exact course, on which continuity alone put every
     /// fix past the turn on the outbound leg's mirror while the watch followed
     /// the hiker home.

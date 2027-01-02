@@ -2,8 +2,8 @@
 //  RouteProfileProjectedCoordinateTests.swift
 //  OpenHikesDataTests
 //
-//  The point a fix's projection fell on, answered beside its distance
-//  (#1350). A pause is no distance (see ``RouteBoundary``), so a piece a
+//  The point a fix's projection fell on, answered beside its distance.
+//  A pause is no distance (see ``RouteBoundary``), so a piece a
 //  recording resumed on and never moved along shares its whole distance with
 //  the fix before the pause, and ``RouteProfile/coordinate(atDistance:)``
 //  reads that distance back as the fix before it, or as the start of the next

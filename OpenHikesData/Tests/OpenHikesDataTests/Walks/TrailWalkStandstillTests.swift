@@ -5,10 +5,9 @@
 //  A hiker standing still while their fixes wander along the route. Every
 //  fix lands within its own accuracy of them, and a walk accepts fixes good
 //  only to 75 m, so two of them can be further apart than a turn without a
-//  step taken. Measured against the turn alone, the walk turned on every
-//  swing, and its time left with it (#1307). A turn is weighed against the
-//  two fixes' accuracies as well — and never past the gap bound, so a sparse
-//  feed's single jump still says which way at once.
+//  step taken. A turn is weighed against the two fixes' accuracies as well —
+//  and never past the gap bound, so a sparse feed's single jump still says
+//  which way at once.
 //
 
 import Foundation
@@ -43,11 +42,11 @@ struct TrailWalkStandstillTests {
         coverage.record(distance: end, accuracy: accuracy)
     }
 
-    /// The probe from #1299's review, on the matcher both feeds use: up the
-    /// trail on good fixes, then standing at the kilometre while fixes good to
-    /// 70 m swing either side. The matcher's tie-break pulls each match
-    /// towards the last, so only the wider swings land a turn apart — and
-    /// each of those turned the walk.
+    /// On the matcher both feeds use: up the trail on good fixes, then
+    /// standing at the kilometre while fixes good to 70 m swing either side.
+    /// The matcher's tie-break pulls each match towards the last, so only the
+    /// wider swings land a turn apart — and weighed against the turn alone,
+    /// each of those would turn the walk.
     @Test("fixes wandering within their accuracy at a standstill do not turn the walk")
     func aStandstillDoesNotTurnTheWalk() throws {
         let accuracy = 70.0
@@ -122,9 +121,9 @@ struct TrailWalkStandstillTests {
         #expect(coverage.direction == back)
     }
 
-    /// The trade-off #1299 made and #1307 keeps: a significant-change feed may
-    /// deliver nothing but jumps past the gap bound, and each of them has to
-    /// say which way the walk is going on its own, however poor its fix.
+    /// A significant-change feed may deliver nothing but jumps past the gap
+    /// bound, and each of them has to say which way the walk is going on its
+    /// own, however poor its fix.
     @Test("a jump past the gap bound still turns the walk at once, however uncertain", arguments: [75.0, 400.0])
     func aJumpStillTurnsTheWalk(accuracy: Double) {
         var sparse = TrailWalkCoverage()

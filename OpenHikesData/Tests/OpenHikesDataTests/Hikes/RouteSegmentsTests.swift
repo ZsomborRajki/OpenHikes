@@ -2,7 +2,7 @@
 //  RouteSegmentsTests.swift
 //  OpenHikesDataTests
 //
-//  The segments a hike's pauses cut it into (#1470): each walked run's own
+//  The segments a hike's pauses cut it into: each walked run's own
 //  distance, time and climb, the stop between two of them, and the routes
 //  that have none to show.
 //

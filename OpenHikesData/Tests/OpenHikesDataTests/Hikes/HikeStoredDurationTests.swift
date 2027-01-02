@@ -2,7 +2,7 @@
 //  HikeStoredDurationTests.swift
 //  OpenHikesDataTests
 //
-//  The clock a hike stores beside its route (#1025). Siri, Spotlight and the
+//  The clock a hike stores beside its route. Siri, Spotlight and the
 //  widget's catalogue read it for every finished hike rather than decoding
 //  each route to find two stamps, so it is worth nothing unless it is the
 //  figure the route itself gives. That agreement is what is pinned: when a

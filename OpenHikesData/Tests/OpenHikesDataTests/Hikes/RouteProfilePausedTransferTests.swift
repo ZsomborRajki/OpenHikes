@@ -2,12 +2,8 @@
 //  RouteProfilePausedTransferTests.swift
 //  OpenHikesDataTests
 //
-//  A pause is not distance (#962). The ground between the fix before a pause
-//  and the fix after it was crossed by car, by lift or not at all, and the
-//  recorder and the watch already leave it out of a walk's length. The
-//  profile used to walk straight across it: a 222 m walk with a kilometre's
-//  drive in the middle was a 1,223 m trail, and a fix in the middle of the
-//  drive matched the trail at 0 m off-route.
+//  A pause is not distance: the ground between the fix before it and the fix
+//  after it was crossed by car, by lift or not at all.
 //
 //  So a paused leg has no length on the profile's axis — the two recorded
 //  pieces meet at one distance, where the chart steps — and nothing is ever
@@ -176,7 +172,7 @@ struct RouteProfilePausedTransferTests {
         #expect(pieces[1].last?.longitude.isApproximatelyEqual(to: 0.0105, absoluteTolerance: 1e-6) == true)
     }
 
-    /// What the share card cuts the whole trail at (#1122), down to the
+    /// What the share card cuts the whole trail at, down to the
     /// edges: a pause on the first leg, a lone fix between two pauses, and a
     /// pause on the last leg.
     @Test("the profile cuts the trail where the stored route does", arguments: [

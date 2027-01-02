@@ -2,13 +2,8 @@
 //  RouteGeometryLongitudeTests.swift
 //  OpenHikesDataTests
 //
-//  The one longitude wrap, on its own.
-//
-//  ``TileBoundingBox`` and ``TrailRegion`` each used to carry a private copy,
-//  and the two had drifted into different arrangements of the same arithmetic
-//  that agreed only by luck. Now that there is one, its contract is pinned
-//  here rather than left to be inferred from whichever caller's tests happen
-//  to cross the antimeridian.
+//  The one longitude wrap, on its own, so that its contract does not rest on
+//  whichever caller's tests happen to cross the antimeridian.
 //
 
 import Foundation
