@@ -56,19 +56,27 @@ struct WeatherAtMoment<Content: View>: View {
 
 extension View {
     /// Keeps `moment` running while this view is on screen and the app is in
-    /// front. Coming back to the app moves it on at once.
-    func runsWeatherMoment(_ moment: WeatherSheetMoment) -> some View {
-        modifier(WeatherMomentRun(moment: moment))
+    /// front. Coming back to the app moves it on at once, and so does a new
+    /// reading, taken at `reading`: just after midnight its days can all begin
+    /// later than the last tick.
+    func runsWeatherMoment(_ moment: WeatherSheetMoment, reading: Date?) -> some View {
+        modifier(WeatherMomentRun(moment: moment, reading: reading))
     }
 }
 
 private struct WeatherMomentRun: ViewModifier {
+    private struct Run: Equatable {
+        let isActive: Bool
+        let reading: Date?
+    }
+
     let moment: WeatherSheetMoment
+    let reading: Date?
 
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
-        content.task(id: scenePhase == .active) {
+        content.task(id: Run(isActive: scenePhase == .active, reading: reading)) {
             guard scenePhase == .active else { return }
             await moment.run()
         }

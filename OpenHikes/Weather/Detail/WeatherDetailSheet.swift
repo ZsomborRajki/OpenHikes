@@ -105,7 +105,6 @@ struct WeatherDetailView: View {
         .task { marks = await AppleWeatherAttribution.marks() }
         // Apart from the credits' task, so that neither waits on the other.
         .weatherPlaceLookup(weather)
-        .runsWeatherMoment(moment)
     }
 
     /// The city the forecast is for, and the subject's own name only where no
@@ -178,6 +177,7 @@ struct WeatherDetailPage: View {
             .frame(maxWidth: .infinity)
         }
         .modifier(WeatherSkyBehind(snapshot: snapshot, moment: moment, calendar: calendar))
+        .runsWeatherMoment(moment, reading: snapshot?.capturedAt)
     }
 }
 
