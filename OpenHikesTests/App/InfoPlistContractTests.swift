@@ -139,6 +139,18 @@ struct InfoPlistContractTests {
         )
     }
 
+    /// Without this the system asks for more photos over *Find Photos of This
+    /// Hike*, which never hears what was selected there and does not search
+    /// again. The app's own button does (`PhotoDiscoveryController`).
+    @Test("the system's own prompt to select more photos is off")
+    func limitedLibraryPromptIsOff() {
+        #expect(
+            Bundle.main.object(
+                forInfoDictionaryKey: "PHPhotoLibraryPreventAutomaticLimitedAccessAlert"
+            ) as? Bool == true
+        )
+    }
+
     /// Matched by type alone, and a type the app does not know only opens it:
     /// the hiker taps *Record a Hike*, and nothing is recording. Nor does a
     /// symbol the system lacks say so; it draws nothing.
