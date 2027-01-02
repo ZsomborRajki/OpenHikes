@@ -45,6 +45,7 @@ extension MapView.Coordinator {
     private static let communityRouteWidth: CGFloat = 3.5
     /// The open preview's own line, at full strength and a little wider.
     private static let previewedRouteWidth: CGFloat = 5
+
     /// Observes the lines the browser is showing and applies them imperatively,
     /// so an answer landing redraws MapKit and no SwiftUI view.
     func observeCommunityRoutes(_ browser: CommunityBrowser, on mapView: MKMapView) {

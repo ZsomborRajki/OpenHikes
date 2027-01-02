@@ -46,10 +46,10 @@ final class CommunityCommonsPhotos {
     @ObservationIgnored private let directory: URL
 
     /// - Parameters:
-    /// - isHidden: Observed through whatever it reads, so the map hears about
-    ///   the maker opening.
-    /// - root: Where the directories go. A suite passes its own, so that two
-    ///   never sweep each other's.
+    ///   - isHidden: Observed through whatever it reads, so the map hears about
+    ///     the maker opening.
+    ///   - root: Where the directories go. A suite passes its own, so that two
+    ///     never sweep each other's.
     init(
         source: (any CommonsPhotoSourcing)? = nil,
         filter: TrailPlaceFilter = TrailPlaceFilter(defaults: nil),
