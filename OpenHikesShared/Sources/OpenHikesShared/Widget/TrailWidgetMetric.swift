@@ -191,17 +191,24 @@ public enum WidgetFormat {
     /// would fail in Scottish Gaelic, which writes `mì`, and in Lakota, which
     /// writes both units out.
     ///
-    /// Kept for each identifier, because it costs 4.9 µs against the 1.0 µs of the
-    /// formatting it decides, measured over 10,000 calls.
+    /// Kept for each ``RoadUnitsKey``, because it costs 4.9 µs against the 1.0 µs
+    /// of the formatting it decides, measured over 10,000 calls.
     public static func prefersImperialRoadUnits(in locale: Locale) -> Bool {
-        let identifier = locale.identifier
-        if let known = roadUnits.withLock({ $0[identifier] }) { return known }
+        let key = RoadUnitsKey(identifier: locale.identifier, system: locale.measurementSystem)
+        if let known = roadUnits.withLock({ $0[key] }) { return known }
         let answer = measureRoadUnits(in: locale)
-        roadUnits.withLock { $0[identifier] = answer }
+        roadUnits.withLock { $0[key] = answer }
         return answer
     }
 
-    private static let roadUnits = Mutex<[String: Bool]>([:])
+    /// The Measurement System setting changes the device's locale under a
+    /// running app and leaves its identifier as it was.
+    private struct RoadUnitsKey: Hashable {
+        let identifier: String
+        let system: Locale.MeasurementSystem
+    }
+
+    private static let roadUnits = Mutex<[RoadUnitsKey: Bool]>([:])
 
     /// Five kilometers: far enough past a kilometer that no locale renders it in
     /// the smaller unit, so the unit is the only difference there can be.

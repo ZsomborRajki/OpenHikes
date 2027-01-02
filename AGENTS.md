@@ -981,8 +981,7 @@ is promoted, and stamps the version at build time: the tags, not
   its heights nor its style.** `VectorTileArchives` keeps all four, so that a
   copy drawn before any changed is drawn again, and every drawing, the server's
   and a country's, takes its language and its unit from there, and never from
-  the device. `VectorTileDrawing` says which changes to the
-  style that covers.
+  the device. `VectorTileDrawing` says which changes to the style that covers.
 - **The look is OpenStreetMap Carto's**, under `OpenHikes/Tiles/Vector/`.
   Points, icons and patterns are read out of Carto's style, never written by
   hand (`Scripts/carto-points.sh`).
