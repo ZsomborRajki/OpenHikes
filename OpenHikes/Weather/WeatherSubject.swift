@@ -201,17 +201,10 @@ final class WeatherFocus {
         self.subject = subject
     }
 
-    /// Makes the hiker the subject when nothing else has claimed it. Without
-    /// it, a launch that restores no selection would leave the badge on the
-    /// stored reading, growing older.
-    func defaultToHiker(at coordinate: CLLocationCoordinate2D) {
-        guard subject == nil else { return }
-        subject = .me(coordinate)
-    }
-
-    /// A new position for the hiker, from ``LocationManager/lastMove``. Moves
-    /// `me`, and a `trail` within ``trailFollowRadius``, but never a searched
-    /// place.
+    /// A new position for the hiker, from ``LocationManager/lastMove``. Takes a
+    /// badge nothing has claimed, as at a launch that restores no selection,
+    /// and moves `me` and a `trail` within ``trailFollowRadius``, but never a
+    /// searched place.
     ///
     /// Returns whether the subject changed, so that a move that is not its own
     /// cannot earn it the poll's shorter request floor.
