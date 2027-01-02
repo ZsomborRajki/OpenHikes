@@ -301,13 +301,14 @@ extension WeatherSnapshot {
     }
 
     /// When this reading was taken, for a surface that nothing redraws as it
-    /// ages. With the weekday, because it can be yesterday's.
+    /// ages. With the date, because a reading is kept until the next one
+    /// lands, and a weekday would fit last week's too.
     func formattedCaptureTime(
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> String {
         capturedAt.formatted(
-            Date.FormatStyle(locale: locale, timeZone: timeZone).weekday(.wide).hour().minute()
+            Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide).hour().minute()
         )
     }
 

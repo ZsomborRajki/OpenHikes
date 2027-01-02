@@ -74,11 +74,15 @@ struct WeatherSheetMomentTests {
 
     private static func manager() -> WeatherManager {
         let manager = WeatherManager(widgetPublisher: .inert)
+        show(.clear(celsius: 12, takenAt: opened), in: manager)
+        return manager
+    }
+
+    private static func show(_ reading: WeatherSnapshot, in manager: WeatherManager) {
         manager.applyUITestSnapshot(
-            .clear(celsius: 12, takenAt: opened),
+            reading,
             subject: .me(CLLocationCoordinate2D(latitude: 48.2082, longitude: 16.3738))
         )
-        return manager
     }
 
     private static func contentHeight(in view: UIView) -> CGFloat {
@@ -93,7 +97,7 @@ struct WeatherSheetMomentTests {
         let watch = Watch()
         let moment = Self.moment(watch)
         let window = try HostedWindow(OnPhone(phone: Phone(.active)) {
-            Self.page(Self.manager(), moment).runsWeatherMoment(moment)
+            Self.page(Self.manager(), moment)
         })
         defer { window.dismiss() }
         await window.settle(until: "the page is up and its clock waits") {
@@ -113,7 +117,7 @@ struct WeatherSheetMomentTests {
         let watch = Watch()
         let moment = Self.moment(watch)
         let phone = Phone(.active)
-        let window = try HostedWindow(OnPhone(phone: phone) { Color.clear.runsWeatherMoment(moment) })
+        let window = try HostedWindow(OnPhone(phone: phone) { Color.clear.runsWeatherMoment(moment, reading: nil) })
         defer { window.dismiss() }
         await window.settle(until: "the clock waits for its tick") { watch.isWaiting }
 
@@ -125,6 +129,20 @@ struct WeatherSheetMomentTests {
         phone.phase = .active
         await window.settle(until: "the clock has caught up") { moment.now == watch.time && watch.isWaiting }
         #expect(watch.waits == 2, "it ran once before and once after, and never in between")
+    }
+
+    @Test("a reading that lands is drawn at the time it lands, not at the last tick's")
+    func newReadingMovesTheClock() async throws {
+        let watch = Watch()
+        let moment = Self.moment(watch)
+        let manager = Self.manager()
+        let window = try HostedWindow(OnPhone(phone: Phone(.active)) { Self.page(manager, moment) })
+        defer { window.dismiss() }
+        await window.settle(until: "the clock waits for its tick") { watch.isWaiting }
+
+        watch.time = Self.opened.addingTimeInterval(Self.minute / 2)
+        Self.show(.clear(celsius: 14, takenAt: watch.time), in: manager)
+        await window.settle(until: "the clock has moved on without a tick") { moment.now == watch.time }
     }
 
     @Test("a tick does not draw the whole page again")
