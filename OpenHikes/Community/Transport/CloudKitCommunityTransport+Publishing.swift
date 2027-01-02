@@ -82,6 +82,13 @@ nonisolated extension CloudKitCommunityTransport {
         return (live as? NSObject) == (new as? NSObject)
     }
 
+    /// The name a submission is published under, or a throw for a name no upload
+    /// has: `CKRecord.ID` raises on one over CloudKit's limit.
+    static func publicationID(of kind: CommunityUploadKind, submissionID: String) throws -> CKRecord.ID {
+        guard CommunitySchema.isSubmissionName(submissionID) else { throw CommunityFailure.noLongerAvailable }
+        return CKRecord.ID(recordName: kind.publishedName(forSubmission: submissionID))
+    }
+
     /// Writes the fields changed on a fetched submission. `.changedKeys`, so
     /// that the others are not written back over what somebody has made of them
     /// since the fetch.
@@ -125,14 +132,16 @@ nonisolated extension CloudKitCommunityTransport {
                 Self.logger.error("Refused to decline \(submissionID, privacy: .public): it is not an upload.")
                 throw CommunityFailure.noLongerAvailable
             }
-            let publishedID = CKRecord.ID(recordName: kind.publishedName(forSubmission: submissionID))
-            let live = try await publication(
-                named: publishedID,
-                of: kind,
-                submissionID: submissionID,
-                reading: [kind.backReference]
-            )
-            if live != nil { try await deleteIfThere(publishedID) }
+            // A name no upload has was never published either.
+            if let publishedID = try? Self.publicationID(of: kind, submissionID: submissionID),
+               try await publication(
+                   named: publishedID,
+                   of: kind,
+                   submissionID: submissionID,
+                   reading: [kind.backReference]
+               ) != nil {
+                try await deleteIfThere(publishedID)
+            }
             // One delete for both records: the notice holds a `.deleteSelf`
             // reference to the submission
             // (`CloudKitCommunityTransport+Queueing.swift`), so it goes too.
