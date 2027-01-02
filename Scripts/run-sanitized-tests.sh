@@ -81,6 +81,13 @@ fi
 
 mkdir -p "$logs"
 
+# Whether a log has a test begun or ended in it, in Swift Testing's words,
+# whatever symbol leads them, or XCTest's. The start of the whole run is neither.
+reached_a_test() {
+    [[ -n "$(grep -aE ' Test .*(started\.|(passed|failed) after )|Test [Cc]ase .*(started|passed|failed)' "$1" \
+        | grep -av ' Test run started')" ]]
+}
+
 for (( attempt = 1; attempt <= attempts; attempt++ )); do
     log="$logs/tsan-attempt-${attempt}.log"
     [[ -z "$result_bundle" ]] || rm -rf "$result_bundle"
@@ -94,7 +101,9 @@ for (( attempt = 1; attempt <= attempts; attempt++ )); do
         exit 1
     fi
 
-    if ! grep -qE 'never finished bootstrapping|while preparing to run tests' "$log"; then
+    # A bootstrap that failed is not enough: xcodebuild prints it for the
+    # relaunch after a crash too, with tests already behind it.
+    if reached_a_test "$log" || ! grep -qE 'never finished bootstrapping|while preparing to run tests' "$log"; then
         echo "::error::The TSan run failed with tests having started; this is a result, not the machine."
         exit 1
     fi
