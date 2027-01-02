@@ -202,6 +202,25 @@ struct VectorTileRetirementTests {
         #expect(stub.isBrowsed(key), "the new archive's tile is the tile")
     }
 
+    /// Most reads of the manifest name the archives drawn from already.
+    @Test("a tile on its way while a read of the manifest moves nothing is filed")
+    func tileLandingAfterAReadThatMovedNothingIsFiled() async throws {
+        let (archives, _) = try archives(answer: nil)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
+        defer { stub.tearDown() }
+        StubTileProtocol.respond { _ in .init(data: VectorTileFixture.landTile) }
+        StubTileProtocol.holdResponses()
+
+        async let landing = stub.cache.loadTile(forKey: key)
+        await StubTileProtocol.waitForRequest(count: 1)
+        archives.adopt(.fixture(revision: 2, basemap: "planet-old"))
+        StubTileProtocol.releaseResponses()
+
+        #expect(isDrawn(await landing))
+        #expect(stub.cache.memoryImage(forKey: key) != nil)
+        #expect(stub.isBrowsed(key))
+    }
+
     /// The raster tile stood in for what the old archive had not, and the
     /// new one may have it.
     @Test("a raster tile that stood in for an archive that moved meanwhile is filed nowhere either")
