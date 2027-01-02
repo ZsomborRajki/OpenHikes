@@ -231,9 +231,16 @@ extension HikeRecorderTests {
         try await expectUntouched(walk)
     }
 
+    enum SceneMove: CaseIterable {
+        case toTheFront, awayFromIt
+    }
+
     /// The session is known by then, and its figures are not.
-    @Test("the app leaving the front while a recording is read publishes no walk of nothing, and writes nothing")
-    func leavingTheFrontDuringARead() async throws {
+    @Test(
+        "the app coming to or leaving the front as a recording is read publishes no empty walk and writes nothing",
+        arguments: SceneMove.allCases
+    )
+    func sceneMovesDuringARead(_ move: SceneMove) async throws {
         let walk = try await interruptedWalk()
         let sharedStore = StubRecordingSharedStateStore()
         await sharedStore.setPendingFixes([widgetFix(for: walk)])
@@ -252,7 +259,10 @@ extension HikeRecorderTests {
         let recovering = Task { await recorder.recoverOpenSession() }
         await settleDelegateHop(until: "the recovery to open the journal") { gate.hasEntered }
 
-        recorder.sceneWillResignActive()
+        switch move {
+        case .toTheFront: recorder.sceneDidBecomeActive()
+        case .awayFromIt: recorder.sceneWillResignActive()
+        }
         gate.letThrough()
         await recovering.value
         await recorder.sharedStateQueue.drain()

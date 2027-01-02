@@ -723,7 +723,9 @@ extension HikeRecorder {
 
     func sceneDidBecomeActive() {
         retryRecovery()
-        guard isActive else { return }
+        // As in ``sceneWillResignActive()``. The recovery merges the widget's
+        // fixes and publishes the walk itself.
+        guard isActive, phase != .recovering, !isJournalUnreadable else { return }
         // The hiker may be back from freeing some storage, and a paused walk
         // has no fix coming to try the write again.
         if journalWriteFailure != nil {
