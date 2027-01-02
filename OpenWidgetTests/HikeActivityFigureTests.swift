@@ -38,10 +38,12 @@ struct HikeActivityFigureTests {
     private static func image(
         of view: some View,
         width: CGFloat? = nil,
-        height: CGFloat? = nil
+        height: CGFloat? = nil,
+        scale: CGFloat = 1
     ) throws -> UIImage {
-        let framed = view.frame(width: width, height: height, alignment: .leading)
-        return try #require(ImageRenderer(content: framed).uiImage)
+        let renderer = ImageRenderer(content: view.frame(width: width, height: height, alignment: .leading))
+        renderer.scale = scale
+        return try #require(renderer.uiImage)
     }
 
     private static func banner(_ state: State, typeSize: DynamicTypeSize) -> some View {
@@ -120,16 +122,21 @@ struct HikeActivityFigureTests {
     /// allows, and taller in a language where it is longer.
     @Test("a refused Resume makes the banner no taller", arguments: widths, typeSizes)
     func refusalKeepsTheBannerToItsHeight(width: CGFloat, typeSize: DynamicTypeSize) throws {
-        func height(_ refusal: HikeActivityControlRefusal?) throws -> CGFloat {
+        func height(_ refusal: HikeActivityControlRefusal?, seconds: TimeInterval) throws -> CGFloat {
             let state = State(
                 distanceMeters: 4200,
                 elevationGainMeters: 320,
                 runState: .paused,
+                elapsedSeconds: seconds,
                 controlRefusal: refusal
             )
-            return try Self.image(of: Self.banner(state, typeSize: typeSize), width: width).size.height
+            // A phone's own scale: at 1 the lines round to whole points, and a
+            // shrunk figure's can add up to one more.
+            return try Self.image(of: Self.banner(state, typeSize: typeSize), width: width, scale: 3).size.height
         }
-        #expect(try height(.needsPreciseLocation) <= height(nil))
+        for seconds: TimeInterval in [0, 45_296] {
+            #expect(try height(.needsPreciseLocation, seconds: seconds) <= height(nil, seconds: seconds))
+        }
     }
 
     private static func controls(_ refusal: HikeActivityControlRefusal?, saysRefusal: Bool) throws -> CGSize {

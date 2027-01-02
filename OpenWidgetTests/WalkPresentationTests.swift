@@ -118,7 +118,7 @@ struct WalkPresentationTests {
         var paused = Self.walking
         paused.runState = .paused
         let presentation = Self.presentation(paused)
-        #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
+        #expect(presentation.secondary == .figure(value: "45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Paused")
         #expect(presentation.symbolName == "pause.circle.fill")
         #expect(presentation.accessibilityLabel.hasSuffix(", Paused"))
@@ -130,7 +130,7 @@ struct WalkPresentationTests {
         var finished = Self.walking
         finished.runState = .finished
         let presentation = Self.presentation(finished)
-        #expect(presentation.secondary == .figure(value: "0:45:00", caption: "Elapsed"))
+        #expect(presentation.secondary == .figure(value: "45:00", caption: "Elapsed"))
         #expect(presentation.statusLabel == "Finished")
         #expect(presentation.symbolName == "checkmark.circle.fill")
         #expect(presentation.primaryValue == "50%")
