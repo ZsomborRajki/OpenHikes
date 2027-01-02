@@ -384,7 +384,9 @@ final class BackgroundDeliveryTests {
         await deliver(fix(at: offTheRidge, accuracy: RouteProfile.followMatchThresholdMeters + 100))
         #expect(!session.canStart(hike), "nor does one that cannot say which side of the trail it is on")
 
-        session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[0])
+        for index in 0...2 {
+            session.recordForegroundMatch(hike: hike, profile: profile, distance: profile.distances[index])
+        }
         #expect(session.walkedHikeID == nil, "so End still stands, and no second walk starts")
     }
 }
