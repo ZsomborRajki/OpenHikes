@@ -9,7 +9,7 @@
 //  **A walked line is never changed without saying so.** A trim guesses nothing
 //  (``RouteTrim``). An answer is a line the recording itself came with
 //  (``RouteAssembly``). A stretch drawn along another path is a guess, so it is
-//  marked inferred, carries no times and is made only by hand (``RouteStep``).
+//  marked inferred and is made only by hand (``RouteStep``).
 //  *Revert to Original* undoes all of it, on any of the hiker's devices.
 //
 //  **Pushed, not presented**, so the sheet keeps its detent and the line stays
