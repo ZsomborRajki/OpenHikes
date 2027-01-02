@@ -147,6 +147,7 @@ extension CommunityUploadQueueingTests {
             ))
             #expect(lines.contains("CommunityHikeSubmission: \(Self.ownID)"))
             #expect(lines.contains("Every copy is to go, unless the hiker says otherwise above."))
+            #expect(lines.contains("A copy after the first may be gone already."))
             #expect(!request.body.contains("set"))
             #expect(request.statusValue == "Published")
             #expect(request.statusFooter == "Other hikers can find this hike now.")

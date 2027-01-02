@@ -162,8 +162,8 @@ nonisolated extension CloudKitCommunityTransport {
             in: notices,
             field: CommunitySchema.Notice.photoSubmission
         )
-        async let hikes = pendingHikes(from: notices, ids: hikeIDs)
-        async let photographs = pendingPhotos(from: notices, ids: photoIDs)
+        async let hikes = pendingHikes(from: notices, ids: hikeIDs, in: database)
+        async let photographs = pendingPhotos(from: notices, ids: photoIDs, in: database)
         var entries = try await hikes
         let sets = try await photographs
         entries.add(sets)
@@ -214,7 +214,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// The hike half of one look at the queue.
     private func pendingHikes(
         from notices: [CKRecord],
-        ids: [CKRecord.ID]
+        ids: [CKRecord.ID],
+        in database: some CommunityDatabase
     ) async throws -> CommunityReviewBatch {
         guard !ids.isEmpty else { return CommunityReviewBatch() }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
@@ -238,7 +239,7 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued submissions")
         }
 
-        let alreadyPublished = try? await published(ids, of: .route)
+        let alreadyPublished = try? await published(ids, of: .route, in: database)
         let rows = notices.compactMap { notice in
             Self.pending(from: notice, in: submissions, skipping: alreadyPublished ?? [])
         }
@@ -254,7 +255,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// the hike.
     private func pendingPhotos(
         from notices: [CKRecord],
-        ids: [CKRecord.ID]
+        ids: [CKRecord.ID],
+        in database: some CommunityDatabase
     ) async throws -> CommunityReviewBatch {
         guard !ids.isEmpty else { return CommunityReviewBatch() }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
@@ -273,7 +275,7 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued photos")
         }
 
-        let alreadyPublished = try? await published(ids, of: .photos)
+        let alreadyPublished = try? await published(ids, of: .photos, in: database)
         let rows = notices.compactMap { notice in
             Self.pendingPhotos(from: notice, in: submissions, skipping: alreadyPublished ?? [])
         }
@@ -369,13 +371,15 @@ nonisolated extension CloudKitCommunityTransport {
 
     /// Which of `submissionIDs` a published record already names, in one query.
     /// Both back-references are QUERYABLE. A submission type never is, which is
-    /// why the published one is asked.
+    /// why the published one is asked. Read to its last page, because a
+    /// submission can have more published records than one.
     ///
     /// Throws when the answer is not whole. The uploads asked about are then left
     /// out of this look, which says so (``CommunityReviewBatch/mayHaveMore``).
-    private func published(
+    private func published<Database: CommunityDatabase>(
         _ submissionIDs: [CKRecord.ID],
-        of kind: CommunityUploadKind
+        of kind: CommunityUploadKind,
+        in database: Database
     ) async throws -> Set<CKRecord.ID> {
         let references = submissionIDs.map { CKRecord.Reference(recordID: $0, action: .none) }
         let query = CKQuery(
@@ -383,15 +387,22 @@ nonisolated extension CloudKitCommunityTransport {
             predicate: NSPredicate(format: "%K IN %@", kind.backReference, references)
         )
         do {
-            let (matches, _) = try await database.records(
-                matching: query,
-                resultsLimit: Self.queueLimit
-            )
-            return Set(
-                try matches.compactMap { match in
-                    (try match.1.get()[kind.backReference] as? CKRecord.Reference)?.recordID
+            var found: Set<CKRecord.ID> = []
+            var cursor: Database.Cursor?
+            repeat {
+                let (matches, next) = try await Self.page(
+                    of: query,
+                    after: cursor,
+                    resultsLimit: Self.queueLimit,
+                    in: database
+                )
+                for match in matches {
+                    guard let reference = try match.1.get()[kind.backReference] as? CKRecord.Reference else { continue }
+                    found.insert(reference.recordID)
                 }
-            )
+                cursor = next
+            } while cursor != nil
+            return found
         } catch {
             Self.logger.error(
                 """

@@ -21,8 +21,8 @@ nonisolated struct CommunityReviewBatch: Equatable, Sendable {
     /// oldest first.
     var photographs: [CommunityPendingPhotos] = []
     /// Whether the look stopped before the end of the queue, at a limit or at a
-    /// page that failed, or left out what it could not check. The list says so, or work it did not reach would be
-    /// taken for none.
+    /// page that failed, or left out what it could not check. The list says so,
+    /// or what it does not show would be taken for none.
     var mayHaveMore = false
 
     /// Nothing to review. Not the same as not being a reviewer, which only

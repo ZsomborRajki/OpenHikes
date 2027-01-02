@@ -213,8 +213,8 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         return lines.joined(separator: "\n")
     }
 
-    /// The two records of an upload, the published one by a guess where the app does
-    /// not know its name.
+    /// The two records of an upload, the published one by a guess where the app
+    /// does not know its name.
     private static func records(of upload: OtherUpload, _ kind: CommunityUploadKind) -> [String] {
         let published = upload.publishedID ?? "\(kind.publishedName(forSubmission: upload.submissionID)) (a guess)"
         return ["\(kind.publishedType): \(published)", "\(kind.submissionType): \(upload.submissionID)"]
@@ -225,7 +225,11 @@ nonisolated struct CommunityWithdrawal: Equatable, Identifiable, Sendable {
         let noun = kind == .route ? "copy" : "set"
         var notes: [String] = []
         if !others.isEmpty {
-            notes += ["Every \(noun) is to go, unless the hiker says otherwise above.", ""]
+            notes += ["Every \(noun) is to go, unless the hiker says otherwise above."]
+            // A reset on another device takes the name out of the hike's
+            // columns, and not off the list here.
+            if kind == .route { notes += ["A copy after the first may be gone already."] }
+            notes += [""]
         }
         if !hasOneStatus, listingID == nil || others.contains(where: { $0.publishedID == nil }) {
             let guess = """

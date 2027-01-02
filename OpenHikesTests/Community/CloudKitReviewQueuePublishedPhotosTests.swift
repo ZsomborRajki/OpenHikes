@@ -100,6 +100,25 @@ struct CloudKitReviewQueuePublishedPhotosTests {
         #expect(refreshed.mayHaveMore)
     }
 
+    /// An upload can have been published twice, so a page of uploads can have
+    /// more published records than one answer holds.
+    @Test("a check whose answer takes two pages reads both", arguments: [CommunityUploadKind.route, .photos])
+    func aLongCheckIsReadToItsEnd(_ kind: CommunityUploadKind) async throws {
+        let names = (1...CloudKitCommunityTransport.queueLimit).map(ReviewQueueFixture.uploadName)
+        let uploads = names.flatMap { kind == .route ? ReviewQueueFixture.hike($0) : ReviewQueueFixture.photos($0) }
+        let published = ([Self.first] + names).map { name in
+            kind == .route
+                ? ReviewQueueFixture.listing(publishing: name)
+                : ReviewQueueFixture.contribution(publishing: name)
+        }
+        let database = ScriptedCommunityDatabase(records: uploads + published)
+
+        let queue = try await database.transport.reviewQueue()
+
+        #expect(queue.isEmpty)
+        #expect(!queue.mayHaveMore)
+    }
+
     @Test("a failed check of the published hikes leaves the hikes out, and no others")
     func failedCheckLeavesTheHikesOut() async throws {
         let database = ScriptedCommunityDatabase(
