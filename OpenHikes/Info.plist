@@ -44,7 +44,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>OpenHikes uses the camera so you can photograph a hike while you are on it. Photos are kept with that hike, and pinned to the point on the trail you had selected.</string>
+	<string>OpenHikes uses the camera so you can photograph a hike while you are on it. Photos are kept with that hike, and pinned to the trail where you took them.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>OpenHikes connects to Health to save your finished hikes as workouts, including distance and route, when you turn on Save Hikes to Health. OpenHikes reads nothing from Health on your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
