@@ -138,6 +138,8 @@ final class CommunityBrowser {
     /// under it.
     @ObservationIgnored let blockList: CommunityBlockList
     @ObservationIgnored private var nearbyTask: Task<Void, Never>?
+    /// What the nearby request that is out asks for, or `nil` with none out.
+    @ObservationIgnored private var nearbyQuestion: (area: CommunitySearchArea, scope: CommunityNearbyScope)?
     @ObservationIgnored private var nameTask: Task<Void, Never>?
     /// The outline fetch for the published hikes the nearby list holds. Apart
     /// from the nearby task, so that the lines never delay the rows.
@@ -274,6 +276,7 @@ final class CommunityBrowser {
         isBrowsing = false
         nearbyTask?.cancel()
         nearbyTask = nil
+        nearbyQuestion = nil
         wantsFirstRegion = false
         isTooFarOut = false
         // Kept for the rows that are held. An outage still running says so
@@ -293,16 +296,21 @@ final class CommunityBrowser {
     ///
     /// Only when the block took the last visible row, so the ordinary block
     /// costs nothing. It asks about ``resultsArea`` and not wherever the map is
-    /// now, because a block must not replace the list with another area's.
+    /// now, because a block must not replace the list with another area's. But a
+    /// search that is out is asked again in its place, without the author:
+    /// this request supersedes it, and the hiker would have to search twice.
     func refreshAfterBlock() {
         guard isBrowsing, !nearbyResults.isEmpty, nearbyListings.isEmpty else { return }
         // Nor while opening the tab still owes a search, which fills the list.
         guard let resultsArea, !wantsFirstRegion else { return }
+        if let nearbyQuestion {
+            requestNearby(nearbyQuestion.area, from: nearbyQuestion.scope)
+            return
+        }
         // Published only: a curated row has no author to block, and Overpass
         // would send back the same trails.
         //
-        // Unless the rows are half an answer. This request supersedes the one
-        // still out, and would drop the trails that were on their way.
+        // Unless the rows are half an answer, whose other half failed to come.
         requestNearby(resultsArea, from: awaitingOtherHalf ? .withCuratedTrails : .publishedOnly)
     }
 
@@ -345,12 +353,18 @@ final class CommunityBrowser {
         let excluded = blockList.blockedIDs
         issuedRequests += 1
         state = .searching
+        nearbyQuestion = (area, scope)
         let previous = nearbyTask
         previous?.cancel()
         requestsInFlight += 1
         nearbyTask = Task { [weak self] in
             // Runs on every exit, superseded and cancelled ones included.
-            defer { self?.requestsInFlight -= 1 }
+            defer {
+                self?.requestsInFlight -= 1
+                // Cancelled, it was superseded or put away, and the question is
+                // another's.
+                if !Task.isCancelled { self?.nearbyQuestion = nil }
+            }
             await previous?.value
             guard !Task.isCancelled else { return }
             do {
