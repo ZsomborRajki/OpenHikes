@@ -97,7 +97,7 @@ extension RouteTrimSession {
         defer { isSaving = false }
         await settled()
         guard await isStillThere(destination) else { return false }
-        guard let sources, !hasChanges else { return false }
+        guard let sources, isAsSaved else { return false }
         guard sources.recordData != nil, isUnchanged(since: shown, in: destination) else {
             refuse(.lineChanged)
             return false

@@ -236,6 +236,31 @@ extension RouteEditChecksTests {
         #expect(!session.hasChanges)
     }
 
+    // MARK: A stretch picked out over unsaved changes
+
+    @Test("Looks Good is not there while a stretch is picked out, so it throws no answer and no cut away")
+    func lookingWhileAStretchIsPickedOut() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try recording(in: context)
+        let session = await visit(hike, in: context)
+        #expect(session.isAsSaved, "precondition: nothing is changed yet")
+        await session.choose(.gps, forCheck: Line.checkID)
+        session.move(.end, to: Self.savedDistances[8])
+        let cut = session.endMeters
+
+        await session.beginStretch()
+
+        #expect(session.isSelectingStretch, "precondition")
+        #expect(!session.isAsSaved)
+        #expect(await !look(session, at: hike, in: context))
+        #expect(hike.routeEdit?.isOwedALook == true)
+
+        await session.endStretch()
+        #expect(session.checks.first?.choice == .gps)
+        #expect(session.endMeters == cut)
+        #expect(session.hasChanges)
+    }
+
     // MARK: A drive and nothing else
 
     @Test("a drive off the end with nothing else to check is asked about, and Looks Good answers it")
