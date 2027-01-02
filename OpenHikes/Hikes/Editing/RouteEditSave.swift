@@ -37,16 +37,6 @@ nonisolated struct EditedLine: Equatable, Sendable {
         var range: ClosedRange<Double>?
         /// See ``RouteTrim/EndPauses``.
         var takingOff: RouteTrim.EndPauses = []
-
-        /// The ends of a whole line `wholeMeters` long that these take
-        /// anything off.
-        func ends(alongWholeOf wholeMeters: Double) -> Set<RouteTrimHandle> {
-            guard let range else { return [] }
-            return Set([RouteTrimHandle.start, .end].filter { handle in
-                let meters = handle == .start ? range.lowerBound : range.upperBound
-                return handle.isCut(at: meters, alongWholeOf: wholeMeters, takingOff: takingOff)
-            })
-        }
     }
 
     /// What a save does to the clock at one end of the walk: the hike's date
@@ -124,17 +114,18 @@ nonisolated struct EditedLine: Equatable, Sendable {
         let now = Self.recordedSeconds(of: applied, cutTo: kept)
         removedSeconds = recordedBefore > 0 && now > 0 ? recordedBefore - now : 0
         revision = TrailWalkRecord.routeRevision(of: kept)
-        let cutNow = cuts.ends(alongWholeOf: distances.last ?? 0).union(applied.movedEnds)
+        // A step can take the clock, or end the line on a way with no times.
+        let clocked = applied.clockedRoute.isEmpty ? kept : applied.clockedRoute
         start = Self.clock(
-            isCut: cutNow.contains(.start),
             wasCut: cutBefore.contains(.start),
-            at: kept.first?.timestamp,
+            at: clocked.lazy.compactMap(\.timestamp).first,
+            whole: applied.firstTime,
             before: current.first?.timestamp
         )
         end = Self.clock(
-            isCut: cutNow.contains(.end),
             wasCut: cutBefore.contains(.end),
-            at: kept.last?.timestamp,
+            at: clocked.last { $0.timestamp != nil }?.timestamp,
+            whole: applied.lastTime,
             before: current.last?.timestamp
         )
         self.cuts = cuts
@@ -158,13 +149,15 @@ nonisolated struct EditedLine: Equatable, Sendable {
     }
 
     /// - Parameters:
-    /// - time: The time on the kept line's point at that end.
+    /// - time: The time nearest that end of the kept line.
+    /// - whole: The same of the whole line, which a cut moves and a step that
+    ///   only turns or lengthens the line does not.
     /// - before: The time on the point the hike's line has there now.
-    private static func clock(isCut: Bool, wasCut: Bool, at time: Date?, before: Date?) -> ClockEnd {
-        guard isCut else { return wasCut ? .uncut : .unchanged }
-        // Nor does a line with no times move the clock.
-        guard let time, !wasCut || time != before else { return .unchanged }
-        return .cut(time)
+    private static func clock(wasCut: Bool, at time: Date?, whole: Date?, before: Date?) -> ClockEnd {
+        // A line with no times does not move the clock.
+        guard let time else { return .unchanged }
+        guard time != whole else { return wasCut ? .uncut : .unchanged }
+        return wasCut && time == before ? .unchanged : .cut(time)
     }
 }
 

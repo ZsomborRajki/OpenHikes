@@ -96,6 +96,106 @@ extension RouteEditStepsTests {
         #expect(walkedTogether.activeSeconds == Line.walkSeconds)
     }
 
+    /// A walk whose Start and Stop were pressed either side of its fixes.
+    private func pressedWalk(of hike: Hike, in context: ModelContext) throws -> HikeWalk {
+        let walk = try recordedWalk(of: hike, activeSeconds: Line.walkSeconds, in: context)
+        walk.startedAt = Self.pressedStart
+        walk.endedAt = Self.pressedStop
+        hike.date = Self.pressedStart
+        try context.save()
+        return walk
+    }
+
+    private static let pressedStart = Line.start.addingTimeInterval(-30)
+    private static let pressedStop = Line.start.addingTimeInterval(Line.walkSeconds + 90)
+
+    @Test("an end cut off in the save that closes the loop or doubles the line back ends the walk at the cut")
+    func cutThenClosed() async throws {
+        let context = try Fixture.modelContext()
+        let changes: [(RouteTrimSession) async -> Void] = [{ await $0.closeLoop() }, { await $0.goOutAndBack() }]
+        for change in changes {
+            let hike = try savedHike(in: context)
+            let walk = try pressedWalk(of: hike, in: context)
+            let session = await visit(hike, in: context)
+            session.move(.end, to: Self.distances[8])
+            await change(session)
+            #expect(session.steps.count == 2, "precondition: the cut, then the way home")
+
+            #expect(await session.save(to: destination(for: hike, in: context)))
+
+            #expect(walk.endedAt == Self.route[8].timestamp)
+            #expect(walk.startedAt == Self.pressedStart, "nothing was cut there")
+            #expect(hike.date == Self.pressedStart)
+        }
+    }
+
+    @Test("a start cut off in the save that turns the line round begins the walk there, and undone gives the day back")
+    func cutThenTurned() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let walk = try pressedWalk(of: hike, in: context)
+        let first = await visit(hike, in: context)
+        first.move(.start, to: Self.distances[2])
+        await first.reverse()
+        #expect(await first.save(to: destination(for: hike, in: context)))
+
+        #expect(hike.date == Self.route[2].timestamp)
+        #expect(walk.startedAt == Self.route[2].timestamp)
+        #expect(walk.endedAt == Self.pressedStop)
+
+        let second = await visit(hike, in: context)
+        await second.undo()
+        second.move(.start, to: 0)
+        await second.reverse()
+        #expect(second.steps == [.reverse], "precondition: no cut is left")
+        #expect(await second.save(to: destination(for: hike, in: context)))
+
+        #expect(hike.date == Self.pressedStart)
+        #expect(walk.startedAt == Self.pressedStart)
+        #expect(walk.endedAt == Self.pressedStop)
+        #expect(walk.activeSeconds == Line.walkSeconds)
+    }
+
+    @Test("a start cut saved on its own, then taken out as the line is turned round, gives the day back")
+    func uncutAndTurned() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let walk = try pressedWalk(of: hike, in: context)
+        let first = await visit(hike, in: context)
+        first.move(.start, to: Self.distances[2])
+        #expect(await first.save(to: destination(for: hike, in: context)))
+        #expect(hike.date == Self.route[2].timestamp, "precondition")
+
+        let second = await visit(hike, in: context)
+        second.move(.start, to: 0)
+        await second.reverse()
+        #expect(await second.save(to: destination(for: hike, in: context)))
+
+        #expect(hike.date == Self.pressedStart)
+        #expect(walk.startedAt == Self.pressedStart)
+        #expect(walk.endedAt == Self.pressedStop)
+    }
+
+    @Test("a line only turned round, closed or doubled back keeps the times Start and Stop were pressed")
+    func nothingCut() async throws {
+        let context = try Fixture.modelContext()
+        let changes: [(RouteTrimSession) async -> Void] = [
+            { await $0.reverse() }, { await $0.closeLoop() }, { await $0.goOutAndBack() },
+        ]
+        for change in changes {
+            let hike = try savedHike(in: context)
+            let walk = try pressedWalk(of: hike, in: context)
+            let session = await visit(hike, in: context)
+            await change(session)
+
+            #expect(await session.save(to: destination(for: hike, in: context)))
+
+            #expect(hike.date == Self.pressedStart)
+            #expect(walk.startedAt == Self.pressedStart)
+            #expect(walk.endedAt == Self.pressedStop)
+        }
+    }
+
     private func removeTheMiddle(in session: RouteTrimSession) async {
         await session.beginStretch()
         session.move(.start, to: Self.distances[3])
