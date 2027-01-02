@@ -16,10 +16,10 @@ nonisolated extension UnclaimedWait {
         }
     }
 
-    /// Puts all of `id`'s wait behind it but the last step.
-    func passAlmost(for id: UUID) {
+    /// Puts all of the wait of each of `ids` behind it but the last step.
+    func passAlmost(for ids: UUID...) {
         for launch in Self.launchesUntilOver(from: .now - 2 * Self.beforeDeleting).dropLast() {
-            _ = over(for: [id.uuidString], at: launch)
+            _ = over(for: Set(ids.map(\.uuidString)), at: launch)
         }
     }
 

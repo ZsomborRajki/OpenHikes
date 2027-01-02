@@ -140,6 +140,38 @@ struct LaunchLocalStateSweepTests {
         #expect(fixtures.live.customName == "Renamed")
     }
 
+    /// A hike whose row is kept may come back, and would have lost its workout.
+    @Test("only a deletion the store took has the workout removed from Health")
+    func refusedDeletionKeepsTheWorkout() async throws {
+        let fixtures = try fixtures()
+        let orphan = try HikeLocalState.forHike(fixtures.orphanedHikeID, in: fixtures.context)
+        orphan.wroteToHealth = true
+        try fixtures.context.save()
+        let workouts = StubWorkoutWriter()
+
+        let refused = OpenHikesModel.reclaimOrphanedLocalStates(
+            in: fixtures.context,
+            waiting: fixtures.wait,
+            workouts: workouts,
+            save: { _ in throw StoreFetchFailure() }
+        )
+        try #require(refused.isEmpty)
+
+        // The sweep that goes through is the barrier: a request from the
+        // refused one would be there ahead of its own.
+        fixtures.wait.passAlmost(for: fixtures.orphanedHikeID)
+        let swept = OpenHikesModel.reclaimOrphanedLocalStates(
+            in: fixtures.context,
+            waiting: fixtures.wait,
+            workouts: workouts
+        )
+        try #require(swept.count == 1)
+        await settleDelegateHop(until: "Health to be asked for the swept hike's workout") {
+            !workouts.deleted.isEmpty
+        }
+        #expect(workouts.deleted == [fixtures.orphanedHikeID])
+    }
+
     /// What signing out of iCloud leaves, and what a launch after signing in
     /// again begins with.
     @Test("a library with no hike in it sweeps nothing")

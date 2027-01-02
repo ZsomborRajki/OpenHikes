@@ -123,8 +123,9 @@ extension OpenHikesModel {
         let hikes = Result { try modelContext.fetch(FetchDescriptor<Hike>()) }
         let photoSweep = Self.reclaimOrphanedPhotos(from: files.photos, fetchingHikes: hikes.get)
         Self.trimTileCache(files.tiles, limit: files.tileLimit, fetchingLocalStates: states.get)
+        let workouts = hikeRecorder.workoutWriter
         cloudSync.importDidFinish = {
-            Self.reclaimOrphanedLocalStates(in: modelContext, waiting: files.localStates)
+            Self.reclaimOrphanedLocalStates(in: modelContext, waiting: files.localStates, workouts: workouts)
         }
         if let hikeLinks {
             Task { await hikeLinks.sweep(in: modelContext) }
@@ -211,12 +212,18 @@ extension OpenHikesModel {
     /// each, and never while signed out. One import need not bring back every
     /// hike that signing out took, which is what `wait` is for.
     ///
+    /// The row is the one record that this device wrote the hike to Health,
+    /// where no other device can delete it, so the workout goes with it.
+    ///
+    /// - Parameter workouts: Where the workouts are removed from, or `nil` on a
+    ///   launch with no Health.
     /// - Returns: the rows deleted: none for a refused fetch, a library with no
     ///   hike in it, no orphan that has waited long enough, or a commit the
     ///   store would not take.
     @discardableResult static func reclaimOrphanedLocalStates(
         in context: ModelContext,
         waiting wait: UnclaimedWait,
+        workouts: (any HikeWorkoutWriting)? = nil,
         fetchingHikes hikes: (ModelContext) throws -> [Hike] = { try $0.fetch(FetchDescriptor()) },
         fetchingLocalStates states: (ModelContext) throws -> [HikeLocalState] = { try $0.fetch(FetchDescriptor()) },
         save: (ModelContext) throws -> Void = { try $0.save() }
@@ -231,6 +238,7 @@ extension OpenHikesModel {
         // What the shared context already holds is committed first, so that a
         // refusal rolls back the deletions alone.
         guard !orphans.isEmpty, !context.hasChanges || (try? save(context)) != nil else { return [] }
+        let healthHikeIDs = orphans.filter(\.wroteToHealth).map(\.hikeID)
         for orphan in orphans { context.delete(orphan) }
         do {
             try save(context)
@@ -246,6 +254,7 @@ extension OpenHikesModel {
             )
             return []
         }
+        HikeDeletion.removeWorkouts(of: healthHikeIDs, from: workouts)
         return orphans
     }
 }

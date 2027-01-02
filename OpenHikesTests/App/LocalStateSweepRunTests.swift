@@ -21,6 +21,7 @@ struct LocalStateSweepRunTests {
     private let tiles = TileSandbox()
     private let photos = HikePhotoStore(storageRoot: Scratch.path())
     private let wait: UnclaimedWait
+    private let workouts = StubWorkoutWriter()
 
     private var context: ModelContext { container.mainContext }
 
@@ -31,8 +32,14 @@ struct LocalStateSweepRunTests {
     }
 
     /// A launch whose map has appeared, with its tile trim finished.
-    private func launch() async throws -> OpenHikesModel {
-        let model = try StartupModelProbe(startupIssue: nil, over: container).model
+    private func launch() async -> OpenHikesModel {
+        let recorder = HikeRecorder(
+            container: container,
+            photoStore: photos,
+            workoutWriter: workouts,
+            journalDirectory: Scratch.path()
+        )
+        let model = Fixture.appModel(in: container, tiles: tiles, recorder: recorder)
         let files = LaunchSweepFiles(tiles: tiles.cache, photos: photos, localStates: wait, tileLimit: 1)
         await model.runLaunchSweeps(in: context, files: files)?.value
         await TileCache.performMaintenance { /* Behind the trim. */ }
@@ -66,23 +73,23 @@ struct LocalStateSweepRunTests {
     func signingInAgainFindsTheRow() async throws {
         let hikeID = try missingHike()
 
-        for _ in 0..<3 { _ = try await launch() }
+        for _ in 0..<3 { _ = await launch() }
         #expect(row(of: hikeID) != nil)
         #expect(tiles.isSaved(Self.tileKey), "the row still claims it")
 
         // Signed in. The first import has brought only another hike when the app
         // ends, and the next launch begins with that one.
-        let returning = try await launch()
+        let returning = await launch()
         _ = Fixture.hike(in: context, title: "Back first")
         try context.save()
         finishImport(on: returning)
-        finishImport(on: try await launch())
+        finishImport(on: await launch())
         try #require(row(of: hikeID) != nil)
         #expect(tiles.isSaved(Self.tileKey))
         let back = Fixture.hike(in: context, title: "Back")
         back.id = hikeID
         try context.save()
-        finishImport(on: try await launch())
+        finishImport(on: await launch())
 
         #expect(back.autoSavedTileKeys == [Self.tileKey])
         #expect(back.listOrder == 3)
@@ -93,7 +100,7 @@ struct LocalStateSweepRunTests {
         _ = Fixture.hike(in: context, title: "Still here")
         let hikeID = try missingHike()
 
-        let importing = try await launch()
+        let importing = await launch()
         finishImport(on: importing)
         #expect(row(of: hikeID) != nil, "it could be on its way back")
 
@@ -103,7 +110,29 @@ struct LocalStateSweepRunTests {
         #expect(row(of: hikeID) == nil)
         #expect(tiles.isSaved(Self.tileKey))
 
-        _ = try await launch()
+        _ = await launch()
         #expect(!tiles.isSaved(Self.tileKey))
+    }
+
+    @Test("a hike deleted on another device gives up the workout this one wrote, and only once its row goes")
+    func deletedElsewhereLeavesHealth() async throws {
+        _ = Fixture.hike(in: context, title: "Still here")
+        let unwritten = try missingHike()
+        let written = try missingHike()
+        try HikeLocalState.forHike(written, in: context).wroteToHealth = true
+        try context.save()
+
+        let importing = await launch()
+        finishImport(on: importing)
+        try #require(row(of: written) != nil)
+
+        wait.passAlmost(for: unwritten, written)
+        finishImport(on: importing)
+        try #require(row(of: unwritten) == nil && row(of: written) == nil)
+
+        await settleDelegateHop(until: "Health to be asked for the swept hike's workout") {
+            !workouts.deleted.isEmpty
+        }
+        #expect(workouts.deleted == [written], "once, and never for a hike this device did not write")
     }
 }

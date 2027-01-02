@@ -178,7 +178,7 @@ nonisolated enum HikeDeletion {
             }
         }
         HikePhotoImport.discardFiles(files, from: store)
-        remove(healthHikeIDs, from: workouts)
+        removeWorkouts(of: healthHikeIDs, from: workouts)
     }
 
     /// A hike's walks and places, deleted by hand ahead of the hike itself.
@@ -225,12 +225,13 @@ nonisolated enum HikeDeletion {
         )
     }
 
-    /// Takes these hikes' workouts out of Health. Logged and never reported:
-    /// the hike is gone either way, and a deletion must not fail because
-    /// HealthKit would not answer.
+    /// Takes these hikes' workouts out of Health, once the save that deleted
+    /// what marks them (``HikeLocalState/wroteToHealth``) has landed.
+    /// Logged and never reported: the hike is gone either way, and a deletion
+    /// must not fail because HealthKit would not answer.
     @MainActor
-    private static func remove(
-        _ hikeIDs: [UUID],
+    static func removeWorkouts(
+        of hikeIDs: [UUID],
         from workouts: (any HikeWorkoutWriting)?
     ) {
         guard let workouts, !hikeIDs.isEmpty else { return }
