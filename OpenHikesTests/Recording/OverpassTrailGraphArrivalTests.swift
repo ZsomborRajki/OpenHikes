@@ -119,9 +119,8 @@ struct OverpassTrailGraphArrivalTests {
     private static func forgetDownloadArrival(in directory: URL) throws {
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         let file = try #require(files.first { $0.pathExtension == OverpassCache.fileExtension })
-        var object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        #expect(object["downloadArrival"] != nil, "precondition: this build writes it")
-        object["downloadArrival"] = nil
-        try JSONSerialization.data(withJSONObject: object).write(to: file)
+        let written = try CachedTrailGraph(decoding: Data(contentsOf: file))
+        #expect(written.downloadArrival != nil, "precondition: this build writes it")
+        try EarlierTrailGraphFile(fetchedAt: written.fetchedAt, graph: written.graph).write(to: file)
     }
 }
