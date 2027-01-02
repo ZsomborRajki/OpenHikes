@@ -74,7 +74,7 @@ nonisolated struct PickedPhotoWork: Sendable {
 
 extension PickedPhotoWork {
     /// Where a photograph taken at `shutter` stands on a recording saved
-    /// since: see ``PhotoTrailAnchor/savedRecordingCoordinate(atShutter:along:)``.
+    /// since: see ``PhotoTrailAnchor/savedRecordingCoordinate(atShutter:along:stoppedAt:)``.
     @concurrent
     func coordinate(
         atShutter shutter: Date?,
@@ -82,7 +82,12 @@ extension PickedPhotoWork {
     ) async -> CLLocationCoordinate2D? {
         assertOffMainThread("Reading a saved recording's route must stay off the main thread")
         guard let source = try? read.source(fetch: fetchHike) else { return nil }
-        return PhotoTrailAnchor.savedRecordingCoordinate(atShutter: shutter, along: source.route)
+        return PhotoTrailAnchor.savedRecordingCoordinate(
+            atShutter: shutter,
+            along: source.route,
+            // The recording's own walk ends at Stop, not at the last fix.
+            stoppedAt: source.walks.map(\.endedAt).max()
+        )
     }
 }
 
@@ -91,7 +96,14 @@ extension PhotoCaptureController.Filing {
     /// recording saved while the camera or the picker was open, where its line
     /// was at the shutter. A picked photograph has this only as its fallback.
     func pin(atShutter shutter: Date?, work: PickedPhotoWork = .standard) async -> CLLocationCoordinate2D? {
-        guard isOfSavedRecording, placeID == nil else { return coordinate }
+        guard isOfSavedRecording else { return coordinate }
+        // No screen asks the store about a hike that has just been saved, and a
+        // write to a row that another device deleted keeps nothing.
+        if hike.isAttached, let container = hike.modelContext?.container,
+           await StoredHikeRow.lookOffMain(for: hike.persistentModelID, in: container) == .gone {
+            hike.noteDeletedElsewhere()
+        }
+        guard placeID == nil else { return coordinate }
         return await work.coordinate(atShutter: shutter, ofRecording: HikePhotoSearchPlan.SourceRead(hike))
     }
 

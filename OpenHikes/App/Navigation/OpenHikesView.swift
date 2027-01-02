@@ -329,7 +329,8 @@ extension OpenHikesView {
             .photoCapturePickers(
                 $photoPresentation,
                 onCaptured: attachCapturedPhoto,
-                onPicked: attachPickedPhotos
+                onPicked: attachPickedPhotos,
+                onClosed: photoCapture.requestEnded
             )
             .mapControlModals(mapControls, model: appModel)
             .gpxTrackChoice(gpxTrackChoice)

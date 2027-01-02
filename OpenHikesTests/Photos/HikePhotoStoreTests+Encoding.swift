@@ -6,6 +6,7 @@
 //
 
 import CoreGraphics
+import Foundation
 @testable import OpenHikes
 import Testing
 import UIKit
@@ -60,6 +61,55 @@ extension HikePhotoStoreTests {
 
         for (found, made) in zip(stored, color) {
             #expect(abs(found - Int((made * 255).rounded())) <= 3, "\(stored) for \(color)")
+        }
+    }
+
+    /// Spaces a `CGContext` at 8 bits has, and some it refuses.
+    @Test(
+        "an upright frame is stored in any color space",
+        arguments: [
+            CGColorSpace.extendedDisplayP3,
+            CGColorSpace.genericCMYK,
+            CGColorSpace.genericGrayGamma2_2,
+            CGColorSpace.displayP3_HLG,
+        ].map { $0 as String }
+    )
+    func encodeTakesAnyColorSpace(name: String) async throws {
+        let store = PhotoStoreSandbox().store
+        let stored = try await offMain {
+            let space = try #require(CGColorSpace(name: name as CFString))
+            let samples = space.model == .rgb ? 4 : space.numberOfComponents
+            let pixels = [UInt16](repeating: 0x3000, count: 64 * 48 * samples)
+            let alpha: CGImageAlphaInfo = space.model == .rgb ? .noneSkipLast : .none
+            let layout = alpha.rawValue
+                | CGBitmapInfo.byteOrder16Little.rawValue
+                | (CGColorSpaceUsesExtendedRange(space) ? CGBitmapInfo.floatComponents.rawValue : 0)
+            let provider = try #require(CGDataProvider(data: pixels.withUnsafeBytes { Data($0) } as CFData))
+            let frame = try #require(CGImage(
+                width: 64,
+                height: 48,
+                bitsPerComponent: 16,
+                bitsPerPixel: 16 * samples,
+                bytesPerRow: 64 * 2 * samples,
+                space: space,
+                bitmapInfo: CGBitmapInfo(rawValue: layout),
+                provider: provider,
+                decode: nil,
+                shouldInterpolate: false,
+                intent: .defaultIntent
+            ))
+            let upright = try #require(store.encode(UIImage(cgImage: frame, scale: 1, orientation: .right)))
+            let level = try #require(store.encode(UIImage(cgImage: frame)))
+            return (
+                size: try #require(UIImage(data: upright)).size,
+                upright: try Self.middle(of: upright),
+                level: try Self.middle(of: level)
+            )
+        }
+
+        #expect(stored.size == CGSize(width: 48, height: 64))
+        for (turned, kept) in zip(stored.upright, stored.level) {
+            #expect(abs(turned - kept) <= 3, "\(stored)")
         }
     }
 

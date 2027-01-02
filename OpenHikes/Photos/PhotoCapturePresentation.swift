@@ -22,9 +22,12 @@ struct PhotoCaptureState {
     var cameraAccessDenied = false
     var failure: Failure?
 
-    /// Two cases, because what the hiker has lost differs: a capture that could
-    /// not be stored is gone, and a failed import is still in the library.
+    /// What the hiker has lost differs: a capture that could not be kept is
+    /// gone, and a failed import is still in the library.
     enum Failure: Equatable {
+        /// The hike it was taken for was deleted, or the recording ended with
+        /// nothing to keep.
+        case captureHikeGone
         case captureNotStored
         case importFailed
     }
@@ -56,16 +59,20 @@ extension View {
     ///     form or a place's card.
     ///   - onPicked: Items that still have to be loaded, which is I/O and
     ///     belongs in the caller's task.
+    ///   - onClosed: The camera or the picker has gone, after what it handed
+    ///     over, if anything.
     func photoCapturePickers(
         _ state: Binding<PhotoCaptureState>,
         onCaptured: @escaping (CapturedFrame) -> Void,
-        onPicked: @escaping ([PhotosPickerItem]) -> Void
+        onPicked: @escaping ([PhotosPickerItem]) -> Void,
+        onClosed: @escaping () -> Void = { /* nothing to let go of */ }
     ) -> some View {
         modifier(
             PhotoCapturePickers(
                 state: state,
                 onCaptured: onCaptured,
-                onPicked: onPicked
+                onPicked: onPicked,
+                onClosed: onClosed
             )
         )
     }
@@ -79,6 +86,7 @@ private struct PhotoCapturePickers: ViewModifier {
     @Binding var state: PhotoCaptureState
     let onCaptured: (CapturedFrame) -> Void
     let onPicked: ([PhotosPickerItem]) -> Void
+    let onClosed: () -> Void
 
     /// Each one picked is loaded, placed and written in turn, with no progress
     /// to show for it.
@@ -111,6 +119,11 @@ private struct PhotoCapturePickers: ViewModifier {
                 onPicked(items)
                 state.pickedPhotos = []
             }
+            // Below the one above, because the picker hands over its selection
+            // and closes in one update, and the two run in this order.
+            .onChange(of: state.showCamera || state.showLibraryPicker) { _, isShown in
+                if !isShown { onClosed() }
+            }
     }
 }
 
@@ -142,21 +155,30 @@ private struct PhotoCaptureAlerts: ViewModifier {
     }
 
     private var failureTitle: LocalizedStringKey {
-        state.failure == .captureNotStored
-            ? "Couldn\u{2019}t Save Photo"
-            : "Couldn\u{2019}t Add Photo"
+        switch state.failure {
+        case .captureHikeGone, .captureNotStored: "Couldn\u{2019}t Save Photo"
+        case .importFailed, nil: "Couldn\u{2019}t Add Photo"
+        }
     }
 
     private var failureMessage: LocalizedStringKey {
-        state.failure == .captureNotStored
-            ? """
+        switch state.failure {
+        case .captureHikeGone:
+            """
+            The hike you took this photo for is no longer in OpenHikes, so the \
+            photo couldn\u{2019}t be added to it.
+            """
+        case .captureNotStored:
+            """
             OpenHikes couldn\u{2019}t store the photo you just took, so it \
             hasn\u{2019}t been added to this hike. Check that your device has \
             free space and try again.
             """
-            : """
+        case .importFailed, nil:
+            """
             At least one photo couldn\u{2019}t be added to this hike. \
             It\u{2019}s still in your photo library.
             """
+        }
     }
 }

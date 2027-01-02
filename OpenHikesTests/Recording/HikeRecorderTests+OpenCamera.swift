@@ -135,6 +135,7 @@ extension HikeRecorderTests {
     func photoAfterTheLastFixIsAtTheEnd(secondsLater: Double?) async throws {
         let camera = try await openCamera()
         let shutter = secondsLater.map { camera.shutter.addingTimeInterval($0) }
+        clock.advance(by: 1200)
         _ = try await stopFromElsewhere(camera.recorder)
         camera.screenLetsGo()
 
@@ -142,6 +143,34 @@ extension HikeRecorderTests {
 
         let pin = try #require(photo.coordinate)
         #expect(pin.latitude.isApproximatelyEqual(to: 47.6304, absoluteTolerance: 1e-5))
+    }
+
+    /// Nothing says where the hiker has gone since.
+    @Test("a photo from long after Stop is on the hike and not on the map")
+    func photoLongAfterStopHasNoPin() async throws {
+        let camera = try await openCamera()
+        _ = try await stopFromElsewhere(camera.recorder)
+        camera.screenLetsGo()
+        clock.advance(by: 1200)
+
+        let photo = try #require(await camera.usePhoto(takenAt: clock.now))
+
+        #expect(photo.coordinate == nil)
+        #expect(try storedHike(camera.hikeID)?.photos.map(\.id) == [photo.id])
+    }
+
+    /// The main context goes on holding the row, and a save to it succeeds.
+    @Test("a hike saved and then deleted on another device takes no photo")
+    func hikeDeletedElsewhereTakesNoPhoto() async throws {
+        let camera = try await openCamera()
+        _ = try await stopFromElsewhere(camera.recorder)
+        camera.screenLetsGo()
+        let other = ModelContext(container)
+        let id = camera.hikeID
+        try other.delete(model: Hike.self, where: #Predicate { $0.id == id })
+        try other.save()
+
+        #expect(await camera.usePhoto(takenAt: camera.shutter) == nil)
     }
 
     @Test("a discarded recording takes no photo")
