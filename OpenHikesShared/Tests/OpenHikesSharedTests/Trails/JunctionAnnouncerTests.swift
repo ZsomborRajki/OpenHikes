@@ -15,14 +15,15 @@ import Testing
 struct JunctionAnnouncerTests {
     private static let fork = TrailJunction(distanceMeters: 1000, towardsEnd: .keepLeft, towardsStart: .turnRight)
 
-    /// Walks `announcer` from `start` to `end` a metre at a time and collects
+    /// Walks `announcer` from `start` to `end`, a metre at a time unless told, and collects
     /// every cue, with where it was said.
     private static func walk(
         _ announcer: inout JunctionAnnouncer,
         from start: Double,
-        to end: Double
+        to end: Double,
+        every meters: Double = 1
     ) -> [(at: Double, cue: JunctionCue)] {
-        let step: Double = end >= start ? 1 : -1
+        let step = end >= start ? meters : -meters
         return stride(from: start, through: end, by: step).compactMap { distance in
             announcer.advance(to: distance, isOnTrail: true).map { (distance, $0) }
         }
@@ -145,6 +146,71 @@ struct JunctionAnnouncerTests {
         #expect(announcer.advance(to: 992, isOnTrail: true) == nil)
         #expect(Self.walk(&announcer, from: 1005, to: 1050).isEmpty)
         #expect(announcer.direction == .towardsEnd)
+    }
+
+    @Test("a hiker setting off backwards round a loop is not told of the junction behind them")
+    func backwardsFromALoopsStart() {
+        let behind = TrailJunction(distanceMeters: 3935, towardsEnd: .turnLeft, towardsStart: .turnRight)
+        let next = TrailJunction(distanceMeters: 3695, towardsEnd: .turnLeft, towardsStart: .turnRight)
+        var announcer = JunctionAnnouncer(junctions: [behind, next])
+        #expect(announcer.advance(to: 0, isOnTrail: true) == nil)
+
+        let cues = Self.walk(&announcer, from: 3890, to: 3650, every: 10)
+
+        #expect(announcer.direction == .towardsStart)
+        #expect(cues.map(\.cue.junctionIndex) == [0, 0])
+        #expect(cues.map(\.cue.maneuver) == [.turnRight, .turnRight])
+    }
+
+    @Test("a hiker passing a loop's start keeps their direction", arguments: [
+        (direction: RouteTravelDirection.towardsEnd, from: 3995.0, start: 90.0, end: 200.0),
+        (direction: .towardsStart, from: 5, start: 3910, end: 3800),
+    ])
+    func pastALoopsStart(direction: RouteTravelDirection, from: Double, start: Double, end: Double) {
+        let junctions = [110.0, 3890].map { meters in
+            TrailJunction(distanceMeters: meters, towardsEnd: .turnLeft, towardsStart: .turnRight)
+        }
+        var announcer = JunctionAnnouncer(junctions: junctions, direction: direction)
+        _ = announcer.advance(to: from, isOnTrail: true)
+
+        let cues = Self.walk(&announcer, from: start, to: end)
+
+        #expect(announcer.direction == direction)
+        #expect(cues.map(\.cue.maneuver) == [direction == .towardsEnd ? .turnLeft : .turnRight])
+    }
+
+    @Test("a hiker who joins the trail again further back keeps their direction")
+    func rejoinedFurtherBack() {
+        let behind = TrailJunction(distanceMeters: 480, towardsEnd: .turnLeft, towardsStart: .turnRight)
+        var announcer = JunctionAnnouncer(junctions: [behind])
+        _ = Self.walk(&announcer, from: 400, to: 800)
+        #expect(announcer.advance(to: 700, isOnTrail: false) == nil)
+
+        #expect(Self.walk(&announcer, from: 500, to: 560).isEmpty)
+        #expect(announcer.direction == .towardsEnd)
+    }
+
+    @Test("a hiker who joins the trail again further back and walks on back is turned round")
+    func rejoinedAndTurnedRound() {
+        var announcer = JunctionAnnouncer(junctions: [Self.fork], direction: .towardsEnd)
+        _ = Self.walk(&announcer, from: 1300, to: 1400)
+
+        let cues = Self.walk(&announcer, from: 1200, to: 950)
+
+        #expect(announcer.direction == .towardsStart)
+        #expect(cues.map(\.at) == [1150, 1030])
+        #expect(cues.map(\.cue.maneuver) == [.turnRight, .turnRight])
+    }
+
+    @Test("a list read again just before a jump still takes it for one")
+    func replacedListKeepsTheLastMatch() {
+        var announcer = JunctionAnnouncer(junctions: [Self.fork])
+        _ = announcer.advance(to: 0, isOnTrail: true)
+
+        announcer = announcer.replacingJunctions(with: [Self.fork])
+        _ = announcer.advance(to: 3895, isOnTrail: true)
+
+        #expect(announcer.direction == nil)
     }
 
     @Test("a second pass, once the hiker has been well away, is said again")
