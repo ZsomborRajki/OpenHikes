@@ -13,7 +13,7 @@
 //  One that landed is recorded in one commit, with the photograph stamps:
 //
 //  - **The mirrored submission column**, whether or not the queue heard: it is
-//    the only handle a hiker has on the upload.
+//    the handle a hiker has on it. Never over another device's newer upload.
 //  - **The mirrored result column**, cleared, because it answers about the
 //    submission the other column named before.
 //  - **The device-local marker** (``HikeLocalState/unqueuedSubmissionID`` and
@@ -135,6 +135,12 @@ enum CommunityUploadQueueing {
             log(error, as: "Could not save an upload's name, so nothing was sent")
             return .refused(.unavailable(error.localizedDescription))
         }
+        // Another device's share can have arrived while the photographs were
+        // prepared, and a hike is shared once.
+        guard kind == .photos || hike[keyPath: kind.submission] == nil else {
+            abandon(kind, submissionID: submissionID, on: hike, save: save)
+            return .refused(.alreadyShared)
+        }
 
         underWay.insert(submissionID)
         defer { underWay.remove(submissionID) }
@@ -188,6 +194,10 @@ enum CommunityUploadQueueing {
         // Only now that the upload landed: written first, a failed upload would
         // look like a successful one for good.
         guard hike.isAttached else { return }
+        guard !isBesideAnother(kind, upload, submissionID: submissionID, on: hike) else {
+            recordBesideAnother(kind, upload, submissionID: submissionID, isQueued: isQueued, on: hike, save: save)
+            return
+        }
         // The column can have this name already, from a commit that never reached
         // this device's own store.
         let current = hike[keyPath: kind.submission]
@@ -207,6 +217,38 @@ enum CommunityUploadQueueing {
         else { return }
         hike[keyPath: kind.marker] = isQueued ? nil : submissionID
         hike[keyPath: kind.unanswered] = nil
+        commit(hike, save: save, failureMessage: "Recorded an upload but not what is still owed for it")
+    }
+
+    /// Whether another device has put an upload of its own in the hike's columns
+    /// since `upload` began.
+    private static func isBesideAnother(
+        _ kind: CommunityUploadKind,
+        _ upload: UnansweredCommunityUpload,
+        submissionID: String,
+        on hike: Hike
+    ) -> Bool {
+        let current = hike[keyPath: kind.submission]
+        return current != nil && current != submissionID && current != upload.replacedSubmissionID
+    }
+
+    /// ``record(_:_:submissionID:isQueued:on:save:)`` for an upload that landed
+    /// beside another device's. The columns stay that one's: they may be all
+    /// that says it is still owed a notice. This one's own notice stays owed
+    /// under its unanswered name, because a marker only counts beside its column.
+    private static func recordBesideAnother(
+        _ kind: CommunityUploadKind,
+        _ upload: UnansweredCommunityUpload,
+        submissionID: String,
+        isQueued: Bool,
+        on hike: Hike,
+        save: (ModelContext) throws -> Void
+    ) {
+        CommunityPublisher.markSent(upload.photoIDs, by: submissionID, as: kind, on: hike, at: upload.lastSentAt)
+        // In two commits for the reason above.
+        guard commit(hike, save: save, failureMessage: "Sent an upload but could not record it locally"), isQueued
+        else { return }
+        clearDebt(of: kind, for: upload.submissionID, on: hike)
         commit(hike, save: save, failureMessage: "Recorded an upload but not what is still owed for it")
     }
 
@@ -317,18 +359,15 @@ enum CommunityUploadQueueing {
             abandon(kind, submissionID: submissionID, on: hike, save: save)
             return .refused(.uploadNeverArrived)
         }
-        let current = hike[keyPath: kind.submission]
-        guard current == nil || current == submissionID || current == upload.replacedSubmissionID else {
-            return await finishBesideAnother(kind, upload, hike: hike, transport: transport, save: save)
-        }
+        let isBeside = isBesideAnother(kind, upload, submissionID: submissionID, on: hike)
         record(kind, upload, submissionID: submissionID, isQueued: false, on: hike, save: save)
-        return nil
+        guard isBeside else { return nil }
+        return await finishBesideAnother(kind, upload, hike: hike, transport: transport, save: save)
     }
 
-    /// Finishes an upload that landed after another device had sent one of its
-    /// own. That one keeps the hike's columns, which may be all that says it is
-    /// still owed a notice, and this one still goes to a reviewer, or nobody
-    /// would ever see it.
+    /// Finishes an upload recorded beside another device's
+    /// (``recordBesideAnother(_:_:submissionID:isQueued:on:save:)``). It still
+    /// goes to a reviewer, or nobody would ever see it.
     private static func finishBesideAnother(
         _ kind: CommunityUploadKind,
         _ upload: UnansweredCommunityUpload,
@@ -336,13 +375,6 @@ enum CommunityUploadQueueing {
         transport: any CommunityPublishing,
         save: (ModelContext) throws -> Void
     ) async -> CommunitySendOutcome {
-        CommunityPublisher.markSent(
-            upload.photoIDs,
-            by: upload.submissionID,
-            as: kind,
-            on: hike,
-            at: upload.lastSentAt
-        )
         // Asked by name, because the check reads the columns.
         let resultID = try? await transport.publishedRecord(of: kind, submissionID: upload.submissionID)
         guard hike.isAttached else { return .refused(.noLongerAvailable) }

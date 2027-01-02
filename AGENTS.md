@@ -1413,6 +1413,10 @@ world-readable: browsing needs no account.
     (`CloudKitCommunityTransport+Publishing.swift`), so *Publish* repeated
     after a lost answer makes one listing. Older ones have random names, so only
     the back-reference says whether a submission is published.
+  - **An upload that lands never takes the hike's column from one that another
+    device sent meanwhile** (`CommunityUploadQueueing.recordBesideAnother`).
+    `HikeLocalState.sentCommunityPhotos`, on the device that sent it, is then
+    all that names a hike's second copy.
   - `.serverRecordChanged` reads as *already queued*, and as *already
     published* once the record there names the submission. A permission
     failure is never read as success.

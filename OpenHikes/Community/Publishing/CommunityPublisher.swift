@@ -182,6 +182,9 @@ nonisolated enum CommunityPublisher {
     /// same commit as the submission's name, so that neither is ever there
     /// without the other.
     ///
+    /// An upload without pictures is listed too: once another device's has the
+    /// hike's column, the list is all that names it.
+    ///
     /// A picture sent twice keeps its first stamp, and gets the name of every
     /// contributed set it went with.
     ///
@@ -196,7 +199,6 @@ nonisolated enum CommunityPublisher {
         at date: Date
     ) {
         let isContribution = kind == .photos
-        guard isContribution || !photoIDs.isEmpty else { return }
         if !hike.sentCommunityPhotos.contains(where: { $0.submissionID == submissionID }) {
             hike.sentCommunityPhotos.append(SentCommunityPhotos(
                 submissionID: submissionID,
