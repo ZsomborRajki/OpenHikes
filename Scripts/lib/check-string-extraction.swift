@@ -60,7 +60,7 @@ private final class LocalizedParameters: SyntaxVisitor {
     }
 }
 
-private struct Finding: Codable {
+private struct Finding {
     let path: String
     let line: Int
     let literal: String
@@ -192,7 +192,7 @@ private final class ExtractionCheck: SyntaxVisitor {
 
     private static let machineArguments: Set<String> = [
         "systemImage", "systemName", "identifier", "forHTTPHeaderField", "subsystem", "category",
-        "operation", "failureMessage", "couldNotAsk", "couldNotRecord", "describing", "privacy", "while",
+        "operation", "failureMessage", "describing", "privacy", "while",
     ]
 
     private static let machineCalls: Set<String> = [
@@ -303,10 +303,6 @@ private func run() throws -> Int32 {
         return 0
     }
     let findings = inspections.flatMap(\.findings)
-    if CommandLine.arguments.contains("--dump") {
-        FileHandle.standardOutput.write(try JSONEncoder().encode(findings))
-        return 0
-    }
     let exclusions = try JSONDecoder().decode(
         [Exclusion].self,
         from: Data(contentsOf: root.appending(path: "Scripts/string-extraction-exclusions.json"))
