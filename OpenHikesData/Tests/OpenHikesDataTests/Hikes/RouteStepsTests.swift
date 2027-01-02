@@ -83,7 +83,7 @@ struct RouteStepsTests {
         #expect(route == Array(Self.line[0...3]) + [Self.inferred(Self.line[6])] + Array(Self.line[7...10]))
     }
 
-    private static func inferred(_ point: RouteCoordinate) -> RouteCoordinate {
+    static func inferred(_ point: RouteCoordinate) -> RouteCoordinate {
         var guess = point
         guess.provenance = .inferred
         return guess
