@@ -126,6 +126,9 @@ final class OfflineCountries {
     /// What ``storedByteCount()`` measures the files with. A suite can hold the
     /// answer back.
     @ObservationIgnored let measuresFiles: @Sendable ([URL]) async -> Int64?
+    /// The launch's sweep of what neither list names. A suite can hold it back.
+    @ObservationIgnored private let sweepsFiles:
+        @Sendable (OfflineCountryStore, [Record], [OfflineCountryStore.Pending]) async -> Void
     /// The read of the server's list under way, which a second caller waits
     /// for rather than going by the list before it.
     @ObservationIgnored private var listRead: Task<Void, Never>?
@@ -164,7 +167,9 @@ final class OfflineCountries {
         },
         measuresFiles: @escaping @Sendable ([URL]) async -> Int64? = { urls in
             await OfflineCountryStore.byteCount(ofFilesAt: urls)
-        }
+        },
+        sweepsFiles: @escaping @Sendable (OfflineCountryStore, [Record], [OfflineCountryStore.Pending])
+            async -> Void = { await OfflineCountries.sweep($0, keeping: $1, pending: $2) }
     ) {
         self.store = store
         self.server = server
@@ -178,6 +183,7 @@ final class OfflineCountries {
         self.freeSpace = freeSpace ?? { store.availableBytes() }
         self.checksFile = checksFile
         self.measuresFiles = measuresFiles
+        self.sweepsFiles = sweepsFiles
         includesDetail = defaults?.isOn(.offlineCountriesDetail)
             ?? SettingsSwitch.offlineCountriesDetail.initial
         includesElevation = defaults?.isOn(.offlineCountriesElevation)
@@ -692,7 +698,7 @@ extension OfflineCountries {
         // After the recovery, which may have installed what landed while the
         // app was away: the records from before it do not name that.
         if case let .holding(stillWaiting) = store.downloadsUnderWay() {
-            await Self.sweep(store, keeping: Array(installed.values), pending: stillWaiting)
+            await sweepsFiles(store, Array(installed.values), stillWaiting)
         }
         isRecovering = false
         bringGainedFiles()
