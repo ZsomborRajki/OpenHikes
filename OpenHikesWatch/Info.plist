@@ -68,7 +68,5 @@
 	<string>OpenHikes starts a hiking workout in Health while you record on your watch, which is what keeps the recording running with the screen off. The workout itself is not saved — your iPhone saves the finished hike.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>OpenHikes uses your location to show where you are on the trail you are following, and to record your hike.</string>
-	<key>NSMotionUsageDescription</key>
-	<string>OpenHikes uses motion sensors to improve the elevation recorded on your hike.</string>
 </dict>
 </plist>

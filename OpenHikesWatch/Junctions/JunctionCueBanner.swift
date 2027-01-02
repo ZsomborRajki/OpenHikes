@@ -49,7 +49,6 @@ struct JunctionCueBanner: View {
                 guard (try? await Task.sleep(for: Self.shownFor)) != nil else { return }
                 model.junctionCue.dismiss(shown.id)
             }
-            .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
 }
