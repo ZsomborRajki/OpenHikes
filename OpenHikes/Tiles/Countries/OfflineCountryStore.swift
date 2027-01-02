@@ -173,11 +173,12 @@ nonisolated struct OfflineCountryStore: Sendable {
     }
 
     /// Deletes every archive no record holds, and every staged file no pending
-    /// download is for.
+    /// download is for. A pending download's file is kept in place too: one that
+    /// ends while this runs installs it after `records` were read.
     func sweep(keeping records: [Record], pending: [Pending]) {
         let kept = Set(records.flatMap(\.files).map(\.fileName))
         let staged = Set(pending.flatMap(\.files).map(\.fileName))
-        for (folder, keep) in [(directory, kept), (stagingDirectory, staged)] {
+        for (folder, keep) in [(directory, kept.union(staged)), (stagingDirectory, staged)] {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             for name in names where name.hasSuffix(OfflineCountryManifest.File.fileExtension) && !keep.contains(name) {
                 try? FileManager.default.removeItem(at: folder.appending(path: name))

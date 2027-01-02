@@ -142,6 +142,22 @@ struct OfflineCountryStoreTests {
         }
     }
 
+    @Test("the sweep keeps a pending download's file already in place, and deletes it once nothing waits for it")
+    func sweepsInstalledPending() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let store = OfflineCountryStore(directory: directory)
+            try store.prepare()
+            let country = OfflineCountryFixture.country(bytes: Data("SI".utf8))
+            let installed = store.fileURL(for: try #require(country.files.first))
+            try Data("SI".utf8).write(to: installed)
+
+            store.sweep(keeping: [], pending: [OfflineCountryStore.Pending(country: country, roles: [.basemap])])
+            #expect(FileManager.default.fileExists(atPath: installed.path))
+            store.sweep(keeping: [], pending: [])
+            #expect(!FileManager.default.fileExists(atPath: installed.path))
+        }
+    }
+
     /// An update whose files keep a name — the extras, rebuilt only when the
     /// basemap is — must not delete what the new record still reads.
     @Test("removing a country keeps any file another record still names")
