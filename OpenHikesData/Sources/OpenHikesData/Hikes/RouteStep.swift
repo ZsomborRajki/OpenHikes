@@ -119,6 +119,11 @@ nonisolated public enum RouteSteps {
         /// The line before the first step that took its clock. Empty while
         /// every step kept it.
         public let clockedRoute: [RouteCoordinate]
+        /// The first time on the line the steps were made on. `nil` for one
+        /// with no times.
+        public let firstTime: Date?
+        /// The last time on that line.
+        public let lastTime: Date?
     }
 
     public static func pathCoordinateCount(of steps: [RouteStep]) -> Int {
@@ -170,7 +175,9 @@ nonisolated public enum RouteSteps {
             movesEnd: movesEnd,
             recordedSeconds: recorded,
             lastStepChangedLine: lastStepChangedLine,
-            clockedRoute: clockedRoute
+            clockedRoute: clockedRoute,
+            firstTime: line.lazy.compactMap(\.timestamp).first,
+            lastTime: line.last { $0.timestamp != nil }?.timestamp
         )
     }
 
