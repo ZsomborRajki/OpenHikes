@@ -656,6 +656,19 @@ check 1 \
 run_offline "offline-countries prune says that R2 gave no answer" "$offline_countries" prune
 check 1 output+ "R2 answered 000 for countries/manifest.json"
 
+# A local copy is held to the bucket's size, and a bucket that cannot be asked
+# is not one that lacks it: the advice to delete the copy would cost the planet.
+local_planet="$OPENHIKES_VECTOR_ARCHIVES_CACHE/$(plutil -extract basemaps.0.name raw -o - "$bundled_manifest").pmtiles"
+mkdir -p "$OPENHIKES_VECTOR_ARCHIVES_CACHE"
+printf 'planet' > "$local_planet"
+run_offline "offline-countries publish blames no local copy when R2 gives no answer" "$offline_countries" publish
+check 1 \
+    output+ "R2 would not list" \
+    output- "delete it"
+run_script "offline-countries publish names a local copy of an archive the bucket lacks" "$offline_countries" publish
+check 1 output+ "$local_planet is 6 bytes and the bucket's is missing; delete it"
+rm "$local_planet"
+
 # A file over what R2 takes in one request (Antarctica's heights are 5.7 GB)
 # goes up in parts, naming its SHA-256 beside it as a single request does, and
 # the manifest that lists it is written after it. The limit is a few bytes
