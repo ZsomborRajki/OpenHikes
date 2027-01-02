@@ -283,12 +283,17 @@ nonisolated enum HikePhotoImport {
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) -> Bool {
         guard let removed = hike.removePhoto(id: photo.id) else { return true }
+        // A saved route and a drawn trail bring Commons' photographs without
+        // asking for them, and deleting the last one must not fetch them again.
+        let wasAsked = hike.commonsPhotosAsked
+        if removed.license != nil { hike.commonsPhotosAsked = true }
         guard persisted(
             hike,
             save,
             refusal: "Kept a photo whose removal could not be saved"
         ) else {
             hike.addPhoto(removed)
+            hike.commonsPhotosAsked = wasAsked
             return false
         }
         discardFiles([removed], from: store)

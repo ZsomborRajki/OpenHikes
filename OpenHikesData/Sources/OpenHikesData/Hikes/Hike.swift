@@ -173,7 +173,8 @@ public final class Hike {
     public var photos: [HikePhoto] = []
 
     /// Whether Wikimedia Commons has answered for this hike's line, with
-    /// photographs or with none (the app's `HikeCommonsPhotos`). A first open
+    /// photographs or with none (the app's `HikeCommonsPhotos`), or the hiker
+    /// has deleted one of its photographs, however it came. A first open
     /// without a signal leaves it false, and the next one asks again. Mirrored,
     /// so a hike is asked about once across every device, and a reinstall does
     /// not bring back photographs the hiker deleted.

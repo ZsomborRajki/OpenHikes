@@ -9,7 +9,8 @@
 //  - Once, across every device: ``Hike/commonsPhotosAsked`` is mirrored, or a
 //    second device would bring back the photographs the hiker deleted. It is
 //    set only once Commons has answered, with a photograph copied or the whole
-//    line asked about and none found. A question Commons could not answer
+//    line asked about and none found, or once the hiker deleted one of its
+//    photographs (``HikePhotoImport``). A question Commons could not answer
 //    (``CommonsRouteFailure``) is asked again at the next opening.
 //  - Held by the hike's ``HikeDetailInteraction``, so a rotation does not start
 //    the dozen geosearches again.
