@@ -80,6 +80,7 @@ struct RouteCheckRow: View {
                         .font(.subheadline)
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                        .accessibilityLabel(RouteCheckWording.prompt(for: check, isSpoken: true))
                     Spacer(minLength: 8)
                     Image(systemName: "mappin.and.ellipse")
                         .foregroundStyle(Color.accentColor)

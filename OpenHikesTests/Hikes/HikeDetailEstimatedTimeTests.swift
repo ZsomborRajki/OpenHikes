@@ -52,6 +52,7 @@ struct HikeDetailEstimatedTimeTests {
         )
 
         #expect(estimate.value == HikeFormat.travelTime(expected))
+        #expect(estimate.spokenValue == HikeFormat.spokenTravelTime(expected))
         #expect(!(figures.headline + figures.details).contains { $0.label == "Duration" })
     }
 

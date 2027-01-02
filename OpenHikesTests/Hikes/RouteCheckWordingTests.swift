@@ -106,6 +106,26 @@ struct RouteCheckWordingTests {
         #expect(RouteCheckWording.identifier(for: .alternative(2)) == "review-choice-alternative-2")
     }
 
+    @Test("the time a gap went unrecorded is said to VoiceOver in words", arguments: [
+        (RouteCheck.Kind.gap, "so the line is drawn straight across it."),
+        (.ambiguous, "has more than one plausible route."),
+    ])
+    func aGapsTimeIsSaidInWords(kind: RouteCheck.Kind, ending: String) {
+        let check = RouteCheck(
+            id: 2,
+            kind: kind,
+            savedChoice: .gps,
+            savedRange: 0...1,
+            rawRange: 0...1,
+            unobservedSeconds: 900,
+            isBridged: false
+        )
+        let spoken = RouteCheckWording.prompt(for: check, isSpoken: true)
+
+        #expect(spoken.hasPrefix("No position was recorded for \(HikeFormat.spokenDuration(900)). "))
+        #expect(spoken.hasSuffix(ending))
+    }
+
     @Test("an answer's length is said to VoiceOver in words")
     func anAnswersLengthIsSaidInWords() {
         let fork = RouteCheck(

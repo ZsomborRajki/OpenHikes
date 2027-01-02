@@ -229,7 +229,7 @@ struct PhotoDiscoverySheet: View {
         case .time:
             String(
                 localized: """
-                    placed by time, \(HikeFormat.duration(match.secondsFromFix)) \
+                    placed by time, \(HikeFormat.spokenDuration(match.secondsFromFix)) \
                     from the nearest recorded point
                     """
             )

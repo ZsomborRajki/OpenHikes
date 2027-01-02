@@ -35,7 +35,11 @@ struct RecordingStatsSection: View {
                 )
             }
             StatList {
-                StatRow(label: "Moving", value: HikeFormat.duration(stats.movingSeconds))
+                StatRow(
+                    label: "Moving",
+                    value: HikeFormat.duration(stats.movingSeconds),
+                    spokenValue: HikeFormat.spokenDuration(stats.movingSeconds)
+                )
                 StatRow(label: "Current Speed", value: currentSpeed(), spokenValue: currentSpeed(isSpoken: true))
                 StatRow(
                     label: "Avg Speed",
@@ -109,10 +113,18 @@ private struct RecordingDurationFigure: View {
                 // The tick only says when to redraw.
                 // ``HikeRecorder/elapsedSeconds()`` counts from a monotonic
                 // source where it has one.
-                StatFigure(label: Self.label, value: HikeFormat.duration(recorder.elapsedSeconds()))
+                figure(recorder.elapsedSeconds())
             }
         } else {
-            StatFigure(label: Self.label, value: HikeFormat.duration(recorder.elapsedSeconds()))
+            figure(recorder.elapsedSeconds())
         }
+    }
+
+    private func figure(_ seconds: TimeInterval) -> StatFigure {
+        StatFigure(
+            label: Self.label,
+            value: HikeFormat.duration(seconds),
+            spokenValue: HikeFormat.spokenDuration(seconds)
+        )
     }
 }

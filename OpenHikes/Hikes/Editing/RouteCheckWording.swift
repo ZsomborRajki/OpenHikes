@@ -20,15 +20,18 @@ nonisolated enum RouteCheckWording {
     }
 
     /// What happened on the stretch.
-    static func prompt(for check: RouteCheck) -> String {
+    ///
+    /// - Parameter isSpoken: whether a time has its units in words, for
+    ///   VoiceOver.
+    static func prompt(for check: RouteCheck, isSpoken: Bool = false) -> String {
         switch check.kind {
         case .snapped:
             return String(localized: "The highlighted section was moved onto a mapped trail.")
         case .ambiguous:
-            return gapLead(for: check)
+            return gapLead(for: check, isSpoken: isSpoken)
                 + String(localized: "The highlighted section has more than one plausible route.")
         case .gap:
-            return gapLead(for: check) + (
+            return gapLead(for: check, isSpoken: isSpoken) + (
                 check.isBridged
                     ? String(localized: "The highlighted line follows a mapped trail across the gap.")
                     : String(localized: "No mapped route fits the gap, so the line is drawn straight across it.")
@@ -36,9 +39,10 @@ nonisolated enum RouteCheckWording {
         }
     }
 
-    private static func gapLead(for check: RouteCheck) -> String {
+    private static func gapLead(for check: RouteCheck, isSpoken: Bool) -> String {
         guard let seconds = check.unobservedSeconds else { return "" }
-        return String(localized: "No position was recorded for \(HikeFormat.duration(seconds)). ")
+        let time = isSpoken ? HikeFormat.spokenDuration(seconds) : HikeFormat.duration(seconds)
+        return String(localized: "No position was recorded for \(time). ")
     }
 
     static func title(for choice: RouteCheck.Choice, in check: RouteCheck) -> String {

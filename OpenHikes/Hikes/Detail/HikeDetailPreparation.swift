@@ -100,7 +100,7 @@ nonisolated enum HikeDetailPreparation {
             // The place card's strip, in the recording screen's order.
             distance: Stat("Distance", lengthMeters: distanceMeters),
             time: statistics.duration.map { duration in
-                Stat("Duration", HikeFormat.duration(duration))
+                Stat("Duration", HikeFormat.duration(duration), spokenValue: HikeFormat.spokenDuration(duration))
             } ?? estimatedTime(distanceMeters: distanceMeters, statistics: statistics),
             gain: statistics.elevation.gainMeters.map { meters in
                 Stat("Elevation Gain", heightMeters: meters)
@@ -168,7 +168,11 @@ nonisolated enum HikeDetailPreparation {
             ascentMeters: ascentMeters,
             descentMeters: descentMeters
         )
-        return Stat("Estimated Time", HikeFormat.travelTime(seconds))
+        return Stat(
+            "Estimated Time",
+            HikeFormat.travelTime(seconds),
+            spokenValue: HikeFormat.spokenTravelTime(seconds)
+        )
     }
 
     private static func formatted(_ date: Date) -> String {

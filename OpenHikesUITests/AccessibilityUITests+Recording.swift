@@ -49,6 +49,14 @@ extension AccessibilityUITests {
             (averageSpeed.value as? String ?? "").isEmpty,
             "with its speed, or the dash before one, as the value"
         )
+        for clock in ["Duration", "Moving"] {
+            let figure = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == %@", clock))
+                .firstMatch
+            XCTAssertTrue(figure.waitForExistence(timeout: UITestTimeout.existence), "\(clock) should be spoken")
+            let spoken = figure.value as? String ?? ""
+            XCTAssertTrue(spoken.contains("second"), "\(clock) should have its units in words, not \"\(spoken)\"")
+        }
 
         try audit(app)
     }
