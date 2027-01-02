@@ -13,6 +13,7 @@
 //  off-main by contract, as in the tile pipeline.
 //
 
+import Algorithms
 import CoreGraphics
 import CoreLocation
 import Foundation
@@ -164,19 +165,36 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// nothing that reads the raw buffer.
     func encode(_ image: UIImage) -> Data? {
         assertOffMainThread("Photo encoding must stay off the main thread")
-        let upright: UIImage
-        if image.imageOrientation == .up {
-            upright = image
-        } else {
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = image.scale
-            format.opaque = true
-            upright = UIGraphicsImageRenderer(size: image.size, format: format)
-                .image { _ in
-                    image.draw(in: CGRect(origin: .zero, size: image.size))
-                }
-        }
+        guard let upright = image.imageOrientation == .up ? image : Self.turned(image) else { return nil }
         return upright.jpegData(compressionQuality: Self.captureQuality)
+    }
+
+    /// `image` redrawn the way it is seen, in its own color space and at 8 bits.
+    /// A `UIGraphicsImageRenderer` makes a 64-bit bitmap in extended sRGB for a
+    /// Display P3 frame, and `jpegData` cuts off what lies outside sRGB.
+    private static func turned(_ image: UIImage) -> UIImage? {
+        let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        let context = [image.cgImage?.colorSpace, CGColorSpace(name: CGColorSpace.sRGB)].firstNonNil { space in
+            space.flatMap { space in
+                CGContext(
+                    data: nil,
+                    width: Int(size.width.rounded()),
+                    height: Int(size.height.rounded()),
+                    bitsPerComponent: 8,
+                    bytesPerRow: 0,
+                    space: space,
+                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                )
+            }
+        }
+        guard let context else { return nil }
+        // UIKit draws from the top down.
+        context.translateBy(x: 0, y: size.height)
+        context.scaleBy(x: 1, y: -1)
+        UIGraphicsPushContext(context)
+        image.draw(in: CGRect(origin: .zero, size: size))
+        UIGraphicsPopContext()
+        return context.makeImage().map { UIImage(cgImage: $0) }
     }
 
     /// Whether this device holds this photo's pixels. Mirroring carries the row
