@@ -37,6 +37,24 @@ nonisolated extension OfflineCountryManifest.Role {
 }
 
 extension OfflineCountries {
+    /// The parts of an area the switches ask for.
+    var wantedExtras: OfflineCountryExtras {
+        OfflineCountryExtras(detail: includesDetail, elevation: includesElevation)
+    }
+
+    /// The area `record` is of, as the list offers it now, where that is the
+    /// same build. What it names may have grown since the area came down.
+    func offeredBuild(of record: Record) -> Country? {
+        offered.first { $0.id == record.country.id && $0.build == record.country.build }
+    }
+
+    /// The files `listed` names that every download takes and `record`, an area
+    /// down as the same build, does not hold.
+    nonisolated static func gained(by listed: Country, since record: Record) -> [OfflineCountryManifest.File] {
+        let held = Set(record.files.map(\.fileName))
+        return listed.files.filter { !$0.role.isOptional && !held.contains($0.fileName) }
+    }
+
     /// What the switches ask for that the area `id` lacks, for ``extend(_:)``
     /// to bring.
     ///

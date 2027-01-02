@@ -39,6 +39,17 @@ extension OfflineCountries {
         download(current)
     }
 
+    /// What downloading `country` asks for: every file the switches say, or, of
+    /// an area on the device as that build, only the files that would not open
+    /// and those its build has gained.
+    func filesToFetch(for country: Country) -> [OfflineCountryManifest.File] {
+        guard let record = installed[country.id], record.country.build == country.build else {
+            return country.files(with: wantedExtras)
+        }
+        let failed = unopenable[country.id] ?? []
+        return record.files.filter { failed.contains($0.role) } + Self.gained(by: country, since: record)
+    }
+
     /// What trying `failed` again asks for. Of an area not on the device as its
     /// build, what a download takes now. Of one that is, what the failed try
     /// asked for and no more: less what a switch has turned off since, and of
@@ -77,5 +88,9 @@ extension OfflineCountries {
         let country = entry.country
         guard let record = installed[country.id], record.country.build == country.build else { return false }
         return entry.files.allSatisfy(Self.gained(by: country, since: record).contains)
+    }
+
+    static func key(_ country: Country, _ file: OfflineCountryManifest.File) -> OfflineCountryDownloadKey {
+        OfflineCountryDownloadKey(country: country.id, build: country.build, role: file.role)
     }
 }

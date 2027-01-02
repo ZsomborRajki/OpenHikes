@@ -46,6 +46,12 @@ final class OfflineCountryDownload {
         var transfer: Int?
     }
 
+    /// How a file stopped part of the way: with what the session kept of it, if
+    /// anything.
+    struct Stop {
+        let resumeData: Data?
+    }
+
     init(country: OfflineCountryManifest.Country, files: [OfflineCountryManifest.File], phase: Phase) {
         self.country = country
         self.files = files

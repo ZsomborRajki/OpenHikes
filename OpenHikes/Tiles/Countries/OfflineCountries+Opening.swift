@@ -44,6 +44,29 @@ extension OfflineCountries {
     }
 }
 
+// MARK: - The store, off the main actor
+
+extension OfflineCountries {
+    @concurrent
+    static func sweep(
+        _ store: OfflineCountryStore,
+        keeping records: [Record],
+        pending: [OfflineCountryStore.Pending]
+    ) async {
+        store.sweep(keeping: records, pending: pending)
+    }
+
+    @concurrent
+    static func cachedManifest(in store: OfflineCountryStore) async -> OfflineCountryManifest? {
+        store.cachedManifest()
+    }
+
+    @concurrent
+    static func cache(_ manifest: OfflineCountryManifest, in store: OfflineCountryStore) async {
+        try? store.cache(manifest)
+    }
+}
+
 // MARK: - The launch's opening
 
 extension OfflineCountries {

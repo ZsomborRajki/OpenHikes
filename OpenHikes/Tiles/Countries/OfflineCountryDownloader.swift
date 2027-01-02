@@ -54,11 +54,23 @@ nonisolated struct OfflineCountryTransfer: Hashable, Sendable {
 
 nonisolated enum OfflineCountryDownloadEvent: Sendable {
     /// It stopped, with resume data where the session kept any, and `cancelled`
-    /// when that was asked for.
+    /// when the app asked for that.
     case failed(OfflineCountryTransfer, resumeData: Data?, cancelled: Bool)
     /// The file is whole in the staging directory, under its key's name.
     case finished(OfflineCountryTransfer)
     case wrote(OfflineCountryTransfer, Int64)
+
+    /// `transfer` ended with no file, for `error` where the session gives one.
+    /// The system's own cancel, the app closed in the app switcher included,
+    /// carries its reason. One without is the app's, heard by a later launch.
+    static func stopped(_ transfer: OfflineCountryTransfer, by error: NSError?) -> Self {
+        let info = error?.userInfo ?? [:]
+        return .failed(
+            transfer,
+            resumeData: info[NSURLSessionDownloadTaskResumeData] as? Data,
+            cancelled: error?.code == NSURLErrorCancelled && info[NSURLErrorBackgroundTaskCancelledReasonKey] == nil
+        )
+    }
 }
 
 @MainActor
@@ -280,9 +292,7 @@ final class BackgroundCountryDownloader: OfflineCountryDownloading {
             guard let transfer = Self.transfer(of: task),
                   state.withLock({ $0.transfers.end(transfer) }) == .stopped
             else { return }
-            let failure = error as? NSError
-            let resumeData = failure?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
-            send(.failed(transfer, resumeData: resumeData, cancelled: failure?.code == NSURLErrorCancelled))
+            send(.stopped(transfer, by: error as? NSError))
         }
 
         func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
