@@ -44,8 +44,9 @@ struct JunctionCueBanner: View {
             .onTapGesture { model.junctionCue.dismiss(shown.id) }
             .task(id: shown.id) {
                 // A banner's own time on screen, not a barrier anything waits
-                // on.
-                try? await Task.sleep(for: Self.shownFor)
+                // on. Canceled when the sheet over the root closes, and the
+                // cue is then still up in the root's banner.
+                guard (try? await Task.sleep(for: Self.shownFor)) != nil else { return }
                 model.junctionCue.dismiss(shown.id)
             }
             .transition(.move(edge: .top).combined(with: .opacity))
