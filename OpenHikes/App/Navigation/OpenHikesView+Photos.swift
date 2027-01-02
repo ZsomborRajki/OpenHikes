@@ -19,18 +19,18 @@ extension OpenHikesView {
         $photoPresentation.openCamera(await CameraAccess.request())
     }
 
-    /// Files a frame from the camera under whichever screen offered the pill.
+    /// Files a frame from the camera under the hike the camera was opened for.
     ///
-    /// The subject is read now rather than when the camera opened, and with
-    /// the frame's shutter time, because the walk goes on while the viewfinder
-    /// and its review screen are up.
+    /// Asked now rather than when the camera opened, and with the frame's
+    /// shutter time, because the walk goes on, and can be stopped from
+    /// elsewhere, while the viewfinder and its review screen are up.
     func attachCapturedPhoto(_ frame: CapturedFrame) {
         guard let subject = photoCapture.currentSubject(shutter: frame.capturedAt) else { return }
         Task {
             let stored = await HikePhotoImport.add(
                 captured: frame,
                 to: subject.hike,
-                coordinate: subject.coordinate,
+                coordinate: await subject.pin(atShutter: frame.capturedAt),
                 mirroredBy: savePhotosToLibrary ? PhotoLibraryWriter() : nil,
                 placeID: subject.placeID
             )
@@ -63,6 +63,7 @@ extension OpenHikesView {
         let source = subject.pickerSearchSource
         photoCapture.runLibraryImport {
             var plan = await PickedPhotoWork.standard.plan(from: source)
+            let fallback = await subject.pin(atShutter: nil)
             for item in items {
                 guard !Task.isCancelled else { return }
                 // The hiker can pop back and delete the hike while the
@@ -76,7 +77,7 @@ extension OpenHikesView {
                     data,
                     to: subject.hike,
                     plan: &plan,
-                    fallback: subject.coordinate,
+                    fallback: fallback,
                     assetLocalIdentifier: item.itemIdentifier,
                     placeID: subject.placeID
                 )

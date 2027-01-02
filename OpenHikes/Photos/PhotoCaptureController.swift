@@ -59,8 +59,12 @@ final class PhotoCaptureController {
 
     struct Filing {
         let hike: Hike
+        /// Where the screen said, and `nil` for a recording that has ended
+        /// since, whose fixes are gone: ask ``pin(atShutter:work:)``.
         let coordinate: CLLocationCoordinate2D?
         let placeID: UUID?
+        /// Opened on a recording that has been saved since.
+        let isOfSavedRecording: Bool
     }
 
     /// Whether the camera pill belongs on the map. Observed directly by
@@ -80,6 +84,10 @@ final class PhotoCaptureController {
     /// Every screen's claim, the deepest in force — see ``ScreenClaims``.
     @ObservationIgnored private var claims = ScreenClaims<Subject>()
     var subject: Subject? { claims.active?.payload }
+    /// What the camera or the picker was last opened for. A recording can end
+    /// under either, from the watch, Siri or Control Center, and its screen
+    /// then lets go of the pill.
+    @ObservationIgnored private var requested: (subject: Subject, wasRecording: Bool)?
     /// The last library import, held so it can be cancelled, which does nothing
     /// to one that has finished.
     @ObservationIgnored private var importTask: Task<Void, Never>?
@@ -159,12 +167,18 @@ final class PhotoCaptureController {
     /// races its withdrawal cannot open a picker with nothing behind it.
     func requestCamera() {
         guard isAvailable else { return }
+        noteRequest()
         cameraRequest &+= 1
     }
 
     func requestLibrary() {
         guard isAvailable else { return }
+        noteRequest()
         libraryRequest &+= 1
+    }
+
+    private func noteRequest() {
+        requested = subject.map { ($0, $0.hike.isRecording) }
     }
 
     /// Refused like the two above, and also while the screen has nowhere to put
@@ -215,7 +229,29 @@ final class PhotoCaptureController {
     ///   ``PickedPhotoPlacement`` weighs, with this anchor only as its
     ///   fallback.
     func currentSubject(shutter: Date? = nil) -> Filing? {
-        guard let subject else { return nil }
-        return Filing(hike: subject.hike, coordinate: subject.anchor(shutter), placeID: subject.placeID)
+        guard let filed = filingSubject(shutter: shutter) else { return nil }
+        let isOfSavedRecording = requested.map { request in
+            request.wasRecording && request.subject.hike === filed.hike && !filed.hike.isRecording
+        } ?? false
+        // A recording's anchor answers for whatever the recorder holds now,
+        // and its hike's own screen for the elevation graph.
+        let asksScreen = !isOfSavedRecording || filed.placeID != nil
+        return Filing(
+            hike: filed.hike,
+            coordinate: asksScreen ? filed.anchor(shutter) : nil,
+            placeID: filed.placeID,
+            isOfSavedRecording: isOfSavedRecording
+        )
+    }
+
+    /// The claim in force while it is about the hike the camera or the picker
+    /// was opened for, and otherwise what it was opened for, unless that hike
+    /// is gone or a recording begun since was under way at the shutter.
+    private func filingSubject(shutter: Date?) -> Subject? {
+        guard let opened = requested?.subject, opened.hike.isAttached else { return subject }
+        guard let claimed = subject else { return opened }
+        if claimed.hike === opened.hike { return claimed }
+        guard let shutter, claimed.hike.isRecording, shutter >= claimed.hike.date else { return opened }
+        return claimed
     }
 }

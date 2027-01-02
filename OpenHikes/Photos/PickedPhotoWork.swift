@@ -72,7 +72,29 @@ nonisolated struct PickedPhotoWork: Sendable {
     }
 }
 
+extension PickedPhotoWork {
+    /// Where a photograph taken at `shutter` stands on a recording saved
+    /// since: see ``PhotoTrailAnchor/savedRecordingCoordinate(atShutter:along:)``.
+    @concurrent
+    func coordinate(
+        atShutter shutter: Date?,
+        ofRecording read: HikePhotoSearchPlan.SourceRead
+    ) async -> CLLocationCoordinate2D? {
+        assertOffMainThread("Reading a saved recording's route must stay off the main thread")
+        guard let source = try? read.source(fetch: fetchHike) else { return nil }
+        return PhotoTrailAnchor.savedRecordingCoordinate(atShutter: shutter, along: source.route)
+    }
+}
+
 extension PhotoCaptureController.Filing {
+    /// Where a photograph filed here is pinned: where the screen said, or for a
+    /// recording saved while the camera or the picker was open, where its line
+    /// was at the shutter. A picked photograph has this only as its fallback.
+    func pin(atShutter shutter: Date?, work: PickedPhotoWork = .standard) async -> CLLocationCoordinate2D? {
+        guard isOfSavedRecording, placeID == nil else { return coordinate }
+        return await work.coordinate(atShutter: shutter, ofRecording: HikePhotoSearchPlan.SourceRead(hike))
+    }
+
     /// What a selection from the picker filed here is matched against, named on
     /// the hike's actor — see ``HikePhotoSearchPlan/SourceRead``.
     ///
