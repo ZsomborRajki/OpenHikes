@@ -45,6 +45,8 @@ struct MapSheet: View {
     var onImportFailed: () -> Void = { /* no-op default */ }
     /// A place search reached MapKit and came back with an error.
     var onSearchFailed: (SearchFailure) -> Void = { _ in /* no-op default */ }
+    /// The search Return or a suggestion starts, for a suite to answer.
+    var makeSearch: (MKLocalSearch.Request) -> any LocalSearching = { MKLocalSearch(request: $0) }
     /// The store refused a hike's deletion, and put it all back.
     var onHikeDeletionRefused: () -> Void = { /* no-op default */ }
     /// Reports the sheet's top edge (global Y) as it is dragged.
@@ -522,19 +524,20 @@ private extension MapSheet {
 
     /// Cancels the previous request, MapKit's included, before starting another.
     /// The checks below are for a request that finishes after its cancellation
-    /// rather than throwing.
+    /// rather than throwing, and for a hiker who has opened a screen meanwhile,
+    /// whose map and sheet are that screen's.
     func startSearch(request: MKLocalSearch.Request, fallbackName: String) {
         searchTask?.cancel()
         searchTask = Task {
             let response: MKLocalSearch.Response
             do {
-                response = try await MKLocalSearch(request: request).startCancellingWithTask()
+                response = try await makeSearch(request).startCancellingWithTask()
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !presentation.hasPushedScreen else { return }
                 onSearchFailed(SearchFailure(underlying: error))
                 return
             }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !presentation.hasPushedScreen else { return }
             // An empty response still has a `boundingRegion`, which is not a place.
             guard !response.mapItems.isEmpty else {
                 onSearchFailed(SearchFailure(reason: .noResults))
