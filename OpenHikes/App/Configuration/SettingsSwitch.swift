@@ -41,8 +41,8 @@ nonisolated struct SettingsSwitch: Sendable {
     static let cloudSync = Self(key: "settings.cloudSyncEnabled", initial: true)
     /// Whether an active recording or followed trail puts a Live Activity on
     /// the Lock Screen and in the Dynamic Island. The system's own switch for
-    /// the app has to say yes too. Read on every update, so turning it off
-    /// mid-walk takes the activity down on the next fix.
+    /// the app has to say yes too. Watched, so turning it off mid-walk takes
+    /// the activity down at once.
     static let liveActivities = Self(key: "settings.liveActivitiesEnabled", initial: true)
     /// Whether the app may notice that a paused hike has started moving again,
     /// or that a running one has stopped, and say so. Read on every decision,
