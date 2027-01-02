@@ -2,8 +2,9 @@
 //  JunctionManeuver+Words.swift
 //  OpenHikesWatch
 //
-//  What the watch shows at a junction: the words the phone says there, in
-//  the watch's own catalog, which a watch build extracts for itself.
+//  What the watch shows, and VoiceOver says, at a junction: the words the
+//  phone says there, in the watch's own catalog, which a watch build extracts
+//  for itself.
 //
 
 import Foundation
@@ -20,5 +21,12 @@ extension JunctionManeuver {
         case .sharpRight: String(localized: "Turn sharp right at the junction")
         case .straight: String(localized: "Go straight on at the junction")
         }
+    }
+}
+
+extension JunctionCue {
+    /// The banner's two lines, with the unit in words.
+    var announcement: String {
+        [maneuver.instruction, spokenDistance()].compactMap(\.self).joined(separator: ", ")
     }
 }

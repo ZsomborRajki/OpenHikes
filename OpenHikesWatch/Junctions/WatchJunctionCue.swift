@@ -13,6 +13,7 @@
 //  are only for an app running a navigation session.
 //
 
+import Accessibility
 import Foundation
 import Observation
 import OpenHikesShared
@@ -37,6 +38,12 @@ final class WatchJunctionCue {
         shownCount += 1
         shown = Shown(id: shownCount, maneuver: cue.maneuver, distance: cue.shortDistance())
         WKInterfaceDevice.current().play(.notification)
+        // Here and not in the banner, which is on screen twice while a sheet
+        // is up. High, because the wrist raised for the tap can make VoiceOver
+        // read the screen, which would cut an ordinary announcement off.
+        var words = AttributedString(cue.announcement)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
     }
 
     /// Takes down cue `id`, if it is still the one shown.
