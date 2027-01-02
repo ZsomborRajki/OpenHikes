@@ -25,6 +25,14 @@ nonisolated extension VectorTileRasterizer {
         let origin: String
     }
 
+    /// Whom a tile is drawn for, which ``VectorTileArchives/reader`` says.
+    struct Reader: Sendable {
+        /// The language whose names the map prefers.
+        let language: String
+        /// What the heights are written by, and the contours counted in.
+        let locale: Locale
+    }
+
     struct ArchiveDrawing: Sendable, Equatable {
         /// The drawn tile, or `nil` where the basemap could not be read or no
         /// picture could be made.
@@ -43,11 +51,11 @@ nonisolated extension VectorTileRasterizer {
         extras: ArchiveBytes?,
         from dataTile: VectorTileAddress,
         drawing target: VectorTileAddress,
-        language: String,
+        reader: Reader,
         providerID: String,
         heights: ReliefHeights? = nil
     ) -> ArchiveDrawing {
-        guard let tile = archiveTile(basemap, of: .basemap, language: language) else {
+        guard let tile = archiveTile(basemap, of: .basemap, language: reader.language) else {
             return ArchiveDrawing(png: nil, basemapUnreadable: true, extrasUnreadable: false)
         }
         return png(
@@ -55,7 +63,7 @@ nonisolated extension VectorTileRasterizer {
             extras: extras,
             from: dataTile,
             drawing: target,
-            language: language,
+            reader: reader,
             providerID: providerID,
             heights: heights
         )
@@ -69,14 +77,14 @@ nonisolated extension VectorTileRasterizer {
         extras: ArchiveBytes?,
         from dataTile: VectorTileAddress,
         drawing target: VectorTileAddress,
-        language: String,
+        reader: Reader,
         providerID: String,
         heights: ReliefHeights? = nil
     ) -> ArchiveDrawing {
         var tile = tile
         var extrasUnreadable = false
         if let extras {
-            if let added = archiveTile(extras, of: .extras, language: language) {
+            if let added = archiveTile(extras, of: .extras, language: reader.language) {
                 tile = tile.merging(added)
             } else {
                 extrasUnreadable = true
@@ -86,10 +94,10 @@ nonisolated extension VectorTileRasterizer {
             of: tile,
             from: dataTile,
             drawing: target,
-            language: language,
-            height: { HikeFormat.elevation($0) },
+            language: reader.language,
+            height: { HikeFormat.elevation($0, locale: reader.locale) },
             palette: TileProvider.vectorPalette(forProviderID: providerID),
-            relief: relief(of: heights, providerID: providerID)
+            relief: relief(of: heights, providerID: providerID, locale: reader.locale)
         )
         return ArchiveDrawing(
             png: image.flatMap { png($0) },
@@ -104,7 +112,7 @@ nonisolated extension VectorTileRasterizer {
     static func relief(
         of heights: ReliefHeights?,
         providerID: String,
-        locale: Locale = .autoupdatingCurrent
+        locale: Locale
     ) -> VectorTileRelief? {
         guard let heights, let style = TileProvider.relief(forProviderID: providerID) else { return nil }
         return VectorTileRelief(heights: heights, style: style, unit: .reading(in: locale))

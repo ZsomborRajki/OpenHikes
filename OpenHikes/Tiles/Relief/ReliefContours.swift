@@ -18,14 +18,14 @@ import OpenHikesShared
 
 nonisolated enum ReliefContours {
     /// What the lines are spaced in, and their heights written in.
-    enum Unit: Sendable, Hashable {
-        case feet
-        case meters
+    enum Unit: String, Codable, Sendable {
+        case feet = "feet"
+        case meters = "meters"
 
         /// Feet wherever a summit's height on the map is in feet
         /// (`HikeFormat.elevation`), so a figure is a round number of the
         /// reader's unit.
-        static func reading(in locale: Locale = .autoupdatingCurrent) -> Self {
+        static func reading(in locale: Locale) -> Self {
             WidgetFormat.prefersImperialRoadUnits(in: locale) ? .feet : .meters
         }
 

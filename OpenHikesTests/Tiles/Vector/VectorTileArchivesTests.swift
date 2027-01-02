@@ -137,7 +137,7 @@ struct VectorTileArchivesTests {
             #expect(!again.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(3.5)), "drawn in the same language")
 
             let switched = try launch(in: "fr", at: Self.hoursAgo(2), keepingIn: file)
-            #expect(switched.language == "fr")
+            #expect(switched.reader.language == "fr")
             #expect(switched.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(2.5)), "drawn in German")
             #expect(!switched.redraws("osm/14/1/1", drawnAt: Self.hoursAgo(1.5)), "drawn since")
             #expect(!switched.redraws("osm_raster/14/1/1", drawnAt: Self.hoursAgo(2.5)), "not drawn from these")

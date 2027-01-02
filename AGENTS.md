@@ -977,10 +977,11 @@ is promoted, and stamps the version at build time: the tags, not
   tiles behind them** (`VectorTileClient`, `VectorTileRasterizer`). The picture
   is filed under the raster style's id and keys, so saved coverage keeps
   answering.
-- **A drawn tile's key names neither its archives, its language nor its
-  style.** `VectorTileArchives` keeps all three, so that a copy drawn before
-  any changed is drawn again, and every drawing, the server's and a country's,
-  takes its language from there. `VectorTileDrawing` says which changes to the
+- **A drawn tile's key names neither its archives, its language, the unit of
+  its heights nor its style.** `VectorTileArchives` keeps all four, so that a
+  copy drawn before any changed is drawn again, and every drawing, the server's
+  and a country's, takes its language and its unit from there, and never from
+  the device. `VectorTileDrawing` says which changes to the
   style that covers.
 - **The look is OpenStreetMap Carto's**, under `OpenHikes/Tiles/Vector/`.
   Points, icons and patterns are read out of Carto's style, never written by

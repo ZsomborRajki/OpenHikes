@@ -46,7 +46,6 @@ nonisolated final class VectorTileClient: Sendable {
     /// that draws no relief.
     private let relief: ReliefSquares?
     private let session: URLSession
-    private let language: String
     private let now: @Sendable () -> ContinuousClock.Instant
     private let state = Mutex(State())
 
@@ -128,9 +127,6 @@ nonisolated final class VectorTileClient: Sendable {
     /// - Parameters:
     ///   - session: the cache's own, so the tile server is told who is asking.
     ///   - now: the clock ``failurePause`` is measured on, injected for tests.
-    ///
-    /// The names are drawn in the archives' language, which the cache's copies
-    /// are kept current by (``VectorTileArchives/language``).
     init(
         archives: VectorTileArchives,
         session: URLSession,
@@ -140,7 +136,6 @@ nonisolated final class VectorTileClient: Sendable {
         self.archives = archives
         self.relief = relief
         self.session = session
-        language = archives.language
         self.now = now
     }
 
@@ -156,6 +151,7 @@ nonisolated final class VectorTileClient: Sendable {
         guard let named = TileCacheKey.named(key),
               let source = archives.source(for: named.providerID)
         else { return .fallBack }
+        let reader = archives.reader
         let target = VectorTileAddress(z: named.z, x: named.x, y: named.y)
         let dataTile = source.dataTile(for: target)
         // Both asked for before either is waited on, unless the basemap already
@@ -171,8 +167,9 @@ nonisolated final class VectorTileClient: Sendable {
             // Read before the extras are waited on: an unreadable basemap falls
             // back at once, however long they take.
             let served = Served(url: basemapURL, bytes: bytes)
-            guard let tile = VectorTileRasterizer.archiveTile(served.archiveBytes, of: .basemap, language: language)
-            else {
+            guard let tile = VectorTileRasterizer.archiveTile(
+                served.archiveBytes, of: .basemap, language: reader.language
+            ) else {
                 forget(served)
                 return .fallBack
             }
@@ -189,7 +186,7 @@ nonisolated final class VectorTileClient: Sendable {
                 extras: added,
                 heights: heights?.value,
                 from: dataTile,
-                as: Target(tile: target, key: key, providerID: named.providerID)
+                as: Target(tile: target, key: key, providerID: named.providerID, reader: reader)
             )
         case .offline:
             return .offline
@@ -262,6 +259,7 @@ nonisolated final class VectorTileClient: Sendable {
         let tile: VectorTileAddress
         let key: String
         let providerID: String
+        let reader: VectorTileRasterizer.Reader
     }
 
     /// The basemap's tile with the extras' merged into it, drawn as `target`.
@@ -291,7 +289,7 @@ nonisolated final class VectorTileClient: Sendable {
             extras: extras.served?.archiveBytes,
             from: dataTile,
             drawing: target.tile,
-            language: language,
+            reader: target.reader,
             providerID: target.providerID,
             heights: ground
         )

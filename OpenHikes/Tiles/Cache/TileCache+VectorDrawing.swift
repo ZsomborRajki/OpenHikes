@@ -42,7 +42,7 @@ nonisolated extension TileCache {
 
     /// Whether the copy of `key` stored at `storedAt` was drawn before a
     /// downloaded country holding it was installed, or before its provider
-    /// moved to other archives, another language or other colors, and so is not
+    /// moved to other archives, another language, another unit or other colors, and so is not
     /// current. Memory and disk ask this same question, or one would hand back
     /// what the other turned away. Safe in the draw pass.
     func isRedrawn(_ key: String, storedAt: Date) -> Bool {
