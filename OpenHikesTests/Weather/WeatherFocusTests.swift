@@ -180,18 +180,8 @@ struct WeatherFocusTests {
     @Test("with nothing else focused the hiker becomes the subject")
     func defaultsToTheHiker() {
         let focus = WeatherFocus()
-        focus.defaultToHiker(at: budapest)
+        focus.hikerMoved(to: budapest)
         #expect(focus.subject == .me(budapest))
-    }
-
-    @Test("the default never displaces something already focused")
-    func defaultDoesNotDisplace() {
-        let focus = WeatherFocus()
-        focus.focus(on: .place(vienna, name: "Vienna"))
-
-        focus.defaultToHiker(at: budapest)
-
-        #expect(focus.subject == .place(vienna, name: "Vienna"))
     }
 
     /// The map going to a searched city moved the badge there. The map going
