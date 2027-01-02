@@ -217,17 +217,19 @@ nonisolated enum WeatherReadingFormat {
     }
 
     /// Rain or snow as a depth per hour. Foundation formats quantities and not
-    /// rates, so the hour is spelled beside it.
+    /// rates, so the hour is spelled beside it. Inches take a second decimal,
+    /// because light rain is a few hundredths of one.
     static func precipitation(
         _ measurement: Measurement<UnitLength>,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
         guard measurement.value.isFinite else { return "\u{2014}" }
+        let decimals = UnitLength(forLocale: locale, usage: .rainfall) == .inches ? 2 : 1
         let depth = measurement.formatted(
             .measurement(
                 width: .abbreviated,
                 usage: .rainfall,
-                numberFormatStyle: .number.precision(.fractionLength(0...1))
+                numberFormatStyle: .number.precision(.fractionLength(0...decimals))
             )
             .locale(locale)
         )
