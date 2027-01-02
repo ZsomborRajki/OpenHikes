@@ -47,12 +47,19 @@ final class TrailPlacePinController {
     /// the map. Written before ``rows`` and observed beside them: *Add* can
     /// turn the placeholder into the hike's own row without the rows changing
     /// at all, and the pin still has to go.
-    private(set) var placeholderID: UUID?
+    private(set) var placeholderID: UUID? {
+        didSet {
+            if placeholderID != oldValue { isPlaceholderLifted = false }
+        }
+    }
     /// Where the hiker has moved the placeholder to, by moving the map under
     /// its pin: see `MapPlacePlacement.swift`. The map writes it and never
     /// reads it back through observation. Keyed by the placeholder's id, so a
     /// move made for one form is never read as another's.
     private(set) var placeholderMove: HikePlaceSpot?
+    /// Whether the map is still moving under the placeholder's pin. Until it
+    /// rests, ``placement(of:)`` is where it was before the move.
+    private(set) var isPlaceholderLifted = false
     /// See ``setHostScreenPresent(_:)``.
     @ObservationIgnored private var hasHostScreen = true
     /// Whether the hiker wants saved hikes' places on the map at all.
@@ -132,6 +139,15 @@ final class TrailPlacePinController {
     func movePlaceholder(to coordinate: CLLocationCoordinate2D) {
         guard let placeholderID else { return }
         placeholderMove = HikePlaceSpot(coordinate, id: placeholderID)
+    }
+
+    func liftPlaceholder() {
+        guard placeholderID != nil else { return }
+        isPlaceholderLifted = true
+    }
+
+    func lowerPlaceholder() {
+        isPlaceholderLifted = false
     }
 
     /// Where the place about to be added at `spot` stands now.

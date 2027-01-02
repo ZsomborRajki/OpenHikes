@@ -129,7 +129,7 @@ nonisolated final class PlaceUITests: XCTestCase {
             "the pill steps aside for the form"
         )
 
-        app.buttons["hike-place-adder-add"].tap()
+        tapAddOnPlaceAdder(in: app)
 
         let title = element("hike-place-title", in: app)
         XCTAssertTrue(title.waitForExistence(timeout: UITestTimeout.navigation), "adding opens the new place")
@@ -164,7 +164,7 @@ nonisolated final class PlaceUITests: XCTestCase {
         let note = element("hike-place-adder-note", in: app)
         scrollToTap(note, in: app)
         note.typeText("Best at dawn")
-        app.buttons["hike-place-adder-add"].tap()
+        tapAddOnPlaceAdder(in: app)
 
         let placeTitle = element("hike-place-title", in: app)
         XCTAssertTrue(placeTitle.waitForExistence(timeout: UITestTimeout.navigation), "adding opens the new place")
@@ -195,7 +195,7 @@ nonisolated final class PlaceUITests: XCTestCase {
         XCTAssertTrue(element("hike-place-placeholder", in: app).exists, "the pin stays up while the map moves")
         let placed = reading(of: coordinates)
 
-        app.buttons["hike-place-adder-add"].tap()
+        tapAddOnPlaceAdder(in: app)
         XCTAssertTrue(
             element("hike-place-title", in: app).waitForExistence(timeout: UITestTimeout.navigation),
             "adding opens the new place"

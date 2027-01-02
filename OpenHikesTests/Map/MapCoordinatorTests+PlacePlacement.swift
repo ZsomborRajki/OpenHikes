@@ -111,6 +111,29 @@ extension MapCoordinatorTests {
         #expect(placed.longitude > spot.longitude, "and further east")
     }
 
+    @Test("a place cannot be added while the map is still moving under its pin")
+    func aMovingMapHoldsThePlaceBack() async {
+        let coordinator = MapView.Coordinator()
+        let map = makeMap(mapView(), coordinator)
+        defer { detach(map) }
+        let spot = offCenterSpot(on: map)
+        let token = await placePin(at: spot, on: map, coordinator)
+        coordinator.mapView(map, regionDidChangeAnimated: true)
+        #expect(!placePins.isPlaceholderLifted, "precondition: the map rests")
+
+        coordinator.mapView(map, regionWillChangeAnimated: true)
+        #expect(placePins.isPlaceholderLifted)
+        coordinator.mapView(map, regionDidChangeAnimated: true)
+        #expect(!placePins.isPlaceholderLifted)
+
+        coordinator.mapView(map, regionWillChangeAnimated: true)
+        placePins.detach(token: token)
+        #expect(!placePins.isPlaceholderLifted, "the next form does not open held back by this one")
+        // The pin is taken down an observation later, and the map can move first.
+        coordinator.mapView(map, regionWillChangeAnimated: true)
+        #expect(!placePins.isPlaceholderLifted)
+    }
+
     /// The middle moving — rotation, or the sheet's rest measured for the
     /// first time — is not the hiker moving the place.
     @Test("a moved middle puts the place back under the pin rather than moving it")

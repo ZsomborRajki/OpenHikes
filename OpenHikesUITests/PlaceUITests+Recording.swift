@@ -29,7 +29,7 @@ extension PlaceUITests {
         XCTAssertTrue(element("hike-place-placeholder", in: app).exists, "with its pin on the map")
         XCTAssertFalse(element("recording-place-sheet", in: app).exists, "and the sheet out of the map's way")
 
-        app.buttons["hike-place-adder-add"].tap()
+        tapAddOnPlaceAdder(in: app)
         let title = element("hike-place-title", in: app)
         XCTAssertTrue(title.waitForExistence(timeout: UITestTimeout.navigation), "adding opens the new place")
         XCTAssertEqual(title.label, "Viewpoint")

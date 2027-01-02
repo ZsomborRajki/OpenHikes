@@ -203,7 +203,7 @@ extension PlaceUITests {
             element("hike-place-placeholder", in: app).waitForExistence(timeout: UITestTimeout.existence),
             "with a pin where it will go"
         )
-        app.buttons["hike-place-adder-add"].tap()
+        tapAddOnPlaceAdder(in: app)
         XCTAssertTrue(element("hike-place-title", in: app).waitForExistence(timeout: UITestTimeout.navigation))
         popScreen(in: app)
         XCTAssertTrue(

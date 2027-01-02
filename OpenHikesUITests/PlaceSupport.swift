@@ -117,6 +117,15 @@ extension XCTestCase {
         )
     }
 
+    /// Taps *Add* on *Add Place*, which is dimmed until the map has come to rest
+    /// under the pin. A tap on a dimmed button is lost without a word.
+    @MainActor
+    func tapAddOnPlaceAdder(in app: XCUIApplication) {
+        let add = app.buttons["hike-place-adder-add"]
+        XCTAssertTrue(waitUntil { add.exists && add.isEnabled }, "the form offers Add once the map rests")
+        add.tap()
+    }
+
     /// Opens the recording's *Add Place* sheet from the map's camera pill,
     /// where the recording screen offers it.
     @MainActor
