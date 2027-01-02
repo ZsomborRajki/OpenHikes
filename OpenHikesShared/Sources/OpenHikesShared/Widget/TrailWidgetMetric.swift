@@ -70,6 +70,15 @@ public enum WidgetFormat {
             .formatted(.time(pattern: .hourMinuteSecond))
     }
 
+    /// ``duration(seconds:)`` in words, for VoiceOver: "1 hour, 3 minutes, 12
+    /// seconds".
+    public static func spokenDuration(seconds: TimeInterval, locale: Locale = .current) -> String {
+        Duration.seconds(max(0, seconds.rounded())).formatted(
+            Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .wide)
+                .locale(locale)
+        )
+    }
+
     /// A time still to come, as a planned route writes one: "1 hr, 10 min".
     /// Rounded up to the minute and never "0 min", because a leg too short to time
     /// still takes a minute to walk. `Duration.seconds` would trap on an infinity.
@@ -357,7 +366,11 @@ extension TrailWidgetMetric {
     /// trail is done.
     public static func timeLeft(seconds: TimeInterval?) -> Self? {
         guard let seconds, seconds.isFinite, seconds > 0 else { return nil }
-        return Self(kind: .timeLeft, value: WidgetFormat.timeLeft(seconds: seconds))
+        return Self(
+            kind: .timeLeft,
+            value: WidgetFormat.timeLeft(seconds: seconds),
+            spokenValue: WidgetFormat.timeLeft(seconds: seconds, width: .wide)
+        )
     }
 
     /// Absent until the walk has covered ground.

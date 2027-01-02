@@ -100,7 +100,7 @@ nonisolated extension HikeActivityAttributes {
             locale: locale
         )
         let spokenDistance = WidgetFormat.length(meters: state.distanceMeters, locale: locale, width: .wide)
-        let elapsed = Self.elapsed(state)
+        let elapsed = Self.elapsed(state, locale: locale)
         let clockStart = state.isTicking && !isOutdated ? state.timerStart : nil
         let status = isOutdated
             ? Self.outdatedStatus(since: state.updatedAt, locale: locale)
@@ -182,7 +182,7 @@ nonisolated extension HikeActivityAttributes {
             limit: metricLimit
         )
         let progress = walk.coveredFraction ?? fractionComplete(for: state)
-        let elapsed = Self.elapsed(state)
+        let elapsed = Self.elapsed(state, locale: locale)
         let clockStart = state.isTicking && !isOutdated ? state.timerStart : nil
         let isOnRoute = state.offRouteMeters != nil
         let status = isOutdated
@@ -266,8 +266,12 @@ nonisolated extension HikeActivityAttributes {
         }
     }
 
-    private static func elapsed(_ state: ContentState) -> TrailWidgetMetric {
-        TrailWidgetMetric(kind: .elapsed, value: WidgetFormat.duration(seconds: state.elapsedSeconds))
+    private static func elapsed(_ state: ContentState, locale: Locale) -> TrailWidgetMetric {
+        TrailWidgetMetric(
+            kind: .elapsed,
+            value: WidgetFormat.duration(seconds: state.elapsedSeconds),
+            spokenValue: WidgetFormat.spokenDuration(seconds: state.elapsedSeconds, locale: locale)
+        )
     }
 
     /// The clock, counting from `start`, or standing still without one.

@@ -115,10 +115,16 @@ nonisolated extension TrailStatsPresentation {
         let walk = snapshot.walk
         // An estimate goes with the arrival it gives: once that has come,
         // the heading is the distance left (`secondsLeft(asOf:)`).
-        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))?.value
+        let timeLeft = TrailWidgetMetric.timeLeft(seconds: snapshot.secondsLeft(asOf: now))
         let arrival = snapshot.arrival.flatMap { $0 > now ? WalkWords.arrival($0, locale: locale) : nil }
-        let drawn = Self.walkLead(snapshot, timeLeft: timeLeft, arrival: arrival, locale: locale)
-        let spoken = Self.walkLead(snapshot, timeLeft: timeLeft, arrival: arrival, locale: locale, width: .wide)
+        let drawn = Self.walkLead(snapshot, timeLeft: timeLeft?.value, arrival: arrival, locale: locale)
+        let spoken = Self.walkLead(
+            snapshot,
+            timeLeft: timeLeft?.spokenValue,
+            arrival: arrival,
+            locale: locale,
+            width: .wide
+        )
 
         stateGlyph = walk?.state == .paused ? .paused : nil
         heading = .text(drawn.heading)
@@ -142,7 +148,9 @@ nonisolated extension TrailStatsPresentation {
     /// length: the first of them there is anything to say for. The distance stands
     /// under a time, and is the heading without one.
     ///
-    /// - Parameter width: `.wide` for VoiceOver.
+    /// - Parameters:
+    ///   - timeLeft: in words for VoiceOver.
+    ///   - width: `.wide` for VoiceOver.
     private static func walkLead(
         _ snapshot: SharedTrailSnapshot,
         timeLeft: String?,
