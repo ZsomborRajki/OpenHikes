@@ -112,20 +112,64 @@ struct CloudKitReviewQueuePagingTests {
         #expect(Self.noticePages(in: database) == [50])
     }
 
-    /// A queue of nothing but leftovers is pathological, and what bounds its
-    /// cost is the page budget: past it the answer is whatever was found,
-    /// which here is nothing.
-    @Test("the page budget bounds a queue of nothing but leftovers")
-    func budgetBoundsLeftovers() async throws {
-        let pages = CloudKitCommunityTransport.queuePages
+    /// However many leftovers there are, a page of nothing else is not what the
+    /// look stops on.
+    @Test("pages of nothing but leftovers do not use up the look")
+    func leftoverPagesAreReadPast() async throws {
+        let leftovers = (CloudKitCommunityTransport.queuePages + 2) * 50
         let database = ScriptedCommunityDatabase(
-            records: Self.leftovers(Self.hikeIDs(1...(pages * 50))) + Self.queued(["hike-late"])
+            records: Self.leftovers(Self.hikeIDs(1...leftovers)) + Self.queued(Self.hikeIDs(9999...9999))
         )
+
+        let queue = try await database.transport.reviewQueue()
+
+        #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(9999...9999))
+    }
+
+    /// What bounds the cost of a queue of nothing but leftovers.
+    @Test("a look stops at the ceiling, whatever the pages held")
+    func ceilingBoundsLeftovers() async throws {
+        let pages = CloudKitCommunityTransport.queuePageCeiling
+        let missing = Self.hikeIDs(1...(pages * 50)).flatMap { ReviewQueueFixture.hike($0).suffix(1) }
+        let database = ScriptedCommunityDatabase(records: missing + Self.queued(Self.hikeIDs(9999...9999)))
 
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.isEmpty)
         #expect(Self.noticePages(in: database) == Array(repeating: 50, count: pages))
+    }
+
+    /// A page with something on it counts, so a long queue that is thin in work
+    /// costs no more than it did.
+    @Test("pages that brought an entry are bounded on their own")
+    func thinPagesAreBounded() async throws {
+        let pages = CloudKitCommunityTransport.queuePages
+        let records = (0...pages).flatMap { page in
+            let first = page * 50 + 1
+            return Self.queued(Self.hikeIDs(first...first)) + Self.leftovers(Self.hikeIDs((first + 1)...(first + 49)))
+        }
+        let database = ScriptedCommunityDatabase(records: records)
+
+        _ = try await database.transport.reviewQueue()
+
+        #expect(Self.noticePages(in: database).count == pages)
+    }
+
+    @Test("several notices for one upload make one row, on one page or on two")
+    func oneRowAnUpload() async throws {
+        let hike = Self.hikeIDs(1...1)[0], photos = Self.photoIDs(1...1)[0]
+        let database = ScriptedCommunityDatabase(
+            records: ReviewQueueFixture.hike(hike) + ReviewQueueFixture.photos(photos)
+                + (1...60).map { ReviewQueueFixture.extraNotice($0, for: hike, of: .route) }
+                + (1...3).map { ReviewQueueFixture.extraNotice(100 + $0, for: photos, of: .photos) }
+                + Self.queued(Self.hikeIDs(2...2))
+        )
+
+        let queue = try await database.transport.reviewQueue()
+
+        #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...2))
+        #expect(queue.photographs.map(\.photoSubmissionID) == [photos])
+        #expect(queue.hikes.first?.id == ReviewQueueFixture.noticeName(for: hike), "the oldest of them")
     }
 
     /// The first page settled that the account may read the queue, so a later

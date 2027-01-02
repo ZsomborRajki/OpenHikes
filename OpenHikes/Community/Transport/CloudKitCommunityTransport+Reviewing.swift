@@ -50,13 +50,16 @@ nonisolated extension CloudKitCommunityTransport {
     /// a reviewer can act on, not notices (``queuePages``).
     static var queueLimit: Int { 50 }
 
-    /// How many pages of notices one look at the queue may read.
+    /// How many pages that brought an entry one look at the queue may read.
     ///
-    /// A notice whose submission is already published is left out after the
-    /// server has counted it, and the delete after a publication may fail. So a
-    /// page can be nothing but leftovers, and with one page alone they would
-    /// hide the work behind them for good.
+    /// A notice with nothing to review is left out after the server has counted
+    /// it, and only the server's own cascade or a publication deletes one. So a
+    /// page can be nothing but leftovers, and counted here they would hide the
+    /// work behind them for good.
     static var queuePages: Int { 4 }
+
+    /// How many pages one look may read in all, whatever they held.
+    static var queuePageCeiling: Int { 20 }
 
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch {
@@ -78,7 +81,8 @@ nonisolated extension CloudKitCommunityTransport {
 
         var batch = CommunityReviewBatch()
         var cursor: Database.Cursor?
-        for page in 1...Self.queuePages {
+        var pagesWithWork = 0
+        for page in 1...Self.queuePageCeiling {
             let read: (entries: CommunityReviewBatch, next: Database.Cursor?)
             do {
                 read = try await queuePage(
@@ -100,9 +104,13 @@ nonisolated extension CloudKitCommunityTransport {
                 )
                 break
             }
-            batch.hikes += read.entries.hikes
-            batch.photographs += read.entries.photographs
-            guard let next = read.next, batch.count < Self.queueLimit else { break }
+            let found = batch.count
+            batch.add(read.entries)
+            if batch.count > found { pagesWithWork += 1 }
+            guard let next = read.next,
+                  batch.count < Self.queueLimit,
+                  pagesWithWork < Self.queuePages
+            else { break }
             cursor = next
         }
         return batch
@@ -112,8 +120,8 @@ nonisolated extension CloudKitCommunityTransport {
     /// next page starts.
     ///
     /// - Parameter slots: How many entries the queue still has room for, and so
-    ///   how many notices this page asks for. One notice makes one entry, so
-    ///   the page cannot overfill the queue.
+    ///   how many notices this page asks for. One notice makes at most one
+    ///   entry, so the page cannot overfill the queue.
     private func queuePage<Database: CommunityDatabase>(
         of query: CKQuery,
         after cursor: Database.Cursor?,

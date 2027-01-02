@@ -10,6 +10,7 @@
 //  both kinds, and a second notice type would double that cost.
 //
 
+import Algorithms
 import Foundation
 
 /// Everything waiting for a reviewer, in the order the server queued it.
@@ -26,6 +27,13 @@ nonisolated struct CommunityReviewBatch: Equatable, Sendable {
 
     /// How many things are waiting.
     var count: Int { hikes.count + photographs.count }
+
+    /// Adds what `other` has for submissions that are not here yet: one
+    /// can have several notices.
+    mutating func add(_ other: Self) {
+        hikes = Array((hikes + other.hikes).uniqued(on: \.submissionID))
+        photographs = Array((photographs + other.photographs).uniqued(on: \.photoSubmissionID))
+    }
 
     /// What is left without the submissions named, of either kind.
     func excluding(submissions names: Set<String>) -> Self {
