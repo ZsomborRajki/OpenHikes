@@ -137,6 +137,44 @@ struct CommunityBrowserBlockingTests {
         #expect(browser.state == .settled)
     }
 
+    /// The rows of the area before stay up while the next one is being asked
+    /// about, and a hike opened from them can be blocked.
+    @Test("a block that empties the last area's list keeps the search for the next one")
+    func blockKeepsTheSearchForAnotherArea() async throws {
+        let transport = StubCommunityTransport()
+        let blocks = CommunityBlockList.scratch()
+        transport.listingsResult = .success([.stub(id: "theirs", authorID: "author-1")])
+        let browser = CommunityBrowser(transport: transport, blockList: blocks)
+        browser.regionDidSettle(communityRegion())
+        browser.startBrowsing()
+        await settleRequests(of: browser)
+
+        let gate = TestGate()
+        transport.beforeListingsReturn = { await gate.wait() }
+        transport.listingsResult = .success([.stub(id: "somebody-else", authorID: "author-2")])
+        let next = communityRegion(latitude: 48.2)
+        browser.regionDidSettle(next)
+        browser.searchVisibleArea()
+        await settleDelegateHop(until: "the search for the next area to be out") { gate.isHolding }
+
+        blocks.block(.stub(authorID: "author-1"))
+        browser.refreshAfterBlock()
+        gate.open()
+        await settleRequests(of: browser)
+
+        let area = try #require(CommunityQueryPolicy.searchArea(for: next))
+        #expect(transport.recording.nearbyRequests.last == area)
+        #expect(transport.recording.nearbyScopes == Array(repeating: .withCuratedTrails, count: 3))
+        #expect(browser.nearbyListings.map(\.id) == ["somebody-else"])
+
+        // The search is over, so the next refill is about the rows again.
+        blocks.block(.stub(authorID: "author-2"))
+        browser.refreshAfterBlock()
+        await settleRequests(of: browser)
+        #expect(transport.recording.nearbyRequests.last == area)
+        #expect(transport.recording.nearbyScopes.last == .publishedOnly)
+    }
+
     /// The budget half of blocking: a request must not spend its twenty-five
     /// rows on hikes the hiker will never be shown. See
     /// `CommunityPageBudgetTests` for what the transport does with the set.
