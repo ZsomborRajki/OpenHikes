@@ -2,8 +2,8 @@
 //  WidgetSpokenValue.swift
 //  OpenWidget
 //
-//  What a widget's one accessibility element says after its name: words, and
-//  among them a recording's clock, which goes on counting.
+//  What the one accessibility element of a widget or a Live Activity says after
+//  its name: words, and among them a walk's clock, which goes on counting.
 //
 //  **The spoken clock is the drawn clock**, a `Text(timerInterval:)` in the
 //  element's value, which the system ticks as it does the one on screen: read
@@ -21,7 +21,7 @@ import SwiftUI
 nonisolated struct WidgetSpokenValue: Equatable {
     enum Part: Equatable {
         case words(String)
-        /// A recording's clock: what it counts, and where it counts up
+        /// A walk's clock: what it counts, and where it counts up
         /// from. `written` is what it read when the payload was written.
         case clock(label: String, start: Date, written: String)
 

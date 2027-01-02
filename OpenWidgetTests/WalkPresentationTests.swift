@@ -48,7 +48,7 @@ struct WalkPresentationTests {
         #expect(plain.secondary == .figure(value: remaining, caption: "Remaining"))
         #expect(plain.statusLabel == nil)
         #expect(!plain.metrics.contains { $0.kind == .remaining })
-        #expect(plain.accessibilityValue.contains("percent complete"))
+        #expect(plain.accessibilityValue.words.contains("percent complete"))
     }
 
     @Test("a running walk shows coverage, says hiked, and ticks its clock")
@@ -66,7 +66,7 @@ struct WalkPresentationTests {
             presentation.metrics.first?.kind == .remaining,
             "the distance left moves into the chips so the clock does not cost it"
         )
-        #expect(presentation.accessibilityValue.contains("50 percent hiked"))
+        #expect(presentation.accessibilityValue.words.contains("50 percent hiked"))
     }
 
     /// How long the rest takes sits beside how far it is, ahead of the height
@@ -80,7 +80,7 @@ struct WalkPresentationTests {
         #expect(Array(kinds.prefix(2)) == [.remaining, .timeLeft])
         let timeLeft = presentation.metrics.first { $0.kind == .timeLeft }
         #expect(timeLeft?.value == WidgetFormat.timeLeft(seconds: 70 * 60))
-        #expect(presentation.accessibilityValue.contains("Time left"))
+        #expect(presentation.accessibilityValue.words.contains("Time left"))
     }
 
     /// The chip beside the time left says the distance that time is for: the
