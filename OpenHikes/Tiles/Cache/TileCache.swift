@@ -278,8 +278,18 @@ struct FetchedTile: Sendable {
     /// Drawn without all it needs, so filed in neither tier. See
     /// ``VectorTileClient/Drawing``.
     var isProvisional = false
-    /// See ``TileCache/publishStaleCoverage(_:forKey:token:readAt:)``.
-    var readAt = Date()
+    /// When what it was drawn from was read, before the drawing began. A tile
+    /// that was drawn while that changed is filed in neither tier either.
+    let readAt: Date
+}
+
+nonisolated extension FetchedTile {
+    /// The tile `drawn` from vector tiles, or `nil` where its bytes are no
+    /// picture.
+    init?(drawn: Data, readAt: Date, isProvisional: Bool = false) {
+        guard let image = UIImage(data: drawn) else { return nil }
+        self.init(data: drawn, image: image, isProvisional: isProvisional, readAt: readAt)
+    }
 }
 
 nonisolated extension TileCache {
@@ -439,10 +449,21 @@ nonisolated extension TileCache {
             }
             return .failed
         }
+        return keepFetchedTile(fetched, forKey: key, wasDurable: stored.wasDurable, token: token)
+    }
+
+    /// Files `fetched` and answers with it, or with `.failed` where the key was
+    /// deleted meanwhile.
+    func keepFetchedTile(
+        _ fetched: FetchedTile,
+        forKey key: String,
+        wasDurable: Bool,
+        token: MutationToken
+    ) -> TileLoadResult {
         // Written to neither tier, so the tile is drawn again once its memory
         // entry lapses rather than filed for a week as it is. A saved copy
         // stays on disk.
-        if fetched.isProvisional {
+        if fetched.isProvisional || isRedrawn(key, storedAt: fetched.readAt) {
             return publishStaleCoverage(fetched.image, forKey: key, token: token, readAt: fetched.readAt)
                 ? .loaded(fetched.image)
                 : .failed
@@ -450,13 +471,9 @@ nonisolated extension TileCache {
         // Back into the tier it came from. A refreshed durable tile filed in
         // the browsing tier would leave a hike claiming bytes the OS may
         // reclaim.
-        guard storeFetchedTile(
-            fetched,
-            forKey: key,
-            in: stored.wasDurable ? .durable : .browsing,
-            token: token
-        ) else { return .failed }
-        return .loaded(fetched.image)
+        return storeFetchedTile(fetched, forKey: key, in: wasDurable ? .durable : .browsing, token: token)
+            ? .loaded(fetched.image)
+            : .failed
     }
 
     /// One request per key, however many callers ask at once: the first starts
@@ -519,11 +536,13 @@ nonisolated extension TileCache {
         // when the device is offline, nor when the server is failing over a
         // saved copy, which stays the tile rather than be replaced for a week
         // by a raster one.
-        switch await vectorTiles?.drawing(forKey: key) {
+        let vector = await vectorTiles?.datedDrawing(forKey: key)
+        let readAt = vector?.readAt ?? Date()
+        switch vector?.drawing {
         case let .png(drawn):
-            if let image = UIImage(data: drawn) { return FetchedTile(data: drawn, image: image) }
+            if let tile = FetchedTile(drawn: drawn, readAt: readAt) { return tile }
         case let .provisional(drawn):
-            if let image = UIImage(data: drawn) { return FetchedTile(data: drawn, image: image, isProvisional: true) }
+            if let tile = FetchedTile(drawn: drawn, readAt: readAt, isProvisional: true) { return tile }
         case .unavailable where durableImage(forKey: key) != nil, .offline:
             return nil
         case .fallBack, .unavailable, nil:
@@ -575,7 +594,7 @@ nonisolated extension TileCache {
             #if DEBUG
             Self.logger.debug("Fetched tile \(key, privacy: .public) (\(data.count, privacy: .public) bytes)")
             #endif
-            return FetchedTile(data: data, image: image)
+            return FetchedTile(data: data, image: image, readAt: readAt)
         } catch {
             #if DEBUG
             let reqErr = error.localizedDescription

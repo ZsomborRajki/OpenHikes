@@ -135,4 +135,34 @@ struct OfflineCountryRedrawTests {
             #expect(relaunched.redraws(Self.inside, drawnAt: Self.hoursAgo(2)))
         }
     }
+
+    /// The heights are a request, so an update has time to land under a tile
+    /// that waits for them.
+    @Test("a tile an update replaced the country of while its heights were fetched is shown and filed nowhere")
+    func updateWhileTheHeightsAreFetched() async throws {
+        try await OfflineCountryFixture.withDirectory { directory in
+            let archives = OfflineCountryArchives()
+            archives.replace(with: [try slovenia(in: directory, installedAt: Self.hoursAgo(48), build: "20261001")])
+            let update = try slovenia(in: directory, installedAt: Self.hoursAgo(1), build: "20261117")
+            let ground = ReliefFixture.squares(under: Self.inside) { _, _ in 300 }
+            let (library, server) = ReliefFixture.library(holding: ground)
+            let stub = TileSandbox(
+                scripted: true,
+                vectorSource: source,
+                countryArchives: archives,
+                relief: ReliefSquares(library: library)
+            )
+            defer { stub.tearDown() }
+            StubTileProtocol.respond { _ in .status(503) }
+            server.whileRequestsAreOut { archives.replace(with: [update]) }
+            let key = "\(TileProvider.openHikesTerrain.id)/14/8851/5825"
+
+            #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
+            #expect(!server.requests.isEmpty, "the heights were asked for")
+            #expect(!stub.isBrowsed(key))
+
+            #expect(isDrawn(await stub.cache.refreshStaleTileResult(forKey: key).image))
+            #expect(stub.isBrowsed(key), "drawn out of the update, and the tile")
+        }
+    }
 }

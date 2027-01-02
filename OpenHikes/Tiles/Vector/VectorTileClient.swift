@@ -144,10 +144,9 @@ nonisolated final class VectorTileClient: Sendable {
         TileCacheKey.named(key).map { archives.source(for: $0.providerID) != nil } ?? false
     }
 
-    /// The tile `key` names, drawn, or what to do instead. Reading and drawing
-    /// one is tens of milliseconds of work.
-    @concurrent
-    func drawing(forKey key: String) async -> Drawing {
+    /// What ``datedDrawing(forKey:)`` gives, or `nil` where the server answered
+    /// that an archive is gone and the manifest names another now.
+    private func drawing(forKey key: String) async -> Drawing? {
         guard let named = TileCacheKey.named(key),
               let source = archives.source(for: named.providerID)
         else { return .fallBack }
@@ -178,9 +177,7 @@ nonisolated final class VectorTileClient: Sendable {
             // hundred kilobytes.
             let heights = heights(under: target, providerID: named.providerID)
             let added = await extrasTile(extras)
-            if added.isRetired, await archives.moved(from: source, for: named.providerID) {
-                return await drawing(forKey: key)
-            }
+            if added.isRetired, await archives.moved(from: source, for: named.providerID) { return nil }
             return await draw(
                 (tile, served),
                 extras: added,
@@ -191,7 +188,7 @@ nonisolated final class VectorTileClient: Sendable {
         case .offline:
             return .offline
         case .retired:
-            return await drawingAfterRetirement(forKey: key, of: source, providerID: named.providerID)
+            return await drawingAfterRetirement(of: source, providerID: named.providerID)
         case .unavailable, nil:
             #if DEBUG
             Self.logger.debug("Vector tile \(key, privacy: .public): archive failing, or passed over after a failure")
@@ -202,16 +199,12 @@ nonisolated final class VectorTileClient: Sendable {
         }
     }
 
-    /// The tile `key` names after the server answered that `source`'s basemap
-    /// is gone: drawn again, once, from the archive the manifest names now,
-    /// because a move away from that one waits out a read just made. Where the
-    /// manifest could not be read, the server is failing.
-    private func drawingAfterRetirement(
-        forKey key: String,
-        of source: VectorTileSource,
-        providerID: String
-    ) async -> Drawing {
-        if await archives.moved(from: source, for: providerID) { return await drawing(forKey: key) }
+    /// A tile after the server answered that `source`'s basemap is gone: `nil`,
+    /// to be drawn again from the archive the manifest names now, once, because
+    /// a move away from that one waits out a read just made. Where the manifest
+    /// could not be read, the server is failing.
+    private func drawingAfterRetirement(of source: VectorTileSource, providerID: String) async -> Drawing? {
+        if await archives.moved(from: source, for: providerID) { return nil }
         return archives.lastReadFailed ? .unavailable : .fallBack
     }
 
@@ -448,6 +441,19 @@ nonisolated final class VectorTileClient: Sendable {
     private static let httpGone = 410
     private static let httpTooManyRequests = 429
     private static let httpServerErrors = 500..<600
+}
+
+nonisolated extension VectorTileClient {
+    /// The tile `key` names, drawn, or what to do instead, and when what it is
+    /// drawn by was read: later than the load began where the archive it began
+    /// with is gone. Reading and drawing one is tens of milliseconds of work.
+    @concurrent
+    func datedDrawing(forKey key: String) async -> (drawing: Drawing, readAt: Date) {
+        while true {
+            let readAt = Date()
+            if let drawing = await drawing(forKey: key) { return (drawing, readAt) }
+        }
+    }
 }
 
 #if DEBUG

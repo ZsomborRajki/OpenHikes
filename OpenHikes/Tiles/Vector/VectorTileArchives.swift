@@ -281,13 +281,14 @@ nonisolated final class VectorTileArchives: Sendable {
             Self.logger.error("Tile server manifest \(manifest.revision) names nothing this build draws")
             return
         }
-        let date = Date()
         let moved = state.withLock { state -> Bool in
             if let current = state.manifest, manifest.revision < current.revision { return false }
             let moved = state.source != source
             if moved {
                 state.source = source
-                state.since = date
+                // Read under the lock, so that no drawing that took the source
+                // before this one began after it.
+                state.since = Date()
             }
             state.manifest = manifest
             return moved

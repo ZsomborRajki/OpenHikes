@@ -79,13 +79,11 @@ nonisolated extension TileCache {
         let readAt = Date()
         switch countryTiles?.answer(forKey: key, mayFetch: mayFetch) {
         case let .png(drawn):
-            guard let image = UIImage(data: drawn) else { return nil }
-            let fetched = FetchedTile(data: drawn, image: image)
-            let tier: StorageTier = wasDurable ? .durable : .browsing
-            return storeFetchedTile(fetched, forKey: key, in: tier, token: token) ? .loaded(image) : .failed
+            return FetchedTile(drawn: drawn, readAt: readAt)
+                .map { keepFetchedTile($0, forKey: key, wasDurable: wasDurable, token: token) }
         case let .provisional(drawn):
-            guard let image = UIImage(data: drawn) else { return nil }
-            return publishStaleCoverage(image, forKey: key, token: token, readAt: readAt) ? .loaded(image) : .failed
+            return FetchedTile(drawn: drawn, readAt: readAt, isProvisional: true)
+                .map { keepFetchedTile($0, forKey: key, wasDurable: wasDurable, token: token) }
         case .awaitsHeights, nil:
             return nil
         }
@@ -102,10 +100,11 @@ nonisolated extension TileCache {
     /// lands a load that answers once, such as a share card's, gets the tile
     /// without its whole relief.
     func countryTileAheadOfItsHeights(forKey key: String, token: MutationToken) -> TileLoadResult? {
+        let readAt = Date()
         guard networkDecision(for: .interactive).isAllowed,
               let drawn = countryTiles?.aheadOfItsHeights(forKey: key),
               let image = UIImage(data: drawn),
-              publishStaleCoverage(image, forKey: key, token: token)
+              publishStaleCoverage(image, forKey: key, token: token, readAt: readAt)
         else { return nil }
         return .stale(image)
     }
@@ -118,9 +117,9 @@ nonisolated extension TileCache {
         let readAt = Date()
         return switch await countryTiles?.fetched(forKey: key) {
         case let .png(drawn):
-            UIImage(data: drawn).map { FetchedTile(data: drawn, image: $0) }
+            FetchedTile(drawn: drawn, readAt: readAt)
         case let .provisional(drawn):
-            UIImage(data: drawn).map { FetchedTile(data: drawn, image: $0, isProvisional: true, readAt: readAt) }
+            FetchedTile(drawn: drawn, readAt: readAt, isProvisional: true)
         case .awaitsHeights, nil:
             nil
         }
