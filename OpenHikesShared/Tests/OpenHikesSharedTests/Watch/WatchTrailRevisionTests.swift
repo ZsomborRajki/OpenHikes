@@ -85,7 +85,8 @@ struct WatchTrailRevisionTests {
         static let stamp = Date(timeIntervalSince1970: 1_700_000_000)
 
         enum Edit: CaseIterable, Sendable {
-            case movedPoint, addedPoint, droppedElevation, renamed, retinted, relengthened, regained, paused
+            case movedPoint, movedPointNorth, addedPoint, droppedElevation
+            case renamed, retinted, relengthened, regained, paused
             case junctionAdded, junctionMoved, junctionRedirected
         }
 
@@ -107,6 +108,7 @@ struct WatchTrailRevisionTests {
             )
             switch edit {
             case .movedPoint: package.points[1].longitude += 0.0004
+            case .movedPointNorth: package.points[1].latitude += 0.0004
             case .addedPoint: package.points.append(WatchTrailPoint(latitude: 47.7, longitude: 12.858))
             case .droppedElevation: package.points[2].elevationMeters = nil
             case .renamed: package.title = "Thumsee and Back"
@@ -114,13 +116,20 @@ struct WatchTrailRevisionTests {
             case .relengthened: package.totalDistanceMeters += 120
             case .regained: package.elevationGainMeters = nil
             case .paused: package.pauseIndices = [1]
-            case .junctionAdded:
-                package.junctions.append(TrailJunction(distanceMeters: 900, towardsEnd: .turnLeft, towardsStart: nil))
-            case .junctionMoved: package.junctions[0].distanceMeters += 5
-            case .junctionRedirected: package.junctions[0].towardsStart = .sharpRight
+            case .junctionAdded, .junctionMoved, .junctionRedirected: apply(edit, to: &package.junctions)
             case nil: break
             }
             return package
+        }
+
+        private static func apply(_ edit: Edit?, to junctions: inout [TrailJunction]) {
+            switch edit {
+            case .junctionAdded:
+                junctions.append(TrailJunction(distanceMeters: 900, towardsEnd: .turnLeft, towardsStart: nil))
+            case .junctionMoved: junctions[0].distanceMeters += 5
+            case .junctionRedirected: junctions[0].towardsStart = .sharpRight
+            default: break
+            }
         }
     }
 }

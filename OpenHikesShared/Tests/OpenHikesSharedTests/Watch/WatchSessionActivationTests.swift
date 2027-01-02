@@ -272,6 +272,7 @@ struct WatchSessionActivationTests {
     func releasedTransfersAreGone() {
         var activation = WatchSessionActivation()
         activation.hold(Self.package())
+        activation.hold(sent: Self.package())
         activation.hold(WatchWalkReceipt(sessionID: Self.walk))
         _ = activation.finished(activated: true)
         activation.becameInactive()
