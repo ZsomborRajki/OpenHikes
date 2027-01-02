@@ -2,22 +2,10 @@
 //  PhotoCreditNotice.swift
 //  OpenHikes
 //
-//  The credit a Wikimedia Commons copy is owed, in the form that leaves the
-//  app with it.
-//
-//  Inside the app the credit is drawn: ``PhotoLicenseCredit`` on a card, and
-//  ``PhotoGalleryCaption`` at the foot of a full-screen photograph. Outside it
-//  there is nothing to draw on: a shared photograph is a file, an archive is a
-//  folder of files, and the author, the licence and the source page were
-//  stored beside the picture on its ``HikePhoto`` row rather than in its bytes.
-//  Every export that carries a licensed copy away has to carry those three with
-//  it, and this is the one wording they all use: the share sheet's message, the
-//  bytes the file itself is rewritten with (see
-//  ``PhotoMetadataStamp/credited(_:with:)``), and the credits file an archive
-//  lays beside its photographs.
-//
-//  The two links go unlabelled. They are what a reader follows rather than
-//  reads, and a URL needs no translation.
+//  The credit a Wikimedia Commons copy is owed, in words, for whatever leaves
+//  the app: a shared file has nothing beside it to draw the credit on, and the
+//  license asks for it there too. One wording for the share sheet's message,
+//  the file's own metadata and an archive's credits file.
 //
 
 import Algorithms

@@ -2,18 +2,12 @@
 //  CameraPicker.swift
 //  OpenHikes
 //
-//  The camera itself, and the permission it needs.
+//  The camera itself, and the permission it needs, asked for only when the
+//  hiker opens the camera.
 //
-//  Access is asked for here — at the moment the shutter button is tapped —
-//  and nowhere else. Nothing about the camera is touched at launch, so a
-//  hiker who never photographs a walk is never asked about a camera, exactly
-//  as the app already treats Always-location: the prompt belongs to the
-//  feature, not to the app.
-//
-//  `UIImagePickerController` rather than a hand-built `AVCapturePhotoOutput`
-//  session. Its camera source is not deprecated, it is the system camera a
-//  user already knows how to operate, and it comes with the flash, focus and
-//  retake affordances that a custom viewfinder would have to reimplement badly.
+//  `UIImagePickerController` and not an `AVCapturePhotoOutput` session: it is
+//  the system's own camera, flash, focus and retake included, and its camera
+//  source is not deprecated.
 //
 
 import AVFoundation
@@ -103,10 +97,8 @@ struct CameraPicker: UIViewControllerRepresentable {
                 onCancel()
                 return
             }
-            // The metadata is the other half of what the camera produced, and
-            // this is the only place it is offered: the `UIImage` above has
-            // none of it, so a shutter time not taken here is one the app can
-            // never ask for again. See ``CameraCaptureMetadata``.
+            // The shutter time is only here: the `UIImage` has no metadata. See
+            // ``CameraCaptureMetadata``.
             let metadata = info[.mediaMetadata] as? [String: Any]
             onCapture(
                 CapturedFrame(
