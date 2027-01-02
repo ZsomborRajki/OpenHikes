@@ -138,6 +138,9 @@ final class OfflineCountries {
     /// The files that stopped with no row to say so, for the launch's row or the
     /// next try to carry on from (``handle(_:)``).
     @ObservationIgnored private var stops: [OfflineCountryDownloadKey: OfflineCountryDownload.Stop] = [:]
+    /// What came down in this launch and was not the file the list describes, so
+    /// that none comes down again unasked at each read of the list.
+    @ObservationIgnored private var wrongFiles: Set<OfflineCountryManifest.File> = []
     /// The launch's opening of the archives: see ``launchOpening(within:)``.
     @ObservationIgnored private(set) lazy var launchOpened = LaunchOpening(isOpen: archives == nil)
 
@@ -193,7 +196,9 @@ final class OfflineCountries {
     /// An area the server has a newer build of is left for its update, because
     /// the server deletes a build it has moved past. One with a file that would
     /// not open is left for the hiker's *Try Again*, which brings these too:
-    /// here it would come down again unasked at every launch.
+    /// here it would come down again unasked at every launch. So is one that
+    /// gained a file in ``wrongFiles``, with all it gained: see
+    /// ``begin(_:bringing:isAsked:)``.
     private func bringGainedFiles() {
         guard !isRecovering else { return }
         for record in installed.values where downloads[record.country.id] == nil {
@@ -201,7 +206,7 @@ final class OfflineCountries {
             if update(for: record.country.id) != nil { cancel(record.country.id) }
             guard !needsRepair(record.country.id), let listed = offeredBuild(of: record) else { continue }
             let gained = Self.gained(by: listed, since: record)
-            if !gained.isEmpty { begin(listed, bringing: gained, isAsked: false) }
+            if !gained.isEmpty, wrongFiles.isDisjoint(with: gained) { begin(listed, bringing: gained, isAsked: false) }
         }
     }
 
@@ -374,14 +379,15 @@ final class OfflineCountries {
             if download.isStaged {
                 Task { await finish(download) }
             } else if !download.hasFailed, !download.isBringing {
-                // The launch found the rest lost: see ``resumePending(_:)``.
-                downloads[transfer.key.country] = nil
+                // The rest was lost, and nobody asked for it.
+                endQuietly(download)
                 bringGainedFiles()
             }
         case let .failed(transfer, resumeData, cancelled):
             guard !cancelled else { return }
             if let download = download(for: transfer) {
                 download.stopped(transfer.key.role, resumeData: resumeData)
+                fail(download, for: .connection)
             } else if holdings != .read || recovering.contains(transfer.key.country) {
                 // The session can say so before the launch has made the row.
                 stops[transfer.key] = OfflineCountryDownload.Stop(resumeData: resumeData)
@@ -417,7 +423,9 @@ final class OfflineCountries {
             guard downloads[country.id] === download else { return }
             guard isWhole else {
                 try? FileManager.default.removeItem(at: staged)
-                download.discard(file.role)
+                download.forget(file.role)
+                wrongFiles.insert(file)
+                fail(download, for: .damaged)
                 return
             }
         }
@@ -463,7 +471,34 @@ final class OfflineCountries {
         for file in download.files where !store.isStaged(file) {
             download.forget(file.role)
         }
-        download.set(.failed(.space))
+        fail(download, for: .space)
+    }
+}
+
+// MARK: - A failure
+
+extension OfflineCountries {
+    /// Says on its row that `download` failed, or, where the hiker asked for
+    /// none of it, takes the row away once nothing more of it is coming: the
+    /// area is down, and its row goes back to saying so. The next read of the
+    /// list asks for the rest, and never this, or a server that fails would be
+    /// asked without end.
+    private func fail(_ download: OfflineCountryDownload, for failure: Failure) {
+        guard isUnasked(download.files, of: download.country) else {
+            download.set(.failed(failure))
+            return
+        }
+        if !download.isBringing { endQuietly(download) }
+    }
+
+    /// Takes away the row of `download`, and leaves its entry on the list of
+    /// downloads under way, which keeps what landed from the sweep.
+    private func endQuietly(_ download: OfflineCountryDownload) {
+        for file in download.files {
+            guard let data = download.progress(of: file.role).resumeData else { continue }
+            stops[Self.key(download.country, file)] = OfflineCountryDownload.Stop(resumeData: data)
+        }
+        downloads[download.country.id] = nil
     }
 }
 
@@ -714,7 +749,7 @@ extension OfflineCountries {
             // No row says that a file nobody asked for was lost. Its entry
             // keeps what landed from the sweep, and ``bringGainedFiles()`` asks
             // for the rest: now, or once what is still coming has landed.
-            let isQuiet = !missing.isEmpty && isUnasked(entry)
+            let isQuiet = !missing.isEmpty && isUnasked(entry.files, of: entry.country)
             if isQuiet, missing.allSatisfy({ running[Self.key(country, $0)] == nil }) { continue }
             let download = OfflineCountryDownload(country: country, files: entry.files, phase: .downloading)
             downloads[country.id] = download
@@ -727,6 +762,7 @@ extension OfflineCountries {
                 } else if !isQuiet {
                     let stop = stops.removeValue(forKey: Self.key(country, file))
                     download.stopped(file.role, resumeData: stop?.resumeData)
+                    download.set(.failed(.connection))
                 }
             }
             if download.isStaged { await finish(download) }

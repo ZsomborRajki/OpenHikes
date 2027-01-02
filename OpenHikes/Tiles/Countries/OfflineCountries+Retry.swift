@@ -82,12 +82,11 @@ extension OfflineCountries {
         }
     }
 
-    /// Whether `entry` names only files an area already down gained, which come
-    /// by themselves.
-    func isUnasked(_ entry: OfflineCountryStore.Pending) -> Bool {
-        let country = entry.country
+    /// Whether `files` of `country` are only ones an area already down gained,
+    /// which come by themselves.
+    func isUnasked(_ files: [OfflineCountryManifest.File], of country: Country) -> Bool {
         guard let record = installed[country.id], record.country.build == country.build else { return false }
-        return entry.files.allSatisfy(Self.gained(by: country, since: record).contains)
+        return files.allSatisfy(Self.gained(by: country, since: record).contains)
     }
 
     static func key(_ country: Country, _ file: OfflineCountryManifest.File) -> OfflineCountryDownloadKey {
