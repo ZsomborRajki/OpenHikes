@@ -147,6 +147,25 @@ struct SharedWeatherReadingTests {
         #expect(!reading.formatted(locale: Self.celsius).contains(","))
     }
 
+    @Test("a temperature that rounds to zero has no minus sign", arguments: [
+        (-0.4, "de_DE"), (-0.5, "en_GB"), (-17.9, "en_US"),
+    ])
+    func zeroHasNoSign(celsius: Double, identifier: String) {
+        let locale = Locale(identifier: identifier)
+        for width in [Measurement<UnitTemperature>.FormatStyle.UnitWidth.narrow, .wide] {
+            let text = WidgetFormat.temperature(celsius: celsius, width: width, locale: locale)
+            #expect(text.hasPrefix("0"), "\(text)")
+        }
+    }
+
+    @Test("a temperature halfway between two degrees goes to the even one, on both sides of zero", arguments: [
+        (0.5, "0"), (1.5, "2"), (2.5, "2"), (-1.5, "-2"), (-2.5, "-2"), (-0.6, "-1"),
+    ])
+    func halvesGoToTheEvenDegree(celsius: Double, degrees: String) {
+        let text = WidgetFormat.temperature(celsius: celsius, width: .narrow, locale: Self.celsius)
+        #expect(text.replacing("\u{2212}", with: "-").hasPrefix(degrees), "\(text)")
+    }
+
     /// A bare `54°` is not spoken as a temperature, so VoiceOver gets the
     /// quantity with its unit spelled out — and the *same* quantity, which is
     /// the mistake `WeatherReadingFormat`'s header exists to describe.
