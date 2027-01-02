@@ -3,19 +3,11 @@
 //  OpenHikesTests
 //
 //  What happens to ``AutoSaveController``'s two tasks when the controller
-//  itself goes away.
-//
-//  The controller used to keep both of them in `nonisolated(unsafe)` storage
-//  purely so a `nonisolated deinit` could reach them. They are ordinary
-//  main-actor-isolated properties now, cancelled from an `isolated deinit` —
-//  and SE-0371 is explicit that a final release taken off the actor
-//  *schedules* that deinit rather than running it, so the two things the
-//  controller actually promises are pinned here rather than assumed from the
-//  cancellation being prompt: a drain that ends, and an activation that cannot
-//  publish a corridor for a controller nobody holds any more.
-//
-//  Both are read through an effect — the store's own observer bookkeeping, and
-//  a tile the corridor would have claimed — never through a sleep.
+//  itself goes away: the drain ends, and an activation in flight publishes
+//  nothing. A final release off the main actor only schedules the
+//  `isolated deinit` that cancels them (SE-0371), so each is read through its
+//  effect: the store's own observer count, and a tile the corridor would
+//  have claimed.
 //
 
 import Foundation
@@ -72,13 +64,8 @@ struct AutoSaveTaskLifecycleTests {
         )
     }
 
-    /// The negative half of the pair below. `hikeSelectionChanged` has
-    /// installed the hike with no corridor and armed the activation task; the
-    /// release then happens with no suspension in between, so the continuation —
-    /// which resumes on the main actor this test is holding — cannot have
-    /// published anything yet. From there `activationTask`'s `guard let self`
-    /// is the whole contract, whether the `isolated deinit` has already
-    /// cancelled it or is still scheduled behind this test.
+    /// The negative half of the pair below: waits for the activation, then
+    /// offers the tile.
     @Test("an activation in flight publishes nothing once the controller is gone")
     func activationCannotPublishAfterRelease() async throws {
         let context = try Fixture.modelContext()
@@ -88,7 +75,9 @@ struct AutoSaveTaskLifecycleTests {
             drainInterval: nil
         )
         controller?.hikeSelectionChanged(to: hike)
+        let activation = try #require(controller?.activationTask)
         controller = nil
+        await activation.value
 
         let key = tileKey()
         try await persistTile(key: key)

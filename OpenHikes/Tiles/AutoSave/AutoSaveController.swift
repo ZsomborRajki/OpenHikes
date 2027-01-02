@@ -44,7 +44,7 @@ final class AutoSaveController {
     /// Where a hike's line is read, off the main actor.
     @ObservationIgnored private let lines: SelectedLine
     @ObservationIgnored private var drainTask: Task<Void, Never>?
-    @ObservationIgnored private var activationTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var activationTask: Task<Void, Never>?
     @ObservationIgnored private var isSuspended = false
     /// Injectable, so a test drives a store with its own active hike and
     /// directories.
