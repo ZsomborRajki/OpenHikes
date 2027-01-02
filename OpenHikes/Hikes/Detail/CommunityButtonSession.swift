@@ -23,6 +23,7 @@ final class CommunityButtonSession {
     /// here SwiftUI holds it until that one is closed.
     var form: CommunityButtonForm?
     @ObservationIgnored private var isLookingUp = false
+    @ObservationIgnored private var hasLookedForSecondCopy = false
 
     /// One lookup at a time: a second tap's, coming back with another form,
     /// would take down the one the first has opened.
@@ -36,5 +37,18 @@ final class CommunityButtonSession {
         isLookingUp = true
         form = await lookUp(hike, context)
         isLookingUp = false
+    }
+
+    /// Takes up a copy of this device's that the hike does not name, as one
+    /// reset on another device does not: nothing told that device of it.
+    ///
+    /// Once an opening, because the button's task runs again at every pop. No
+    /// request where this device sent no such copy, and silence about a failure,
+    /// which leaves the question for the next opening.
+    func lookForSecondCopy(of hike: Hike, transport: any CommunityPublishing) async {
+        guard !hasLookedForSecondCopy, CommunityUploadKind.route.state(of: hike) == .notShared else { return }
+        _ = try? await CommunitySecondCopy.takeUp(on: hike, insteadOf: nil, transport: transport)
+        // A screen pushed meanwhile cancels the request.
+        hasLookedForSecondCopy = !Task.isCancelled
     }
 }

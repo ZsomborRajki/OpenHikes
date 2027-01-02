@@ -134,6 +134,22 @@ struct CommunitySecondCopyTests {
         #expect(hike.sentCommunityPhotos.map(\.submissionID) == [Self.secondID])
     }
 
+    /// The edit was made while the hike named the first copy, and the second
+    /// was sent before this device knew of that one.
+    @Test("the note that the shared copy shows the old route goes over to the second copy")
+    func editedSince() async {
+        let hike = twiceShared()
+        var edit = RouteEdit()
+        edit.editedUnderSubmissionID = Self.firstID
+        hike.routeEdit = edit
+        transport.goneSubmissions = [Self.firstID]
+        transport.listingsBySubmission = [Self.secondID: "listing-here"]
+
+        #expect(await CommunityLivenessAnswer.forListing(of: hike, transport: transport) == .live)
+
+        #expect(hike.isSharedCopyOutOfDate)
+    }
+
     // MARK: A reset on another device
 
     @Test("a hike reset elsewhere takes up the copy that is still there as it opens")
@@ -141,7 +157,7 @@ struct CommunitySecondCopyTests {
         let hike = twiceShared(named: nil, listing: nil)
         transport.listingsBySubmission = [Self.secondID: "listing-here"]
 
-        #expect(await CommunitySecondCopy.takeUpIfUnshared(on: hike, transport: transport))
+        await open(hike)
 
         #expect(hike.communitySubmissionID == Self.secondID)
         #expect(hike.communityListingID == "listing-here")
@@ -152,32 +168,95 @@ struct CommunitySecondCopyTests {
         let hike = twiceShared(named: nil, listing: nil)
         transport.goneSubmissions = [Self.secondID]
 
-        for _ in 0..<2 {
-            #expect(await !CommunitySecondCopy.takeUpIfUnshared(on: hike, transport: transport))
-        }
+        await open(hike)
+        await open(hike)
 
         #expect(hike.sentCommunityPhotos.isEmpty)
         #expect(CommunityUploadKind.route.state(of: hike) == .notShared)
         #expect(transport.recording.submissionChecks == [Self.secondID])
     }
 
-    @Test("a failed question as the hike opens keeps the name for the next time")
+    /// The button's task runs again at every pop of a screen over the hike's.
+    @Test("a failed question keeps the name, and is put again only at the next opening")
     func failedOnOpening() async {
         let hike = twiceShared(named: nil, listing: nil)
         transport.holdsSubmissionResult = .failure(CommunityFailure.unreachable)
+        let session = CommunityButtonSession()
 
-        #expect(await !CommunitySecondCopy.takeUpIfUnshared(on: hike, transport: transport))
+        await session.lookForSecondCopy(of: hike, transport: transport)
+        await session.lookForSecondCopy(of: hike, transport: transport)
 
         #expect(hike.communitySubmissionID == nil)
         #expect(hike.sentCommunityPhotos.map(\.submissionID) == [Self.secondID])
+        #expect(transport.recording.submissionChecks == [Self.secondID])
+
+        await open(hike)
+        #expect(transport.recording.submissionChecks == [Self.secondID, Self.secondID])
+    }
+
+    @Test("a question that a pushed screen cancelled is put again once that screen is popped")
+    func cancelledOnOpening() async {
+        let hike = twiceShared(named: nil, listing: nil)
+        let gate = TestGate()
+        transport.holdsSubmissionResult = .failure(CancellationError())
+        transport.beforeHoldsSubmissionReturns = { await gate.wait() }
+        let session = CommunityButtonSession()
+
+        let first = Task { await session.lookForSecondCopy(of: hike, transport: transport) }
+        await settleDelegateHop(until: "the question to be out") { gate.isHolding }
+        first.cancel()
+        gate.open()
+        await first.value
+
+        transport.holdsSubmissionResult = .success(true)
+        await session.lookForSecondCopy(of: hike, transport: transport)
+        #expect(hike.communitySubmissionID == Self.secondID)
+    }
+
+    @Test("a copy whose upload may still land is left to Finish Sending")
+    func unansweredCopy() async {
+        let hike = twiceShared(named: nil, listing: nil)
+        transport.goneSubmissions = [Self.secondID]
+        hike.unansweredUpload = UnansweredCommunityUpload(
+            submissionID: Self.secondID,
+            photoIDs: [],
+            lastSentAt: .now
+        )
+
+        await open(hike)
+
+        #expect(hike.sentCommunityPhotos.map(\.submissionID) == [Self.secondID])
+        #expect(transport.recording.publicationChecks.isEmpty)
+        #expect(transport.recording.submissionChecks.isEmpty)
+    }
+
+    @Test("a hike deleted while the question is out is left alone")
+    func deletedMeanwhile() async throws {
+        let hike = twiceShared(named: nil, listing: nil)
+        try context.save()
+        let gate = TestGate()
+        transport.beforeHoldsSubmissionReturns = { await gate.wait() }
+
+        let look = Task { await open(hike) }
+        await settleDelegateHop(until: "the question to be out") { gate.isHolding }
+        context.delete(hike)
+        try context.save()
+        gate.open()
+        await look.value
+
+        #expect(!hike.isAttached)
+        #expect(!context.hasChanges)
     }
 
     @Test("opening a hike that names a copy, or was never shared, asks nothing of this")
     func nothingToAsk() async {
-        for hike in [twiceShared(), Fixture.hike(in: context)] {
-            #expect(await !CommunitySecondCopy.takeUpIfUnshared(on: hike, transport: transport))
-        }
+        for hike in [twiceShared(), Fixture.hike(in: context)] { await open(hike) }
         #expect(transport.recording.publicationChecks.isEmpty)
         #expect(transport.recording.submissionChecks.isEmpty)
+    }
+
+    /// What the button asks as the hike's screen opens.
+    private func open(_ hike: Hike) async {
+        await CommunityButtonSession().lookForSecondCopy(of: hike, transport: transport)
     }
 }
