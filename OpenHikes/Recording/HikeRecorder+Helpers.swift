@@ -2,8 +2,9 @@
 //  HikeRecorder+Helpers.swift
 //  OpenHikes
 //
-//  Private helper methods for HikeRecorder, split out to keep the main file
-//  under the type-body-length and file-length limits.
+//  What a recording does beside keeping its fixes: live matching, the
+//  pedometer's gap distances, the merge of the widget's fixes, and the
+//  snapshot and Live Activity that show it elsewhere.
 //
 
 import CoreLocation

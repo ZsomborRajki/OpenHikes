@@ -3,8 +3,7 @@
 //  OpenHikes
 //
 //  What a stopped recording still offers when its save was refused: the same
-//  save again, from what was already prepared. Split out to keep
-//  `HikeRecorder.swift` under the file-length limit.
+//  save again, from what was already prepared.
 //
 
 import Foundation
