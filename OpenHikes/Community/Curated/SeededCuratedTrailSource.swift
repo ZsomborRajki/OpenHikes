@@ -87,7 +87,7 @@ nonisolated struct SeededCuratedTrailSource: CuratedTrailSourcing {
         // Every fixture is held for the life of this source.
     }
 
-    func trail(of relationID: Int64) -> CuratedTrail? {
+    func trail(of relationID: Int64, at coordinate: CLLocationCoordinate2D) -> CuratedTrail? {
         served.first { $0.relationID == relationID }
     }
 }

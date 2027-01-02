@@ -64,11 +64,15 @@ nonisolated protocol CuratedTrailSourcing: Sendable {
     @concurrent
     func remember(_ trails: ArraySlice<CuratedTrail>) async
 
-    /// One route, complete, from memory or from Overpass. `nil` for a
-    /// relation that is gone or too fragmented to draw: OpenStreetMap's
-    /// relation ids are stable but not permanent.
+    /// One route, complete, from memory, from the squares this device holds
+    /// around `coordinate`, or from Overpass. `nil` for a relation that is gone
+    /// or too fragmented to draw: OpenStreetMap's relation ids are stable but
+    /// not permanent.
+    ///
+    /// - Parameter coordinate: Where the route's row stands
+    ///   (``CuratedTrail/coordinate``), which is what its square is found by.
     @concurrent
-    func trail(of relationID: Int64) async throws -> CuratedTrail?
+    func trail(of relationID: Int64, at coordinate: CLLocationCoordinate2D) async throws -> CuratedTrail?
 }
 
 /// Curated hikes from the pre-built squares, and from the public Overpass API
@@ -210,13 +214,17 @@ extension CuratedTrailSource {
         )
     }
 
-    func trail(of relationID: Int64) async throws -> CuratedTrail? {
+    func trail(of relationID: Int64, at coordinate: CLLocationCoordinate2D) async throws -> CuratedTrail? {
         if let cached = cachedTrails[relationID] {
             touch(relationID)
             switch cached {
             case .trail(let trail): return trail
             case .absent: return nil
             }
+        }
+        if let held = await cells?.heldTrail(relationID, at: coordinate) {
+            cache(.trail(held), for: relationID)
+            return held
         }
         let trail = try await conversation.fetch(
             CuratedTrailQuery.geometryQuery(id: relationID),

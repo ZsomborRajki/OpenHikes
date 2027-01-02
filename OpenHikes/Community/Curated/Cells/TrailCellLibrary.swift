@@ -277,6 +277,36 @@ nonisolated extension TrailCellLibrary {
     }
 }
 
+// MARK: - One route
+
+nonisolated extension TrailCellLibrary {
+    /// The route `relationID`, whose box has its middle at `coordinate`, out of
+    /// the squares this device already holds, asking for nothing. `nil` says
+    /// only that they have no line for it.
+    @concurrent
+    func heldTrail(_ relationID: Int64, at coordinate: CLLocationCoordinate2D) async -> CuratedTrail? {
+        let point = GridBox(
+            south: coordinate.latitude,
+            west: coordinate.longitude,
+            north: coordinate.latitude,
+            east: coordinate.longitude
+        )
+        let own = TrailCellGrid.cell(containingLatitude: coordinate.latitude, longitude: coordinate.longitude)
+        // The squares around it too, because a middle on an edge can be rounded
+        // to the other side. One at a time: a busy square is slow to decode.
+        let names = chain(CollectionOfOne(own), TrailCellGrid.cells(reaching: point))
+            .uniqued()
+            .map(TrailCellGrid.recordName(for:))
+        for name in names {
+            guard let cell = reader.held([name]).files[name],
+                  let trail = CuratedTrailDecoding.trail(relationID, in: cell)
+            else { continue }
+            return trail
+        }
+        return nil
+    }
+}
+
 // MARK: - Reading the squares an area needs
 
 nonisolated private extension TrailCellLibrary {

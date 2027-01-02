@@ -91,6 +91,16 @@ nonisolated extension CuratedTrailDecoding {
         }
         return page
     }
+
+    /// The relation `relationID` of `cell` with its line, or `nil` when the
+    /// square has none to draw.
+    static func trail(_ relationID: Int64, in cell: TrailCellFile) -> CuratedTrail? {
+        let scale = Double(cell.coordinateScale)
+        guard let relation = cell.relations.first(where: { $0.id == relationID }),
+              let bounds = relation.bounds(scale: scale)
+        else { return nil }
+        return drawn(Element(CellCandidate(relation: relation, scale: scale, bounds: bounds, distanceMeters: 0)))
+    }
 }
 
 // MARK: - A relation, as Overpass would have answered it

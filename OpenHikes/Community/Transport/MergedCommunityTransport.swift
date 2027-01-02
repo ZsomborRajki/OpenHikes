@@ -84,7 +84,7 @@ nonisolated extension MergedCommunityTransport {
         guard let relationID = listing.relationID else {
             return try await published.detail(for: listing, downloadingInto: directory)
         }
-        guard let trail = try await curated.trail(of: relationID) else {
+        guard let trail = try await curated.trail(of: relationID, at: listing.coordinate) else {
             throw CommunityFailure.noLongerAvailable
         }
         // Without its heights, which are asked for once the route is on screen

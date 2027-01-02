@@ -84,7 +84,7 @@ extension CuratedTrailSourceTests {
             near: Named.around(Named.valleyCenter),
             limit: 5
         ).trails
-        let opened = try await source.trail(of: Named.sisakvirag.id)
+        let opened = try await Self.open(Named.sisakvirag.id, from: source)
 
         #expect(found.map(\.relationID) == [Named.sisakvirag.id])
         #expect(found.first.map { $0.route.count > 1 } == true, "a match comes with its line")

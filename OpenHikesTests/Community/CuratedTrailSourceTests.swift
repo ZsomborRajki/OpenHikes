@@ -129,6 +129,11 @@ struct CuratedTrailSourceTests {
         return (source, stub)
     }
 
+    /// Opens `relationID` as a row standing in the middle of ``visibleArea``.
+    static func open(_ relationID: Int64, from source: CuratedTrailSource) async throws -> CuratedTrail? {
+        try await source.trail(of: relationID, at: visibleArea.coordinate)
+    }
+
     static func search(
         _ source: CuratedTrailSource,
         area: CommunitySearchArea = Self.visibleArea,
@@ -168,13 +173,13 @@ struct CuratedTrailSourceTests {
     func openingAnUnknownRouteFetchesIt() async throws {
         let (source, stub) = Self.makeSource([Self.ok(Self.geometryBody)])
 
-        let trail = try await source.trail(of: 22)
+        let trail = try await Self.open(22, from: source)
 
         #expect(trail?.name == "Far Path")
         #expect(trail?.tags["route"] == "hiking")
         #expect(trail?.route.count == 2)
         #expect(await stub.bodies.first?.contains("rel(id:22);") == true)
-        #expect(try await source.trail(of: 22) == trail)
+        #expect(try await Self.open(22, from: source) == trail)
         #expect(await stub.requestCount == 1)
     }
 
@@ -183,9 +188,9 @@ struct CuratedTrailSourceTests {
         let empty = #"{"elements":[]}"#
         let (source, stub) = Self.makeSource([Self.ok(empty)])
 
-        #expect(try await source.trail(of: 99) == nil)
+        #expect(try await Self.open(99, from: source) == nil)
         let afterFirst = await stub.requestCount
-        #expect(try await source.trail(of: 99) == nil)
+        #expect(try await Self.open(99, from: source) == nil)
 
         #expect(afterFirst == 1)
         #expect(await stub.requestCount == 1, "the second tap costs nothing")
@@ -206,14 +211,14 @@ struct CuratedTrailSourceTests {
         _ = try await Self.search(source)
 
         // Read again, so it is no longer the oldest.
-        _ = try await source.trail(of: 11)
+        _ = try await Self.open(11, from: source)
         let page = try await Self.search(source, limit: flood)
         #expect(page.count == flood)
         let afterBrowse = await stub.requestCount
 
-        #expect(try await source.trail(of: 11)?.name == "Near Loop")
+        #expect(try await Self.open(11, from: source)?.name == "Near Loop")
         #expect(await stub.requestCount == afterBrowse, "the one that was read survived")
-        #expect(try await source.trail(of: 22)?.name == "Far Path")
+        #expect(try await Self.open(22, from: source)?.name == "Far Path")
         #expect(await stub.requestCount == afterBrowse + 1, "the one that was not did not")
     }
 
@@ -268,11 +273,11 @@ struct CuratedTrailSourceTests {
         )
 
         await #expect(throws: TrailGraphProviderError.self) {
-            try await source.trail(of: 22)
+            try await Self.open(22, from: source)
         }
         clock.advance(by: 120)
 
-        #expect(try await source.trail(of: 22)?.name == "Far Path")
+        #expect(try await Self.open(22, from: source)?.name == "Far Path")
         #expect(await stub.requestCount == 2)
     }
 
