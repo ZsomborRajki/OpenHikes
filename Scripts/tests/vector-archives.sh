@@ -71,6 +71,13 @@ check 0 \
     output+ "already has revision 2" \
     calls- " -T "
 
+for command in "publish|answered 000 for planet-20261117" "prune|answered 000 for manifest.json"; do
+    OPENHIKES_R2_ENV="$archives_work/r2.env" \
+        run_offline "vector-archives ${command%%|*} says that the server gave no answer" \
+        "$vector_archives" "${command%%|*}"
+    check 1 output+ "${command#*|}"
+done
+
 # An app never moves to a lower revision than it has read, so a manifest that
 # is not above the server's would reach none of them.
 sed 's/"extras-20261119"/"extras-20261120"/' "$archives_work/manifest.json" > "$archives_work/next.json"

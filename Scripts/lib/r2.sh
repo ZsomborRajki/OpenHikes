@@ -45,10 +45,21 @@ r2_curl() {
         -H "x-amz-content-sha256: UNSIGNED-PAYLOAD" ${rate[@]+"${rate[@]}"} "$@"
 }
 
-# A PUT to the bucket, asked again when R2 answers a server error or the
-# connection fails: across a world of uploads, a 500 now and then is R2's.
-# Prints the last status. A retry after an attempt that did land meets
-# If-None-Match and answers 412, which the caller settles by the digest.
+# `http_status <curl or r2_curl> <arguments…>`: the status of an answer, or 000
+# when there was none or it was cut short, which curl can give a 200. Assigned
+# as it is, a failed curl would end the script before it could say so.
+http_status() {
+    local request="$1" status
+    shift
+    status="$("$request" -w "%{http_code}" "$@")" || status=000
+    printf '%s\n' "$status"
+}
+
+# A PUT to the bucket, or another request its arguments name, asked again when R2
+# answers a server error or the connection fails: across a world of uploads, a
+# 500 now and then is R2's. Prints the last status. A retry after an attempt
+# that did land meets If-None-Match and answers 412, which the caller settles by
+# the digest.
 r2_put() {
     local attempt status
     for attempt in 1 2 3 4; do
@@ -114,7 +125,7 @@ r2_list() {
 
 r2_delete() {
     local status
-    status="$(r2_curl -o /dev/null -w "%{http_code}" -X DELETE "$(r2_url "$1")")"
+    status="$(http_status r2_curl -o /dev/null -X DELETE "$(r2_url "$1")")"
     [[ "$status" == 204 || "$status" == 200 ]] || die "R2 answered $status to deleting $1"
 }
 
@@ -185,12 +196,17 @@ r2_put_parts() {
         body+="<Part><PartNumber>$number</PartNumber><ETag>\"$(cat "$work/$number.md5")\"</ETag></Part>"
     done
     body+="</CompleteMultipartUpload>"
-    status="$(r2_curl -o /dev/null -w "%{http_code}" -X POST -H "If-None-Match: *" \
+    status="$(r2_put -X POST -H "If-None-Match: *" \
         -H "Content-Type: application/xml" --data-binary "$body" "$url")"
     if [[ "$status" != 200 ]]; then
+        # After an attempt that landed and whose answer was lost, the next is
+        # told that the key is taken or the upload gone, so the key settles it.
+        etag="$(r2_etag "$key")" || etag=""
         _r2_abandon "$url" "$work"
-        [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
-        die "R2 answered $status to completing the upload of $key"
+        if [[ "$etag" != "$combined" ]]; then
+            [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
+            die "R2 answered $status to completing the upload of $key"
+        fi
     fi
     rm -rf "$work"
     etag="$(r2_etag "$key")"
