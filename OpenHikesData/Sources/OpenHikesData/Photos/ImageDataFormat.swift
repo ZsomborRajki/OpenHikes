@@ -11,24 +11,12 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The stored form of an image's bytes: the extension they should be written
-/// under, resolved from the bytes themselves rather than from whatever handed
-/// them over.
-///
-/// A picker reports the *asset's* content types, which is not always what the
-/// transferred representation turns out to be, and a file named `.jpg`
-/// containing HEIC bytes is a bug that only shows up in someone else's photo
-/// library. ImageIO is the authority because it is also what reads the file
-/// back.
+/// The extension an image's bytes are stored under, read from the bytes and
+/// not from a picker, which reports the *asset's* types: HEIC bytes in a file
+/// named `.jpg` only go wrong in somebody else's photo library.
 nonisolated public struct ImageDataFormat: Equatable, Sendable {
-    /// What the camera path always produces — see
-    /// ``HikePhotoStore/encode(_:)``.
-    ///
-    /// `jpeg` rather than `jpg` because that is what ``detect(in:)`` returns
-    /// for JPEG bytes: the extension comes from
-    /// `UTType.jpeg.preferredFilenameExtension`, and a constant that disagreed
-    /// with the one path that writes files would describe nothing that is
-    /// actually on disk.
+    /// What the camera's photographs are stored as. `jpeg` and not `jpg`, because
+    /// that is what ``detect(in:)`` answers for JPEG bytes.
     public static let jpeg = Self(pathExtension: "jpeg")
 
     public let pathExtension: String
