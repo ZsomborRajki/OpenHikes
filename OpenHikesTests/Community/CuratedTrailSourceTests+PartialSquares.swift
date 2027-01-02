@@ -85,7 +85,7 @@ extension CuratedTrailSourceTests {
 
         #expect(listing.trails.map(\.relationID) == [11])
         #expect(listing.notice == .incomplete(.unavailable))
-        #expect(try await source.trail(of: 11) == listing.trails.first)
+        #expect(try await Self.open(11, from: source) == listing.trails.first)
         #expect(await overpass.requestCount == 0)
     }
 

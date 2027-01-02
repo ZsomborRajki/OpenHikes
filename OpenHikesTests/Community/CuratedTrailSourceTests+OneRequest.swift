@@ -108,7 +108,7 @@ extension CuratedTrailSourceTests {
         let (source, stub) = Self.makeSource([Self.ok(Self.areaWithLinesBody)])
 
         _ = try await Self.search(source, area: Self.visibleArea)
-        let trail = try await source.trail(of: 11)
+        let trail = try await Self.open(11, from: source)
 
         #expect(trail?.name == "Near Loop")
         #expect(await stub.requestCount == 1)
@@ -126,7 +126,7 @@ extension CuratedTrailSourceTests {
 
         let page = try await Self.search(source, area: Self.visibleArea, limit: 1)
         #expect(page.map(\.relationID) == [11])
-        _ = try await source.trail(of: 22)
+        _ = try await Self.open(22, from: source)
 
         #expect(await stub.requestCount == 2, "the second row was not on the page, so its line was not kept")
     }

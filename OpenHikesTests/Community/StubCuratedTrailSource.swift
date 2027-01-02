@@ -91,7 +91,7 @@ final class StubCuratedTrailSource: CuratedTrailSourcing, @unchecked Sendable {
     }
 
     @concurrent
-    func trail(of relationID: Int64) async -> CuratedTrail? {
+    func trail(of relationID: Int64, at coordinate: CLLocationCoordinate2D) async -> CuratedTrail? {
         state.withLock { $0.trailRequests.append(relationID) }
         await Task.yield()
         return known[relationID]

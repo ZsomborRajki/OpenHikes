@@ -120,6 +120,18 @@ extension CuratedTrailSourceTests {
     ]}
     """
 
+    /// As many routes as the memory keeps, so that remembering them pushes out
+    /// everything before.
+    private static let otherRoutes: [CuratedTrail] = (0..<100).map { index in
+        CuratedTrail(
+            relationID: Int64(1000 + index),
+            name: "Elsewhere \(index)",
+            tags: [:],
+            box: GridBox(south: 46, west: 11, north: 46.01, east: 11.01),
+            route: []
+        )
+    }
+
     /// A source whose squares are `server`'s, and the Overpass it falls back
     /// to. The library keeps nothing on disk, so every search is a request to
     /// the stub and a case can count them.
@@ -159,11 +171,56 @@ extension CuratedTrailSourceTests {
         let (source, overpass) = Self.makeSource(squares: server)
 
         _ = try await Self.search(source, area: Self.visibleArea)
-        let opened = try await source.trail(of: 11)
+        let opened = try await Self.open(11, from: source)
 
         #expect(opened?.name == "Near Loop")
         #expect(server.requests.count == 1)
         #expect(await overpass.requestCount == 0)
+    }
+
+    /// The row is still on screen, and there may be no signal to ask over.
+    @Test("a route that has left the memory is opened from the square this device kept")
+    func aForgottenRouteIsReadFromItsSquare() async throws {
+        let server = Self.squaresOfTheValley
+        let (source, overpass) = Self.makeSource(
+            [],
+            cells: TrailCellLibrary(server: server, directory: Scratch.path())
+        )
+        let row = try #require(try await Self.search(source, area: Self.visibleArea).first)
+        await source.remember(Self.otherRoutes[...])
+
+        let opened = try await source.trail(of: row.relationID, at: row.coordinate)
+
+        #expect(opened == row)
+        #expect(server.requests.count == 1, "only the search asked for squares")
+        #expect(await overpass.requestCount == 0)
+    }
+
+    /// The middle of a route on the line between two squares can be worked out
+    /// on either side of it.
+    @Test("a route filed in the square next door is found there")
+    func aRouteIsFoundAcrossASquaresEdge() async throws {
+        let server = StubSquareServer(cells: [Squares.east: TrailCellFixture.found([Squares.nearLoop])])
+        let (source, overpass) = Self.makeSource(
+            [],
+            cells: TrailCellLibrary(server: server, directory: Scratch.path())
+        )
+        let row = try #require(try await Self.search(source, area: Self.visibleArea).first)
+        await source.remember(Self.otherRoutes[...])
+
+        #expect(try await source.trail(of: row.relationID, at: row.coordinate) == row)
+        #expect(await overpass.requestCount == 0)
+    }
+
+    @Test("a route no square here holds is asked of Overpass")
+    func aRouteInNoSquareIsAskedOfOverpass() async throws {
+        let (source, overpass) = Self.makeSource(
+            [Self.ok(Self.geometryBody)],
+            cells: TrailCellLibrary(server: Self.squaresOfTheValley, directory: Scratch.path())
+        )
+
+        #expect(try await Self.open(22, from: source)?.name == "Far Path")
+        #expect(await overpass.requestCount == 1)
     }
 
     @Test("a county-sized map draws its routes from the squares alone")
@@ -305,7 +362,7 @@ extension CuratedTrailSourceTests {
         await #expect(throws: TrailGraphProviderError.self) {
             try await source.listings(near: Self.visibleArea, limit: 25)
         }
-        let opened = try await source.trail(of: 11)
+        let opened = try await Self.open(11, from: source)
 
         #expect(found.map(\.relationID) == [11, 22], "precondition: Overpass answered the first search")
         #expect(opened == found.first)
