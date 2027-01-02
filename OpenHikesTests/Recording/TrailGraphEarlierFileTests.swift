@@ -73,6 +73,21 @@ struct TrailGraphEarlierFileTests {
         #expect(overpass.requests == 0)
     }
 
+    @Test("reading it files it packed, as old as it was")
+    func isPackedOnceRead() async throws {
+        let earlier = try leaveEarlierFile()
+        let fetched = clock.read()
+        clock.advance(by: Self.lifetime - 1)
+
+        _ = try await provider(CountedOverpass(isReachable: false)).cachedGraph(covering: [Self.coordinate])
+
+        let file = try Data(contentsOf: earlier.url)
+        #expect(CachedTrailGraph.isPacked(file))
+        let packed = try CachedTrailGraph(decoding: file)
+        #expect(packed.graph == earlier.graph)
+        #expect(packed.fetchedAt == fetched)
+    }
+
     @Test("once it has expired, the region fetched again takes its place on disk")
     func isReplacedOnceExpired() async throws {
         let earlier = try leaveEarlierFile()
@@ -99,7 +114,7 @@ struct TrailGraphEarlierFileTests {
         #expect(try await provider.cachedGraph(covering: [Self.coordinate]) == earlier.graph)
     }
 
-    /// Decoding a city's takes hundreds of megabytes.
+    /// Decoding a metropolis's takes hundreds of megabytes.
     @Test("one too large to decode is deleted unread, and its region fetched again")
     func tooLargeIsDeleted() async throws {
         let earlier = try leaveEarlierFile(padding: CachedTrailGraph.maximumJSONBytes)
