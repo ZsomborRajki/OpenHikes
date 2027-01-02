@@ -17,8 +17,8 @@ import Testing
 /// A test awaiting the caller's task directly would, against a caller that
 /// never comes back, sit there until the time limit — and an uncancellable
 /// `Task.value` may not even let that limit end the test. Recording the
-/// outcome lets `waitFor` give up with a failure instead, and the transport is
-/// then released so a broken run still unwinds.
+/// outcome lets `settleDelegateHop(until:)` give up with a failure instead, and
+/// the transport is then released so a broken run still unwinds.
 private actor CallerOutcome {
     private(set) var hasFinished = false
     private(set) var wasCancelled = false
