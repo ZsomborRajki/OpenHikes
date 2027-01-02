@@ -101,8 +101,9 @@ private struct CommunityReviewTitleField: View {
     }
 }
 
-/// Every place's name and note. The author wrote them and everybody who opens
-/// the hike will read them, so they are reviewed like the description.
+/// Every place's name and note, and what it says OpenStreetMap says of it. The
+/// author wrote them and everybody who opens or saves the hike will read them,
+/// so they are reviewed like the description.
 ///
 /// In the order they are met along the route, which is measured once for the
 /// review (``CommunityHikeReviewSession/orderedPlaces(_:along:)``).
@@ -115,9 +116,33 @@ struct CommunityReviewPlaceSection: View {
         Section("Places") {
             ForEach(review.orderedPlaces(places, along: route)) { row in
                 TrailPlaceRowView(row: row, noteLineLimit: nil)
+                if let osm = row.place.osm {
+                    CommunityReviewPlaceClaims(osm: osm)
+                }
             }
         }
         .accessibilityIdentifier("review-places")
+    }
+}
+
+/// The OpenStreetMap element a place claims to be, and the facts that came with
+/// it. As written and never as links: a reviewer reads an address and does not
+/// follow it.
+private struct CommunityReviewPlaceClaims: View {
+    let osm: TrailPlaceOSM
+
+    var body: some View {
+        if let address = osm.url?.absoluteString {
+            Text(verbatim: address)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        ForEach(osm.facts, id: \.kind) { fact in
+            LabeledContent(fact.kind.label) {
+                Text(verbatim: fact.value)
+            }
+            .font(.footnote)
+        }
     }
 }
 
