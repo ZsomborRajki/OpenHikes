@@ -50,10 +50,13 @@ final class HikeLiveActivityController {
     /// under way stops its clock and says since when it has not been updated
     /// (`HikeActivityPresentation`).
     ///
-    /// Ten minutes without a recording's fix means the fixes have stopped. In
+    /// A running recording is sent again before its ten minutes are over
+    /// (``keepFresh(_:)``), so a stale one means that the app no longer runs. In
     /// the background a follow may hear of significant location changes alone,
     /// so half an hour without an update is ordinary.
     static let recordingStaleAfter: TimeInterval = 10 * 60
+    /// How long before it would be stale a running recording is sent again.
+    static let recordingRefreshLead: TimeInterval = 60
     static let followingStaleAfter: TimeInterval = SharedTrailSnapshot.positionMaximumAge
 
     /// How long a finished walk's final figures stay on the Lock Screen. A
@@ -115,8 +118,14 @@ final class HikeLiveActivityController {
     private var heldResume: Task<Void, Never>? {
         didSet { oldValue?.cancel() }
     }
-    /// How a held resume waits for its floor. A suite hands in a wait it ends
-    /// itself.
+    /// The next send of a running recording that has nothing new to show
+    /// (``keepFresh(_:)``). Every push sets it again or clears it, and so does
+    /// the panel ending or being replaced.
+    private var refresh: Task<Void, Never>? {
+        didSet { oldValue?.cancel() }
+    }
+    /// How a held resume waits for its floor, and a refresh for its moment. A
+    /// suite hands in a wait it ends itself.
     private let sleep: @Sendable (TimeInterval) async throws -> Void
 
     /// Both halves of ``isEnabled``, watched.
@@ -223,6 +232,7 @@ final class HikeLiveActivityController {
 
     /// Sends what the panel now shows, after everything asked for before it.
     private func push(_ request: HikeActivityRequest) {
+        keepFresh(request)
         presenterCalls.append { [presenter] in
             await presenter.update(
                 request.state,
@@ -398,6 +408,7 @@ final class HikeLiveActivityController {
         let started = Panel(request: request, lastUpdateAt: clock())
         panel = started
         heldResume = nil
+        keepFresh(request)
         presenterCalls.append { [weak self, presenter] in
             // Ended first and awaited: the system can show two activities at once,
             // and a recording has to replace a follow, not join it.
@@ -436,6 +447,7 @@ final class HikeLiveActivityController {
         refusedStart = (request, clock())
         panel = nil
         heldResume = nil
+        refresh = nil
     }
 
     /// Whether a walk with nothing on screen may ask for a panel now: always,
@@ -472,6 +484,7 @@ final class HikeLiveActivityController {
     ) {
         panel = nil
         heldResume = nil
+        refresh = nil
         presenterCalls.append { [presenter] in
             await presenter.end(
                 finalState: finalState,
@@ -506,6 +519,42 @@ final class HikeLiveActivityController {
             heldResume = nil
             update(request)
         }
+    }
+
+    // MARK: A recording with nothing new to show
+
+    /// Sends `request` again shortly before it would be stale, if it is a running
+    /// recording's.
+    ///
+    /// A hiker who rests gives no update a reason, and the panel would say that it
+    /// has not been updated, over a recording that goes on. The app is running to
+    /// send it, because the recording's location feed keeps it so. Once the app is
+    /// gone this task is too, and the panel goes stale as it should.
+    ///
+    /// Counted from `updatedAt`, as the system's stale date is.
+    private func keepFresh(_ request: HikeActivityRequest) {
+        refresh = nil
+        guard request.attributes.subject.isRecording, request.state.runState == .running else { return }
+        let due = request.state.updatedAt
+            .addingTimeInterval(Self.recordingStaleAfter - Self.recordingRefreshLead)
+        let delay = max(0, due.timeIntervalSince(clock()))
+        refresh = Task { [weak self, sleep] in
+            guard !Task.isCancelled, (try? await sleep(delay)) != nil, !Task.isCancelled else { return }
+            self?.sendAgain()
+        }
+    }
+
+    /// Sends what the panel shows as of now, its clock where it has ticked to.
+    private func sendAgain() {
+        guard var panel else { return }
+        let now = clock()
+        var state = panel.request.state
+        state.elapsedSeconds = max(state.elapsedSeconds, now.timeIntervalSince(state.timerStart))
+        state.updatedAt = now
+        panel.request = HikeActivityRequest(attributes: panel.request.attributes, state: state)
+        panel.lastUpdateAt = now
+        self.panel = panel
+        push(panel.request)
     }
 
     // MARK: Ordering

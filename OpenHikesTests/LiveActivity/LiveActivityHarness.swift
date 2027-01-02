@@ -23,6 +23,10 @@ enum LiveActivityHarness {
 
     static let routeDistanceMeters: Double = 4000
 
+    /// How long a running recording is left before it is sent again.
+    static let refreshDelay = HikeLiveActivityController.recordingStaleAfter
+        - HikeLiveActivityController.recordingRefreshLead
+
     /// A suite of its own: a write to `.standard` would change the host app for
     /// every suite after it.
     static func defaults(liveActivities: Bool = true) -> UserDefaults {
@@ -65,24 +69,28 @@ enum LiveActivityHarness {
         /// at once, as `Task.sleep` does.
         final class Waits {
             private(set) var requested: [TimeInterval] = []
-            private var pending: [UUID: CheckedContinuation<Void, Error>] = [:]
+            private var pending: [UUID: (delay: TimeInterval, wait: CheckedContinuation<Void, Error>)] = [:]
 
             var isWaiting: Bool { !pending.isEmpty }
+            /// The delays not yet ended or cancelled.
+            var delays: [TimeInterval] { pending.values.map(\.delay).sorted() }
 
             func wait(_ delay: TimeInterval) async throws {
                 requested.append(delay)
                 let id = UUID()
                 try await withTaskCancellationHandler {
-                    try await withCheckedThrowingContinuation { pending[id] = $0 }
+                    try await withCheckedThrowingContinuation { pending[id] = (delay, $0) }
                 } onCancel: {
-                    Task { @MainActor in self.pending.removeValue(forKey: id)?.resume(throwing: CancellationError()) }
+                    Task { @MainActor in
+                        self.pending.removeValue(forKey: id)?.wait.resume(throwing: CancellationError())
+                    }
                 }
             }
 
             func endAll() {
                 let ended = pending.values
                 pending.removeAll()
-                for wait in ended { wait.resume() }
+                for held in ended { held.wait.resume() }
             }
         }
     }

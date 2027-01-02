@@ -90,7 +90,9 @@ struct LiveActivityHeldResumeTests {
         let next = UUID()
         harness.now.date = at(34)
         harness.controller.update(LiveActivityHarness.recordingRequest(at: at(34), session: next))
-        await settleDelegateHop(until: "the held resume's wait to be cancelled") { !harness.waits.isWaiting }
+        await settleDelegateHop(until: "the new recording's refresh to be the only wait") {
+            harness.waits.delays == [LiveActivityHarness.refreshDelay]
+        }
         await harness.controller.settle()
 
         #expect(harness.controller.activeSubject == .recording(sessionID: next))
