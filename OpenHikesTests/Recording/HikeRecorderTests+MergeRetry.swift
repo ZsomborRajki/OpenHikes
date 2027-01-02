@@ -3,8 +3,7 @@
 //  OpenHikesTests
 //
 //  What a merge refresh leaves behind when it runs out of attempts
-//  (``HikeRecorder/journalMergeRefreshAttemptLimit``). That it ends at all is
-//  `HikeRecorderTests+WidgetMerge.swift`'s.
+//  (``HikeRecorder/journalMergeRefreshAttemptLimit``).
 //
 
 import CoreLocation
