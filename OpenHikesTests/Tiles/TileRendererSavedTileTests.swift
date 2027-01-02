@@ -2,16 +2,11 @@
 //  TileRendererSavedTileTests.swift
 //  OpenHikesTests
 //
-//  A tile already on disk needs no request, and the renderer made it wait for
-//  one anyway. It took a `TileLoadGate` slot before it read the disk, and a
-//  slot is held for as long as a server takes to answer — on one bar on a
-//  ridge, up to the session's idle timeout. Six slow requests for the tiles
-//  around it kept a tile saved for offline use off the screen until one of
-//  them ended. Saved coverage past its age waited longest of all: it was
-//  refreshed before it was drawn, so after the slot it waited out its own
-//  request too. It is drawn first now, and refreshed behind the drawn copy;
-//  what that refresh may and may not do is in
-//  `TileRendererSavedTileTests+StaleCoverage.swift`.
+//  A tile already on disk is drawn without waiting for a request, its own or
+//  another tile's: a `TileLoadGate` slot is held for as long as a server takes
+//  to answer. Saved coverage past its age is drawn first and refreshed behind
+//  the drawn copy; `TileRendererSavedTileTests+StaleCoverage.swift` has what
+//  that refresh may do.
 //
 //  Slow is a state here rather than a duration: the stub holds every request
 //  open until the test lets it go (see `StubTileProtocol`). Each renderer

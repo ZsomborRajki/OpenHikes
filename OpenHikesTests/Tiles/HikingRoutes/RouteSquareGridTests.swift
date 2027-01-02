@@ -3,8 +3,8 @@
 //  OpenHikesTests
 //
 //  The hiking-routes layer's squares: which level a zoom draws from, which
-//  squares a box needs, and what they are called — the names every installed
-//  build will go on asking for.
+//  squares a box needs, and what they are called, which builds v1.5-1 to
+//  v1.7-1 ask the public database for.
 //
 
 import Foundation
@@ -33,8 +33,7 @@ struct RouteSquareGridTests {
         }
     }
 
-    /// The record names are a storage contract: an installed build asks for
-    /// exactly these.
+    /// A storage contract: see the header.
     @Test("a square's record name is its generation, level, row and column")
     func recordNames() {
         let square = RouteSquareGrid.square(at: .detail, latitude: 47.55, longitude: 12.98)

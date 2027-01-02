@@ -3,8 +3,8 @@
 //  OpenHikesTests
 //
 //  Which square a place is filed under, which squares a search reads, and what
-//  they are called — a storage contract, because every installed build asks for
-//  the names it knows.
+//  they are called — a storage contract, because builds v1.5-1 to v1.7-1 ask
+//  for the names.
 //
 
 import Foundation
