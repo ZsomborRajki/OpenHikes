@@ -153,9 +153,18 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     /// The record IDs the notices point at through one of their two reference
-    /// fields, each once.
+    /// fields, each once, without the ones no upload could have
+    /// (``CommunitySchema/isSubmissionName(_:)``).
     private static func referencedIDs(in notices: [CKRecord], field: String) -> [CKRecord.ID] {
-        Array(notices.compactMap { ($0[field] as? CKRecord.Reference)?.recordID }.uniqued())
+        let ids = notices.compactMap { notice -> CKRecord.ID? in
+            guard let id = (notice[field] as? CKRecord.Reference)?.recordID else { return nil }
+            guard CommunitySchema.isSubmissionName(id.recordName) else {
+                logSkipped(notice)
+                return nil
+            }
+            return id
+        }
+        return Array(ids.uniqued())
     }
 
     /// The upload a notice names, or `nil` when it is gone, could not be read or
@@ -378,9 +387,7 @@ nonisolated extension CloudKitCommunityTransport {
         }
         let record = CKRecord(
             recordType: CommunitySchema.listingType,
-            recordID: CKRecord.ID(
-                recordName: CommunitySchema.Listing.recordName(forSubmission: pending.submissionID)
-            )
+            recordID: try Self.publicationID(of: .route, submissionID: pending.submissionID)
         )
         record[CommunitySchema.Listing.submission] = CKRecord.Reference(
             recordID: CKRecord.ID(recordName: pending.submissionID),

@@ -32,6 +32,15 @@ import Foundation
 /// or SEARCHABLE), and without it the query that uses it fails at run time
 /// with `invalidArguments`.
 nonisolated enum CommunitySchema {
+    /// Whether an upload can have this name. Every build has sent them under a
+    /// UUID, CloudKit's own or the draft's.
+    static func isSubmissionName(_ name: String) -> Bool {
+        // The framework reads a UUID up to a null character and no further.
+        name.utf8.count == uuidLength && UUID(uuidString: name) != nil
+    }
+
+    private static let uuidLength = 36
+
     /// What a hiker uploads: written once, then fetched by record name and
     /// never queried. The role's `WRITE` is what a reviewer's decline, takedown,
     /// ``CommunityPublishing/keepOnlyPhotos(_:of:submissionID:staging:)`` and

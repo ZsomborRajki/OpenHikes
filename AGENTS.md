@@ -1345,7 +1345,12 @@ world-readable: browsing needs no account.
   author who could write would be able to swap an approved route. Amending a
   route means a removal request plus a fresh share, and a takedown is a
   reviewer's delete. A reviewer may correct only the title (on the listing) and
-  which photographs go (`keepOnlyPhotos`, before the listing exists).
+  which photographs go (`keepOnlyPhotos`, before the listing exists), and
+  publishing writes the outline again from the reviewed route.
+- **What was reviewed is what is published.** Nothing reaches a listing from a
+  field the review does not show: the start, the length and the outline come
+  from the reviewed route (`publish(_:reviewed:)`). A record's type is checked
+  before a review deletes or writes it, and a record's name never names a file.
 - **The missing indexes are the security control.** A submission is fetched
   only by record ID, so any index on one, including the `___recordID` the
   Console adds by default, would list every unreviewed upload. `authorID` has

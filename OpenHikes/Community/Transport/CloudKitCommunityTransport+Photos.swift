@@ -158,14 +158,15 @@ nonisolated extension CloudKitCommunityTransport {
 
     /// One published set, with its photographs copied into a directory of its
     /// own: the files are named by their index, and two sets would write over
-    /// each other.
+    /// each other. Never one named after the record, because a record's name is
+    /// not a file name.
     private static func contribution(
         _ entry: ContributionRecord,
         from record: CKRecord,
         downloadingInto parent: URL
     ) throws -> CommunityPhotoContribution? {
         let directory = parent.appending(
-            path: "contributed-\(entry.id)",
+            path: "contributed-\(UUID().uuidString)",
             directoryHint: .isDirectory
         )
         guard (try? FileManager.default.createDirectory(

@@ -57,9 +57,7 @@ nonisolated extension CloudKitCommunityTransport {
     func publishPhotos(_ pending: CommunityPendingPhotos) async throws {
         let record = CKRecord(
             recordType: CommunitySchema.contributionType,
-            recordID: CKRecord.ID(
-                recordName: CommunitySchema.Contribution.recordName(forSubmission: pending.photoSubmissionID)
-            )
+            recordID: try Self.publicationID(of: .photos, submissionID: pending.photoSubmissionID)
         )
         record[CommunitySchema.Contribution.photoSubmission] = CKRecord.Reference(
             // `.none`: deleting a submission must not sweep its published
