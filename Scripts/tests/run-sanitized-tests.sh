@@ -84,8 +84,25 @@ if expect_status 1 && expect_attempts 1 \
     pass
 fi
 
+# xcodebuild starts a crashed app again for the tests that are left, and that
+# start can be the one that fails. A test begun before it is still a result, in
+# the words of Swift Testing (under either of its sets of symbols) or XCTest.
+relaunch=$'Restarting after unexpected exit, crash, or test timeout\nEarly unexpected exit, operation never finished bootstrapping'
+for begun in '✘ Test "a trim keeps claimed tiles" failed after 0.012 seconds with 1 issue.' \
+    '◇ Test trimsCache() started.' \
+    '􁁛  Test "a trim keeps claimed tiles" passed after 0.012 seconds.' \
+    "Test Case '-[TileCacheTests testTrim]' passed (0.012 seconds)."; do
+    run_sanitized "run-sanitized-tests fails a relaunch that never bootstrapped after: $begun" \
+        "65:$begun"$'\n'"$relaunch" \
+        "0:Test Suite 'All tests' passed"
+    if expect_status 1 && expect_attempts 1 \
+        && expect_contains "$output" "failed with tests having started" "the annotation"; then
+        pass
+    fi
+done
+
 run_sanitized "run-sanitized-tests retries a run that never bootstrapped, on a fresh bundle" \
-    $'65:ThreadSanitizer: SEGV\nEarly unexpected exit, operation never finished bootstrapping' \
+    $'65:◇ Test run started.\nThreadSanitizer: SEGV\nEarly unexpected exit, operation never finished bootstrapping' \
     "0:Test Suite 'All tests' passed"
 if expect_status 0 && expect_attempts 2 \
     && expect_contains "$output" "Attempt 1 died before running a test" "the warning" \
