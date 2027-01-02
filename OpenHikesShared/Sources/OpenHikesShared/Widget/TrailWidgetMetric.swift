@@ -64,11 +64,14 @@ public enum WidgetFormat {
 
     /// An elapsed time as a stopwatch: "1:03:12", "12:40", for one that is spoken
     /// or paused. A clock that runs is `Text(timerInterval:)`, which the system
-    /// ticks.
+    /// ticks, and which has no hour field in the first hour either.
     public static func duration(seconds: TimeInterval) -> String {
-        Duration.seconds(max(0, seconds.rounded()))
-            .formatted(.time(pattern: .hourMinuteSecond))
+        let whole = max(0, seconds.rounded())
+        return Duration.seconds(whole)
+            .formatted(.time(pattern: whole < secondsInHour ? .minuteSecond : .hourMinuteSecond))
     }
+
+    private static let secondsInHour: TimeInterval = 3600
 
     /// ``duration(seconds:)`` in words, for VoiceOver: "1 hour, 3 minutes, 12
     /// seconds".
