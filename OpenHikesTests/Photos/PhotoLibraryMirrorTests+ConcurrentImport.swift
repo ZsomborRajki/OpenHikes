@@ -20,7 +20,7 @@ extension PhotoLibraryMirrorTests {
             longitude: PhotoDiscoveryFixture.longitude,
             symbol: .water
         )
-        hike.replacePlaces(with: [place], in: context)
+        hike.addPlaces([place], in: context)
         var imported: HikePhoto?
         let writer = StubPhotoLibraryWriter { asset in
             #expect(hike.photos.count == 1)

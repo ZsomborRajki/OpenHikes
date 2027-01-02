@@ -241,7 +241,7 @@ struct CommunityPlaceSharingTests {
     func stagedPinsNameOnlySharedPlaces() async throws {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Self.route)
-        hike.replacePlaces(with: [Self.hut], in: context)
+        hike.addPlaces([Self.hut], in: context)
         let root = Scratch.path()
         let store = HikePhotoStore(storageRoot: root.appendingPathComponent("store"))
         _ = await HikePhotoImport.add(

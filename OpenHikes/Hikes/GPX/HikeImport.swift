@@ -216,7 +216,7 @@ enum HikeImport {
             context.insert(hike)
             // After the insert: a relationship assigned to a hike that is not
             // in a context yet has nowhere to put its rows.
-            hike.replacePlaces(with: row.places, in: context)
+            hike.addPlaces(row.places, in: context)
             ids.append(hike.id)
         }
         do {

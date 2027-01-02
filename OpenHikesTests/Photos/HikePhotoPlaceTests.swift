@@ -34,7 +34,7 @@ struct HikePhotoPlaceTests {
     private func hike() throws -> (Hike, ModelContext) {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Line.route)
-        hike.replacePlaces(with: [Self.spring], in: context)
+        hike.addPlaces([Self.spring], in: context)
         return (hike, context)
     }
 

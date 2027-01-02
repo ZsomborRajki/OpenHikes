@@ -61,7 +61,7 @@ struct HikePlaceEditingTests {
     @Test("a saved place keeps its OpenStreetMap element and facts")
     func keepsOpenStreetMap() throws {
         let (hike, context) = try hike()
-        hike.replacePlaces(with: [Self.hut()], in: context)
+        hike.addPlaces([Self.hut()], in: context)
 
         let saved = try #require(hike.places.first)
         #expect(saved.osm?.elementType == "way")
@@ -73,7 +73,7 @@ struct HikePlaceEditingTests {
     @Test("a hiker's own place reads back with no element")
     func ownPlaceHasNoElement() throws {
         let (hike, context) = try hike()
-        hike.replacePlaces(with: [Self.own()], in: context)
+        hike.addPlaces([Self.own()], in: context)
 
         #expect(hike.places.first?.osm == nil)
         #expect(hike.places.first?.isHikersOwn == true)
@@ -82,7 +82,7 @@ struct HikePlaceEditingTests {
     @Test("a stored element type Overpass never answers with reads as no element")
     func unknownElementTypeIsNoElement() throws {
         let (hike, context) = try hike()
-        hike.replacePlaces(with: [Self.hut()], in: context)
+        hike.addPlaces([Self.hut()], in: context)
         let row = try #require(hike.trailPoints?.first)
         row.osmElementType = "area"
 
@@ -94,7 +94,7 @@ struct HikePlaceEditingTests {
     @Test("a place added by hand goes in beside one a few metres away")
     func addingByHandKeepsNeighbors() throws {
         let (hike, context) = try hike()
-        hike.replacePlaces(with: [Self.hut()], in: context)
+        hike.addPlaces([Self.hut()], in: context)
 
         let spring = TrailPlace(latitude: 47.61005, longitude: Line.longitude, symbol: .water)
         #expect(hike.addPlace(spring, in: context))
@@ -108,7 +108,7 @@ struct HikePlaceEditingTests {
     func osmPlaceIsReadOnly() throws {
         let (hike, context) = try hike()
         let hut = Self.hut()
-        hike.replacePlaces(with: [hut], in: context)
+        hike.addPlaces([hut], in: context)
 
         #expect(hike.editPlace(id: hut.id, name: "Mine", symbolID: TrailPlaceSymbol.camp.rawValue, note: "x") == false)
         #expect(hike.places.first?.name == "Kärlingerhaus")
@@ -119,7 +119,7 @@ struct HikePlaceEditingTests {
     func ownPlaceIsEditable() throws {
         let (hike, context) = try hike()
         let own = Self.own()
-        hike.replacePlaces(with: [own], in: context)
+        hike.addPlaces([own], in: context)
 
         #expect(hike.editPlace(id: own.id, name: "  Ford  ", symbolID: "", note: " High after rain "))
         let edited = try #require(hike.places.first)
@@ -134,7 +134,7 @@ struct HikePlaceEditingTests {
     func removingUnfilesPhotos() throws {
         let (hike, context) = try hike()
         let own = Self.own()
-        hike.replacePlaces(with: [own], in: context)
+        hike.addPlaces([own], in: context)
         var photo = HikePhoto()
         photo.placeID = own.id
         hike.addPhoto(photo)
@@ -154,7 +154,7 @@ struct HikePlaceEditingTests {
     func deletedHikeHasNoPlaces() throws {
         let (hike, context) = try hike()
         let own = Self.own()
-        hike.replacePlaces(with: [own], in: context)
+        hike.addPlaces([own], in: context)
         try context.save()
 
         context.delete(hike)
@@ -172,7 +172,7 @@ struct HikePlaceEditingTests {
         let (hike, context) = try hike()
         let hut = Self.hut()
         let own = Self.own()
-        hike.replacePlaces(with: [hut, own], in: context)
+        hike.addPlaces([hut, own], in: context)
 
         let hutCard = try #require(HikePlaceCard(hike: hike, placeID: hut.id))
         #expect(hutCard.isEditable == false)
@@ -201,7 +201,7 @@ struct HikePlaceEditingTests {
     func removedPlaceHasNoCard() throws {
         let (hike, context) = try hike()
         let own = Self.own()
-        hike.replacePlaces(with: [own], in: context)
+        hike.addPlaces([own], in: context)
         hike.removePlace(id: own.id, in: context)
 
         #expect(HikePlaceCard(hike: hike, placeID: own.id) == nil)

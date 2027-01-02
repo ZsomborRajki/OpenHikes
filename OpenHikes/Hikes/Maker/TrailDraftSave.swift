@@ -73,8 +73,8 @@ enum TrailDraftSave {
         // which land a moment after an edit and may be about the line before
         // it.
         if keepingPlaces {
-            hike.replacePlaces(
-                with: TrailPlaceOrder.touched(draft.places, along: route),
+            hike.addPlaces(
+                TrailPlaceOrder.touched(draft.places, along: route),
                 in: context,
                 now: date
             )
