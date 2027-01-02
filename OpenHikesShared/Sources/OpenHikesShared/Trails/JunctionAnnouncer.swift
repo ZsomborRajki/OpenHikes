@@ -78,6 +78,10 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     /// here gives a hiker at a fork the other direction's advice.
     public static let reversalMeters: Double = 30
     public static let reversalFixes = 2
+    /// Further than this between two matches is the match jumping, at a loop's
+    /// start or where a hiker joins the trail again, and says nothing about
+    /// which way they walk.
+    public static let jumpMeters: Double = 100
     /// How far from a junction a hiker has to be, either way, for a later pass
     /// to be announced again.
     public static let rearmMeters: Double = 250
@@ -92,6 +96,7 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     /// Where the direction was last decided, and then the furthest point
     /// reached going that way.
     private var anchorMeters: Double?
+    private var lastMatchMeters: Double?
     private var reversalRun = 0
     private var spoken: [SpokenKey: Stage] = [:]
 
@@ -138,6 +143,7 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     /// matched.
     public mutating func forgetPosition() {
         anchorMeters = nil
+        lastMatchMeters = nil
         reversalRun = 0
     }
 
@@ -147,6 +153,7 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     public func replacingJunctions(with junctions: [TrailJunction]) -> Self {
         var replaced = Self(junctions: junctions, direction: direction)
         replaced.anchorMeters = anchorMeters
+        replaced.lastMatchMeters = lastMatchMeters
         replaced.reversalRun = reversalRun
         for (key, stage) in spoken {
             guard let index = replaced.index(ofJunctionAt: self.junctions[key.index].distanceMeters) else { continue }
@@ -164,8 +171,12 @@ public struct JunctionAnnouncer: Sendable, Equatable {
     }
 
     private mutating func updateDirection(at distance: Double) {
-        guard let anchor = anchorMeters else {
+        defer { lastMatchMeters = distance }
+        guard let anchor = anchorMeters, let last = lastMatchMeters,
+              abs(distance - last) <= Self.jumpMeters
+        else {
             anchorMeters = distance
+            reversalRun = 0
             return
         }
         guard let direction else {
