@@ -114,20 +114,10 @@ nonisolated struct EditedLine: Equatable, Sendable {
         let now = Self.recordedSeconds(of: applied, cutTo: kept)
         removedSeconds = recordedBefore > 0 && now > 0 ? recordedBefore - now : 0
         revision = TrailWalkRecord.routeRevision(of: kept)
-        // A step can take the clock, or end the line on a way with no times.
-        let clocked = applied.clockedRoute.isEmpty ? kept : applied.clockedRoute
-        start = Self.clock(
-            wasCut: cutBefore.contains(.start),
-            at: clocked.lazy.compactMap(\.timestamp).first,
-            whole: applied.firstTime,
-            before: current.first?.timestamp
-        )
-        end = Self.clock(
-            wasCut: cutBefore.contains(.end),
-            at: clocked.last { $0.timestamp != nil }?.timestamp,
-            whole: applied.lastTime,
-            before: current.last?.timestamp
-        )
+        var cutTimes = applied.cutTimes
+        cutTimes.cut(applied.route, to: kept)
+        start = Self.clock(at: cutTimes.start, wasCut: cutBefore.contains(.start), before: current.first?.timestamp)
+        end = Self.clock(at: cutTimes.end, wasCut: cutBefore.contains(.end), before: current.last?.timestamp)
         self.cuts = cuts
         self.steps = steps
         self.assembly = assembly
@@ -149,14 +139,10 @@ nonisolated struct EditedLine: Equatable, Sendable {
     }
 
     /// - Parameters:
-    /// - time: The time nearest that end of the kept line.
-    /// - whole: The same of the whole line, which a cut moves and a step that
-    ///   only turns or lengthens the line does not.
+    /// - time: See ``RouteSteps/CutTimes``.
     /// - before: The time on the point the hike's line has there now.
-    private static func clock(wasCut: Bool, at time: Date?, whole: Date?, before: Date?) -> ClockEnd {
-        // A line with no times does not move the clock.
-        guard let time else { return .unchanged }
-        guard time != whole else { return wasCut ? .uncut : .unchanged }
+    private static func clock(at time: Date?, wasCut: Bool, before: Date?) -> ClockEnd {
+        guard let time else { return wasCut ? .uncut : .unchanged }
         return wasCut && time == before ? .unchanged : .cut(time)
     }
 }

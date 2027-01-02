@@ -26,7 +26,7 @@ extension RouteEditStepsTests {
             endReason: .recorded,
             alongItsLine: true
         )
-        walk.endedAt = try #require(hike.route.last?.timestamp)
+        walk.endedAt = try #require(hike.route.last { $0.timestamp != nil }?.timestamp)
         try context.save()
         return walk
     }
@@ -194,6 +194,80 @@ extension RouteEditStepsTests {
             #expect(walk.startedAt == Self.pressedStart)
             #expect(walk.endedAt == Self.pressedStop)
         }
+    }
+
+    @Test("a stretch redrawn over the walk's last fix leaves the walk ending when Stop was pressed")
+    func redrawnOverTheLastFix() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let walk = try pressedWalk(of: hike, in: context)
+        let session = await visit(hike, in: context)
+        await session.goOutAndBack()
+        await session.beginStretch()
+        session.move(.start, to: Self.distances[8])
+        session.move(.end, to: Self.distances[10] + Self.distances[2])
+        await session.straightenStretch()
+        #expect(session.steps.count == 2, "precondition")
+
+        #expect(await session.save(to: destination(for: hike, in: context)))
+
+        #expect(hike.date == Self.pressedStart)
+        #expect(walk.startedAt == Self.pressedStart)
+        #expect(walk.endedAt == Self.pressedStop)
+    }
+
+    /// What a 1.8.1 build saved of an end cut and *Back to Start* in one
+    /// visit: the walk's end stayed where Stop was pressed.
+    private func cutAndClosedByAnEarlierBuild(in context: ModelContext) throws -> (hike: Hike, walk: HikeWalk) {
+        var home = Self.route[0]
+        home.timestamp = nil
+        home.provenance = .inferred
+        let drawn = Array(Self.route[0...8]) + [home]
+        let hike = Fixture.hike(in: context, route: drawn)
+        let walk = try recordedWalk(of: hike, activeSeconds: 8 * Line.secondsPerPoint, in: context)
+        walk.startedAt = Self.pressedStart
+        walk.endedAt = Self.pressedStop
+        hike.date = Self.pressedStart
+        hike.originalRoute = Self.route
+        var original = RouteEdit.Original(distanceMeters: Self.distances[10], date: Self.pressedStart)
+        original.recordedWalk = RouteEdit.RecordedWalk(walk)
+        original.recordedWalk?.activeSeconds = Line.walkSeconds
+        var edit = RouteEdit(original: original)
+        edit.routeSteps = [.trim(0...Self.distances[8], endPauses: []), .closeLoop(.straight)]
+        edit.lineRevision = TrailWalkRecord.routeRevision(of: drawn)
+        hike.routeEdit = edit
+        try context.save()
+        return (hike, walk)
+    }
+
+    @Test("a cut a 1.8.1 build saved with the loop opens on the same line, and moves the times at the next save alone")
+    func anEarlierBuildsCutAndLoop() async throws {
+        let context = try Fixture.modelContext()
+        let (hike, walk) = try cutAndClosedByAnEarlierBuild(in: context)
+        let record = hike.routeEditData
+
+        let session = await visit(hike, in: context)
+
+        #expect(session.line?.route == hike.route)
+        #expect(!session.hasChanges)
+        #expect(!session.drawsKeptLine)
+        #expect(await !session.save(to: destination(for: hike, in: context)), "there is nothing to save")
+        #expect(walk.endedAt == Self.pressedStop)
+        #expect(hike.date == Self.pressedStart)
+        #expect(hike.routeEditData == record)
+
+        await session.reverse()
+        #expect(await session.save(to: destination(for: hike, in: context)))
+
+        #expect(walk.endedAt == Self.route[8].timestamp)
+        #expect(walk.startedAt == Self.pressedStart)
+        #expect(hike.date == Self.pressedStart)
+        #expect(walk.activeSeconds == 8 * Line.secondsPerPoint)
+
+        #expect(await visit(hike, in: context).revert(in: destination(for: hike, in: context)))
+        #expect(hike.route == Self.route)
+        #expect(walk.endedAt == Self.pressedStop)
+        #expect(walk.activeSeconds == Line.walkSeconds)
     }
 
     private func removeTheMiddle(in session: RouteTrimSession) async {
