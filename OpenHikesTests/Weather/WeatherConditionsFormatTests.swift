@@ -205,6 +205,14 @@ struct WeatherConditionsFormatTests {
         #expect(american.hasSuffix("/h"))
     }
 
+    @Test("light rain is not rounded away in inches")
+    func lightRainInInches() {
+        let rain = Measurement(value: 1, unit: UnitLength.millimeters)
+
+        #expect(WeatherReadingFormat.precipitation(rain, locale: Self.unitedStates) == "0.04 in/h")
+        #expect(WeatherReadingFormat.precipitation(rain, locale: Self.germany) == "1 mm/h")
+    }
+
     // MARK: - Ultraviolet
 
     /// The number and the band, because neither is enough alone: "8" means
