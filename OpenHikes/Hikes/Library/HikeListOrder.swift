@@ -94,15 +94,29 @@ enum HikeListOrder {
     /// Applies a drag to `displayed`, the arrangement that was on screen: the
     /// indices are `ForEach`'s, and mean nothing against any other.
     ///
-    /// Returns the new arrangement for the caller to show, because the
-    /// positions live in the unmirrored store, which no `@Query` here observes.
+    /// A hike pinned on top of it is numbered where `unpinned`, the arrangement
+    /// without the pin, has it: behind the nearest hike before it that was not
+    /// itself dragged.
+    ///
+    /// Returns the arrangement it wrote down. The positions live in the
+    /// unmirrored store, which no `@Query` here observes.
     @discardableResult static func move(
         _ displayed: [Hike],
         from offsets: IndexSet,
-        to destination: Int
+        to destination: Int,
+        pinning activeHikeID: UUID? = nil,
+        over unpinned: [Hike] = []
     ) -> [Hike] {
         var moved = displayed
         moved.move(fromOffsets: offsets, toOffset: destination)
+        if let pinned = moved.firstIndex(where: { $0.id == activeHikeID }),
+           let place = unpinned.firstIndex(where: { $0.id == activeHikeID }) {
+            let active = moved.remove(at: pinned)
+            let dragged = Set(offsets.map { displayed[$0].id })
+            let before = unpinned[..<place].last { !dragged.contains($0.id) }
+            let index = moved.firstIndex { $0.id == before?.id }.map { $0 + 1 } ?? 0
+            moved.insert(active, at: index)
+        }
         renumber(moved)
         return moved
     }

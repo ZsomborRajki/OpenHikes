@@ -89,6 +89,33 @@ struct HikeListOrderTests {
         #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).last?.title == "Middle")
     }
 
+    @Test("a drag while a hike is pinned leaves that hike its own place", arguments: [
+        // The pinned row, the row dragged, where it is dropped, and the list once
+        // the walk has ended. The rows are numbered as they are on screen.
+        ("Oldest", 2, 1, ["Middle", "Newest", "Oldest"]),
+        ("Middle", 2, 0, ["Oldest", "Newest", "Middle"]),
+        // The dragged hike is the one it stood behind.
+        ("Middle", 1, 3, ["Middle", "Oldest", "Newest"]),
+    ])
+    func aDragLeavesThePinnedHikeItsPlace(
+        pinned: String, row: Int, destination: Int, afterTheWalk: [String]
+    ) throws {
+        let context = try Fixture.modelContext()
+        let hikes = try makeHikes(in: context)
+        let active = try #require(hikes.first { $0.title == pinned }).id
+
+        HikeListOrder.move(
+            HikeListOrder.arrangeAsStored(hikes, activeHikeID: active),
+            from: IndexSet(integer: row),
+            to: destination,
+            pinning: active,
+            over: HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil)
+        )
+
+        #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: active).first?.title == pinned)
+        #expect(HikeListOrder.arrangeAsStored(hikes, activeHikeID: nil).map(\.title) == afterTheWalk)
+    }
+
     @Test("resetting gives the list back to the date it was walked")
     func resetRestoresDateOrder() throws {
         let context = try Fixture.modelContext()

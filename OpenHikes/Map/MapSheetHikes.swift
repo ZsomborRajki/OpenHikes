@@ -353,7 +353,13 @@ private extension MapSheetHikes {
                     // On the drop and not the drag, as `moveCommunity(_:from:to:)`
                     // says.
                     HapticMoment.rowMoved.play()
-                    HikeListOrder.move(arranged, from: offsets, to: destination)
+                    HikeListOrder.move(
+                        arranged,
+                        from: offsets,
+                        to: destination,
+                        pinning: activeID,
+                        over: HikeListOrder.arrange(hikes, activeHikeID: nil, sort: sort, positions: positions)
+                    )
                     orderRevision += 1
                 }
             }
