@@ -44,7 +44,9 @@ nonisolated enum GPXImport {
         /// The line ``route(of:)`` draws, pauses marked.
         let route: [RouteCoordinate]
         let distanceMeters: Double
-        let photographs: [Photograph]
+        /// By where each stands among the file's photographs, rising, for
+        /// ``GPXImport/photographsKept(of:)``.
+        let numberedPhotographs: [(offset: Int, element: Photograph)]
         /// Every other `<wpt>`, whichever app wrote the file, by where it stands
         /// among the file's places, rising. ``GPXImport/placesKept(of:)`` keeps
         /// the file's first ones once several tracks have shared them out.
@@ -57,7 +59,7 @@ nonisolated enum GPXImport {
             keywords: String?,
             startTime: Date?,
             route: [RouteCoordinate],
-            photographs: [Photograph] = [],
+            photographs: [(offset: Int, element: Photograph)] = [],
             places: [(offset: Int, element: TrailPlace)] = []
         ) {
             self.name = name
@@ -65,7 +67,7 @@ nonisolated enum GPXImport {
             self.author = author
             self.keywords = keywords
             self.startTime = startTime
-            self.photographs = photographs
+            numberedPhotographs = photographs
             numberedPlaces = places
             self.route = route
             distanceMeters = route.lengthMeters
@@ -207,11 +209,12 @@ nonisolated enum GPXImport {
             // Only when the route came from somewhere else: a file whose
             // waypoints *are* its geometry would have a photograph or a place
             // pinned to every vertex of its line.
+            //
+            // Uncapped, both: the caps are the import's to spend, and cut here
+            // nothing could count what they left out.
             photographs: hasGeometryOfItsOwn
-                ? document.waypoints.compactMap(photograph)
+                ? Array(document.waypoints.compactMap(photograph).enumerated())
                 : [],
-            // Uncapped: the cap is the import's to spend, and cut here nothing
-            // could count what it left out.
             places: hasGeometryOfItsOwn
                 ? Array(document.waypoints.compactMap(place).enumerated())
                 : [],
@@ -233,12 +236,12 @@ nonisolated enum GPXImport {
     ) -> Contents {
         let routes = containers.map { Track.route(of: $0.segments) }
         // Uncapped, numbered by where each stands in the file: see
-        // ``maximumPlaces``.
+        // ``maximumPlaces`` and ``maximumPhotographs``.
         let places = document.waypoints.compactMap(place)
         let photographs = document.waypoints.compactMap(photograph)
         let split = GPXTrackSplit(routes)
         let placesByTrack = split.assign(Array(places.enumerated()), at: \.element.clCoordinate)
-        let photographsByTrack = split.assign(photographs, at: \.coordinate)
+        let photographsByTrack = split.assign(Array(photographs.enumerated()), at: \.element.coordinate)
         let placed = placesByTrack.joined().count + photographsByTrack.joined().count
         let tracks = containers.enumerated().map { offset, container in
             track(
@@ -263,7 +266,7 @@ nonisolated enum GPXImport {
         of file: FileWords,
         segments: [[Point]],
         route: [RouteCoordinate],
-        photographs: [Photograph],
+        photographs: [(offset: Int, element: Photograph)],
         places: [(offset: Int, element: TrailPlace)],
         isAlone: Bool = false
     ) -> Track {
@@ -311,6 +314,12 @@ nonisolated enum GPXImport {
     /// slot. The confirmation counts what it cuts, and a file of one track,
     /// which asks nothing, says so afterwards (``HikeImportPlaceNotice``).
     static let maximumPlaces = 200
+
+    /// How many photographs of a file one import keeps, spent and counted as
+    /// ``maximumPlaces`` is. All of a hike's are one mirrored column, decoded
+    /// whole at every read. Only a pin is lost, and no hike this app exports
+    /// comes near it.
+    static let maximumPhotographs = 1000
 
     /// A `<wpt>` read as a marked place, or `nil` for one that is a photograph
     /// or has no usable coordinate.
