@@ -280,9 +280,13 @@ nonisolated extension TrailCellLibrary {
 // MARK: - One route
 
 nonisolated extension TrailCellLibrary {
+    /// How far apart two readings of one box's middle can be: Overpass writes a
+    /// seventh decimal place that a square rounds away.
+    private static let sameMiddleMeters: Double = 1
+
     /// The route `relationID`, whose box has its middle at `coordinate`, out of
     /// the squares this device already holds, asking for nothing. `nil` says
-    /// only that they have no line for it.
+    /// only that they have no line for it, or only another revision of it.
     @concurrent
     func heldTrail(_ relationID: Int64, at coordinate: CLLocationCoordinate2D) async -> CuratedTrail? {
         let point = GridBox(
@@ -298,8 +302,12 @@ nonisolated extension TrailCellLibrary {
             .uniqued()
             .map(TrailCellGrid.recordName(for:))
         for name in names {
+            // A copy with its middle elsewhere is not the one the row was drawn
+            // from: Overpass answered with a newer, or the squares are of two
+            // builds.
             guard let cell = reader.held([name]).files[name],
-                  let trail = CuratedTrailDecoding.trail(relationID, in: cell)
+                  let trail = CuratedTrailDecoding.trail(relationID, in: cell),
+                  RouteGeometry.distanceMeters(from: trail.coordinate, to: coordinate) < Self.sameMiddleMeters
             else { continue }
             return trail
         }
