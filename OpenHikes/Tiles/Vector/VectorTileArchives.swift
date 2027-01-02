@@ -6,10 +6,10 @@
 //  manifest moves (``TileServerManifestReader``). A launch draws from the newer
 //  of the bundled manifest and the newest one the map has kept.
 //
-//  A drawn tile's cache key names neither its archives, its language nor its
-//  style (``VectorTileDrawing``). So the three are kept on disk with the time
-//  they last changed (``Kept/since``), and a tile drawn before then is drawn
-//  again, its saved copy on screen until that lands.
+//  A drawn tile's cache key names neither its archives, its language, the unit
+//  of its heights nor its style (``VectorTileDrawing``). So the four are kept on
+//  disk with the time they last changed (``Kept/since``), and a tile drawn
+//  before then is drawn again, its saved copy on screen until that lands.
 //
 //  The record is written at launch, not at the next read of the manifest: a
 //  device offline or in Low Data Mode never makes one, and every launch until
@@ -38,6 +38,10 @@ nonisolated final class VectorTileArchives: Sendable {
         /// ``VectorTileDrawing/current`` as it was then, or `nil` in a record
         /// from a build that did not keep it.
         var drawing: String? = VectorTileDrawing.current
+        /// What the heights are in, or `nil` in a record from a build that did
+        /// not keep it. That one is taken to agree, or every device would draw
+        /// its whole map again for the few that changed their unit.
+        var unit: ReliefContours.Unit?
 
         static func read(from file: URL) -> Self? {
             guard let data = try? Data(contentsOf: file) else { return nil }
@@ -67,6 +71,7 @@ nonisolated final class VectorTileArchives: Sendable {
         var source: VectorTileSource
         var manifest: VectorTileArchiveManifest?
         var since: Date
+        var locale: Locale
         /// What is on disk: only ever a record a write has put there, or read
         /// there. A failed write is not taken as made, or a switch back to the
         /// language before would find the old record and take every tile drawn
@@ -75,9 +80,8 @@ nonisolated final class VectorTileArchives: Sendable {
     }
 
     private static let logger = Logger(subsystem: "OpenHikes", category: "VectorTiles")
-    /// The app's language, which holds for the launch. Every drawing takes it
-    /// from here, the downloaded countries' too.
-    let language: String
+    /// The app's language, which holds for the launch.
+    private let language: String
     private let drawing: String
     private let providerIDs: Set<String>
     private let state: Mutex<State>
@@ -99,6 +103,7 @@ nonisolated final class VectorTileArchives: Sendable {
         manifest: VectorTileArchiveManifest? = nil,
         written: Kept? = nil,
         language: String = VectorTileLabels.appLanguage,
+        locale: Locale = .current,
         drawing: String = VectorTileDrawing.current,
         server: URL = VectorTileArchives.server,
         manifests: TileServerManifestReader? = nil,
@@ -106,7 +111,7 @@ nonisolated final class VectorTileArchives: Sendable {
         mayAsk: @escaping @Sendable () -> Bool = { true },
         didMove: @escaping @Sendable () -> Void = { /* no-op default */ }
     ) {
-        state = Mutex(State(source: source, manifest: manifest, since: since, written: written))
+        state = Mutex(State(source: source, manifest: manifest, since: since, locale: locale, written: written))
         self.providerIDs = providerIDs
         self.language = language
         self.drawing = drawing
@@ -131,6 +136,7 @@ nonisolated final class VectorTileArchives: Sendable {
         manifests: TileServerManifestReader?,
         file: URL?,
         language: String = VectorTileLabels.appLanguage,
+        locale: Locale = .current,
         drawing: String = VectorTileDrawing.current,
         server: URL = VectorTileArchives.server,
         mayAsk: @escaping @Sendable () -> Bool = { true },
@@ -139,7 +145,13 @@ nonisolated final class VectorTileArchives: Sendable {
     ) {
         let kept = file.flatMap(Kept.read(from:))
         guard let start = Self.start(
-            bundled: bundled, kept: kept, server: server, language: language, at: date, drawing: drawing
+            bundled: bundled,
+            kept: kept,
+            server: server,
+            language: language,
+            at: date,
+            unit: .reading(in: locale),
+            drawing: drawing
         ) else { return nil }
         self.init(
             source: start.source,
@@ -148,6 +160,7 @@ nonisolated final class VectorTileArchives: Sendable {
             manifest: start.manifest,
             written: kept,
             language: language,
+            locale: locale,
             drawing: drawing,
             server: server,
             manifests: manifests,
@@ -186,6 +199,7 @@ nonisolated final class VectorTileArchives: Sendable {
         server: URL,
         language: String,
         at date: Date,
+        unit: ReliefContours.Unit = .reading(in: .current),
         drawing: String = VectorTileDrawing.current
     ) -> Kept? {
         let manifest = if let kept, kept.manifest.revision >= bundled.revision,
@@ -196,16 +210,25 @@ nonisolated final class VectorTileArchives: Sendable {
         }
         guard let source = manifest.source(on: server) else { return nil }
         let since = if let kept, kept.source == source, kept.language == language, kept.drawing == drawing,
-                       kept.since <= date {
+                       kept.unit ?? unit == unit, kept.since <= date {
             kept.since
         } else {
             date
         }
-        return Kept(manifest: manifest, source: source, since: since, language: language, drawing: drawing)
+        return Kept(
+            manifest: manifest, source: source, since: since, language: language, drawing: drawing, unit: unit
+        )
     }
 
     func source(for providerID: String) -> VectorTileSource? {
         providerIDs.contains(providerID) ? state.withLock { $0.source } : nil
+    }
+
+    /// Whom the tiles are drawn for now. Every drawing takes this from here as
+    /// it starts, the downloaded countries' too, and not from the device, whose
+    /// unit can change under a running app.
+    var reader: VectorTileRasterizer.Reader {
+        VectorTileRasterizer.Reader(language: language, locale: state.withLock { $0.locale })
     }
 
     /// Whether a copy stored at `storedAt` was drawn before the last move. One
@@ -224,9 +247,17 @@ nonisolated final class VectorTileArchives: Sendable {
     }
 
     /// Has the manifest read if that is due, for the app coming to the front,
-    /// which does not wait for it.
-    @discardableResult func refresh() -> Task<Void, Never>? {
-        read(unlessReadWithin: TileServerManifestReader.readInterval)
+    /// which does not wait for it. Where the unit of `locale` is another than
+    /// the one drawn in, the map moves to it first.
+    @discardableResult func refresh(in locale: Locale = .current) -> Task<Void, Never>? {
+        let moved = state.withLock { state -> Bool in
+            guard ReliefContours.Unit.reading(in: locale) != .reading(in: state.locale) else { return false }
+            state.locale = locale
+            state.since = Date()
+            return true
+        }
+        if moved { didMove() }
+        return read(unlessReadWithin: TileServerManifestReader.readInterval)
     }
 
     /// Whether the last read of the manifest could not be made, or failed. A
@@ -273,7 +304,12 @@ nonisolated final class VectorTileArchives: Sendable {
             let unwritten = state.withLock { state -> Kept? in
                 guard let manifest = state.manifest, let source = manifest.source(on: server) else { return nil }
                 let kept = Kept(
-                    manifest: manifest, source: source, since: state.since, language: language, drawing: drawing
+                    manifest: manifest,
+                    source: source,
+                    since: state.since,
+                    language: language,
+                    drawing: drawing,
+                    unit: .reading(in: state.locale)
                 )
                 return kept == state.written ? nil : kept
             }
@@ -288,8 +324,8 @@ nonisolated final class VectorTileArchives: Sendable {
     private func read(unlessReadWithin interval: Duration) -> Task<Void, Never>? {
         guard let manifests else { return nil }
         return Task {
-            // A write that failed before goes first, whatever the read comes
-            // to: a device offline makes none.
+            // What is not yet written goes first, whatever the read comes to: a
+            // device offline makes none.
             keep()
             await manifests.read(unlessReadWithin: interval, mayAsk: mayAsk)
             if let served = manifests.served { adopt(served.map) }

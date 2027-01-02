@@ -294,7 +294,6 @@ nonisolated final class OfflineCountryDrawing: Sendable {
     /// Where the heights of a tile's ground are read, or `nil` to draw no
     /// relief.
     private let relief: ReliefSquares?
-    private let language: String
 
     enum Answer: Sendable, Equatable {
         case png(Data)
@@ -311,7 +310,6 @@ nonisolated final class OfflineCountryDrawing: Sendable {
         self.sources = sources
         self.archives = archives
         self.relief = relief
-        language = sources.language
     }
 
     /// See ``OfflineCountryArchives/redraws(_:drawnAt:)``.
@@ -399,6 +397,7 @@ nonisolated final class OfflineCountryDrawing: Sendable {
     private struct Held {
         let providerID: String
         let target: VectorTileAddress
+        let reader: VectorTileRasterizer.Reader
         let found: OfflineCountryArchives.Found
     }
 
@@ -408,8 +407,9 @@ nonisolated final class OfflineCountryDrawing: Sendable {
               let source = sources.source(for: named.providerID)
         else { return nil }
         let target = VectorTileAddress(z: named.z, x: named.x, y: named.y)
+        let reader = sources.reader
         return archives.tile(for: target, deepest: source.maximumZ, extrasFrom: source.extras?.minimumZ)
-            .map { Held(providerID: named.providerID, target: target, found: $0) }
+            .map { Held(providerID: named.providerID, target: target, reader: reader, found: $0) }
     }
 
     private func shadesRelief(of held: Held) -> Bool {
@@ -424,7 +424,7 @@ nonisolated final class OfflineCountryDrawing: Sendable {
             extras: found.extras.map { .init(data: $0, origin: origin) },
             from: found.dataTile,
             drawing: held.target,
-            language: language,
+            reader: held.reader,
             providerID: held.providerID,
             heights: heights
         )

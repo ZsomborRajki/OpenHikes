@@ -10,8 +10,9 @@ import Foundation
 import Testing
 
 extension VectorTileArchivesTests {
-    /// As a 1.8 build wrote it. A change that no longer reads this has
-    /// every installed device draw all its saved tiles again.
+    /// As a 1.8 build wrote it, before the unit was kept. A change that no
+    /// longer reads this has every installed device draw all its saved tiles
+    /// again.
     private static let installedRecord = """
     {
         "drawing": "a-drawing",
@@ -38,7 +39,16 @@ extension VectorTileArchivesTests {
         return try #require(String(bytes: sorted, encoding: .utf8))
     }
 
-    @Test("the record an installed build kept is read, moves nothing, and is written the same")
+    /// ``installedRecord`` with the unit a launch adds to it.
+    private static func record(in unit: ReliefContours.Unit) throws -> Data {
+        var fields = try #require(
+            try JSONSerialization.jsonObject(with: Data(installedRecord.utf8)) as? [String: Any]
+        )
+        fields["unit"] = unit.rawValue
+        return try JSONSerialization.data(withJSONObject: fields)
+    }
+
+    @Test("the record an installed build kept is read, moves nothing, and is written the same but for the unit")
     func installedRecordIsKept() async throws {
         try await withFile { file in
             let installed = Data(Self.installedRecord.utf8)
@@ -54,7 +64,8 @@ extension VectorTileArchivesTests {
             #expect(archives.source(for: "osm") == (try source(of: newer)))
             #expect(archives.redraws("osm/14/1/1", drawnAt: since - 1))
             #expect(!archives.redraws("osm/14/1/1", drawnAt: since + 1))
-            #expect(try Data(contentsOf: file) == installed, "nothing to write")
+            let written = try Self.ordered(Self.record(in: .reading(in: .current)))
+            #expect(try Self.ordered(Data(contentsOf: file)) == written)
 
             try FileManager.default.removeItem(at: file)
             _ = try #require(VectorTileArchives(
@@ -67,7 +78,7 @@ extension VectorTileArchivesTests {
                 server: server,
                 launchedAt: since
             ))
-            #expect(try Self.ordered(Data(contentsOf: file)) == Self.ordered(installed))
+            #expect(try Self.ordered(Data(contentsOf: file)) == written)
         }
     }
 }

@@ -93,13 +93,15 @@ struct VectorTileTerrainDarkMapTests {
     @Test("a tile's relief is drawn as its provider's map draws it")
     func reliefByProvider() throws {
         let heights = Self.ground(rise: 3)
-        let night = try #require(VectorTileRasterizer.relief(of: heights, providerID: Self.terrainDark))
+        let night = try #require(
+            VectorTileRasterizer.relief(of: heights, providerID: Self.terrainDark, locale: .current)
+        )
         let day = try #require(
-            VectorTileRasterizer.relief(of: heights, providerID: TileProvider.openHikesTerrain.id)
+            VectorTileRasterizer.relief(of: heights, providerID: TileProvider.openHikesTerrain.id, locale: .current)
         )
         #expect(night.shading == .dark && day.shading == .light)
         #expect(night.contours != nil && day.contours != nil)
-        #expect(VectorTileRasterizer.relief(of: heights, providerID: Self.dark) == nil)
+        #expect(VectorTileRasterizer.relief(of: heights, providerID: Self.dark, locale: .current) == nil)
     }
 
     // MARK: On the picture
