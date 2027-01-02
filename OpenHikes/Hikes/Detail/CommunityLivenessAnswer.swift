@@ -92,7 +92,7 @@ enum CommunityLivenessAnswer: Equatable, Sendable {
 
 extension CommunityLivenessAnswer {
     /// Spends one request on whether a published hike's listing is still
-    /// there.
+    /// there, and more only when it is not and this device sent another copy.
     ///
     /// - Returns: `nil` when the hike stopped being published while the request
     ///   was in flight. The menu has already been rebuilt.
@@ -100,7 +100,14 @@ extension CommunityLivenessAnswer {
         do {
             switch try await CommunityPublicationCheck.liveness(of: hike, transport: transport) {
             case .live: return .live
-            case .takenDown(let submissionID): return .takenDown(submissionID: submissionID)
+            case .takenDown(let submissionID):
+                return try await orSecondCopy(
+                    .takenDown(submissionID: submissionID),
+                    about: submissionID,
+                    of: hike,
+                    published: .live,
+                    transport: transport
+                )
             case .notPublished: return nil
             }
         } catch {
@@ -108,7 +115,8 @@ extension CommunityLivenessAnswer {
         }
     }
 
-    /// Spends up to two requests on where a waiting upload has got to.
+    /// Spends up to two requests on where a waiting upload has got to, and more
+    /// as ``forListing(of:transport:)`` does.
     ///
     /// - Returns: `nil` when it stopped waiting meanwhile, for the reason
     ///   ``forListing(of:transport:)`` gives.
@@ -119,7 +127,16 @@ extension CommunityLivenessAnswer {
     ) async -> Self? {
         do {
             switch try await CommunityWaitingCheck.standing(of: kind, hike: hike, transport: transport) {
-            case .gone(let submissionID): return .gone(kind, submissionID: submissionID)
+            case .gone(let submissionID):
+                let gone = Self.gone(kind, submissionID: submissionID)
+                guard kind == .route else { return gone }
+                return try await orSecondCopy(
+                    gone,
+                    about: submissionID,
+                    of: hike,
+                    published: .published(.route),
+                    transport: transport
+                )
             case .notWaiting: return nil
             case .published: return .published(kind)
             case .waiting: return .waiting(kind)
@@ -127,6 +144,25 @@ extension CommunityLivenessAnswer {
         } catch {
             return .failed
         }
+    }
+
+    /// `gone`, or what became of a second copy of the hike, which then has the
+    /// columns (``CommunitySecondCopy``). Asked before *Reset* is offered,
+    /// because *Reset* says that the hike can be shared again.
+    ///
+    /// - Returns: `nil` when the hike stopped naming `submissionID` meanwhile.
+    private static func orSecondCopy(
+        _ gone: Self,
+        about submissionID: String,
+        of hike: Hike,
+        published: Self,
+        transport: any CommunityPublishing
+    ) async throws -> Self? {
+        if try await CommunitySecondCopy.takeUp(on: hike, insteadOf: submissionID, transport: transport) {
+            return hike.communityListingID == nil ? .waiting(.route) : published
+        }
+        guard hike.isAttached, hike.communitySubmissionID == submissionID else { return nil }
+        return gone
     }
 }
 

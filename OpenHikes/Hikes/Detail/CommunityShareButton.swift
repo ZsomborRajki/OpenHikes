@@ -48,6 +48,8 @@ struct CommunityShareButton: View {
             // Asks only for a hike that was sent and not yet seen live.
             // Here, because this control alone reads the answer.
             .task(id: hike.id) {
+                // One taken up has just been asked about.
+                guard await !CommunitySecondCopy.takeUpIfUnshared(on: hike, transport: transport) else { return }
                 await CommunityUploadCheck.refresh(.route, of: hike, transport: transport)
             }
             // The same about its photographs, which are another record type.
