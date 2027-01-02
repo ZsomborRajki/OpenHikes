@@ -619,7 +619,7 @@ run_offline() {
 # STUB_LANDS_FIRST names a key another upload fills while one is under way.
 # STUB_COMPLETIONS says how each request to complete one goes in turn, the last
 # word again once they run out: `busy` is a 503, `gone` the 404 of an upload
-# that is completed already, `dropped` a connection that fails before R2 has the
+# that is completed already, `hollow` a 200 whose body is an error, `dropped` a connection that fails before R2 has the
 # request, `lost` one that fails after R2 has done it, and `answered` any other.
 # Protomaps is STUB_PROTOMAPS, its builds and their index,
 # each build's ETag in a file beside it; the tile server serves the manifest
@@ -694,6 +694,8 @@ case "$path" in
                     status=503
                 elif [[ "$completion" == gone ]]; then
                     status=404
+                elif [[ "$completion" == hollow ]]; then
+                    printf '<Error><Code>InternalError</Code></Error>' > "$body"
                 elif [[ "$completion" == dropped ]]; then
                     printf '000'
                     exit 56

@@ -40,7 +40,7 @@ for completions in "busy answered" "dropped answered" "busy lost answered" "lost
     fi
 done
 
-for completions in busy:503 dropped:000; do
+for completions in busy:503 dropped:000 hollow:200; do
     rm -f "$STUB_BUCKET/archive.pmtiles"
     STUB_COMPLETIONS="${completions%:*}" \
         send_in_parts "r2_put_parts abandons an upload whose every completion is ${completions%:*}, and says so"

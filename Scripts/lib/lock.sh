@@ -20,13 +20,18 @@
 # it: two waiters can have read the same dead one, and the first may hold the
 # lock by the time the second would remove it. The kernel lets go of it when its
 # process ends, so the `.takeover` file it leaves beside the lock holds nobody up.
+#
+# The PID goes from inside the directory, never by its path: an earlier copy of
+# this takes over without `lockf`, and the path can be its live lock by then. A
+# signal between the two removals would leave a lock with no PID.
 take_lock() {
     local lock="$1" wait_seconds="${2:-0}" waited=0
     lock_holder=""
     until mkdir "$lock" 2>/dev/null; do
         lock_holder="$(cat "$lock/pid" 2>/dev/null || true)"
         if [[ -n "$lock_holder" ]] && ! kill -0 "$lock_holder" 2>/dev/null; then
-            if lockf -k "$lock.takeover" bash -c '[[ "$(cat "$1/pid")" == "$2" ]] && rm -rf "$1"' _ \
+            if lockf -k "$lock.takeover" bash -c \
+                'trap "" HUP INT TERM; (cd "$1" && [[ "$(cat pid)" == "$2" ]] && rm pid) && rmdir "$1"' _ \
                 "$lock" "$lock_holder" 2>/dev/null; then
                 continue
             fi

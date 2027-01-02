@@ -218,7 +218,7 @@ basemap() {
   day="${key%.pmtiles}"
   local name="planet-$day" head status etag length parts
   echo "vector-archives: Protomaps' $day build, basemaps $version, $size bytes"
-  head="$(curl -sI "$PROTOMAPS/$key")"
+  head="$(curl -sI "$PROTOMAPS/$key")" || true
   status="$(head_status <<< "$head")"
   [[ "$status" == 200 ]] || die "$PROTOMAPS answered ${status:-nothing} for $key"
   etag="$(head_field etag <<< "$head")"

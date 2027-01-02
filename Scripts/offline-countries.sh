@@ -363,7 +363,7 @@ build() {
 upload() {
     [[ $# -ge 1 ]] || usage
     # How often a HEAD is asked again when it times out or R2 answers a server
-    # error: under `pipefail` one that fails ends the whole upload.
+    # error: one that fails ends the whole upload.
     local head_retries=(--retry 4 --retry-delay "${OPENHIKES_R2_RETRY_SECONDS:-2}")
     local dir="$1" dry_run=false
     shift
@@ -382,8 +382,9 @@ upload() {
             # A file of the build that is up already, beside one this cut adds
             # to it: the manifest goes on promising it, so it has to be the
             # bucket's, byte for byte.
-            head="$(r2_curl "${head_retries[@]}" -I "$base/$path")"
+            head="$(r2_curl "${head_retries[@]}" -I "$base/$path")" || true
             status="$(head_status <<< "$head")"
+            [[ "$status" == 200 || "$status" == 404 ]] || die "R2 answered ${status:-nothing} when asked for $path"
             [[ "$status" == 200 ]] || die "the manifest lists $name, which is neither in $dir nor in the bucket"
             remote_size="$(head_field content-length <<< "$head")"
             remote_sha256="$(head_field x-amz-meta-sha256 <<< "$head")"
@@ -396,7 +397,7 @@ upload() {
         [[ "$local_size" == "$bytes" ]] || die "$name is $local_size bytes, and the manifest says $bytes"
         [[ "$(shasum -a 256 "$dir/$name" | cut -d ' ' -f 1)" == "$sha256" ]] \
             || die "$name is not the file the manifest describes"
-        head="$(r2_curl "${head_retries[@]}" -I "$base/$path")"
+        head="$(r2_curl "${head_retries[@]}" -I "$base/$path")" || true
         status="$(head_status <<< "$head")"
         case "$status" in
             404) ;;
@@ -418,7 +419,7 @@ upload() {
                 echo "offline-countries: $path is already there"
                 continue
                 ;;
-            *) die "R2 answered $status when asked for $path" ;;
+            *) die "R2 answered ${status:-nothing} when asked for $path" ;;
         esac
         if [[ "$dry_run" == true ]]; then
             echo "offline-countries: would upload $path ($local_size bytes)"
@@ -438,7 +439,7 @@ upload() {
             # Taken since the HEAD above: by an attempt of ours that landed
             # after all, if the digest beside it is this file's.
             remote_sha256="$(r2_curl "${head_retries[@]}" -I "$base/$path" \
-                | head_field x-amz-meta-sha256)"
+                | head_field x-amz-meta-sha256)" || true
             [[ "$remote_sha256" == "$sha256" ]] || die "$path reached the bucket from another upload first"
             status=200
         fi

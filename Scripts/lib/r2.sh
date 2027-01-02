@@ -198,19 +198,15 @@ r2_put_parts() {
     body+="</CompleteMultipartUpload>"
     status="$(r2_put -X POST -H "If-None-Match: *" \
         -H "Content-Type: application/xml" --data-binary "$body" "$url")"
-    if [[ "$status" != 200 ]]; then
-        # After an attempt that landed and whose answer was lost, the next is
-        # told that the key is taken or the upload gone, so the key settles it.
-        etag="$(r2_etag "$key")" || etag=""
-        _r2_abandon "$url" "$work"
-        if [[ "$etag" != "$combined" ]]; then
-            [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
-            die "R2 answered $status to completing the upload of $key"
-        fi
+    # The key settles it, whatever the status: a 200 can carry an error in its
+    # body, and after an attempt that landed and whose answer was lost, the next
+    # is told that the key is taken or the upload gone.
+    etag="$(r2_etag "$key")" || etag=unknown
+    if [[ "$status" == 200 && "$etag" == "$combined" ]]; then rm -rf "$work"; else _r2_abandon "$url" "$work"; fi
+    if [[ "$etag" != "$combined" ]]; then
+        [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
+        die "R2 answered $status to completing the upload of $key, which is in $R2_BUCKET as ${etag:-nothing}, not $combined"
     fi
-    rm -rf "$work"
-    etag="$(r2_etag "$key")"
-    [[ "$etag" == "$combined" ]] || die "$key is in $R2_BUCKET as ${etag:-nothing}, not $combined"
     echo "r2: uploaded $key ($size bytes) as $etag"
 }
 
