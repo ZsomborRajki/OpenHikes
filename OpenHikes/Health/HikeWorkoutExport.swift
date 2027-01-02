@@ -11,7 +11,7 @@
 //  this process, and nothing else would come back to it. So its line is filed
 //  on the hike's sidecar in the save that keeps the hike, never one after it: a
 //  process can be ended between two saves. It is taken off once Health has the
-//  workout or the hiker refuses it.
+//  workout or will never take it.
 //
 //  ``RouteEditWorkout/retryOwed(through:)`` writes what is owed, out before in,
 //  by the hike's identifier, so that a write that failed part way still comes
