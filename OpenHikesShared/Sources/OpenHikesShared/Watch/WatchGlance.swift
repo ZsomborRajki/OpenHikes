@@ -42,7 +42,7 @@ public enum WatchGlanceDisplay: Equatable, Sendable {
     /// Nothing is being recorded: the app's glyph, and a tap opens it.
     case idle
     /// A paused recording: the distance and the frozen clock.
-    case paused(distance: Distance, elapsed: String)
+    case paused(distance: Distance, elapsed: Elapsed)
     /// A running one: the distance, and a clock the system ticks from
     /// `timerStart` without a timeline entry per second.
     case recording(distance: Distance, timerStart: Date)
@@ -56,6 +56,17 @@ public enum WatchGlanceDisplay: Equatable, Sendable {
         init(meters: Double, locale: Locale) {
             text = WidgetFormat.length(meters: meters, locale: locale)
             spoken = WidgetFormat.length(meters: meters, locale: locale, width: .wide)
+        }
+    }
+
+    /// A stopped clock, drawn and spoken as ``Distance`` is.
+    public struct Elapsed: Equatable, Sendable {
+        public let text: String
+        public let spoken: String
+
+        init(seconds: TimeInterval, locale: Locale) {
+            text = WidgetFormat.duration(seconds: seconds)
+            spoken = WidgetFormat.spokenDuration(seconds: seconds, locale: locale)
         }
     }
 
@@ -76,7 +87,7 @@ public enum WatchGlanceDisplay: Equatable, Sendable {
             let timerStart = glance.updatedAt.addingTimeInterval(-glance.activeSeconds)
             self = .recording(distance: distance, timerStart: timerStart)
         case .paused:
-            self = .paused(distance: distance, elapsed: WidgetFormat.duration(seconds: glance.activeSeconds))
+            self = .paused(distance: distance, elapsed: Elapsed(seconds: glance.activeSeconds, locale: locale))
         case .idle:
             self = .idle
         }

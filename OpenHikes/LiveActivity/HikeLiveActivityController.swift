@@ -66,6 +66,8 @@ final class HikeLiveActivityController {
     private let presenter: any HikeActivityPresenting
     private let defaults: UserDefaults
     private let clock: @Sendable () -> Date
+    /// Counts through a change of the wall clock, as the recorder's own does.
+    private let uptime: @Sendable () -> ContinuousClock.Instant
 
     /// Where the app becoming active is observed: `.default`, or a suite's own.
     /// It covers the lifecycle half only, because the system posts
@@ -83,6 +85,8 @@ final class HikeLiveActivityController {
         /// What it shows: the last state that was sent, never one that was
         /// held back, so that a change held back stays outstanding.
         var request: HikeActivityRequest
+        /// When the state's `elapsedSeconds` was so.
+        var clockReadAt: ContinuousClock.Instant
         var lastUpdateAt: Date
         /// When a change of run state, of on or off the route, and a refusal
         /// last landed. A clock each, because they come at very different
@@ -135,12 +139,14 @@ final class HikeLiveActivityController {
         presenter: any HikeActivityPresenting,
         defaults: UserDefaults = .standard,
         clock: @escaping @Sendable () -> Date = { Date() },
+        uptime: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         lifecycleCenter: NotificationCenter = .default,
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.presenter = presenter
         self.defaults = defaults
         self.clock = clock
+        self.uptime = uptime
         self.lifecycleCenter = lifecycleCenter
         self.sleep = sleep
         observePreferences()
@@ -199,6 +205,7 @@ final class HikeLiveActivityController {
         // ActivityKit cannot deliver new attributes to a running activity, but
         // this process should not go on believing a renamed trail's old name.
         panel.request = request.carrying(panel.pendingRefusal)
+        panel.clockReadAt = clockReadAt(in: request.state)
         self.panel = panel
         push(panel.request)
     }
@@ -395,17 +402,11 @@ final class HikeLiveActivityController {
         date.map { now.timeIntervalSince($0) >= interval } ?? true
     }
 
-    private static func staleAfter(
-        for subject: HikeActivityAttributes.Subject
-    ) -> TimeInterval {
-        subject.isRecording ? recordingStaleAfter : followingStaleAfter
-    }
-
     // MARK: Transitions
 
     private func start(_ request: HikeActivityRequest) {
         let replacesPanel = panel != nil
-        let started = Panel(request: request, lastUpdateAt: clock())
+        let started = Panel(request: request, clockReadAt: clockReadAt(in: request.state), lastUpdateAt: clock())
         panel = started
         heldResume = nil
         keepFresh(request)
@@ -544,17 +545,27 @@ final class HikeLiveActivityController {
         }
     }
 
-    /// Sends what the panel shows as of now, its clock where it has ticked to.
+    /// Sends what the panel shows as of now, its clock moved on by the time that
+    /// has passed. Not by the dates: a corrected wall clock has moved the panel's,
+    /// and not the recording's.
     private func sendAgain() {
         guard var panel else { return }
         let now = clock()
+        let instant = uptime()
         var state = panel.request.state
-        state.elapsedSeconds = max(state.elapsedSeconds, now.timeIntervalSince(state.timerStart))
+        state.elapsedSeconds += (instant - panel.clockReadAt) / .seconds(1)
         state.updatedAt = now
+        panel.clockReadAt = instant
         panel.request = HikeActivityRequest(attributes: panel.request.attributes, state: state)
         panel.lastUpdateAt = now
         self.panel = panel
         push(panel.request)
+    }
+
+    /// A start the system refused can be asked for again minutes after its state
+    /// was made.
+    private func clockReadAt(in state: HikeActivityAttributes.ContentState) -> ContinuousClock.Instant {
+        uptime() - .seconds(max(0, clock().timeIntervalSince(state.updatedAt)))
     }
 
     // MARK: Ordering
@@ -567,6 +578,12 @@ final class HikeLiveActivityController {
 }
 
 extension HikeLiveActivityController {
+    private static func staleAfter(
+        for subject: HikeActivityAttributes.Subject
+    ) -> TimeInterval {
+        subject.isRecording ? recordingStaleAfter : followingStaleAfter
+    }
+
     /// Forgets a followed trail the system refused a panel, once that follow
     /// has ended: `hikeID`'s, or any trail's when it is `nil`. A refused
     /// recording is left alone, because it is still going.

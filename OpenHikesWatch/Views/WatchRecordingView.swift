@@ -232,7 +232,7 @@ private struct RecordingFigures: View {
             Text(WidgetFormat.duration(seconds: walk.activeSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
-                .accessibilityValue(WidgetFormat.duration(seconds: walk.activeSeconds))
+                .accessibilityValue(WidgetFormat.spokenDuration(seconds: walk.activeSeconds))
             // Top-aligned, so that a caption that wraps does not lower the
             // value beside it.
             Grid(alignment: .top, horizontalSpacing: 8, verticalSpacing: 4) {
@@ -328,7 +328,7 @@ private struct PhoneRecordingPanel: View {
             Text(WidgetFormat.duration(seconds: recording.elapsedSeconds))
                 .font(.title2.monospacedDigit())
                 .accessibilityLabel("Time hiking")
-                .accessibilityValue(WidgetFormat.duration(seconds: recording.elapsedSeconds))
+                .accessibilityValue(WidgetFormat.spokenDuration(seconds: recording.elapsedSeconds))
         }
     }
 
