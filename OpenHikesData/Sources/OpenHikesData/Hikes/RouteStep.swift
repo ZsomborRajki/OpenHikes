@@ -124,9 +124,8 @@ nonisolated public enum RouteSteps {
         public let recordedSeconds: TimeInterval
         /// `false` for a last step that did not fit, which is not one to make.
         public let lastStepChangedLine: Bool
-        /// The line before the first step that took its clock. Empty while
-        /// every step kept it.
-        public let clockedRoute: [RouteCoordinate]
+        /// `nil` while every step kept the line's clock.
+        public let clockedLine: RouteClockedLine?
         public let cutTimes: CutTimes
     }
 
@@ -167,7 +166,7 @@ nonisolated public enum RouteSteps {
         var clock = RouteTrim.recordedSeconds(of: line)
         var recorded = clock
         var lastStepChangedLine = false
-        var clockedRoute: [RouteCoordinate] = []
+        var clockedLine: RouteClockedLine?
         var cutTimes = CutTimes()
         let limit = maximumPoints(from: line.count)
         for step in steps {
@@ -178,7 +177,8 @@ nonisolated public enum RouteSteps {
             route = after
             let recordedNow = RouteTrim.recordedSeconds(of: after)
             if step.keepsClock { recorded += recordedNow - clock }
-            if !step.keepsClock, clockedRoute.isEmpty { clockedRoute = before }
+            if !step.keepsClock, clockedLine == nil { clockedLine = RouteClockedLine(before) }
+            clockedLine?.make(step)
             clock = recordedNow
             switch step {
             case .closeLoop, .outAndBack:
@@ -200,28 +200,9 @@ nonisolated public enum RouteSteps {
             movesEnd: movesEnd,
             recordedSeconds: recorded,
             lastStepChangedLine: lastStepChangedLine,
-            clockedRoute: clockedRoute,
+            clockedLine: clockedLine,
             cutTimes: cutTimes
         )
-    }
-
-    /// The points of `clocked`, an ``Applied/clockedRoute``, that `kept` still
-    /// goes through, so that a drive cut off a line turned round is not left
-    /// in Health's workout. Matched by place, because the step that cleared
-    /// the clock took the times.
-    public static func walked(_ clocked: [RouteCoordinate], stillOn kept: [RouteCoordinate]) -> [RouteCoordinate] {
-        let places = Set(kept.map(Place.init))
-        return clocked.filter { places.contains(Place($0)) }
-    }
-
-    private struct Place: Hashable {
-        let latitude: Double
-        let longitude: Double
-
-        init(_ point: RouteCoordinate) {
-            latitude = point.latitude
-            longitude = point.longitude
-        }
     }
 
     /// Where and when.
@@ -249,14 +230,14 @@ nonisolated public enum RouteSteps {
 
     // MARK: A stretch
 
-    private struct Sides {
+    struct Sides {
         /// The line's first point alone where the stretch reaches the start.
         var head: [RouteCoordinate]
         /// The line's last point alone where the stretch reaches the end.
         var tail: [RouteCoordinate]
     }
 
-    private static func sides(of line: [RouteCoordinate], around range: ClosedRange<Double>) -> Sides? {
+    static func sides(of line: [RouteCoordinate], around range: ClosedRange<Double>) -> Sides? {
         let distances = RouteTrim.distances(along: line)
         guard let total = distances.last, let first = line.first, let last = line.last else { return nil }
         let lower = max(range.lowerBound, 0)
@@ -399,7 +380,7 @@ nonisolated public enum RouteSteps {
     }
 
     /// A router's answer includes both ends, which the line already has.
-    private static func between(
+    static func between(
         _ points: [RouteCoordinate],
         after first: RouteCoordinate?,
         before last: RouteCoordinate?
@@ -418,7 +399,7 @@ nonisolated public enum RouteSteps {
 
     /// What a point says of the leg arriving at it goes to the leg's other
     /// end, which is where it arrives now.
-    private static func turned(_ line: [RouteCoordinate]) -> [RouteCoordinate] {
+    static func turned(_ line: [RouteCoordinate]) -> [RouteCoordinate] {
         let last = line.count - 1
         return line.indices.map { index in
             var point = line[last - index]
@@ -476,19 +457,28 @@ nonisolated public enum RouteSteps {
     }
 
     private static func rotated(_ line: [RouteCoordinate], to meters: Double) -> [RouteCoordinate] {
+        guard let (onward, round) = halves(of: line, at: meters) else { return line }
+        let isClosed = isSameSpot(onward[onward.count - 1], round[0])
+        return withoutTimes(onward + (isClosed ? round.dropFirst() : round[...]))
+    }
+
+    /// A loop from `meters` along it, and from its start to there. Both have
+    /// the point between them.
+    static func halves(
+        of line: [RouteCoordinate],
+        at meters: Double
+    ) -> (onward: [RouteCoordinate], round: [RouteCoordinate])? {
         let distances = RouteTrim.distances(along: line)
-        guard let total = distances.last, meters > 0, meters < total else { return line }
+        guard let total = distances.last, meters > 0, meters < total else { return nil }
         let onward = RouteTrim.trimmed(line, distances: distances, keeping: meters...total)
         var round = RouteTrim.trimmed(line, distances: distances, keeping: 0...meters)
-        guard let seam = onward.last, let begun = round.first else { return line }
-        if isSameSpot(seam, begun) {
-            round.removeFirst()
-        } else {
+        guard let seam = onward.last, let begun = round.first else { return nil }
+        if !isSameSpot(seam, begun) {
             // Nobody recorded the gap between a loop's two ends, and it is now
             // in the middle of the line.
             round[0].provenance = .inferred
             round[0].boundary = nil
         }
-        return withoutTimes(onward + round)
+        return (onward, round)
     }
 }
