@@ -69,6 +69,43 @@ struct HikeTrailAnalysisRegionTests {
         #expect(provider.fetched == [-1, 0, 1].map(JunctionFixture.region))
     }
 
+    /// The card is stored the first time it is measured, so an answer with a
+    /// hole in it would be the hike's for good.
+    @Test("a route with a region that could not be fetched is not measured until it can be")
+    func partOfAGraphIsNoAnswer() async throws {
+        let provider = ScriptedTrailGraph(
+            graphs: [
+                JunctionFixture.region(-1): Self.gravel(inRegion: -1),
+                JunctionFixture.region(0): Self.gravel(inRegion: 0),
+                JunctionFixture.region(1): Self.gravel(inRegion: 1),
+            ],
+            refused: [JunctionFixture.region(1)]
+        )
+
+        #expect(await HikeTrailAnalysis.breakdowns(route: Self.sparse, provider: provider) == .empty)
+        #expect(provider.asked == [-1, 0, 1].map(JunctionFixture.region), "each region is asked for once")
+
+        provider.comeBack()
+        let breakdowns = await HikeTrailAnalysis.breakdowns(route: Self.sparse, provider: provider)
+
+        #expect(try #require(breakdowns.surface).meters(for: .unmapped) == 0)
+        #expect(provider.fetched == [-1, 0, 1].map(JunctionFixture.region))
+    }
+
+    /// Nothing ever fetches the regions past the budget, so waiting for them
+    /// would leave the longest routes with no card.
+    @Test("a route with more regions than one may download is measured from those it got")
+    func regionsPastTheBudgetAreNotWaitedFor() async throws {
+        let budget = ScriptedTrailGraph.maximumPrefetchRegions
+        let provider = ScriptedTrailGraph(graphs: [JunctionFixture.region(0): Self.gravel(inRegion: 0)])
+        let route = JunctionFixture.line((0...budget).map { JunctionFixture.inRegion($0) })
+
+        let breakdowns = await HikeTrailAnalysis.breakdowns(route: route, provider: provider)
+
+        #expect(provider.fetched.count == budget)
+        #expect(try #require(breakdowns.surface).meters(for: .gravel) > 3000)
+    }
+
     /// The map colours the line from the same read.
     @Test("the map colours a sparse route's stretch through a region it keeps no point in")
     func sparseRouteIsColored() async {

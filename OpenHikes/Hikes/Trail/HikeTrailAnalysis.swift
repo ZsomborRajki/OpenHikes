@@ -28,6 +28,11 @@ nonisolated enum HikeTrailAnalysis {
     /// Never throws: a failed download, an unmapped region and a canceled task
     /// all come back as ``HikeTrailBreakdowns/empty``. The caller tells the
     /// last apart with `Task.isCancelled` before writing anything to the store.
+    ///
+    /// One region that failed is enough, whatever the others hold: the answer
+    /// is stored for good, and would call ground nobody read unmapped. Regions
+    /// past the network's budget are missing without a failure, and measured
+    /// as unmapped, or so long a line would never have an answer.
     @concurrent
     static func breakdowns(
         route: [RouteCoordinate],
@@ -35,7 +40,10 @@ nonisolated enum HikeTrailAnalysis {
     ) async -> HikeTrailBreakdowns {
         assertOffMainThread("Hike trail analysis must stay off the main thread")
         guard route.count > 1 else { return .empty }
-        guard let graph = await graph(covering: route, provider: provider) else { return .empty }
+        let coordinates = TrailGraphCorridor.coordinates(along: route, for: provider)
+        guard let assembled = try? await provider.assembledGraph(covering: coordinates),
+              assembled.failure == nil,
+              let graph = assembled.graph, !graph.isEmpty else { return .empty }
         guard let measured = try? await TrailBreakdownAnalyzer.surfaceAndDifficulty(
             route: route,
             graph: graph
@@ -83,7 +91,7 @@ nonisolated enum HikeTrailAnalysis {
     private static func graph(
         covering route: [RouteCoordinate],
         provider: any TrailGraphProviding,
-        downloading: Bool = true
+        downloading: Bool
     ) async -> TrailGraph? {
         let coordinates = TrailGraphCorridor.coordinates(along: route, for: provider)
         let graph = if downloading {
