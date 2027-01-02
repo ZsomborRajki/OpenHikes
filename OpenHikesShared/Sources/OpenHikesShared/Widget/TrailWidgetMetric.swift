@@ -149,12 +149,17 @@ public enum WidgetFormat {
     /// every digit through the conversion, and 12.3456 °C comes out as `54.22208°`
     /// in a capsule laid out for three characters. `WeatherReadingFormat` in the
     /// app delegates to this.
+    ///
+    /// Rounded before it is formatted, because the style writes -0.4 as "-0". To
+    /// the even degree, as the style itself rounds.
     public static func temperature(
         _ measurement: Measurement<UnitTemperature>,
         width: Measurement<UnitTemperature>.FormatStyle.UnitWidth,
         locale: Locale = .autoupdatingCurrent
     ) -> String {
-        measurement.formatted(
+        let unit = UnitTemperature(forLocale: locale, usage: .weather)
+        let degrees = measurement.converted(to: unit).value.rounded(.toNearestOrEven) + 0
+        return Measurement(value: degrees, unit: unit).formatted(
             .measurement(
                 width: width,
                 usage: .weather,
