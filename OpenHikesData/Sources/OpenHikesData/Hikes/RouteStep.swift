@@ -233,6 +233,9 @@ nonisolated public enum RouteSteps {
         guard upper > lower else { return nil }
         var head = lower > 0 ? RouteTrim.trimmed(line, distances: distances, keeping: 0...lower) : [first]
         var tail = upper < total ? RouteTrim.trimmed(line, distances: distances, keeping: upper...total) : [last]
+        // Too near an end to leave two points: the stretch reaches it.
+        if head.isEmpty { head = [first] }
+        if tail.isEmpty { tail = [last] }
         guard let ends = head.last, let begins = tail.first else { return nil }
         // A pause at either edge stays on its side.
         var headEnd = index(of: ends, near: lower, in: line, distances: distances)
@@ -319,10 +322,15 @@ nonisolated public enum RouteSteps {
         // is a cut.
         let distances = RouteTrim.distances(along: line)
         guard let total = distances.last else { return line }
-        if range.lowerBound <= 0 {
+        // Asked of the points and not of the distance alone: where one stands
+        // a hair from the end, a saved hike has its pause there.
+        func leavesNothing(in kept: ClosedRange<Double>) -> Bool {
+            RouteTrim.trimmed(line, distances: distances, keeping: kept).isEmpty
+        }
+        if range.lowerBound <= 0 || leavesNothing(in: 0...range.lowerBound) {
             return RouteTrim.trimmed(line, distances: distances, keeping: min(range.upperBound, total)...total)
         }
-        if range.upperBound >= total {
+        if range.upperBound >= total || leavesNothing(in: range.upperBound...total) {
             return RouteTrim.trimmed(line, distances: distances, keeping: 0...range.lowerBound)
         }
         guard var sides = sides(of: line, around: range) else { return line }
