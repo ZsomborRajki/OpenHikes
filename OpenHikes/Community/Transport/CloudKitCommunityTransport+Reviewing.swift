@@ -83,6 +83,7 @@ nonisolated extension CloudKitCommunityTransport {
         var batch = CommunityReviewBatch()
         var cursor: Database.Cursor?
         var pagesWithWork = 0
+        var hasLeftRowsOut = false
         for page in 1...Self.queuePageCeiling {
             let read: (entries: CommunityReviewBatch, next: Database.Cursor?)
             do {
@@ -108,8 +109,9 @@ nonisolated extension CloudKitCommunityTransport {
             }
             let found = batch.count
             batch.add(read.entries)
-            if batch.count > found { pagesWithWork += 1 }
-            batch.mayHaveMore = read.next != nil
+            if batch.count > found || read.entries.mayHaveMore { pagesWithWork += 1 }
+            hasLeftRowsOut = hasLeftRowsOut || read.entries.mayHaveMore
+            batch.mayHaveMore = hasLeftRowsOut || read.next != nil
             guard let next = read.next,
                   batch.count < Self.queueLimit,
                   pagesWithWork < Self.queuePages
@@ -120,7 +122,9 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     /// One page of notices, as the entries a reviewer can act on, and where the
-    /// next page starts.
+    /// next page starts. ``CommunityReviewBatch/mayHaveMore`` says that some of
+    /// this page were left out because nothing could say whether they are
+    /// published.
     ///
     /// - Parameter slots: How many entries the queue still has room for, and so
     ///   how many notices this page asks for. One notice makes at most one
@@ -160,7 +164,11 @@ nonisolated extension CloudKitCommunityTransport {
         )
         async let hikes = pendingHikes(from: notices, ids: hikeIDs)
         async let photographs = pendingPhotos(from: notices, ids: photoIDs)
-        return (CommunityReviewBatch(hikes: try await hikes, photographs: try await photographs), next)
+        var entries = try await hikes
+        let sets = try await photographs
+        entries.add(sets)
+        entries.mayHaveMore = entries.mayHaveMore || sets.mayHaveMore
+        return (entries, next)
     }
 
     /// The record IDs the notices point at through one of their two reference
@@ -207,8 +215,8 @@ nonisolated extension CloudKitCommunityTransport {
     private func pendingHikes(
         from notices: [CKRecord],
         ids: [CKRecord.ID]
-    ) async throws -> [CommunityPendingSubmission] {
-        guard !ids.isEmpty else { return [] }
+    ) async throws -> CommunityReviewBatch {
+        guard !ids.isEmpty else { return CommunityReviewBatch() }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
         do {
             submissions = try await database.records(
@@ -230,10 +238,12 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued submissions")
         }
 
-        let alreadyPublished = await published(ids, of: .route)
-        return notices.compactMap { notice in
-            Self.pending(from: notice, in: submissions, skipping: alreadyPublished)
+        let alreadyPublished = try? await published(ids, of: .route)
+        let rows = notices.compactMap { notice in
+            Self.pending(from: notice, in: submissions, skipping: alreadyPublished ?? [])
         }
+        guard alreadyPublished != nil || rows.isEmpty else { return CommunityReviewBatch(mayHaveMore: true) }
+        return CommunityReviewBatch(hikes: rows)
     }
 
     /// The contribution half of one look at the queue.
@@ -245,8 +255,8 @@ nonisolated extension CloudKitCommunityTransport {
     private func pendingPhotos(
         from notices: [CKRecord],
         ids: [CKRecord.ID]
-    ) async throws -> [CommunityPendingPhotos] {
-        guard !ids.isEmpty else { return [] }
+    ) async throws -> CommunityReviewBatch {
+        guard !ids.isEmpty else { return CommunityReviewBatch() }
         let submissions: [CKRecord.ID: Result<CKRecord, any Error>]
         do {
             submissions = try await database.records(
@@ -263,10 +273,12 @@ nonisolated extension CloudKitCommunityTransport {
             throw Self.thrown(from: error, while: "reading queued photos")
         }
 
-        let alreadyPublished = await published(ids, of: .photos)
-        return notices.compactMap { notice in
-            Self.pendingPhotos(from: notice, in: submissions, skipping: alreadyPublished)
+        let alreadyPublished = try? await published(ids, of: .photos)
+        let rows = notices.compactMap { notice in
+            Self.pendingPhotos(from: notice, in: submissions, skipping: alreadyPublished ?? [])
         }
+        guard alreadyPublished != nil || rows.isEmpty else { return CommunityReviewBatch(mayHaveMore: true) }
+        return CommunityReviewBatch(photographs: rows)
     }
 
     /// One contributed-photo queue entry, or `nil` for a notice there is
@@ -359,13 +371,12 @@ nonisolated extension CloudKitCommunityTransport {
     /// Both back-references are QUERYABLE. A submission type never is, which is
     /// why the published one is asked.
     ///
-    /// A failure is logged and the queue is drawn with what may already be
-    /// published. Neither review screen says so, which is the hazard
-    /// ``pendingPhotos(from:ids:)`` names.
+    /// Throws when the answer is not whole. The uploads asked about are then left
+    /// out of this look, which says so (``CommunityReviewBatch/mayHaveMore``).
     private func published(
         _ submissionIDs: [CKRecord.ID],
         of kind: CommunityUploadKind
-    ) async -> Set<CKRecord.ID> {
+    ) async throws -> Set<CKRecord.ID> {
         let references = submissionIDs.map { CKRecord.Reference(recordID: $0, action: .none) }
         let query = CKQuery(
             recordType: kind.publishedType,
@@ -377,10 +388,8 @@ nonisolated extension CloudKitCommunityTransport {
                 resultsLimit: Self.queueLimit
             )
             return Set(
-                matches.compactMap { match in
-                    (try? match.1.get())
-                        .flatMap { $0[kind.backReference] as? CKRecord.Reference }?
-                        .recordID
+                try matches.compactMap { match in
+                    (try match.1.get()[kind.backReference] as? CKRecord.Reference)?.recordID
                 }
             )
         } catch {
@@ -390,7 +399,7 @@ nonisolated extension CloudKitCommunityTransport {
                 records: \(error.localizedDescription, privacy: .public)
                 """
             )
-            return []
+            throw error
         }
     }
 

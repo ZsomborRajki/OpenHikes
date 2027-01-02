@@ -81,16 +81,57 @@ struct CloudKitReviewQueuePublishedPhotosTests {
         #expect(queried == [CommunitySchema.noticeType, CommunitySchema.contributionType])
     }
 
-    /// The set may be published already, and no screen says so. But a queue
-    /// that is not drawn hides everything that waits in it.
-    @Test("a check that fails offers the set rather than failing the queue")
-    func failedCheckOffersTheSet() async throws {
-        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.photos(Self.first))
+    /// The hikes have a check of their own, which answered.
+    @Test("a check that fails leaves the sets out, keeps the rest of the queue and says there may be more")
+    func failedCheckLeavesTheSetsOut() async throws {
+        let hike = ReviewQueueFixture.uploadName(3)
+        let database = ScriptedCommunityDatabase(
+            records: ReviewQueueFixture.photos(Self.first)
+                + ReviewQueueFixture.photos(Self.second)
+                + ReviewQueueFixture.hike(hike)
+        )
         try await Self.publishLeavingTheNotice(Self.first, in: database)
         database.refuseQueries(of: CommunitySchema.contributionType, with: CKError(.networkFailure))
 
         let refreshed = try await database.transport.reviewQueue()
 
-        #expect(refreshed.photographs.map(\.photoSubmissionID) == [Self.first])
+        #expect(refreshed.photographs.isEmpty)
+        #expect(refreshed.hikes.map(\.submissionID) == [hike])
+        #expect(refreshed.mayHaveMore)
+    }
+
+    @Test("a failed check of the published hikes leaves the hikes out, and no others")
+    func failedCheckLeavesTheHikesOut() async throws {
+        let database = ScriptedCommunityDatabase(
+            records: ReviewQueueFixture.hike(Self.first) + ReviewQueueFixture.photos(Self.second)
+        )
+        database.refuseQueries(of: CommunitySchema.listingType, with: CKError(.networkFailure))
+
+        let queue = try await database.transport.reviewQueue()
+
+        #expect(queue.hikes.isEmpty)
+        #expect(queue.photographs.map(\.photoSubmissionID) == [Self.second])
+        #expect(queue.mayHaveMore)
+    }
+
+    /// The pages after it do not take back that something was left out, and a
+    /// check that goes on failing does not read the whole queue for nothing.
+    @Test("a look whose checks fail says so to its end, and reads no more pages than one that found work")
+    func failedChecksAreBounded() async throws {
+        let count = (CloudKitCommunityTransport.queuePages + 2) * CloudKitCommunityTransport.queueLimit
+        let names = (1...count).map(ReviewQueueFixture.uploadName)
+        for read in [names, Array(names.prefix(CloudKitCommunityTransport.queueLimit + 1))] {
+            let database = ScriptedCommunityDatabase(records: read.flatMap(ReviewQueueFixture.hike))
+            database.refuseQueries(of: CommunitySchema.listingType, with: CKError(.networkFailure))
+
+            let queue = try await database.transport.reviewQueue()
+
+            #expect(queue.isEmpty)
+            #expect(queue.mayHaveMore)
+            let pages = database.requests.count { request in
+                if case .query(CommunitySchema.noticeType, _) = request { true } else { false }
+            }
+            #expect(pages <= CloudKitCommunityTransport.queuePages)
+        }
     }
 }

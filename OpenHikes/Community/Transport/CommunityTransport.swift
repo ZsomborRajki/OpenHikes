@@ -229,7 +229,8 @@ nonisolated protocol CommunityPublishing: Sendable {
     /// A notice whose submission is missing or already published, or that names
     /// something else, is left out, and the read pages past it. Several for one
     /// submission are one entry: the ceiling is on entries a reviewer can act
-    /// on, not on notices. An answer that stopped short says so
+    /// on, not on notices. An answer that stopped short, or that left out an
+    /// upload because nobody could say whether it is published, says so
     /// (``CommunityReviewBatch/mayHaveMore``).
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch
