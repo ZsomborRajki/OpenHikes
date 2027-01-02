@@ -199,18 +199,19 @@ public enum WidgetFormat {
     /// Kept for each ``RoadUnitsKey``, because it costs 4.9 µs against the 1.0 µs
     /// of the formatting it decides, measured over 10,000 calls.
     public static func prefersImperialRoadUnits(in locale: Locale) -> Bool {
-        let key = RoadUnitsKey(identifier: locale.identifier, system: locale.measurementSystem)
+        let key = RoadUnitsKey(locale)
         if let known = roadUnits.withLock({ $0[key] }) { return known }
         let answer = measureRoadUnits(in: locale)
         roadUnits.withLock { $0[key] = answer }
         return answer
     }
 
-    /// The Measurement System setting changes the device's locale under a
-    /// running app and leaves its identifier as it was.
-    private struct RoadUnitsKey: Hashable {
+    /// The identifier alone is not enough: `Locale.current` carries the system's
+    /// *Measurement System* setting beside it, and the setting can change while
+    /// the process runs.
+    struct RoadUnitsKey: Hashable {
         let identifier: String
-        let system: Locale.MeasurementSystem
+        let measurementSystem: Locale.MeasurementSystem
     }
 
     private static let roadUnits = Mutex<[RoadUnitsKey: Bool]>([:])
@@ -238,6 +239,12 @@ public enum WidgetFormat {
                 .locale(locale)
         )
         return road != metric
+    }
+}
+
+extension WidgetFormat.RoadUnitsKey {
+    init(_ locale: Locale) {
+        self.init(identifier: locale.identifier, measurementSystem: locale.measurementSystem)
     }
 }
 
