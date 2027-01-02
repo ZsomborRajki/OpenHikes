@@ -231,7 +231,7 @@ archive_source() {
     for directory in "$archives_cache" "$extras_cache" "$elevation_cache"; do
         [[ -f "$directory/$name.pmtiles" ]] || continue
         size="$(stat -f %z "$directory/$name.pmtiles")"
-        remote="$(r2_list "$name.pmtiles" / | awk -F '\t' -v key="$name.pmtiles" '$1 == key { print $2 }')"
+        remote="$(r2_list "$name.pmtiles" / | awk -F '\t' -v key="$name.pmtiles" '$1 == key { print $2 }')" || exit 1
         [[ "$size" == "$remote" ]] \
             || die "$directory/$name.pmtiles is $size bytes and the bucket's ${remote:-is missing}; delete it, or name the file to cut from"
         printf '%s\n' "$directory/$name.pmtiles"
