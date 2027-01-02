@@ -52,7 +52,7 @@ nonisolated enum CameraCaptureMetadata {
     }
 
     /// `yyyy:MM:dd HH:mm:ss` — the only shape EXIF has for a time.
-    private static func date(from text: String, in timeZone: TimeZone) -> Date? {
+    static func date(from text: String, in timeZone: TimeZone) -> Date? {
         let halves = text.split(separator: " ")
         guard halves.count == 2,
               let day = halves[0].wholeMatch(of: #/([0-9]{4}):([0-9]{2}):([0-9]{2})/#),
