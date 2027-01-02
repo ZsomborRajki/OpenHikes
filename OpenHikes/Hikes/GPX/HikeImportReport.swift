@@ -18,7 +18,8 @@ struct HikeImportReport: Equatable {
 }
 
 /// That an import kept its hikes but not the places past
-/// ``GPXImport/maximumPlaces``. Only for a file of one track, because the
+/// ``GPXImport/maximumPlaces``, or the photographs past
+/// ``GPXImport/maximumPhotographs``. Only for a file of one track, because the
 /// confirmation of several says it before anything lands
 /// (``GPXTrackChoiceSheet/leftOutNote(offTrack:pastPlaceLimit:)``).
 struct HikeImportPlaceNotice: Equatable {

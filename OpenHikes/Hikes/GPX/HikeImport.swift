@@ -114,7 +114,8 @@ enum HikeImport {
     ///
     /// The chosen tracks are committed together or none of them are: a refused
     /// save that kept three days of a five-day trip would leave the hiker to
-    /// work out which three. They share one ``GPXImport/maximumPlaces``.
+    /// work out which three. They share one ``GPXImport/maximumPlaces``,
+    /// and one ``GPXImport/maximumPhotographs``.
     static func hikes(
         from url: URL,
         into modelContext: ModelContext,
@@ -136,11 +137,13 @@ enum HikeImport {
             .filter { contents.tracks.indices.contains($0) }
             .map { (number: $0 + 1, track: contents.tracks[$0]) }
         let placesKept = GPXImport.placesKept(of: chosen.map(\.track))
-        let rows = zip(chosen, placesKept).map { pick, kept in
+        let photographsKept = GPXImport.photographsKept(of: chosen.map(\.track))
+        let rows = zip(chosen, zip(placesKept, photographsKept)).map { pick, kept in
             let (number, track) = pick
             return PendingRow(
                 track: track,
-                places: track.numberedPlaces.prefix(kept).map(\.element),
+                places: track.numberedPlaces.prefix(kept.0).map(\.element),
+                photographs: track.numberedPhotographs.prefix(kept.1).map(\.element),
                 // Both settled here, on the actor that owns the UI types they
                 // reach: the tint is mixed through SwiftUI's `Color`.
                 title: asks
@@ -153,16 +156,20 @@ enum HikeImport {
         var hikes: [Hike] = []
         for id in ids { hikes.append(try imported(id, into: modelContext)) }
         // Counted only when nothing asked: the confirmation has already said
-        // what the cap would cut.
-        let pastLimit = rows.reduce(0) { $0 + $1.track.numberedPlaces.count - $1.places.count }
+        // what the caps would cut.
+        let pastLimit = rows.reduce(0) { cut, row in
+            cut + row.track.numberedPlaces.count - row.places.count
+                + row.track.numberedPhotographs.count - row.photographs.count
+        }
         return Imported(hikes: hikes, unannouncedPlacesPastLimit: asks ? 0 : pastLimit)
     }
 
     struct Imported {
         /// In the file's order. Empty only when the hiker chose no track.
         let hikes: [Hike]
-        /// How many places were left out past ``GPXImport/maximumPlaces`` with
-        /// nothing having said so: a file of one track, which asks nothing.
+        /// How many places were left out past ``GPXImport/maximumPlaces``, and
+        /// photographs past ``GPXImport/maximumPhotographs``, with nothing
+        /// having said so: a file of one track, which asks nothing.
         /// Zero after a confirmation, whose footer counted the cut first.
         let unannouncedPlacesPastLimit: Int
     }
@@ -172,6 +179,8 @@ enum HikeImport {
         /// The start of the track's own places, as far as the import's cap
         /// reaches.
         let places: [TrailPlace]
+        /// The same of its photographs.
+        let photographs: [GPXImport.Photograph]
         let title: String
         let tintHex: String
     }
@@ -203,7 +212,7 @@ enum HikeImport {
                 author: track.author,
                 keywords: track.keywords
             )
-            hike.photos = placeOnlyPhotos(of: track)
+            hike.photos = row.photographs.map(placeOnlyPhoto)
             context.insert(hike)
             // After the insert: a relationship assigned to a hike that is not
             // in a context yet has nowhere to put its rows.
@@ -227,17 +236,15 @@ enum HikeImport {
         return ids
     }
 
-    /// The file's photo waypoints as rows on the imported hike, with a place, a
-    /// time and ``HikePhoto/isPlaceOnly`` set, since there are no bytes for
-    /// ``HikePhotoStore``.
-    nonisolated private static func placeOnlyPhotos(of track: GPXImport.Track) -> [HikePhoto] {
-        track.photographs.map { photograph in
-            HikePhoto(
-                capturedAt: photograph.capturedAt,
-                coordinate: photograph.coordinate,
-                isPlaceOnly: true
-            )
-        }
+    /// One of the file's photo waypoints as a row on the imported hike, with a
+    /// place, a time and ``HikePhoto/isPlaceOnly`` set, since there are no bytes
+    /// for ``HikePhotoStore``.
+    nonisolated private static func placeOnlyPhoto(_ photograph: GPXImport.Photograph) -> HikePhoto {
+        HikePhoto(
+            capturedAt: photograph.capturedAt,
+            coordinate: photograph.coordinate,
+            isPlaceOnly: true
+        )
     }
 
     /// The committed row, in the context the screen draws from. Fetched,

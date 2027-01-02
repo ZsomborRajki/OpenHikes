@@ -29,6 +29,7 @@ struct GPXTrackOption: Identifiable, Equatable {
     let distanceMeters: Double
     let date: Date?
     let placeCount: Int
+    var photographCount = 0
     var isChosen = true
 }
 
@@ -46,10 +47,13 @@ final class GPXTrackChoice {
         var chosenCount: Int { options.count(where: \.isChosen) }
 
         /// How many places on the ticked tracks the import will leave out, past
-        /// ``GPXImport/maximumPlaces``. Counted from the ticks, because the
-        /// import spends the cap on the chosen tracks alone.
+        /// ``GPXImport/maximumPlaces``, and photographs, past
+        /// ``GPXImport/maximumPhotographs``. Counted from the ticks, because the
+        /// import spends the caps on the chosen tracks alone.
         var placesPastLimit: Int {
-            max(0, options.filter(\.isChosen).map(\.placeCount).reduce(0, +) - GPXImport.maximumPlaces)
+            let chosen = options.filter(\.isChosen)
+            return max(0, chosen.map(\.placeCount).reduce(0, +) - GPXImport.maximumPlaces)
+                + max(0, chosen.map(\.photographCount).reduce(0, +) - GPXImport.maximumPhotographs)
         }
     }
 
@@ -81,7 +85,8 @@ final class GPXTrackChoice {
                 title: HikeTitle.bounded(track.name) ?? String(localized: "Track \(index + 1)"),
                 distanceMeters: track.distanceMeters,
                 date: track.startTime,
-                placeCount: track.numberedPlaces.count
+                placeCount: track.numberedPlaces.count,
+                photographCount: track.numberedPhotographs.count
             )
         }
         return await withCheckedContinuation { continuation in

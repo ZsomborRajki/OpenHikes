@@ -59,4 +59,5 @@ nonisolated extension GPXImport {
 
 nonisolated extension GPXImport.Track {
     var places: [TrailPlace] { numberedPlaces.map(\.element) }
+    var photographs: [GPXImport.Photograph] { numberedPhotographs.map(\.element) }
 }
