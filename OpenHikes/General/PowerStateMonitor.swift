@@ -36,10 +36,6 @@ nonisolated struct PowerState: Equatable, Sendable {
     static func publish(_ state: Self) {
         snapshot.withLock { $0 = state }
     }
-
-    var isConserving: Bool {
-        isLowPowerModeEnabled || RecordingEnergyPolicy.conserves(thermalState)
-    }
 }
 
 @Observable

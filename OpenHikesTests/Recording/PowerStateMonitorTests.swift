@@ -62,12 +62,4 @@ struct PowerStateMonitorTests {
         reading.withLock { $0 = PowerState() }
         monitor.refresh()
     }
-
-    @Test("isConserving follows both signals")
-    func conservingFollowsBothSignals() {
-        #expect(PowerState().isConserving == false)
-        #expect(PowerState(isLowPowerModeEnabled: true).isConserving)
-        #expect(PowerState(thermalState: .fair).isConserving == false)
-        #expect(PowerState(thermalState: .serious).isConserving)
-    }
 }
