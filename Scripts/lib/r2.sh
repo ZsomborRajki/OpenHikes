@@ -204,7 +204,7 @@ r2_put_parts() {
     etag="$(r2_etag "$key")" || etag=unknown
     if [[ "$status" == 200 && "$etag" == "$combined" ]]; then rm -rf "$work"; else _r2_abandon "$url" "$work"; fi
     if [[ "$etag" != "$combined" ]]; then
-        [[ "$status" != 412 ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
+        [[ "$status" != 412 || "$etag" == unknown ]] || die "$key reached $R2_BUCKET from another upload first; upload under a new name"
         die "R2 answered $status to completing the upload of $key, which is in $R2_BUCKET as ${etag:-nothing}, not $combined"
     fi
     echo "r2: uploaded $key ($size bytes) as $etag"
