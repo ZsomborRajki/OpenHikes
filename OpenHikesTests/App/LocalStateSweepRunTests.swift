@@ -32,7 +32,7 @@ struct LocalStateSweepRunTests {
     }
 
     /// A launch whose map has appeared, with its tile trim finished.
-    private func launch() async -> OpenHikesModel {
+    private func launch(isUnlocked: @escaping () -> Bool = { true }) async -> OpenHikesModel {
         let recorder = HikeRecorder(
             container: container,
             photoStore: photos,
@@ -41,7 +41,7 @@ struct LocalStateSweepRunTests {
         )
         let model = Fixture.appModel(in: container, tiles: tiles, recorder: recorder)
         let files = LaunchSweepFiles(tiles: tiles.cache, photos: photos, localStates: wait, tileLimit: 1)
-        await model.runLaunchSweeps(in: context, files: files)?.value
+        await model.runLaunchSweeps(in: context, files: files, isUnlocked: isUnlocked)?.value
         await TileCache.performMaintenance { /* Behind the trim. */ }
         return model
     }
@@ -134,5 +134,27 @@ struct LocalStateSweepRunTests {
             !workouts.deleted.isEmpty
         }
         #expect(workouts.deleted == [written], "once, and never for a hike this device did not write")
+    }
+
+    @Test("an import on a locked phone keeps the row, which is what a later one finds the workout by")
+    func lockedPhoneKeepsTheRow() async throws {
+        _ = Fixture.hike(in: context, title: "Still here")
+        let written = try missingHike()
+        try HikeLocalState.forHike(written, in: context).wroteToHealth = true
+        try context.save()
+        wait.passAlmost(for: written)
+        var isUnlocked = false
+        let importing = await launch { isUnlocked }
+
+        finishImport(on: importing)
+        #expect(row(of: written) != nil)
+
+        isUnlocked = true
+        finishImport(on: importing)
+        #expect(row(of: written) == nil)
+        await settleDelegateHop(until: "Health to be asked for the swept hike's workout") {
+            !workouts.deleted.isEmpty
+        }
+        #expect(workouts.deleted == [written])
     }
 }
