@@ -11,8 +11,8 @@
 //  of them, and one is undone by leaving out the last.
 //
 //  - A stretch drawn where nobody recorded the hiker is
-//    ``RouteProvenance/inferred`` and has no times. A line turned round or
-//    begun elsewhere loses its clock.
+//    ``RouteProvenance/inferred``, with no time but the last fix's if drawn
+//    over that. A line turned round or begun elsewhere loses its clock.
 //  - A pause at the edge of a stretch belongs to the line on that side of it.
 //    Drawn into the stretch, the ride it stands for would be walked ground. A
 //    stretch that reaches an end of the line is a cut, and takes the pause.
@@ -132,8 +132,7 @@ nonisolated public enum RouteSteps {
 
     /// When the walk begins and ends by its cuts, each `nil` while none has
     /// moved it. Followed cut by cut and not read off the line that is left: a
-    /// stretch redrawn over the last fix takes its time off the line, and the
-    /// walk still ended then.
+    /// step made after a cut can take the line's clock.
     public struct CutTimes: Equatable, Sendable {
         public private(set) var start: Date?
         public private(set) var end: Date?
@@ -314,13 +313,41 @@ nonisolated public enum RouteSteps {
         // The guess ends on the point its last leg arrives at.
         sides.tail[0].provenance = .inferred
         sides.tail[0].boundary = nil
-        let way = between(path.points, after: sides.head.last, before: sides.tail.first)
+        var way = Array(between(path.points, after: sides.head.last, before: sides.tail.first))
+        keepLastTime(of: line, across: range, on: &way, between: sides)
         let drawn = sides.head + way + sides.tail
         // The time the stretch stood paused, which its new ground has no pause
         // to leave out.
         let paused = RouteTrim.recordedSeconds(of: drawn) - RouteTrim.recordedSeconds(of: line)
         guard paused > 0, let stop = pause(lasting: paused, after: sides.head) else { return drawn }
         return sides.head + [stop] + way + sides.tail
+    }
+
+    /// Puts the walk's last time on `way` where the stretch is drawn over its
+    /// last fix, or the minutes up to it would leave the walk with nothing cut.
+    /// It stands as far along the new ground as the fix did along the old, so
+    /// that the way home past it stays ground with no time.
+    private static func keepLastTime(
+        of line: [RouteCoordinate],
+        across range: ClosedRange<Double>,
+        on way: inout [RouteCoordinate],
+        between sides: Sides
+    ) {
+        guard let end = sides.tail.first, sides.tail.allSatisfy({ $0.timestamp == nil }),
+              let last = line.lastIndex(where: { $0.timestamp != nil }), let time = line[last].timestamp,
+              let start = sides.head.last, let began = sides.head.last(where: { $0.timestamp != nil })?.timestamp,
+              time > began
+        else { return }
+        let before = RouteTrim.distances(along: line)
+        let lower = max(range.lowerBound, 0)
+        let share = (before[last] - lower) / (min(range.upperBound, before[before.count - 1]) - lower)
+        let stretch = [start] + way + [end]
+        let distances = RouteTrim.distances(along: stretch)
+        let target = distances[distances.count - 1] * min(max(share, 0), 1)
+        let next = min(max(distances.partitioningIndex { $0 >= target }, 1), distances.count - 1)
+        var fix = RouteTrim.point(at: target, between: next - 1, and: next, of: stretch, distances: distances)
+        fix.timestamp = time
+        way.insert(fix, at: next - 1)
     }
 
     /// A leg of no length on the spot where `head` ends, `seconds` after its

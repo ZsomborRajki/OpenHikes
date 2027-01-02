@@ -206,7 +206,7 @@ nonisolated public enum RouteTrim {
     /// The spot `target` metres along the line, on the leg between two of its
     /// points. What the leg was comes off the point it arrives at, which is
     /// the end that says so (see ``RouteProvenance``).
-    private static func point(
+    static func point(
         at target: Double,
         between lower: Int,
         and upper: Int,

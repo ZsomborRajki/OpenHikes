@@ -196,24 +196,94 @@ extension RouteEditStepsTests {
         }
     }
 
-    @Test("a stretch redrawn over the walk's last fix leaves the walk ending when Stop was pressed")
-    func redrawnOverTheLastFix() async throws {
-        let context = try Fixture.modelContext()
-        let hike = try savedHike(in: context)
-        let walk = try pressedWalk(of: hike, in: context)
-        let session = await visit(hike, in: context)
-        await session.goOutAndBack()
+    /// A way home, then the stretch over the turn straightened.
+    private func straightenTheTurn(
+        in session: RouteTrimSession,
+        after wayHome: (RouteTrimSession) async -> Void
+    ) async {
+        await wayHome(session)
         await session.beginStretch()
         session.move(.start, to: Self.distances[8])
         session.move(.end, to: Self.distances[10] + Self.distances[2])
         await session.straightenStretch()
         #expect(session.steps.count == 2, "precondition")
+    }
 
-        #expect(await session.save(to: destination(for: hike, in: context)))
+    @Test("a stretch redrawn over the walk's last fix leaves the walk its times, its minutes and its workout")
+    func redrawnOverTheLastFix() async throws {
+        let context = try Fixture.modelContext()
+        let waysHome: [(RouteTrimSession) async -> Void] = [{ await $0.closeLoop() }, { await $0.goOutAndBack() }]
+        for wayHome in waysHome {
+            let hike = try savedHike(in: context)
+            let walk = try pressedWalk(of: hike, in: context)
+            let session = await visit(hike, in: context)
+            await straightenTheTurn(in: session, after: wayHome)
+            let edited = try #require(await session.editedLine())
+            #expect(edited.workoutRoute.last { $0.timestamp != nil }?.timestamp == Self.route[10].timestamp)
+            #expect(RouteTrim.recordedSeconds(of: edited.workoutRoute) == Line.walkSeconds)
 
-        #expect(hike.date == Self.pressedStart)
-        #expect(walk.startedAt == Self.pressedStart)
+            #expect(await session.save(to: destination(for: hike, in: context)))
+
+            #expect(hike.date == Self.pressedStart)
+            #expect(walk.startedAt == Self.pressedStart)
+            #expect(walk.endedAt == Self.pressedStop)
+            #expect(walk.activeSeconds == Line.walkSeconds)
+        }
+    }
+
+    @Test("minutes cut off, undone and put back after the last fix was redrawn come off and back once")
+    func editedAgainAfterTheLastFixWasRedrawn() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let walk = try pressedWalk(of: hike, in: context)
+        let first = await visit(hike, in: context)
+        await straightenTheTurn(in: first) { await $0.goOutAndBack() }
+        #expect(await first.save(to: destination(for: hike, in: context)))
+
+        let second = await visit(hike, in: context)
+        second.move(.end, to: Self.distances[6])
+        #expect(await second.save(to: destination(for: hike, in: context)))
+        #expect(walk.activeSeconds == 6 * Line.secondsPerPoint)
+        #expect(walk.endedAt == Self.route[6].timestamp)
+
+        let third = await visit(hike, in: context)
+        third.move(.end, to: third.totalMeters)
+        await third.undo()
+        #expect(third.steps == [.outAndBack], "precondition")
+        #expect(await third.save(to: destination(for: hike, in: context)))
+        #expect(walk.activeSeconds == Line.walkSeconds)
         #expect(walk.endedAt == Self.pressedStop)
+
+        #expect(await visit(hike, in: context).revert(in: destination(for: hike, in: context)))
+        #expect(hike.route == Self.route)
+        #expect(walk.activeSeconds == Line.walkSeconds)
+    }
+
+    @Test("a walk an earlier build took the turn's minutes off has them back at its next save")
+    func minutesAnEarlierBuildTookOff() async throws {
+        let context = try Fixture.modelContext()
+        let hike = try savedHike(in: context)
+        let walk = try pressedWalk(of: hike, in: context)
+        let first = await visit(hike, in: context)
+        await straightenTheTurn(in: first) { await $0.goOutAndBack() }
+        #expect(await first.save(to: destination(for: hike, in: context)))
+        // As 1.8.1 wrote it: no time past the point the stretch begins at.
+        hike.replaceRoute(with: hike.route.filter { point in
+            point.timestamp.map { $0 <= Self.route[8].timestamp ?? .distantPast } ?? true
+        })
+        var edit = try #require(hike.routeEdit)
+        edit.lineRevision = TrailWalkRecord.routeRevision(of: hike.route)
+        hike.routeEdit = edit
+        walk.activeSeconds = 8 * Line.secondsPerPoint
+        try context.save()
+
+        let next = await visit(hike, in: context)
+        #expect(!next.hasChanges)
+        #expect(walk.activeSeconds == 8 * Line.secondsPerPoint)
+        await next.reverse()
+        #expect(await next.save(to: destination(for: hike, in: context)))
+
+        #expect(walk.activeSeconds == Line.walkSeconds)
     }
 
     /// What a 1.8.1 build saved of an end cut and *Back to Start* in one

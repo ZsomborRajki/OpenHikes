@@ -533,8 +533,9 @@ is promoted, and stamps the version at build time: the tags, not
 - **A line somebody walked is never changed without saying so**
   (`RouteEditSave`). *Edit Route* keeps every point it does not touch as it was
   saved. A stretch drawn where nobody recorded the hiker is
-  `RouteProvenance.inferred` and carries no times, and a line turned round or
-  begun elsewhere loses its clock. The first edit, and no later one, writes the
+  `RouteProvenance.inferred` and carries no times but the walk's last, where it
+  is drawn over that fix, and a line turned round or begun elsewhere loses its
+  clock. The first edit, and no later one, writes the
   line it had to `Hike.originalRoute`.
   - **The hike's line is derived, never patched**: the saved line under the
     answers that stand (`RouteAssembly.line(saved:raw:)`), then each step in

@@ -335,13 +335,70 @@ extension RouteStepsTests {
         for step in [RouteStep.closeLoop(.straight), .outAndBack] {
             let applied = RouteSteps.applying([step, aroundTheEnd], to: Self.line)
             #expect(applied.lastStepChangedLine, "precondition")
-            #expect(applied.route.last { $0.timestamp != nil } == Self.line[8], "precondition: the last fix is gone")
+            #expect(!applied.route.contains(Self.line[10]), "precondition: the last fix is gone")
             #expect(applied.cutTimes == RouteSteps.CutTimes())
         }
         var lateFix = Self.line
         lateFix[0].timestamp = nil
         let fromTheStart = RouteSteps.applying([.replace(0...(Self.step * 2), with: .straight)], to: lateFix)
         #expect(fromTheStart.cutTimes == RouteSteps.CutTimes())
+    }
+
+    @Test("a stretch redrawn over the walk's last fix takes as long as it did, and the way home no time")
+    func redrawnOverTheLastFix() throws {
+        let aroundTheEnd = (Self.step * 8)...(Self.step * 12)
+        for step in [RouteStep.closeLoop(.straight), .outAndBack] {
+            for path in [RoutePath.straight, Self.detour] {
+                let applied = RouteSteps.applying([step, .replace(aroundTheEnd, with: path)], to: Self.line)
+                #expect(applied.recordedSeconds == 600)
+                #expect(RouteTrim.recordedSeconds(of: applied.route) == 600)
+                // Half of the stretch was recorded, so half of its new ground is.
+                let last = try #require(applied.route.lastIndex { $0.timestamp != nil } as Int?)
+                #expect(applied.route[last].timestamp == Self.line[10].timestamp)
+                #expect(applied.route[last].isInferred)
+                let distances = RouteTrim.distances(along: applied.route)
+                let rejoined = applied.route.lengthMeters - Self.step * 8
+                let halfway = (Self.step * 8 + rejoined) / 2
+                #expect(distances[last].isApproximatelyEqual(to: halfway, absoluteTolerance: 0.1))
+
+                let over = RouteStep.replace((Self.step * 7)...(halfway + 20), with: .straight)
+                let again = RouteSteps.applying([step, .replace(aroundTheEnd, with: path), over], to: Self.line)
+                #expect(again.lastStepChangedLine, "precondition")
+                #expect(again.recordedSeconds == 600, "redrawn twice")
+            }
+        }
+    }
+
+    @Test("a cut made after the last fix was redrawn takes off the time of the ground it takes")
+    func cutAfterTheLastFixWasRedrawn() {
+        let steps: [RouteStep] = [.outAndBack, .replace((Self.step * 8)...(Self.step * 12), with: Self.detour)]
+        let drawn = RouteSteps.applying(steps, to: Self.line).route
+        let distances = RouteTrim.distances(along: drawn)
+        let lastFix = distances[drawn.lastIndex { $0.timestamp != nil } ?? 0]
+        func cut(at meters: Double) -> RouteSteps.Applied {
+            RouteSteps.applying(steps + [.trim(0...meters, endPauses: [])], to: Self.line)
+        }
+
+        #expect(cut(at: lastFix + 20).recordedSeconds == 600)
+        #expect(cut(at: lastFix + 20).cutTimes.end == nil, "only the way home was cut")
+        #expect(cut(at: Self.step * 6).recordedSeconds == 360)
+        #expect(cut(at: Self.step * 6).cutTimes.end == Self.line[6].timestamp)
+        let inside = cut(at: (Self.step * 8 + lastFix) / 2)
+        #expect(inside.recordedSeconds.isApproximatelyEqual(to: 540, absoluteTolerance: 0.01))
+    }
+
+    @Test("a pause under a stretch redrawn over the last fix still leaves its time out")
+    func aPauseUnderTheLastFix() {
+        let stretch = (Self.step * 3)...(Self.step * 11)
+        let steps: [RouteStep] = [.outAndBack, .replace(stretch, with: Self.detour)]
+
+        let applied = RouteSteps.applying(steps, to: Self.pausedLine)
+
+        #expect(applied.lastStepChangedLine, "precondition")
+        #expect(applied.recordedSeconds == 540)
+        #expect(RouteTrim.recordedSeconds(of: applied.route) == 540)
+        #expect(applied.route.last { $0.timestamp != nil }?.timestamp == Self.pausedLine[10].timestamp)
+        #expect(applied.route.filter(\.isPauseBoundary).count == 2, "the stretch's, and the one on the way back")
     }
 }
 
