@@ -112,4 +112,15 @@ nonisolated enum PhotoTrailAnchor {
         else { return nil }
         return position.coordinate
     }
+
+    /// The same for a recording saved since, whose recent fixes are gone, by
+    /// its line. A shutter after the last fix, or none, is at the last fix, as
+    /// it is while the recording is on.
+    static func savedRecordingCoordinate(
+        atShutter shutter: Date?,
+        along route: [RouteCoordinate]
+    ) -> CLLocationCoordinate2D? {
+        guard let timeline = HikePhotoTimeline(route: route) else { return nil }
+        return timeline.position(at: min(shutter ?? timeline.end, timeline.end))?.coordinate
+    }
 }
