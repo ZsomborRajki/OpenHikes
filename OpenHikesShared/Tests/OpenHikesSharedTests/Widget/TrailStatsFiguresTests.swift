@@ -132,6 +132,16 @@ struct TrailStatsFiguresTests {
         )
     }
 
+    @Test("the time walked is in hours and minutes, and a minute not finished is not credited")
+    func timeWalkedIsRoundedDown() throws {
+        let grid = Self.snapshot(liveElevation: 742, walk: Self.walk(activeSeconds: 7979))
+            .statsGrid(locale: Self.locale)
+        let elapsed = try #require(grid.first { $0.kind == .elapsed })
+        #expect(elapsed.value == Duration.seconds(7920).formatted(
+            Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .abbreviated)
+        ))
+    }
+
     @Test("a walk's first minute states no time spent")
     func firstMinuteHasNoElapsed() {
         let grid = Self.snapshot(liveElevation: 742, walk: Self.walk(activeSeconds: 59)).statsGrid(locale: Self.locale)

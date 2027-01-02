@@ -17,8 +17,9 @@ struct HikePhotoTests {
     private static let latitude: Double = 47.63
     private static let longitude: Double = 12.86
 
-    private static func photo(minutesIn offset: Double) -> HikePhoto {
+    private static func photo(minutesIn offset: Double, id: UUID = UUID()) -> HikePhoto {
         HikePhoto(
+            id: id,
             capturedAt: Date(timeIntervalSince1970: baseTimestamp + offset * minute)
         )
     }
@@ -38,8 +39,15 @@ struct HikePhotoTests {
         let hike = Fixture.hike(in: context)
         // An import hands several assets over at once and in no useful order,
         // which is exactly the case `orderedPhotos` exists for.
-        let later = Self.photo(minutesIn: 30)
-        let earlier = Self.photo(minutesIn: 5)
+        // The ids run the other way, so an order by id is the wrong one.
+        let later = Self.photo(
+            minutesIn: 30,
+            id: try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        )
+        let earlier = Self.photo(
+            minutesIn: 5,
+            id: try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        )
         hike.addPhoto(later)
         hike.addPhoto(earlier)
 

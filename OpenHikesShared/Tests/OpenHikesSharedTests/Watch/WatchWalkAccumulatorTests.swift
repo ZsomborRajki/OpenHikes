@@ -5,6 +5,7 @@
 
 import Foundation
 @testable import OpenHikesShared
+import RealModule
 import Testing
 
 @Suite("Watch walk accumulator")
@@ -75,14 +76,17 @@ struct WatchWalkAccumulatorTests {
     }
 
     @Test("Walking accumulates distance and the clock that goes with it")
-    func walkingAccumulates() {
+    func walkingAccumulates() throws {
         let walk = Fixture.walkedNorth(steps: 4)
         #expect(walk.fixes.count == 5)
         // Four legs of about 11 m each.
         #expect(walk.distanceMeters > 40 && walk.distanceMeters < 50)
         #expect(walk.activeSeconds == 4 * Fixture.stepSeconds)
-        let speed = walk.averageSpeedMetersPerSecond
-        #expect(speed != nil)
+        let speed = try #require(walk.averageSpeedMetersPerSecond)
+        #expect(speed.isApproximatelyEqual(
+            to: walk.distanceMeters / (4 * Fixture.stepSeconds),
+            absoluteTolerance: 1e-9
+        ))
     }
 
     @Test("The ground crossed during a pause is neither walked nor climbed")
