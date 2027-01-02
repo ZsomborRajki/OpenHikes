@@ -159,15 +159,7 @@ nonisolated extension CloudKitCommunityTransport {
         }
 
         do {
-            // `.changedKeys`, so that the small field is not written back over
-            // what somebody has made of it since the fetch.
-            let (saved, _) = try await database.modifyRecords(
-                saving: [record],
-                deleting: [],
-                savePolicy: .changedKeys,
-                atomically: true
-            )
-            if let result = saved[id] { _ = try result.get() }
+            try await saveEdit(of: record)
         } catch {
             throw Self.thrown(from: error, while: "removing photos from a submission")
         }

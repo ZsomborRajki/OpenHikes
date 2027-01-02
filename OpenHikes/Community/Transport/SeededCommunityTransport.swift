@@ -239,7 +239,7 @@ nonisolated struct SeededCommunityTransport: CommunityReading, CommunityPublishi
     }
 
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws {
+    func publish(_ pending: CommunityPendingSubmission, reviewed route: [RouteCoordinate]) async throws {
         guard scenario != .failing else { throw CommunityFailure.unreachable }
         // Never answered within a test, so that its row can be seen waiting.
         // By id, because a reviewer can change the title.

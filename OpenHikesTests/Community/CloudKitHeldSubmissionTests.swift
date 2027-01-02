@@ -14,14 +14,15 @@ import Testing
 @MainActor
 @Suite("Community: whether an upload is still there")
 struct CloudKitHeldSubmissionTests {
-    nonisolated private static let names = ["sub-1", "listing-sub-1", "contribution-sub-1"]
+    nonisolated private static let upload = ReviewQueueFixture.uploadName(1)
+    nonisolated private static let names = [upload, "listing-\(upload)", "contribution-\(upload)"]
 
     @Test("an upload in the queue is there, asked for by name in one request")
     func queued() async throws {
-        for records in [ReviewQueueFixture.hike("sub-1"), ReviewQueueFixture.photos("sub-1")] {
+        for records in [ReviewQueueFixture.hike(Self.upload), ReviewQueueFixture.photos(Self.upload)] {
             let database = ScriptedCommunityDatabase(records: records)
 
-            #expect(try await database.transport.holdsSubmission("sub-1"))
+            #expect(try await database.transport.holdsSubmission(Self.upload))
             #expect(
                 database.requests == [.fetch(recordNames: Self.names, desiredKeys: [])],
                 "never a query, which can lag"
@@ -31,11 +32,12 @@ struct CloudKitHeldSubmissionTests {
 
     @Test("publishing leaves the upload in place, so a hike just published is never gone")
     func published() async throws {
-        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("sub-1"))
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike(Self.upload))
         let queue = try await database.transport.reviewQueue()
-        try await database.transport.publish(ReviewQueueFixture.stamped(try #require(queue.hikes.first)))
+        let row = ReviewQueueFixture.stamped(try #require(queue.hikes.first))
+        try await database.transport.publish(row, reviewed: Fixture.ridgeRoute)
 
-        #expect(try await database.transport.holdsSubmission("sub-1"))
+        #expect(try await database.transport.holdsSubmission(Self.upload))
     }
 
     @Test("a published record without its submission is not nothing", arguments: names.dropFirst())
@@ -44,15 +46,15 @@ struct CloudKitHeldSubmissionTests {
             CKRecord(recordType: CommunitySchema.listingType, recordID: CKRecord.ID(recordName: name)),
         ])
 
-        #expect(try await database.transport.holdsSubmission("sub-1"))
+        #expect(try await database.transport.holdsSubmission(Self.upload))
     }
 
     @Test("a declined upload is gone")
     func declined() async throws {
-        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike("sub-1"))
-        try await database.transport.decline(.route, submissionID: "sub-1")
+        let database = ScriptedCommunityDatabase(records: ReviewQueueFixture.hike(Self.upload))
+        try await database.transport.decline(.route, submissionID: Self.upload)
 
-        #expect(try await !database.transport.holdsSubmission("sub-1"))
+        #expect(try await !database.transport.holdsSubmission(Self.upload))
     }
 
     /// `unknownItem` and a partial failure of nothing else are among them: for
@@ -61,14 +63,14 @@ struct CloudKitHeldSubmissionTests {
         CKError(.networkUnavailable), CKError(.networkFailure), CKError(.requestRateLimited),
         CKError(.serviceUnavailable), CKError(.zoneBusy), CKError(.permissionFailure),
         CKError(.notAuthenticated), CKError(.unknownItem),
-        CKError.partialFailure(["sub-1": CKError(.unknownItem)]),
+        CKError.partialFailure([upload: CKError(.unknownItem)]),
     ])
     func failedRequest(error: CKError) async throws {
         let database = ScriptedCommunityDatabase()
         database.refuseFetches(with: error)
 
         await #expect(throws: CommunityFailure.self) {
-            try await database.transport.holdsSubmission("sub-1")
+            try await database.transport.holdsSubmission(Self.upload)
         }
     }
 
@@ -77,12 +79,12 @@ struct CloudKitHeldSubmissionTests {
         let database = ScriptedCommunityDatabase()
         database.refuseFetches(with: URLError(.timedOut))
         await #expect(throws: CommunityFailure.self) {
-            try await database.transport.holdsSubmission("sub-1")
+            try await database.transport.holdsSubmission(Self.upload)
         }
 
         database.refuseFetches(with: CKError(.operationCancelled))
         await #expect(throws: CancellationError.self) {
-            try await database.transport.holdsSubmission("sub-1")
+            try await database.transport.holdsSubmission(Self.upload)
         }
     }
 
@@ -96,17 +98,17 @@ struct CloudKitHeldSubmissionTests {
         database.refuseFetch(of: name, with: error)
 
         await #expect(throws: (any Error).self) {
-            try await database.transport.holdsSubmission("sub-1")
+            try await database.transport.holdsSubmission(Self.upload)
         }
     }
 
     @Test("a record the answer leaves out is not gone")
     func unansweredItem() async throws {
         let database = ScriptedCommunityDatabase()
-        database.leaveOut("sub-1")
+        database.leaveOut(Self.upload)
 
         await #expect(throws: CommunityFailure.self) {
-            try await database.transport.holdsSubmission("sub-1")
+            try await database.transport.holdsSubmission(Self.upload)
         }
     }
 }

@@ -8,6 +8,12 @@ import CloudKit
 
 /// What an upload or a publication leaves behind, as the transport builds it.
 enum ReviewQueueFixture {
+    /// A name shaped as every build names an upload, the same one each time
+    /// `number` is asked for.
+    nonisolated static func uploadName(_ number: Int) -> String {
+        "00000000-0000-4000-8000-" + String(format: "%012d", number)
+    }
+
     static func noticeName(for submissionID: String) -> String {
         CommunitySchema.Notice.recordName(forSubmission: submissionID)
     }
@@ -69,10 +75,20 @@ enum ReviewQueueFixture {
         return row
     }
 
-    private static func notice(for submissionID: String, through field: String) -> CKRecord {
+    /// A notice beside the one an upload is queued under, for any record there
+    /// is.
+    static func extraNotice(_ number: Int, for name: String, of kind: CommunityUploadKind) -> CKRecord {
+        notice(for: name, through: kind.noticeField, named: "extra-\(number)")
+    }
+
+    private static func notice(
+        for submissionID: String,
+        through field: String,
+        named name: String? = nil
+    ) -> CKRecord {
         let notice = CKRecord(
             recordType: CommunitySchema.noticeType,
-            recordID: CKRecord.ID(recordName: noticeName(for: submissionID))
+            recordID: CKRecord.ID(recordName: name ?? noticeName(for: submissionID))
         )
         notice[field] = CKRecord.Reference(
             recordID: CKRecord.ID(recordName: submissionID),

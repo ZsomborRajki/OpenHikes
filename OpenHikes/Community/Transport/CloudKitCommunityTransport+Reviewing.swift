@@ -11,8 +11,9 @@
 //  - **A listing is saved before its notice is deleted**, and a takedown
 //    deletes the listing before the submission. Either way a failure in between
 //    leaves something a reviewer can finish.
-//  - ``keepOnlyPhotos(_:of:submissionID:staging:)`` is the one place that edits
-//    a submission: the two photo fields, before any listing names the record.
+//  - ``keepOnlyPhotos(_:of:submissionID:staging:)`` and ``publish(_:reviewed:)``
+//    are the two places that edit a submission: its photographs and its outline,
+//    before any listing names the record.
 //
 
 import Algorithms
@@ -29,10 +30,18 @@ nonisolated extension CloudKitCommunityTransport {
         ofPending pending: CommunityPendingSubmission,
         downloadingInto directory: URL
     ) async throws -> CommunityHikeDetail {
-        try await contents(
+        var detail = try await contents(
             of: pending.prospectiveListing,
             downloadingInto: directory
         )
+        // What ``publish(_:reviewed:)`` lists it as, so that the reviewer reads
+        // the figure a row will show.
+        detail.listing.distanceMeters = detail.route.lengthMeters
+        if let start = detail.route.first {
+            detail.listing.latitude = start.latitude
+            detail.listing.longitude = start.longitude
+        }
+        return detail
     }
 
     /// How many entries one look at the queue shows, the oldest first. Entries
@@ -265,7 +274,8 @@ nonisolated extension CloudKitCommunityTransport {
               // somebody's upload.
               let record = try? submissions[reference.recordID]?.get(),
               // Published already, and its notice could not be deleted then
-              // (``publish(_:)``). Offered again, it could be published again.
+              // (``publish(_:reviewed:)``). Offered again, it could be
+              // published again.
               !alreadyPublished.contains(reference.recordID)
         else { return nil }
 
@@ -341,7 +351,10 @@ nonisolated extension CloudKitCommunityTransport {
     }
 
     @concurrent
-    func publish(_ pending: CommunityPendingSubmission) async throws {
+    func publish(_ pending: CommunityPendingSubmission, reviewed route: [RouteCoordinate]) async throws {
+        guard let start = route.first, let outline = CommunityRouteOutline.encoded(route) else {
+            throw CommunityFailure.nothingToShare
+        }
         let record = CKRecord(
             recordType: CommunitySchema.listingType,
             recordID: CKRecord.ID(
@@ -358,11 +371,11 @@ nonisolated extension CloudKitCommunityTransport {
         record[CommunitySchema.Listing.authorName] = pending.authorName
         record[CommunitySchema.Listing.authorID] = pending.authorID
         record[CommunitySchema.Listing.hikeDate] = pending.hikeDate
-        record[CommunitySchema.Listing.distanceMeters] = pending.distanceMeters
+        record[CommunitySchema.Listing.distanceMeters] = route.lengthMeters
         record[CommunitySchema.Listing.photoCount] = Int64(pending.photoCount)
         record[CommunitySchema.Listing.location] = CLLocation(
-            latitude: pending.latitude,
-            longitude: pending.longitude
+            latitude: start.latitude,
+            longitude: start.longitude
         )
         // When the hike became visible, which a search by name sorts by.
         record[CommunitySchema.Listing.publishedAt] = Date()
@@ -373,7 +386,13 @@ nonisolated extension CloudKitCommunityTransport {
                 record,
                 of: .route,
                 submissionID: pending.submissionID,
-                corrections: [CommunitySchema.Listing.title, CommunitySchema.Listing.photoCount]
+                corrections: [
+                    CommunitySchema.Listing.title,
+                    CommunitySchema.Listing.photoCount,
+                    CommunitySchema.Listing.distanceMeters,
+                    CommunitySchema.Listing.location,
+                ],
+                outline: outline
             )
         } catch {
             throw Self.thrown(from: error, while: "publishing a hike")
@@ -399,7 +418,7 @@ nonisolated extension CloudKitCommunityTransport {
     ///
     /// A hike named as a curated route is refused, because no published one is
     /// (``CommunityListing/init(record:)``). A review notice can be, by whoever
-    /// sent it (``CommunityPendingSubmission/prospectiveListing``).
+    /// sent it (``CommunityPendingSubmission/prospectiveListing``). 
     @concurrent
     func takeDown(
         _ kind: CommunityUploadKind,

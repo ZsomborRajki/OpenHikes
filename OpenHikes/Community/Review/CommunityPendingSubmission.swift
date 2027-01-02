@@ -5,10 +5,11 @@
 //  One entry in the reviewer's queue: a submission somebody has sent and nobody
 //  has looked at yet.
 //
-//  **What the reviewer looked at is what gets published.** This holds every
-//  value the listing will have, read when the queue was built, and
-//  ``CommunityPublishing/publish(_:)`` writes them without going back to the
-//  server, so nothing can change in between.
+//  **What the reviewer looked at is what gets published.** This holds the words
+//  and the dates the listing will have, read when the queue was built, and
+//  ``CommunityPublishing/publish(_:reviewed:)`` writes them as they are. The
+//  length and the start here are the sender's claims: the listing takes its own
+//  from the route that was reviewed.
 //
 //  **``CommunityPendingSubmission/authorID`` is the submission's
 //  `creatorUserRecordID`**, which CloudKit stamps and no client can set. A
@@ -28,7 +29,7 @@ import Foundation
 /// points at. The text is bounded on the way in, because a stranger wrote it.
 nonisolated struct CommunityPendingSubmission: Identifiable, Hashable, Sendable {
     /// The *notice* record's name, which is this queue entry's identity and
-    /// what ``CommunityPublishing/publish(_:)`` deletes when it is done.
+    /// what ``CommunityPublishing/publish(_:reviewed:)`` deletes when it is done.
     var id: String
     /// The submission this is about.
     var submissionID: String

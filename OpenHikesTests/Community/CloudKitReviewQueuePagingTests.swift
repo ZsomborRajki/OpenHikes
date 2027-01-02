@@ -26,7 +26,11 @@ import Testing
 @Suite("Review queue: paging past leftovers")
 struct CloudKitReviewQueuePagingTests {
     private static func hikeIDs(_ range: ClosedRange<Int>) -> [String] {
-        range.map { "hike-\($0)" }
+        range.map(ReviewQueueFixture.uploadName)
+    }
+
+    private static func photoIDs(_ range: ClosedRange<Int>) -> [String] {
+        range.map { ReviewQueueFixture.uploadName(1_000_000 + $0) }
     }
 
     /// Queued hikes, oldest first.
@@ -57,29 +61,29 @@ struct CloudKitReviewQueuePagingTests {
         let database = ScriptedCommunityDatabase(records: Self.queued(published))
         database.refuseDeletes(of: published.map(ReviewQueueFixture.noticeName), with: CKError(.networkFailure))
         for row in try await database.transport.reviewQueue().hikes {
-            try await database.transport.publish(ReviewQueueFixture.stamped(row))
+            try await database.transport.publish(ReviewQueueFixture.stamped(row), reviewed: Fixture.ridgeRoute)
         }
         #expect(database.recordNames(of: CommunitySchema.noticeType).count == 50, "every cleanup was refused")
 
-        database.insert(ReviewQueueFixture.hike("hike-51"))
+        database.insert(Self.queued(Self.hikeIDs(51...51)))
         let queue = try await database.transport.reviewQueue()
 
-        #expect(queue.hikes.map(\.submissionID) == ["hike-51"])
+        #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(51...51))
     }
 
     @Test("a first page of published photographs does not hide the hike behind it")
     func publishedPhotosDoNotHideWork() async throws {
-        let published = (1...50).map { "photos-\($0)" }
+        let published = Self.photoIDs(1...50)
         let database = ScriptedCommunityDatabase(
             records: published.flatMap { ReviewQueueFixture.photos($0) }
                 + published.map(ReviewQueueFixture.contribution(publishing:))
-                + ReviewQueueFixture.hike("hike-1")
+                + Self.queued(Self.hikeIDs(1...1))
         )
 
         let queue = try await database.transport.reviewQueue()
 
         #expect(queue.photographs.isEmpty)
-        #expect(queue.hikes.map(\.submissionID) == ["hike-1"])
+        #expect(queue.hikes.map(\.submissionID) == Self.hikeIDs(1...1))
     }
 
     /// Each later page asks only for the slots still empty, so the ceiling
@@ -159,8 +163,8 @@ struct CloudKitReviewQueuePagingTests {
     func pagingQueriesNoSubmissionType() async throws {
         let database = ScriptedCommunityDatabase(
             records: Self.leftovers(Self.hikeIDs(1...50))
-                + ReviewQueueFixture.photos("photos-1")
-                + Self.queued(["hike-51"])
+                + ReviewQueueFixture.photos(ReviewQueueFixture.uploadName(1_000_001))
+                + Self.queued(Self.hikeIDs(51...51))
         )
 
         _ = try await database.transport.reviewQueue()
@@ -177,7 +181,7 @@ struct CloudKitReviewQueuePagingTests {
     @Test("a page costs each kind one fetch without its files, and one question of what is published")
     func onePageCostsOneFetchAKind() async throws {
         let hikes = Self.hikeIDs(1...3)
-        let photographs = ["photos-1", "photos-2"]
+        let photographs = Self.photoIDs(1...2)
         let database = ScriptedCommunityDatabase(
             records: Self.queued(hikes) + photographs.flatMap { ReviewQueueFixture.photos($0) }
         )

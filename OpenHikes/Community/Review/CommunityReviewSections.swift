@@ -19,6 +19,10 @@ struct CommunityReviewSubmissionSection: View {
     let pending: CommunityPendingSubmission
     let review: CommunityHikeReviewSession
 
+    private var distanceMeters: Double {
+        review.decisions.subject?.listing.distanceMeters ?? pending.distanceMeters
+    }
+
     var body: some View {
         Section {
             LabeledContent("Title") {
@@ -34,9 +38,10 @@ struct CommunityReviewSubmissionSection: View {
             }
             LabeledContent("Distance") {
                 // Formatted as ``CommunityHikeRow`` does, so that the reviewer
-                // approves the figure the row will show.
-                Text(HikeFormat.length(pending.distanceMeters))
-                    .accessibilityLabel(HikeFormat.spokenLength(pending.distanceMeters))
+                // approves the figure the row will show: the route's own, once it
+                // has arrived.
+                Text(HikeFormat.length(distanceMeters))
+                    .accessibilityLabel(HikeFormat.spokenLength(distanceMeters))
             }
         } header: {
             Text("Submission")
