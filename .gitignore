@@ -3,6 +3,16 @@
 # target leaves out by name.
 **/Secrets.plist
 
+# Private keys: the signing files the header of testflight.yml has you make,
+# and the CloudKit key Scripts/trail-cells.sh reads.
+*.p8
+*.p12
+*.pem
+*.key
+*.csr
+*.cer
+ci.password
+
 # Coding-agent config, which is per-machine and holds an access token of its
 # own. Ignored rather than merely left untracked: a `git add -A` picks up an
 # untracked file, and the token in it is the kind of mistake push protection
