@@ -224,13 +224,7 @@ actor TrackJournal {
     }
 
     func pause(at date: Date) throws {
-        try changeMetadata { metadata in
-            if metadata.pausedIntervals.last?.endedAt != nil || metadata.pausedIntervals.isEmpty {
-                metadata.pausedIntervals.append(
-                    RecordingPauseInterval(startedAt: date, endedAt: nil)
-                )
-            }
-        }
+        try changeMetadata { $0.openPause(at: date) }
         try flush()
     }
 
@@ -252,8 +246,12 @@ actor TrackJournal {
         try pause(at: date)
     }
 
+    /// A walk the app lost, or one a failure ended, is resumed with no pause
+    /// open. It gets one of no length, because the end of the last pause is
+    /// what says that the next fix, the phone's or the widget's, opens a run.
     func resume(at date: Date) throws {
         try changeMetadata { metadata in
+            metadata.openPause(at: date)
             metadata.closeOpenPause(at: date)
             metadata.endedAt = nil
         }

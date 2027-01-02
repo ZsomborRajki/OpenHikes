@@ -158,16 +158,20 @@ extension HikeRecorderTests {
     /// Resumed, and ended by the system before its next fix: the relaunch
     /// learns of the Resume only from the journal, and its first fix is the
     /// one that opens the run. Unmarked, the pause would count as a leg walked,
-    /// and Stop would ask for a name.
-    @Test("a recording resumed before the app ended marks its first fix after the relaunch")
-    func resumeOutlivesARelaunch() async throws {
+    /// and Stop would ask for a name. The same for a walk the app lost, which
+    /// is resumed with no pause in its journal.
+    @Test(
+        "a recording resumed before the app ended marks its first fix after the relaunch",
+        arguments: [true, false]
+    )
+    func resumeOutlivesARelaunch(wasPaused: Bool) async throws {
         let journal = TrackJournal(directory: directory, clock: clock.read)
         try await journal.start(sessionID: UUID(), startedAt: clock.now)
         try await journal.append(
             RecordingPoint(latitude: 47.63, longitude: 12.86, timestamp: clock.now, horizontalAccuracy: 8)
         )
         clock.advance(by: 10)
-        try await journal.pause(at: clock.now)
+        if wasPaused { try await journal.pause(at: clock.now) }
         clock.advance(by: 600)
         try await journal.resume(at: clock.now)
         try await journal.close()

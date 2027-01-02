@@ -44,14 +44,15 @@ struct TrackJournalWidgetResumeTests {
         )
     }
 
-    /// Points 0, 1 and 3 of the phone's, paused from 3 to 20.
-    private func pausedJournal(in directory: URL) async throws -> TrackJournal {
+    /// Points 0, 1 and 3 of the phone's, resumed at 20 after a pause at 3, or
+    /// after a gap nothing paused.
+    private func resumedJournal(in directory: URL, wasPaused: Bool = true) async throws -> TrackJournal {
         let journal = TrackJournal(directory: directory, clock: TestClock(start).read)
         try await journal.start(sessionID: UUID(), startedAt: start)
         for index in [0, 1, 3] {
             try await journal.append(point(index))
         }
-        try await journal.pause(at: time(3))
+        if wasPaused { try await journal.pause(at: time(3)) }
         try await journal.resume(at: time(20))
         return journal
     }
@@ -63,7 +64,7 @@ struct TrackJournalWidgetResumeTests {
     @Test("the widget's fix that is the first point after a pause is marked as the resume")
     func firstFixAfterAPauseOpensARun() async throws {
         let directory = try Scratch.folder()
-        let journal = try await pausedJournal(in: directory)
+        let journal = try await resumedJournal(in: directory)
 
         // One before the pause, the first after it and one after that, in
         // one merge and out of order.
@@ -83,7 +84,7 @@ struct TrackJournalWidgetResumeTests {
     @Test("a widget fix after the phone's first fix after a pause is not marked")
     func fixAfterThePhonesResumeIsWalked() async throws {
         let directory = try Scratch.folder()
-        let journal = try await pausedJournal(in: directory)
+        let journal = try await resumedJournal(in: directory)
         try await journal.append(point(21, flags: .resumed))
 
         #expect(try await journal.mergeWidgetFixes([widgetFix(24)]) == 1)
@@ -95,13 +96,41 @@ struct TrackJournalWidgetResumeTests {
     @Test("a second widget fix after a pause, merged later, is not marked")
     func laterMergeAfterTheFirstIsWalked() async throws {
         let directory = try Scratch.folder()
-        let journal = try await pausedJournal(in: directory)
+        let journal = try await resumedJournal(in: directory)
 
         #expect(try await journal.mergeWidgetFixes([widgetFix(22)]) == 1)
         #expect(try await journal.mergeWidgetFixes([widgetFix(40)]) == 1)
 
         #expect(try await flags(at: time(22), in: journal) == Self.resumedWidgetFlags)
         #expect(try await flags(at: time(40), in: journal) == Self.widgetFlags)
+    }
+
+    /// A walk the app lost, or one a failure ended, is resumed with no pause
+    /// open. What the widget took in the gap before is still walked.
+    @Test("the widget's first fix after a Resume with no pause open is marked, and none before it")
+    func resumeWithoutAPauseOpensARun() async throws {
+        let directory = try Scratch.folder()
+        let journal = try await resumedJournal(in: directory, wasPaused: false)
+
+        #expect(try await journal.mergeWidgetFixes([widgetFix(12), widgetFix(22), widgetFix(25)]) == 3)
+
+        #expect(try await flags(at: time(12), in: journal) == Self.widgetFlags)
+        #expect(try await flags(at: time(22), in: journal) == Self.resumedWidgetFlags)
+        #expect(try await flags(at: time(25), in: journal) == Self.widgetFlags)
+    }
+
+    @Test("a Resume with no pause open is kept as a pause of no length, and the next pause is its own")
+    func resumeWithoutAPauseIsKept() async throws {
+        let directory = try Scratch.folder()
+        let journal = try await resumedJournal(in: directory, wasPaused: false)
+        try await journal.pause(at: time(30))
+        try await journal.close()
+
+        let session = try #require(try await TrackJournal(directory: directory).loadSession())
+        #expect(session.metadata.pausedIntervals == [
+            RecordingPauseInterval(startedAt: time(20), endedAt: time(20)),
+            RecordingPauseInterval(startedAt: time(30), endedAt: nil),
+        ])
     }
 
     @Test("a widget fix in a journal never paused is not marked")
