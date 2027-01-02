@@ -97,7 +97,7 @@ struct HikePlaceRowsTests {
     private func hike(places count: Int = 8) throws -> (Hike, ModelContext) {
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: Self.route())
-        hike.replacePlaces(with: Self.places(count), in: context)
+        hike.addPlaces(Self.places(count), in: context)
         try context.save()
         return (hike, context)
     }
@@ -270,7 +270,7 @@ struct HikePlaceRowsTests {
         }
         let context = try Fixture.modelContext()
         let hike = Fixture.hike(in: context, route: route)
-        hike.replacePlaces(with: Self.places(count), in: context)
+        hike.addPlaces(Self.places(count), in: context)
         try context.save()
         return (hike, context)
     }

@@ -33,7 +33,7 @@ extension HikePhotoImportTests {
     @MainActor
     private static func hikeWithAPlace(in context: ModelContext) -> Hike {
         let hike = Fixture.hike(in: context)
-        hike.replacePlaces(with: [Refiling.spring], in: context)
+        hike.addPlaces([Refiling.spring], in: context)
         return hike
     }
 

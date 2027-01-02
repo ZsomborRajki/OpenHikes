@@ -97,8 +97,8 @@ nonisolated enum CommunityImport {
         // trail saved twice would put two rows under one. The old ids are kept
         // only to file the author's photographs under the right copies.
         let placeIDs = Dictionary(detail.places.map { ($0.id, UUID()) }) { first, _ in first }
-        hike.replacePlaces(
-            with: detail.places.map { place in
+        hike.addPlaces(
+            detail.places.map { place in
                 TrailPlace(
                     latitude: place.latitude,
                     longitude: place.longitude,

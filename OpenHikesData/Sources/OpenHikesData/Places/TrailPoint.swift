@@ -131,31 +131,13 @@ public extension Hike {
             .map(\.place)
     }
 
-    /// Replaces this hike's places with `places`: what a save and an import do.
-    /// The rows that go are deleted here, because the cascade fires only when
-    /// the hike goes.
-    ///
-    /// An unchanged place keeps its row. Inserting it again would be a CloudKit
-    /// delete and insert for every place at every edit, and would restamp its
-    /// ``TrailPoint/createdAt``.
-    func replacePlaces(with places: [TrailPlace], in context: ModelContext, now: Date = .now) {
-        let wanted = Set(places)
-        var kept: [TrailPoint] = []
-        for existing in trailPoints ?? [] {
-            if wanted.contains(existing.place) {
-                kept.append(existing)
-            } else {
-                context.delete(existing)
-            }
-        }
-        let keptIDs = Set(kept.map(\.id))
-        let added = places.filter { !keptIDs.contains($0.id) }.map { place in
-            TrailPoint(hikeID: id, place: place, createdAt: now)
-        }
+    /// Writes `places` on a hike just made: what a save and an import do.
+    func addPlaces(_ places: [TrailPlace], in context: ModelContext, now: Date = .now) {
+        let rows = places.map { TrailPoint(hikeID: id, place: $0, createdAt: now) }
         // Inserted before they are related: a relationship assigned to a row
         // that is in no context has nowhere to put it.
-        for row in added { context.insert(row) }
-        trailPoints = kept + added
+        for row in rows { context.insert(row) }
+        trailPoints = (trailPoints ?? []) + rows
     }
 
     /// Adds one place a hiker chose, answering whether it went in. A place near
