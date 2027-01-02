@@ -99,6 +99,10 @@ final class StubCommunityTransport: CommunityReading, CommunityPublishing, @unch
     /// Whether a submission is still there. An `any Error`, so that a suite can
     /// script a cancellation.
     var holdsSubmissionResult: Result<Bool, any Error> = .success(true)
+    /// The listing of each of these submissions, and the submissions that are
+    /// gone, for a hike with two copies. One named in neither answers as above.
+    var listingsBySubmission: [String: String] = [:]
+    var goneSubmissions: Set<String> = []
     /// The map's lines, by listing. None by default.
     var outlinesResult: Result<[String: [RouteCoordinate]], CommunityFailure> = .success([:])
     /// What the review queue answers. Empty by default.

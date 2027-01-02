@@ -1416,7 +1416,10 @@ world-readable: browsing needs no account.
   - **An upload that lands never takes the hike's column from one that another
     device sent meanwhile** (`CommunityUploadQueueing.recordBesideAnother`).
     `HikeLocalState.sentCommunityPhotos`, on the device that sent it, is then
-    all that names a hike's second copy.
+    all that names a hike's second copy. `CommunitySecondCopy` gives that one
+    the columns once the first is gone: at the hiker's check, before *Reset* is
+    offered, and once as the hike's screen opens, only where the columns are
+    empty and the list is not. Only *unknown item* lets go of a name there too.
   - `.serverRecordChanged` reads as *already queued*, and as *already
     published* once the record there names the submission. A permission
     failure is never read as success.

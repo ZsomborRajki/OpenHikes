@@ -30,6 +30,7 @@ nonisolated extension StubCommunityTransport {
     func publishedRecord(of kind: CommunityUploadKind, submissionID: String) async throws -> String? {
         state.withLock { $0.publicationChecks[kind, default: []].append(submissionID) }
         await beforePublicationReturns?()
+        if let listingID = listingsBySubmission[submissionID] { return listingID }
         return try publicationResults[kind]?.get()
     }
 
@@ -37,6 +38,7 @@ nonisolated extension StubCommunityTransport {
     func holdsSubmission(_ submissionID: String) async throws -> Bool {
         state.withLock { $0.submissionChecks.append(submissionID) }
         await beforeHoldsSubmissionReturns?()
+        if goneSubmissions.contains(submissionID) { return false }
         return try holdsSubmissionResult.get()
     }
 
