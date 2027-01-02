@@ -156,13 +156,6 @@ struct MapSheet: View {
                 appModel.community.titleSearch.search(matching: presentation.searchText)
             }
         }
-        // The flag rather than the detent, which would put every drag that
-        // settles somewhere new through this body.
-        .onChange(of: presentation.isFullHeight) { _, isFullHeight in
-            if !isFullHeight {
-                searchFocused = false
-            }
-        }
         // A modifier of its own, so this body reads neither flag.
         .modifier(PushedScreenReport(
             presentation: presentation,
@@ -177,9 +170,11 @@ struct MapSheet: View {
             mapController: mapController
         ))
         .onTopEdgeChange(perform: onSheetTopChange)
-        .onChange(of: presentation.isAtMiddleDetent) { _, atMiddle in
-            onSheetDetentCommitted(atMiddle)
-        }
+        .modifier(SheetDetentReport(
+            presentation: presentation,
+            onMiddleChanged: onSheetDetentCommitted,
+            onLowered: { if searchFocused { searchFocused = false } }
+        ))
         .onDisappear {
             searchTask?.cancel()
             searchTask = nil
@@ -362,6 +357,24 @@ private extension MapSheet {
         // A push over the hike runs this builder again, and the closures
         // make every copy a new view: see `HikeDetailView+Equatable.swift`.
         .equatable()
+    }
+}
+
+/// The detent reports move the controls and dismiss a focused search. Reading
+/// either flag in the sheet itself would also rebuild the navigation stack.
+private struct SheetDetentReport: ViewModifier {
+    let presentation: SheetPresentation
+    let onMiddleChanged: (Bool) -> Void
+    let onLowered: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: presentation.isFullHeight) { _, isFullHeight in
+                if !isFullHeight { onLowered() }
+            }
+            .onChange(of: presentation.isAtMiddleDetent) { _, atMiddle in
+                onMiddleChanged(atMiddle)
+            }
     }
 }
 

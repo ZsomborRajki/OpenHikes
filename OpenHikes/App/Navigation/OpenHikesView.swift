@@ -218,12 +218,6 @@ struct OpenHikesView: View {
                         sheetMetrics.detentCommitted(toMiddle: atMiddle)
                     }
                 )
-                    .presentationDetents(SheetPresentation.detents, selection: sheet.detentBinding)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                    // On iOS the sheet keeps the system's adaptive glass.
-                    .presentationDragIndicator(.visible)
-                    .interactiveDismissDisabled()
-                    .horizontalSheetToolbar()
             }
             .onOpenURL { url in
                 appModel.hikeOpenRequests.forgetKept()

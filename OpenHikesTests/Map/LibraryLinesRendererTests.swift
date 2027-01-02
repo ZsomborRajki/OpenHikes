@@ -192,6 +192,22 @@ struct LibraryLinesRendererTests {
         #expect(Self.isNear(Self.pixel(canvas, x: 100, y: 129), try Self.expected(Self.blue, over: map)))
     }
 
+    @Test("a paused hike draws only runs within stroke reach, in route order")
+    func onlyNearbyRuns() {
+        let below = Self.across(at: Self.side + 100)
+        let above = Self.across(at: -100)
+        let edge = Self.across(at: -2)
+        let middle = Self.across(at: Self.side / 2)
+        let runs = [below, edge, above, middle]
+        let line = LibraryLinesRenderer.Line(
+            polylines: runs,
+            boundingMapRect: runs.reduce(MKMapRect.null) { $0.union($1.boundingMapRect) },
+            color: Self.red
+        )
+        #expect(line.runs(reaching: Self.tile, by: 3) == [edge, middle])
+        #expect(line.runs(reaching: Self.tile, by: 1) == [middle])
+    }
+
     @Test("a tile no line crosses is left as it was")
     func aTileWithNoLineIsUntouched() throws {
         let far = try Self.render([Self.line(Self.across(at: 10_000), Self.red)])

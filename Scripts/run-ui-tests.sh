@@ -45,9 +45,13 @@ suites=(
   AccessibilityUITests
   AccessibilityLabelUITests
 )
-# Measurement rather than automation, so --all leaves them out: they assert
-# nothing and only cost launches. Naming one explicitly still runs it.
-measurement_tests=(OpenHikesUITests/testLaunchPerformance)
+# Keep measurements off the parallel workers. Name one explicitly to run it.
+measurement_tests=(
+  OpenHikesUITests/testLaunchPerformance
+  OpenHikesUITests/testMapPanPerformance
+  OpenHikesUITests/testMapZoomPerformance
+  OpenHikesUITests/testMapSheetDragPerformance
+)
 
 # Tests that time out while the clones are still booting and pass on their own.
 # They run after the parallel pass, on one simulator. A test that fails with

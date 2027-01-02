@@ -25,6 +25,7 @@ nonisolated extension DirectionalPolylineRenderer {
     struct RunState {
         var runs: [MKPolyline] = []
         var pausedLegs: Set<Int> = []
+        var chevronPath: RouteChevrons.Path?
         /// Built by the first draw that needs them, and dropped by any change to how
         /// the line is stroked.
         var built: (scale: CGFloat, lines: [RunLine])?
@@ -60,6 +61,19 @@ nonisolated extension DirectionalPolylineRenderer {
             state.runs = pausedLegs.isEmpty ? [] : runs
             state.pausedLegs = pausedLegs
             state.built = nil
+            state.chevronPath = nil
+        }
+    }
+
+    /// Built once on the drawing thread. Only a change to the pauses changes
+    /// the distances on this renderer's polyline.
+    func chevronPath() -> RouteChevrons.Path {
+        let line = polyline
+        return runState.withLockUnchecked { state in
+            if let path = state.chevronPath { return path }
+            let path = RouteChevrons.Path(line: line, pausedLegs: state.pausedLegs)
+            state.chevronPath = path
+            return path
         }
     }
 
@@ -89,6 +103,7 @@ nonisolated extension DirectionalPolylineRenderer {
         composite(reached, alpha: borderAlpha, in: mapRect, zoomScale: zoomScale, context: context) { run in
             run.border?.draw(mapRect, zoomScale: zoomScale, in: context)
         }
+        guard (strokeColor?.cgColor.alpha ?? 0) < 1 else { return true }
         context.saveGState()
         context.setBlendMode(.clear)
         for run in reached {

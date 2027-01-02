@@ -20,7 +20,7 @@
 import SwiftUI
 
 struct HikingRoutesPicker: View {
-    @Binding var showsHikingRoutes: Bool
+    let settings: StoredSettings
 
     private static let cardSpacing: CGFloat = 24
     private static let horizontalMargin: CGFloat = 16
@@ -57,8 +57,8 @@ struct HikingRoutesPicker: View {
         showsRoutes: Bool,
         identifier: String
     ) -> some View {
-        MapModeCard(title: title, isSelected: showsHikingRoutes == showsRoutes, identifier: identifier) {
-            showsHikingRoutes = showsRoutes
+        MapModeCard(title: title, isSelected: settings.showsHikingRoutes == showsRoutes, identifier: identifier) {
+            settings.setHikingRoutes(showsRoutes)
         } thumbnail: {
             Image(image)
                 .resizable()

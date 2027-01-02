@@ -78,11 +78,18 @@ struct BorderedPolylineRendererTests {
     /// laid over it — the directional suite's basemap tests argue the figure.
     private static let seeThrough: UInt8 = 180
 
-    private static func seeThroughPixels(in canvas: Canvas) -> Int {
+    private static func seeThroughPixels(in canvas: Canvas, below alpha: UInt8 = seeThrough) -> Int {
         guard let data = canvas.context.data else { return 0 }
         let count = canvas.context.width * canvas.context.height
         let bytes = data.bindMemory(to: UInt8.self, capacity: count * 4)
-        return (0..<count).count { bytes[$0 * 4 + 3] < seeThrough }
+        return (0..<count).count { bytes[$0 * 4 + 3] < alpha }
+    }
+
+    @Test("an opaque stroke keeps the map fully opaque even along its anti-aliased edge")
+    func opaqueBorderedLineKeepsTheEdge() throws {
+        let line = DirectionalPolylineRendererTests.line(to: .init(latitude: 47.59, longitude: 12.90))
+        let canvas = try Self.renderOverBasemap(Self.renderer(on: line, border: Self.black), of: line)
+        #expect(Self.seeThroughPixels(in: canvas, below: .max) == 0)
     }
 
     /// Rows of column `x` that are no longer the map's grey — read off the

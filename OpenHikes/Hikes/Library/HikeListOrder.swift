@@ -30,7 +30,8 @@ enum HikeListOrder {
         _ hikes: [Hike],
         activeHikeID: UUID?,
         sort: HikeListSort,
-        positions: [UUID: Int]
+        positions: [UUID: Int],
+        alreadyNewestFirst: Bool = false
     ) -> [Hike] {
         let rest: [Hike]
         let active = activeHikeID.flatMap { id in hikes.first { $0.id == id } }
@@ -44,6 +45,10 @@ enum HikeListOrder {
                 return first.date > second.date
             }
             rest = ordered.map(\.hike)
+        } else if alreadyNewestFirst, sort == .newest {
+            // The map's query delivers this order. Pinning the active hike
+            // leaves the rest in it, without reading every date again.
+            rest = unpinned
         } else {
             // Measured once each, then sorted: ``HikeListSort`` says what the
             // other way round costs.

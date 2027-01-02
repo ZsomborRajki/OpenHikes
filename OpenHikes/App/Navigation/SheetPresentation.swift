@@ -378,8 +378,8 @@ final class SheetPresentation {
     /// Drives `.presentationDetents(_:selection:)`.
     ///
     /// **Built afresh on every pass and read as it is built, on purpose**,
-    /// unlike ``pathBinding``. That read makes the `.sheet` modifier's body a
-    /// reader of ``detent``, so a detent written from code hands the
+    /// unlike ``pathBinding``. That read makes `MapSheetDetents` a reader of
+    /// ``detent``, so a detent written from code hands the
     /// presentation a new binding. Without it the detent changes and the sheet
     /// does not move.
     var detentBinding: Binding<PresentationDetent> {

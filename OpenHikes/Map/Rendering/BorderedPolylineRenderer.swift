@@ -60,7 +60,8 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         // One read of the outline for the whole draw.
         let border = borderLine(forScale: contentScaleFactor)
-        let isolation = border == nil ? nil : isolationBounds(in: mapRect, zoomScale: zoomScale)
+        let clearsLine = border != nil && (strokeColor?.cgColor.alpha ?? 0) < 1
+        let isolation = clearsLine ? isolationBounds(in: mapRect, zoomScale: zoomScale) : nil
         if let isolation { context.beginTransparencyLayer(in: isolation, auxiliaryInfo: nil) }
         if let border {
             context.saveGState()
@@ -68,21 +69,20 @@ nonisolated final class BorderedPolylineRenderer: MKPolylineRenderer {
             // inherit.
             context.setLineDash(phase: 0, lengths: [])
             border.draw(mapRect, zoomScale: zoomScale, in: context)
-            // Clears what the line covers, and leaves a ring.
-            context.setBlendMode(.clear)
-            super.draw(mapRect, zoomScale: zoomScale, in: context)
+            // Only a translucent stroke needs the inside of its outline cleared.
+            if clearsLine {
+                context.setBlendMode(.clear)
+                super.draw(mapRect, zoomScale: zoomScale, in: context)
+            }
             context.restoreGState()
         }
         super.draw(mapRect, zoomScale: zoomScale, in: context)
         if isolation != nil { context.endTransparencyLayer() }
     }
 
-    /// Where to draw the line and its border into a transparency layer, or `nil`
-    /// under an opaque line, which paints back what the clear took. A translucent
-    /// one would be laid over the empty grid, white, instead of over the map: see
-    /// ``DirectionalPolylineRenderer``'s own `isolationBounds`.
+    /// Where to isolate a translucent line and its border from the map under
+    /// them. See ``DirectionalPolylineRenderer``'s own `isolationBounds`.
     private func isolationBounds(in mapRect: MKMapRect, zoomScale: MKZoomScale) -> CGRect? {
-        guard (strokeColor?.cgColor.alpha ?? 0) < 1 else { return nil }
         let reach = strokeReach(lineWidth: lineWidth, zoomScale: zoomScale)
         return layerRect(over: overlay.boundingMapRect, reach: reach, in: mapRect)
     }

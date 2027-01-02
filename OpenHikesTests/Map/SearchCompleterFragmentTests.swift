@@ -32,6 +32,11 @@ struct SearchCompleterFragmentTests {
         )
     }
 
+    @Test("a test launch has no live MapKit completer for its search field")
+    func noLiveCompleter() {
+        #expect(SearchCompleter.mapKitForThisLaunch() == nil)
+    }
+
     @Test("a fragment the hiker is typing is handed to MapKit")
     func typingAsks() {
         completer.update(query: "Königs")

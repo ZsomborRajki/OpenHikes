@@ -98,6 +98,60 @@ extension MapCoordinatorTests {
         #expect(map.projections == before + Pass.points, "a hit is what projects the line")
     }
 
+    @Test("a hit on a long route projects only the part near the tap")
+    func aHitProjectsTheNearbyStretch() {
+        let map = mapOverThePass(ProjectionCountingMapView.self)
+        let tap = screenPoint(Pass.longitude, in: map)
+        let coordinates = (0..<Pass.longPoints).map { index in
+            let along = (Double(index) / Double(Pass.longPoints - 1) - 0.5) * Pass.longSpan
+            return CLLocationCoordinate2D(latitude: Pass.latitude + along, longitude: Pass.longitude)
+        }
+        let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        let before = map.projections
+        let hit = MapView.Coordinator().nearestLine(to: tap, among: [line], in: map)
+
+        #expect(hit == 0)
+        #expect(map.projections > before, "distance is still measured in screen points")
+        #expect(map.projections - before < Pass.longPoints / 10)
+    }
+
+    @Test("when the whole hike fits under the tap each vertex is projected once")
+    func aDistantHikeProjectsEachVertexOnce() {
+        let map = mapOverThePass(ProjectionCountingMapView.self)
+        let tap = screenPoint(Pass.longitude, in: map)
+        let coordinates = (0..<Pass.longPoints).map { index in
+            let along = CGFloat(index) / CGFloat(Pass.longPoints - 1) - 0.5
+            let point = CGPoint(x: tap.x + Pass.tolerance * along, y: tap.y)
+            return map.convert(point, toCoordinateFrom: map)
+        }
+        let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
+        let before = map.projections
+        let hit = MapView.Coordinator().nearestLine(to: tap, among: [line], in: map)
+
+        #expect(hit == 0)
+        #expect(map.projections - before == Pass.longPoints)
+    }
+
+    @Test("a long leg crossing the tap is kept, and a detour around it leaves no shortcut")
+    func crossingAndDetour() {
+        let map = mapOverThePass(MKMapView.self)
+        let tap = screenPoint(Pass.longitude, in: map)
+        let reach = 2 * Pass.tolerance
+        func point(_ x: CGFloat, _ y: CGFloat) -> CLLocationCoordinate2D {
+            map.convert(CGPoint(x: tap.x + x * reach, y: tap.y + y * reach), toCoordinateFrom: map)
+        }
+        // Two corners have bounds over the tap. The line between them runs
+        // round the far side of the square.
+        let corners = [point(-1, 0), point(0, -1), point(1, -1), point(1, 1), point(0, 1), point(-1, 0)]
+        let around = corners.flatMap { Array(repeating: $0, count: 64) }
+        let detour = MKPolyline(coordinates: around, count: around.count)
+        let across = Array(repeating: point(-1, 0), count: 65) + [point(1, 0)]
+        let crossing = MKPolyline(coordinates: across, count: across.count)
+        let coordinator = MapView.Coordinator()
+        #expect(coordinator.nearestLine(to: tap, among: [detour], in: map) == nil)
+        #expect(coordinator.nearestLine(to: tap, among: [detour, crossing, crossing], in: map) == 1)
+    }
+
     // MARK: - However the camera is held
 
     /// The step that spares a miss the projection must never cost a hit. A

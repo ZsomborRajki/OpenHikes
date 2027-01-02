@@ -14,9 +14,8 @@
 //  `MapCommunityRoutes.swift` and `MapLibraryLines.swift`. While the trail
 //  maker is up a tap opens no hike: see `MapTrailDraftSelection.swift`.
 //
-//  A line's points are projected only when its bounding rectangle meets the
-//  ground under the tap: 20,000 points take 2.2 ms to project, and most taps
-//  are nowhere near the line.
+//  Only stretches whose bounds meet the ground under the tap are projected.
+//  Even a hit on a long route needs very little of it at walking scale.
 //
 
 import MapKit
@@ -181,12 +180,41 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
     func nearestLine(to point: CGPoint, among lines: [MKPolyline], in mapView: MKMapView) -> Int? {
         guard !lines.isEmpty else { return nil }
         let ground = Self.groundUnderTap(at: point, in: mapView)
-        let projected = lines.map { line in
-            // A line left out is kept as an empty one, so an index here is an
-            // index into `lines`.
-            Self.mayMeet(line.boundingMapRect, ground) ? Self.points(of: line, in: mapView) : []
+        var projected: [[CGPoint]] = []
+        var owners: [Int] = []
+        for (index, line) in lines.enumerated() where Self.mayMeet(line.boundingMapRect, ground) {
+            Self.forEachStretch(of: line, near: ground) { legs in
+                projected.append(Self.points(of: line, along: legs, in: mapView))
+                owners.append(index)
+            }
         }
-        return RouteHitTest.nearest(to: point, among: projected, tolerance: Self.lineTapTolerancePoints)
+        let nearest = RouteHitTest.nearest(to: point, among: projected, tolerance: Self.lineTapTolerancePoints)
+        return nearest.map { owners[$0] }
+    }
+
+    /// Project a shared endpoint once, but never join across a skipped
+    /// block. That would make a tappable shortcut across a detour.
+    private static func forEachStretch(
+        of line: MKPolyline,
+        near ground: MKMapRect,
+        _ visit: (Range<Int>) -> Void
+    ) {
+        guard line.pointCount > 0 else { return }
+        if ground.contains(line.boundingMapRect) {
+            visit(0..<(line.pointCount - 1))
+            return
+        }
+        var stretch: Range<Int>?
+        RouteLineBlock.forEach(in: line) { block in
+            if mayMeet(block.bounds, ground) {
+                let start = stretch?.lowerBound ?? block.legs.lowerBound
+                stretch = start..<block.legs.upperBound
+            } else if let legs = stretch {
+                visit(legs)
+                stretch = nil
+            }
+        }
+        if let stretch { visit(stretch) }
     }
 
     /// The index of the spot a finger at `point` is on, chosen as
@@ -231,12 +259,12 @@ extension MapView.Coordinator: UIGestureRecognizerDelegate {
 
     /// One polyline's points in the map's own screen space, which the tolerance
     /// is a number in.
-    static func points(of line: MKPolyline, in mapView: MKMapView) -> [CGPoint] {
+    private static func points(of line: MKPolyline, along legs: Range<Int>, in mapView: MKMapView) -> [CGPoint] {
         var coordinates = [CLLocationCoordinate2D](
             repeating: kCLLocationCoordinate2DInvalid,
-            count: line.pointCount
+            count: legs.count + 1
         )
-        line.getCoordinates(&coordinates, range: NSRange(location: 0, length: line.pointCount))
+        line.getCoordinates(&coordinates, range: NSRange(location: legs.lowerBound, length: legs.count + 1))
         return coordinates.map { mapView.convert($0, toPointTo: mapView) }
     }
 

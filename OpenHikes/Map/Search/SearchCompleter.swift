@@ -20,7 +20,7 @@ final class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
 
     var suggestions: [MKLocalSearchCompletion] = []
 
-    @ObservationIgnored private let completer: MKLocalSearchCompleter
+    @ObservationIgnored private let completer: MKLocalSearchCompleter?
     /// Whether the next query is worth asking.
     @ObservationIgnored private var policy = SearchQueryPolicy()
 
@@ -29,11 +29,19 @@ final class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
     /// and no body may re-run for that.
     @ObservationIgnored private(set) var region: MKCoordinateRegion?
 
+    /// UI tests type into the same field to find a hike in the library.
+    /// Those words must stay on the device.
+    static func mapKitForThisLaunch() -> MKLocalSearchCompleter? {
+        guard !AppLaunchEnvironment.isRunningTests else { return nil }
+        return MKLocalSearchCompleter()
+    }
+
     /// `completer` is a parameter so that a test can hand in one that records
     /// what it was asked and never asks Apple.
-    init(completer: MKLocalSearchCompleter = MKLocalSearchCompleter()) {
+    init(completer: MKLocalSearchCompleter? = SearchCompleter.mapKitForThisLaunch()) {
         self.completer = completer
         super.init()
+        guard let completer else { return }
         completer.delegate = self
         // Physical features are the peaks, passes and lakes a hiker types.
         // Without them the completer offers the hotel named after the mountain.
@@ -54,7 +62,7 @@ final class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
         self.region = region
         // MapKit answers an outstanding fragment again whenever `region` is
         // assigned, so a settle that did not move the map is not passed on.
-        guard !Self.isEquivalent(completer.region, region) else { return }
+        guard let completer, !Self.isEquivalent(completer.region, region) else { return }
         completer.region = region
     }
 
@@ -86,7 +94,7 @@ final class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
         case .ignore:
             break
         case .request(let fragment):
-            completer.queryFragment = fragment
+            completer?.queryFragment = fragment
         }
     }
 
@@ -103,8 +111,8 @@ final class SearchCompleter: NSObject, MKLocalSearchCompleterDelegate {
     /// (``regionDidSettle(_:)``), so every pan after a search would ask again
     /// and refill the list.
     private func forgetFragment() {
-        completer.cancel()
-        completer.queryFragment = ""
+        completer?.cancel()
+        completer?.queryFragment = ""
     }
 
     /// Ends autocomplete for a search the hiker has finished, and records
