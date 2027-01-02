@@ -124,8 +124,9 @@ struct WeatherBadge: View {
         }
     }
 
-    /// What VoiceOver reads out. The age is spoken once the reading is stale,
-    /// because the dimming says it only to the eye.
+    /// What VoiceOver reads out. When the reading was taken is spoken once it
+    /// is stale, because the dimming says that only to the eye. The time and
+    /// not the age, which would stand still until the next reading.
     private var spokenValue: String {
         switch state {
         case .idle:
@@ -139,7 +140,7 @@ struct WeatherBadge: View {
                 String(
                     localized: """
                         \(snapshot.spokenTemperature()), \(snapshot.conditionDescription), last updated \
-                        \(snapshot.formattedAge()) ago
+                        \(snapshot.formattedCaptureTime())
                         """
                 )
             } else {

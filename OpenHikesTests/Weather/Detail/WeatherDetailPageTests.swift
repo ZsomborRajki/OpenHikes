@@ -29,7 +29,8 @@ struct WeatherDetailPageTests {
                 placeName: vienna.placeName,
                 eyebrow: nil,
                 clock: WeatherForecastClock(),
-                marks: nil
+                marks: nil,
+                moment: WeatherSheetMoment()
             )
         )
     }

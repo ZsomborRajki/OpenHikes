@@ -63,6 +63,7 @@ struct WeatherDetailView: View {
     /// `nil` until WeatherKit answers, and for good if it never does.
     @State private var marks: WeatherAttributionMarks?
     @State private var titleIsInBar = false
+    @State private var moment = WeatherSheetMoment()
 
     var body: some View {
         NavigationStack {
@@ -71,7 +72,8 @@ struct WeatherDetailView: View {
                 placeName: placeName,
                 eyebrow: eyebrow,
                 clock: forecastClock(locale: locale),
-                marks: marks
+                marks: marks,
+                moment: moment
             )
             .onScrollGeometryChange(for: Bool.self) { [titleFold] geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top > titleFold
@@ -103,6 +105,7 @@ struct WeatherDetailView: View {
         .task { marks = await AppleWeatherAttribution.marks() }
         // Apart from the credits' task, so that neither waits on the other.
         .weatherPlaceLookup(weather)
+        .runsWeatherMoment(moment)
     }
 
     /// The city the forecast is for, and the subject's own name only where no
@@ -126,12 +129,8 @@ struct WeatherDetailView: View {
     }
 }
 
-/// The sheet under its bar: the sky, and the panels on it.
-///
-/// **One moment and one light for both.** The sky asks whether the sun is up and
-/// the *Daylight* card draws where it is, so read apart they can put a night
-/// sky over a card with the sun up. A view of its own, or a title moving into
-/// the bar would draw the sky at a later moment than the panels.
+/// The sheet under its bar: the sky, and the panels on it, all drawn at one
+/// moment (``WeatherSheetMoment``), which this body hands on and never reads.
 struct WeatherDetailPage: View {
     private static let bottomPadding: CGFloat = 24
 
@@ -140,14 +139,11 @@ struct WeatherDetailPage: View {
     let eyebrow: String?
     let clock: WeatherForecastClock
     let marks: WeatherAttributionMarks?
+    let moment: WeatherSheetMoment
 
     var body: some View {
-        let now = Date.now
         let calendar = WeatherForecastDay.calendar(in: clock.zone)
         let snapshot = weather.current
-        let days = snapshot.map { WeatherDaySummary.upcoming(in: $0.days, asOf: now, calendar: calendar) } ?? []
-        let today = snapshot.flatMap { WeatherToday($0, asOf: now, calendar: calendar) }
-        let sky = snapshot.map { WeatherSky($0, today: today, asOf: now) } ?? .unknown
         ScrollView {
             // Not a lazy stack: a panel below its fold is absent from the
             // element tree, where the UI tests look for the wind.
@@ -164,9 +160,12 @@ struct WeatherDetailPage: View {
                     // view as the sheet opens, at either height and at any text
                     // size (``WeatherAttributionBanner``).
                     WeatherAttributionBanner(marks: marks)
-                    WeatherHero(snapshot: snapshot, placeName: placeName, eyebrow: eyebrow, today: today?.day)
+                    WeatherAtMoment(moment: moment) { now in
+                        let today = snapshot.flatMap { WeatherToday($0, asOf: now, calendar: calendar) }
+                        WeatherHero(snapshot: snapshot, placeName: placeName, eyebrow: eyebrow, today: today?.day)
+                    }
                     if let snapshot {
-                        WeatherReading(snapshot: snapshot, now: now, days: days, today: today, clock: clock)
+                        WeatherReading(snapshot: snapshot, moment: moment, calendar: calendar, clock: clock)
                     }
                 case .unavailable:
                     WeatherUnavailableNotice(placeName: placeName)
@@ -178,8 +177,7 @@ struct WeatherDetailPage: View {
             .padding(.bottom, Self.bottomPadding)
             .frame(maxWidth: .infinity)
         }
-        .background { WeatherSkyBackdrop(sky: sky) }
-        .environment(\.weatherSky, sky)
+        .modifier(WeatherSkyBehind(snapshot: snapshot, moment: moment, calendar: calendar))
     }
 }
 
@@ -187,32 +185,65 @@ struct WeatherDetailPage: View {
 /// weather is merely doing, then what a hiker acts on soonest first.
 private struct WeatherReading: View {
     let snapshot: WeatherSnapshot
-    let now: Date
-    let days: [WeatherDaySummary]
-    let today: WeatherToday?
+    let moment: WeatherSheetMoment
+    let calendar: Calendar
     let clock: WeatherForecastClock
 
     var body: some View {
-        let hours = WeatherHourSummary.upcoming(in: snapshot.hourly, asOf: now)
         if case .active(let alerts) = snapshot.alerts {
             WeatherAlertsCard(alerts: WeatherAlertSummary.worstFirst(alerts))
         }
-        if !hours.isEmpty {
-            WeatherHourlyCard(hours: hours, now: now, clock: clock)
+        WeatherAtMoment(moment: moment) { now in
+            let hours = WeatherHourSummary.upcoming(in: snapshot.hourly, asOf: now)
+            if !hours.isEmpty {
+                WeatherHourlyCard(
+                    hours: hours,
+                    inProgress: hours.first { $0.isInProgress(asOf: now) }?.id,
+                    clock: clock
+                )
+            }
         }
-        WeatherDailyCard(
-            days: days,
-            today: today?.day,
-            current: today?.holdsReading == true ? snapshot.temperature : nil,
-            timeZone: clock.zone
-        )
+        WeatherAtMoment(moment: moment) { now in
+            let today = today(asOf: now)
+            WeatherDailyCard(
+                days: WeatherDaySummary.upcoming(in: snapshot.days, asOf: now, calendar: calendar),
+                today: today?.day,
+                current: today?.holdsReading == true ? snapshot.temperature : nil,
+                timeZone: clock.zone
+            )
+        }
         WeatherExposureTiles(temperature: snapshot.temperature, conditions: snapshot.conditions)
         WeatherWindCard(wind: snapshot.conditions.wind)
-        if let daylight = today?.daylight, daylight.hasDaylightTimes {
-            WeatherDaylightCard(daylight: daylight, now: now, clock: clock)
+        WeatherAtMoment(moment: moment) { now in
+            if let daylight = today(asOf: now)?.daylight, daylight.hasDaylightTimes {
+                WeatherDaylightCard(daylight: daylight, now: now, clock: clock)
+            }
         }
         WeatherContextTiles(conditions: snapshot.conditions)
-        WeatherStandingCard(snapshot: snapshot, now: now)
+        WeatherAtMoment(moment: moment) { now in
+            WeatherStandingCard(snapshot: snapshot, now: now)
+        }
+    }
+
+    private func today(asOf now: Date) -> WeatherToday? {
+        WeatherToday(snapshot, asOf: now, calendar: calendar)
+    }
+}
+
+/// The sky behind the page, and in its environment for the panels' fill.
+private struct WeatherSkyBehind: ViewModifier {
+    let snapshot: WeatherSnapshot?
+    let moment: WeatherSheetMoment
+    let calendar: Calendar
+
+    func body(content: Content) -> some View {
+        let now = moment.now
+        let sky = snapshot.map { snapshot in
+            WeatherSky(snapshot, today: WeatherToday(snapshot, asOf: now, calendar: calendar), asOf: now)
+        } ?? .unknown
+        content
+            .background { WeatherSkyBackdrop(sky: sky) }
+            .environment(\.weatherSky, sky)
     }
 }
 

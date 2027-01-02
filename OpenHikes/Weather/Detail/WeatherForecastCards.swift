@@ -20,7 +20,9 @@ struct WeatherHourlyCard: View {
     private static let rowSpacing: CGFloat = 8
 
     let hours: [WeatherHourSummary]
-    let now: Date
+    /// The hour named *Now*. Not the time itself, which would draw the strip
+    /// again every minute of the hour.
+    let inProgress: WeatherHourSummary.ID?
     let clock: WeatherForecastClock
 
     var body: some View {
@@ -60,7 +62,7 @@ struct WeatherHourlyCard: View {
 
     /// The hour's own time, or "Now" for the hour in progress.
     private func label(for hour: WeatherHourSummary) -> String {
-        hour.isInProgress(asOf: now)
+        hour.id == inProgress
             ? String(localized: "Now", comment: "The first column of the hourly forecast, in place of the hour")
             : clock.hour(hour.date)
     }
