@@ -155,7 +155,8 @@ struct WalkShareStatsBox: View {
 
     private func figure(_ stat: WalkShareStat, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2 * metric) {
-            Text(stat.label.uppercased())
+            Text(stat.label)
+                .textCase(.uppercase)
                 .font(.system(size: Self.labelSize * metric, weight: .semibold))
                 .tracking(Self.labelTracking * metric)
                 .opacity(Self.labelOpacity)
