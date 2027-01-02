@@ -1052,9 +1052,9 @@ Maps*. `OfflineCountries` is the one owner, on the main actor, and
   (`OfflineCountries+Extras.swift`): never a launch, a read of the list or the
   end of another download.
 - **Owned by an index, not a row**, because MapKit's drawing threads read the
-  list (`OfflineCountryStore`). The launch sweep deletes every archive the
-  index does not hold, and never a file it names, one that will not open
-  included.
+  list (`OfflineCountryStore`). The launch sweep deletes every archive that
+  neither the index nor the list of downloads under way names, and never a file
+  the index names, one that will not open included.
 - **An index that cannot be read is not an empty one**
   (`OfflineCountryStore.List`), and nothing is opened, resumed or swept on it.
   A change to `OfflineCountryStore.Record`, or to the manifest's `Country`

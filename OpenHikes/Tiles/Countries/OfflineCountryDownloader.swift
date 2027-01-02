@@ -54,7 +54,7 @@ nonisolated struct OfflineCountryTransfer: Hashable, Sendable {
 
 nonisolated enum OfflineCountryDownloadEvent: Sendable {
     /// It stopped, with resume data where the session kept any, and `cancelled`
-    /// when the app asked for that.
+    /// when that was asked for and nothing says it was the system that did.
     case failed(OfflineCountryTransfer, resumeData: Data?, cancelled: Bool)
     /// The file is whole in the staging directory, under its key's name.
     case finished(OfflineCountryTransfer)
@@ -62,7 +62,9 @@ nonisolated enum OfflineCountryDownloadEvent: Sendable {
 
     /// `transfer` ended with no file, for `error` where the session gives one.
     /// The system's own cancel, the app closed in the app switcher included,
-    /// carries its reason. One without is the app's, heard by a later launch.
+    /// carries its reason. One without is taken for the app's, heard by a later
+    /// launch, unless this launch started the task
+    /// (``OfflineCountries/handle(_:)``).
     static func stopped(_ transfer: OfflineCountryTransfer, by error: NSError?) -> Self {
         let info = error?.userInfo ?? [:]
         return .failed(
