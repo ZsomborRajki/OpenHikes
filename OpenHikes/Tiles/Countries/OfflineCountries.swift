@@ -135,6 +135,9 @@ final class OfflineCountries {
     /// Whether the launch is still picking up what was coming down, which
     /// ``bringGainedFiles()`` waits for: see ``recovering``.
     @ObservationIgnored private var isRecovering = false
+    /// The files that stopped with no row to say so, for the launch's row or the
+    /// next try to carry on from (``handle(_:)``).
+    @ObservationIgnored private var stops: [OfflineCountryDownloadKey: OfflineCountryDownload.Stop] = [:]
     /// The launch's opening of the archives: see ``launchOpening(within:)``.
     @ObservationIgnored private(set) lazy var launchOpened = LaunchOpening(isOpen: archives == nil)
 
@@ -200,24 +203,6 @@ final class OfflineCountries {
             let gained = Self.gained(by: listed, since: record)
             if !gained.isEmpty { begin(listed, bringing: gained, isAsked: false) }
         }
-    }
-
-    /// The parts of an area the switches ask for.
-    var wantedExtras: OfflineCountryExtras {
-        OfflineCountryExtras(detail: includesDetail, elevation: includesElevation)
-    }
-
-    /// The area `record` is of, as the list offers it now, where that is the
-    /// same build. What it names may have grown since the area came down.
-    func offeredBuild(of record: Record) -> Country? {
-        offered.first { $0.id == record.country.id && $0.build == record.country.build }
-    }
-
-    /// The files `listed` names that every download takes and `record`, an area
-    /// down as the same build, does not hold.
-    nonisolated static func gained(by listed: Country, since record: Record) -> [OfflineCountryManifest.File] {
-        let held = Set(record.files.map(\.fileName))
-        return listed.files.filter { !$0.role.isOptional && !held.contains($0.fileName) }
     }
 
     /// Where the file of every downloaded area is kept, whether or not it is
@@ -302,10 +287,12 @@ final class OfflineCountries {
         for file in files {
             let progress = download.progress(of: file.role)
             guard !progress.isStaged, !progress.isInFlight else { continue }
+            let key = Self.key(country, file)
+            let stop = stops.removeValue(forKey: key)
             let task = downloader.start(
-                Self.key(country, file),
+                key,
                 from: server.url(of: file),
-                resumeData: progress.resumeData
+                resumeData: progress.resumeData ?? stop?.resumeData
             )
             download.began(file.role, transfer: task)
         }
@@ -333,17 +320,6 @@ final class OfflineCountries {
         return isListed ? nil : .space
     }
 
-    /// What downloading `country` asks for: every file the switches say, or, of
-    /// an area on the device as that build, only the files that would not open
-    /// and those its build has gained.
-    func filesToFetch(for country: Country) -> [OfflineCountryManifest.File] {
-        guard let record = installed[country.id], record.country.build == country.build else {
-            return country.files(with: wantedExtras)
-        }
-        let failed = unopenable[country.id] ?? []
-        return record.files.filter { failed.contains($0.role) } + Self.gained(by: country, since: record)
-    }
-
     /// Stops `id`'s download and keeps nothing it brought. An area in
     /// ``recovering`` has no row, so the list of downloads under way says
     /// whether there is one.
@@ -364,6 +340,7 @@ final class OfflineCountries {
         guard downloads[id] != nil || !waiting.isEmpty else { return true }
         if mayBeListed, !writePending({ $0.removeAll { $0.country.id == id } }) { return false }
         recovering.remove(id)
+        stops = stops.filter { $0.key.country != id }
         let download = downloads.removeValue(forKey: id)
         downloader?.cancel(country: id)
         let files = (download?.files ?? []) + waiting.flatMap(\.files)
@@ -403,7 +380,12 @@ final class OfflineCountries {
             }
         case let .failed(transfer, resumeData, cancelled):
             guard !cancelled else { return }
-            download(for: transfer)?.stopped(transfer.key.role, resumeData: resumeData)
+            if let download = download(for: transfer) {
+                download.stopped(transfer.key.role, resumeData: resumeData)
+            } else if holdings != .read || recovering.contains(transfer.key.country) {
+                // The session can say so before the launch has made the row.
+                stops[transfer.key] = OfflineCountryDownload.Stop(resumeData: resumeData)
+            }
         }
     }
 
@@ -482,10 +464,6 @@ final class OfflineCountries {
             download.forget(file.role)
         }
         download.set(.failed(.space))
-    }
-
-    private static func key(_ country: Country, _ file: OfflineCountryManifest.File) -> OfflineCountryDownloadKey {
-        OfflineCountryDownloadKey(country: country.id, build: country.build, role: file.role)
     }
 }
 
@@ -685,25 +663,6 @@ extension OfflineCountries {
         bringGainedFiles()
     }
 
-    @concurrent
-    private static func sweep(
-        _ store: OfflineCountryStore,
-        keeping records: [Record],
-        pending: [OfflineCountryStore.Pending]
-    ) async {
-        store.sweep(keeping: records, pending: pending)
-    }
-
-    @concurrent
-    private static func cachedManifest(in store: OfflineCountryStore) async -> OfflineCountryManifest? {
-        store.cachedManifest()
-    }
-
-    @concurrent
-    private static func cache(_ manifest: OfflineCountryManifest, in store: OfflineCountryStore) async {
-        try? store.cache(manifest)
-    }
-
     /// Whether `entry` is a download the index has already installed: its
     /// build, with every file it asked for, none of them staged, coming down or
     /// refused by this launch's opening.
@@ -734,13 +693,16 @@ extension OfflineCountries {
     /// (``OfflineCountryDownload/isCurrent(_:for:)``).
     private func resumePending(_ pending: [OfflineCountryStore.Pending]) async {
         guard !pending.isEmpty else { return }
-        let running = await downloader?.running() ?? [:]
+        let listed = await downloader?.running() ?? [:]
         for entry in pending {
             // Reached: from here its area has its row, or is nobody's.
             defer { recovering.remove(entry.country.id) }
             guard store.pending().contains(entry),
                   downloads[entry.country.id]?.hasStartedTransfers != true
             else { continue }
+            // Less what has stopped since the session listed it: the areas before
+            // this one can have taken seconds to check.
+            let running = listed.filter { stops[$0.key] == nil }
             if isAlreadyInstalled(entry, running: running) {
                 // Where the list refuses the write, the area is drawn either
                 // way, and the next launch asks again.
@@ -763,7 +725,8 @@ extension OfflineCountries {
                     download.began(file.role)
                     download.wrote(written, of: file.role)
                 } else if !isQuiet {
-                    download.set(.failed(.connection))
+                    let stop = stops.removeValue(forKey: Self.key(country, file))
+                    download.stopped(file.role, resumeData: stop?.resumeData)
                 }
             }
             if download.isStaged { await finish(download) }
