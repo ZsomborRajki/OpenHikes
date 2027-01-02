@@ -15,6 +15,7 @@
 //  was.
 //
 
+import CoreLocation
 import Foundation
 @testable import OpenHikes
 import Testing
@@ -210,6 +211,25 @@ extension CuratedTrailSourceTests {
 
         #expect(try await source.trail(of: row.relationID, at: row.coordinate) == row)
         #expect(await overpass.requestCount == 0)
+    }
+
+    /// Overpass can have drawn the row from a newer revision than the square's.
+    @Test("a route whose square holds another revision than its row is asked of Overpass")
+    func anotherRevisionInTheSquareIsNotOpened() async throws {
+        let (source, overpass) = Self.makeSource(
+            [Self.ok(Self.geometryBody)],
+            cells: TrailCellLibrary(server: Self.squaresOfTheValley, directory: Scratch.path())
+        )
+        let row = try #require(try await Self.search(source, area: Self.visibleArea).first)
+        await source.remember(Self.otherRoutes[...])
+        let moved = CLLocationCoordinate2D(
+            latitude: row.coordinate.latitude + 0.0001,
+            longitude: row.coordinate.longitude
+        )
+
+        _ = try await source.trail(of: row.relationID, at: moved)
+
+        #expect(await overpass.requestCount == 1)
     }
 
     @Test("a route no square here holds is asked of Overpass")
