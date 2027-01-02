@@ -637,6 +637,9 @@ extension TrailDraftController {
             // and refused there would be a tap that adds and says nothing.
             let marked = draft.places.map { TrailPlace(coordinate: $0.clCoordinate) }
             finder.search(along: draft.routeCoordinates, avoiding: marked)
+        } else {
+            // What an earlier tap said of places is no answer to this one.
+            finder.dismissNotice()
         }
         if finder.filter.photosShown, let area = finder.searchableArea {
             photos.search(in: area)
