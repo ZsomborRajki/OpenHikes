@@ -237,7 +237,7 @@ extension MapSheetHikes {
     /// that. See ``CommunityReviewQueue``.
     @ViewBuilder var reviewSection: some View {
         CommunityReviewOutcomeSection(queue: review)
-        if !review.waiting.isEmpty {
+        if !review.waiting.isEmpty || review.waiting.mayHaveMore {
             Section {
                 ForEach(review.waiting.hikes) { pending in
                     CommunityReviewRow(submissionID: pending.submissionID, queue: review) {
@@ -265,6 +265,10 @@ extension MapSheetHikes {
                 // rows' own.
                 Text("Pending Review (\(review.waiting.count))")
                     .accessibilityIdentifier("community-review-section")
+            } footer: {
+                if review.waiting.mayHaveMore {
+                    Text("There may be more to review than this list shows.")
+                }
             }
         }
     }

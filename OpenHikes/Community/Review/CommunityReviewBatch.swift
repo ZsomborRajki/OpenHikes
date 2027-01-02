@@ -20,6 +20,10 @@ nonisolated struct CommunityReviewBatch: Equatable, Sendable {
     /// Photographs somebody has offered to put on a hike that already exists,
     /// oldest first.
     var photographs: [CommunityPendingPhotos] = []
+    /// Whether the look stopped before the end of the queue, at a limit or at a
+    /// page that failed. The list says so, or work it did not reach would be
+    /// taken for none.
+    var mayHaveMore = false
 
     /// Nothing to review. Not the same as not being a reviewer, which only
     /// ``CommunityReviewQueue/isReviewer`` says.
@@ -39,7 +43,8 @@ nonisolated struct CommunityReviewBatch: Equatable, Sendable {
     func excluding(submissions names: Set<String>) -> Self {
         Self(
             hikes: hikes.filter { !names.contains($0.submissionID) },
-            photographs: photographs.filter { !names.contains($0.photoSubmissionID) }
+            photographs: photographs.filter { !names.contains($0.photoSubmissionID) },
+            mayHaveMore: mayHaveMore
         )
     }
 }

@@ -229,7 +229,8 @@ nonisolated protocol CommunityPublishing: Sendable {
     /// A notice whose submission is missing or already published, or that names
     /// something else, is left out, and the read pages past it. Several for one
     /// submission are one entry: the ceiling is on entries a reviewer can act
-    /// on, not on notices.
+    /// on, not on notices. An answer that stopped short says so
+    /// (``CommunityReviewBatch/mayHaveMore``).
     @concurrent
     func reviewQueue() async throws -> CommunityReviewBatch
 
@@ -279,10 +280,9 @@ nonisolated protocol CommunityPublishing: Sendable {
     ///
     /// What was reviewed is what is published. The words are `pending`'s, a
     /// reviewer's corrections included. The start, the length and the
-    /// outline come from `route`, and one on the submission that is not this
-    /// route's is replaced. One another reviewer has
-    /// deleted throws ``CommunityFailure/noLongerAvailable``, and nothing is
-    /// saved.
+    /// outline come from `route`, and an outline on the submission that is not
+    /// this route's is replaced. A submission another reviewer has deleted
+    /// throws ``CommunityFailure/noLongerAvailable``, and nothing is saved.
     ///
     /// The listing is saved before the notice is deleted, so a failure between
     /// the two leaves the hike in the queue and not lost from both places.
