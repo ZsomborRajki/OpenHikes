@@ -66,12 +66,13 @@ nonisolated protocol TrailGraphProviding: Sendable {
     /// ``TrailGraphSquareLibrary/downloadSupersedes(_:readOver:)``. Cheap
     /// enough to ask on every answer.
     func downloadArrival(of region: TrailGraphRegion) -> Date?
-    /// Keeps `regions`, those the recording under way has walked in, in memory
-    /// until the next call names others. Synchronous, so that the region a fix
-    /// arrives in is held before anything is read for it.
+    /// Names the regions the recording under way has walked in, until the next
+    /// call names others. The newest few stay in memory whatever else is read,
+    /// for live matching. Synchronous, so that the region a fix arrives in is
+    /// held before anything is read for it.
     func holdForRecording(_ regions: Set<TrailGraphRegion>)
-    /// Lets go of every region in memory but those held for a recording. Each
-    /// is read from disk again when it is next asked for.
+    /// Lets go of every region in memory but the newest few of a recording.
+    /// Each is read from disk again when it is next asked for.
     func releaseMemory() async
 }
 
@@ -569,9 +570,12 @@ extension OverpassTrailGraphProvider {
         return memory[key] ?? stored
     }
 
+    /// One file at a time, behind those already being read: a city's region
+    /// takes hundreds of megabytes to decode, and two at once could end the app.
     private func beginReading(_ key: TrailGraphRegion) -> Task<CachedGraph?, Never> {
         let url = fileURL(for: key)
-        let reading = Task {
+        let reading = Task { [ahead = Array(readings.values)] in
+            for earlier in ahead { _ = await earlier.value }
             let stored = await Self.decodeFile(at: url)
             readings[key] = nil
             if let stored, memory[key] == nil { remember(stored, for: key) }
@@ -604,16 +608,18 @@ extension OverpassTrailGraphProvider {
             let count = memory[old]?.graph.edges.count ?? 0
             if letGo(of: old) { edges -= count }
         }
-        // The count holds whatever a recording holds and the disk refuses.
+        // The count bounds what the disk refuses too.
         if memory.count > Self.maximumMemoryRegions {
             memory.removeFirst(memory.count - Self.maximumMemoryRegions)
         }
     }
 
-    /// The regions in memory that no recording holds, least recently used
-    /// first.
+    /// The regions in memory but the newest few of a recording, least recently
+    /// used first. Not all it walked in: a long ride's would be held in the
+    /// background through every memory warning, and only Stop reads them again.
     private func releasableRegions() -> [TrailGraphRegion] {
-        let held = recordingRegions.withLock(\.self)
+        let walked = recordingRegions.withLock(\.self)
+        let held = memory.keys.filter(walked.contains).suffix(Self.minimumMemoryRegions)
         return memory.keys.filter { !held.contains($0) }
     }
 

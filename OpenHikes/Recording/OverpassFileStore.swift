@@ -47,10 +47,10 @@ nonisolated enum OverpassCache {
     /// Deletes the oldest files in `directory` past `maximumFiles`, and the
     /// staged writes that never finished.
     ///
-    /// Oldest by modification date: when a graph tile was last *written*, and
-    /// when a file of an ``OverpassFileStore``, which re-stamps what it hands
-    /// back, was last *used*. A staged write is not counted, or it would push a
-    /// stored answer out.
+    /// Oldest by modification date: when a graph tile was last written or let
+    /// go of in memory, and when a file of an ``OverpassFileStore``, which
+    /// re-stamps what it hands back, was last *used*. A staged write is not
+    /// counted, or it would push a stored answer out.
     ///
     /// - Parameter oldestUse: Files dated before this go too, however few
     ///   there are. Left out by the trail graph's cache, which still serves a
