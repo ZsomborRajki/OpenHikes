@@ -39,7 +39,7 @@ struct CloudKitDownloadedPhotosTests {
     private var downloads: URL { folder.appending(path: "downloads", directoryHint: .isDirectory) }
     private let pins = (0..<Self.photoCount).map { index in
         CommunityPhotoPin(
-            capturedAt: Date(timeIntervalSince1970: Double(index)),
+            capturedAt: published.addingTimeInterval(Double(index)),
             coordinate: CLLocationCoordinate2D(latitude: 47 + Double(index), longitude: 12)
         )
     }

@@ -48,7 +48,7 @@ struct CloudKitPhotoRewriteTests {
         init(_ kind: Kind, in database: ScriptedCommunityDatabase) throws {
             let record = try #require(database.record(named: name))
             photos = (record[kind.photos] as? [CKAsset] ?? []).compactMap { $0.fileURL?.lastPathComponent }
-            pins = CloudKitCommunityTransport.decodePins(in: record, field: kind.pins)
+            pins = CloudKitCommunityTransport.decodePins(in: record, takenOn: .distantPast, field: kind.pins)
         }
     }
 
@@ -67,7 +67,7 @@ struct CloudKitPhotoRewriteTests {
             try Data("photo \(index)".utf8).write(to: file)
             return CommunityKeptPhoto(
                 pin: CommunityPhotoPin(
-                    capturedAt: Date(timeIntervalSince1970: Double(index)),
+                    capturedAt: Date(timeIntervalSince1970: 1_750_000_000 + Double(index)),
                     coordinate: nil
                 ),
                 fileURL: file

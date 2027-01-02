@@ -78,7 +78,7 @@ struct CommunityAssetDecodingTests {
     func pinsRoundTripInOrder() throws {
         let written = pins(3)
 
-        let read = CloudKitCommunityTransport.decodePins(in: try record(carrying: written))
+        let read = CloudKitCommunityTransport.decodePins(in: try record(carrying: written), takenOn: Self.hikeDate)
 
         #expect(read == written)
     }
@@ -89,7 +89,7 @@ struct CommunityAssetDecodingTests {
     /// belong in the list rather than on the map.
     @Test("a record with no pin asset has no pins")
     func recordWithoutPinAssetHasNoPins() {
-        #expect(CloudKitCommunityTransport.decodePins(in: submission()).isEmpty)
+        #expect(CloudKitCommunityTransport.decodePins(in: submission(), takenOn: Self.hikeDate).isEmpty)
     }
 
     /// An asset CloudKit has not cached, which is a file that is simply not
@@ -101,7 +101,7 @@ struct CommunityAssetDecodingTests {
             fileURL: directory.appendingPathComponent("never-written.json", isDirectory: false)
         )
 
-        #expect(CloudKitCommunityTransport.decodePins(in: record).isEmpty)
+        #expect(CloudKitCommunityTransport.decodePins(in: record, takenOn: Self.hikeDate).isEmpty)
     }
 
     /// A file that exists and is not what it claims to be.
@@ -117,7 +117,7 @@ struct CommunityAssetDecodingTests {
             containing: Data("not a pin list".utf8)
         )
 
-        #expect(CloudKitCommunityTransport.decodePins(in: record).isEmpty)
+        #expect(CloudKitCommunityTransport.decodePins(in: record, takenOn: Self.hikeDate).isEmpty)
     }
 
     /// A field holding something that is not an asset at all.
@@ -126,7 +126,49 @@ struct CommunityAssetDecodingTests {
         let record = submission()
         record[CommunitySchema.Submission.photoPins] = "a string, somehow"
 
-        #expect(CloudKitCommunityTransport.decodePins(in: record).isEmpty)
+        #expect(CloudKitCommunityTransport.decodePins(in: record, takenOn: Self.hikeDate).isEmpty)
+    }
+
+    /// The entry stays: the list pairs with the photographs by count.
+    @Test("a pin with a place off the map or a time nobody took a photo at keeps its entry without them")
+    func implausiblePinsAreBlanked() throws {
+        var written = pins(4)
+        written[0].latitude = 999
+        written[1].longitude = 1e300
+        written[2].capturedAt = Date(timeIntervalSince1970: -946_080_000_000)
+
+        let read = CloudKitCommunityTransport.decodePins(in: try record(carrying: written), takenOn: Self.hikeDate)
+
+        #expect(read.count == written.count)
+        #expect(read[0] == CommunityPhotoPin(capturedAt: written[0].capturedAt, coordinate: nil))
+        #expect(read[1] == CommunityPhotoPin(capturedAt: written[1].capturedAt, coordinate: nil))
+        #expect(read[2] == CommunityPhotoPin(capturedAt: Self.hikeDate, coordinate: written[2].coordinate))
+        #expect(read[3] == written[3])
+    }
+
+    @Test("a pin file larger than any upload's is not read")
+    func oversizedPinFileHasNoPins() throws {
+        let padding = Data(repeating: UInt8(ascii: " "), count: CommunityRoutePayload.maximumPinBytes)
+        let record = submission()
+        record[CommunitySchema.Submission.photoPins] = try asset(
+            named: "large.json",
+            containing: JSONEncoder().encode(pins(1)) + padding
+        )
+
+        #expect(CloudKitCommunityTransport.decodePins(in: record, takenOn: Self.hikeDate).isEmpty)
+    }
+
+    /// The largest file an upload can send has to be read.
+    @Test("a full set of pins is far under the cap")
+    func fullSetFits() throws {
+        let full = pins(CommunityPublisher.maximumPhotos).map { pin in
+            CommunityPhotoPin(capturedAt: pin.capturedAt, coordinate: pin.coordinate, placeID: UUID())
+        }
+
+        #expect(try JSONEncoder().encode(full).count * 10 < CommunityRoutePayload.maximumPinBytes)
+        #expect(
+            CloudKitCommunityTransport.decodePins(in: try record(carrying: full), takenOn: Self.hikeDate) == full
+        )
     }
 
     // MARK: - Photographs

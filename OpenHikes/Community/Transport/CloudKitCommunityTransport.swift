@@ -259,8 +259,8 @@ nonisolated struct CloudKitCommunityTransport: CommunityReading, CommunityPublis
     /// A hike's screen says nothing of a photograph or of pins that were lost,
     /// so the log has to. Only a cancellation is thrown.
     ///
-    /// - Parameter date: What a photograph is dated once the pins are dropped
-    ///   (``pins(_:for:of:takenOn:)``).
+    /// - Parameter date: What a photograph is dated whose own time is not usable,
+    ///   or once the pins are dropped (``pins(_:for:of:takenOn:)``).
     static func downloadedPhotos(
         of kind: CommunityUploadKind,
         in record: CKRecord,
@@ -268,7 +268,7 @@ nonisolated struct CloudKitCommunityTransport: CommunityReading, CommunityPublis
         into directory: URL
     ) throws -> DownloadedPhotos {
         let assets = record[kind.photosField] as? [CKAsset] ?? []
-        let decoded = decodePins(in: record, field: kind.photoPinsField)
+        let decoded = decodePins(in: record, takenOn: date, field: kind.photoPinsField)
         // The last moment before the files: once the screen has gone, they are
         // copied for nobody, and its clean-up waits for them.
         try Task.checkCancellation()
@@ -320,18 +320,19 @@ nonisolated struct CloudKitCommunityTransport: CommunityReading, CommunityPublis
     /// The pins a submission carries, or none. A submission from before
     /// photographs carried pins has no asset, which is not an error.
     ///
-    /// - Parameter field: ``CommunitySchema/PhotoSubmission/photoPins`` holds
-    ///   the same payload on the other record type.
+    /// - Parameters:
+    ///   - field: ``CommunitySchema/PhotoSubmission/photoPins`` holds the same
+    ///     payload on the other record type.
+    ///   - date: What a photograph with no usable time is dated.
     static func decodePins(
         in record: CKRecord,
+        takenOn date: Date,
         field: String = CommunitySchema.Submission.photoPins
     ) -> [CommunityPhotoPin] {
         guard let asset = record[field] as? CKAsset,
-              let url = asset.fileURL,
-              let data = try? Data(contentsOf: url),
-              let pins = try? JSONDecoder().decode([CommunityPhotoPin].self, from: data)
+              let url = asset.fileURL
         else { return [] }
-        return pins
+        return CommunityRoutePayload.pins(atAssetURL: url, takenOn: date)
     }
 
     /// Copies the downloaded assets into `directory`, because CloudKit may

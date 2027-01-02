@@ -66,10 +66,14 @@ nonisolated enum CommunityRoutePayload {
     /// The size is asked of the file system before the read, where it answers:
     /// a `CKAsset`'s URL points into CloudKit's own cache, which may not.
     static func contents(atAssetURL url: URL, limits: Limits = .standard) -> Contents {
-        if let reportedSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-           reportedSize > limits.maximumAssetBytes { return .empty }
-        guard let data = try? Data(contentsOf: url) else { return .empty }
+        guard let data = bytes(at: url, upTo: limits.maximumAssetBytes) else { return .empty }
         return contents(from: data, limits: limits)
+    }
+
+    private static func bytes(at url: URL, upTo maximum: Int) -> Data? {
+        if let reportedSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+           reportedSize > maximum { return nil }
+        return try? Data(contentsOf: url)
     }
 
     /// The same, from bytes already in hand. The cap is applied again, because
@@ -121,6 +125,30 @@ nonisolated enum CommunityRoutePayload {
             osm: osm,
             id: place.id
         )
+    }
+
+    /// The pins of ``CommunityPublisher/maximumPhotos`` are about 5 KB.
+    static let maximumPinBytes = 1024 * 1024
+
+    /// The photographs' pins in the asset at `url`, or none for a file over
+    /// ``maximumPinBytes``.
+    ///
+    /// A place off the map is emptied, and a time nobody took a photograph at is
+    /// `date`. The entry stays, because a pin is matched to its photograph by
+    /// index, and a list of another length places none of them.
+    static func pins(atAssetURL url: URL, takenOn date: Date) -> [CommunityPhotoPin] {
+        guard let data = bytes(at: url, upTo: maximumPinBytes), data.count <= maximumPinBytes,
+              let pins = try? JSONDecoder().decode([CommunityPhotoPin].self, from: data)
+        else { return [] }
+        return pins.map { pin in
+            CommunityPhotoPin(
+                capturedAt: PlausibleTimestamp.validated(pin.capturedAt) ?? date,
+                coordinate: pin.coordinate.flatMap { place in
+                    Mercator.isRepresentable(latitude: place.latitude, longitude: place.longitude) ? place : nil
+                },
+                placeID: pin.placeID
+            )
+        }
     }
 
     /// `route` without the points this app cannot use, or an empty array for a
