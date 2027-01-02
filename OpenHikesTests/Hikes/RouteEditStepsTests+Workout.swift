@@ -2,15 +2,13 @@
 //  RouteEditStepsTests+Workout.swift
 //  OpenHikesTests
 //
-//  The line Health's workout is written from, where a stretch is redrawn or
-//  cut after a step that took the line's clock.
+//  The line Health's workout is written from, where a stretch is redrawn
+//  after a step that took the line's clock.
 //
 
-import CoreLocation
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
-import RealModule
 import Testing
 
 extension RouteEditStepsTests {
@@ -24,8 +22,7 @@ extension RouteEditStepsTests {
 
     private static func edited(
         _ line: [RouteCoordinate],
-        _ steps: [RouteStep],
-        cutTo range: ClosedRange<Double>? = nil
+        _ steps: [RouteStep]
     ) throws -> EditedLine {
         let applied = RouteSteps.applying(steps, to: line)
         #expect(applied.lastStepChangedLine, "precondition")
@@ -33,7 +30,7 @@ extension RouteEditStepsTests {
             applied,
             steps: steps,
             distances: RouteTrim.distances(along: applied.route),
-            cuts: EditedLine.Cuts(range: range),
+            cuts: EditedLine.Cuts(),
             replacing: line,
             recordedBefore: RouteTrim.recordedSeconds(of: line)
         ))
@@ -48,15 +45,12 @@ extension RouteEditStepsTests {
         return end.timeIntervalSince(start) - pauses.reduce(0) { $0 + $1.duration }
     }
 
-    private static let redrawnOverTheOldEnd: [RouteStep] = [
-        .outAndBack, .reverse, .replace(distances[8]...(distances[10] + distances[2]), with: .straight),
-    ]
-
     @Test("a stretch redrawn once the line's clock is gone keeps its minutes and its pause in the workout")
     func redrawnAfterTheClockWent() throws {
+        let overTheOldEnd = Self.distances[8]...(Self.distances[10] + Self.distances[2])
         let aroundTheJoin = Self.distances[3]...(Self.distances[10] + Self.distances[7])
         let rows: [(line: [RouteCoordinate], steps: [RouteStep], seconds: TimeInterval)] = [
-            (Self.route, Self.redrawnOverTheOldEnd, 600),
+            (Self.route, [.outAndBack, .reverse, .replace(overTheOldEnd, with: .straight)], 600),
             (Self.route, [
                 .closeLoop(.straight), .startAt(Self.distances[5]), .replace(aroundTheJoin, with: .straight),
             ], 600),
@@ -71,37 +65,5 @@ extension RouteEditStepsTests {
             #expect(try Self.healthSeconds(of: edited) == row.seconds)
             #expect(edited.workoutRoute.compactMap(\.timestamp) == row.line.compactMap(\.timestamp))
         }
-    }
-
-    @Test("a cut made after that redraw takes the minutes of its own ground off the workout and no more")
-    func cutAfterARedrawWithNoClock() throws {
-        let whole = try Self.edited(Self.route, Self.redrawnOverTheOldEnd)
-        let length = whole.lengthMeters
-
-        let onSavedGround = try Self.edited(
-            Self.route,
-            Self.redrawnOverTheOldEnd,
-            cutTo: 0...(length - Self.distances[2])
-        )
-        #expect(RouteTrim.recordedSeconds(of: onSavedGround.workoutRoute) == 480)
-        #expect(onSavedGround.workoutRoute.first?.timestamp == Self.route[2].timestamp)
-
-        // Round by the east. The way home is the first half of the stretch,
-        // and the walk's last two minutes are the other.
-        let east = CLLocationCoordinate2D(
-            latitude: Self.route[9].latitude,
-            longitude: Line.longitude + Line.detourOffset
-        )
-        let roundTheEast = Array(Self.redrawnOverTheOldEnd.dropLast())
-            + [.replace(Self.distances[8]...(Self.distances[10] + Self.distances[2]), with: RoutePath([east]))]
-        let round = try Self.edited(Self.route, roundTheEast).lengthMeters
-        let quarter = (round - Self.distances[8] * 2) / 4
-        let onNewGround = try Self.edited(
-            Self.route,
-            roundTheEast,
-            cutTo: (round - Self.distances[8] - quarter)...round
-        )
-        let kept = RouteTrim.recordedSeconds(of: onNewGround.workoutRoute)
-        #expect(kept.isApproximatelyEqual(to: 540, absoluteTolerance: 1))
     }
 }

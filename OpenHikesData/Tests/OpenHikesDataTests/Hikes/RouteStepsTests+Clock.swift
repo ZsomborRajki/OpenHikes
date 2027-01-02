@@ -292,20 +292,42 @@ extension RouteStepsTests {
 
         let cutThenTurned = RouteSteps.applying([cut, .reverse], to: Self.line)
 
-        #expect(cutThenTurned.clockedLine?.workoutRoute() == RouteSteps.applying(cut, to: Self.line))
-        #expect(RouteSteps.applying([cut], to: Self.line).clockedLine == nil)
-        #expect(RouteSteps.applying([.reverse, cut], to: Self.line).clockedLine?.workoutRoute()
-            == Array(Self.line[4...10]))
+        #expect(cutThenTurned.clockedRoute == RouteSteps.applying(cut, to: Self.line))
+        #expect(RouteSteps.applying([cut], to: Self.line).clockedRoute.isEmpty)
+        #expect(RouteSteps.applying([.reverse, cut], to: Self.line).clockedRoute == Self.line)
     }
 
     @Test("a workout leaves out what a cut after the clock was taken away took off the line")
     func theClockedLineLosesWhatWasCutAfter() {
         let turned = RouteSteps.applying([.reverse], to: Self.line)
         // Turned round, the line's first two legs are the clocked line's last.
-        let cut = RouteStep.trim((Self.step * 2)...Self.total, endPauses: [])
+        let kept = RouteTrim.trimmed(turned.route, keeping: (Self.step * 2)...Self.total)
 
-        #expect(turned.clockedLine?.workoutRoute(cutBy: cut) == Array(Self.line.dropLast(2)))
-        #expect(turned.clockedLine?.workoutRoute() == Self.line)
+        let walked = RouteSteps.walked(turned.clockedRoute, stillOn: kept)
+
+        #expect(walked == Array(Self.line.dropLast(2)))
+        #expect(RouteSteps.walked(turned.clockedRoute, stillOn: turned.route) == Self.line)
+    }
+
+    @Test("a cut made before or after a stretch is redrawn with no clock still comes off the workout, and no more does")
+    func aRedrawnStretchIsNotACutOne() {
+        let cut = RouteStep.trim((Self.step * 2)...Self.total, endPauses: [])
+        let all = Self.line.map(\.timestamp)
+        // Turned round, the cut takes the walk's last two minutes.
+        let rows: [(steps: [RouteStep], kept: [Date?])] = [
+            ([.reverse, .replace((Self.step * 3)...(Self.step * 7), with: .straight)], all),
+            ([.reverse, .replace(0...Self.total, with: Self.detour)], all),
+            ([.reverse, .replace((Self.step * 3)...(Self.step * 7), with: .straight), cut], all.dropLast(2)),
+            ([.reverse, cut, .replace((Self.step * 3)...(Self.step * 6), with: .straight)], all.dropLast(2)),
+        ]
+        for row in rows {
+            let applied = RouteSteps.applying(row.steps, to: Self.line)
+            let walked = RouteSteps.walked(applied.clockedRoute, stillOn: applied.route)
+
+            #expect(walked.map(\.timestamp) == row.kept)
+            let places = Set(Self.places(applied.route))
+            #expect(Self.places(walked).allSatisfy(places.contains), "no fix is left on the old ground")
+        }
     }
 
     @Test("an end cut moves the walk's time there, whatever is done to the line before or after it")
