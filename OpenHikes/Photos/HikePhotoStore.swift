@@ -52,11 +52,18 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
 
     static let logger = Logger(subsystem: "OpenHikes", category: "HikePhotos")
 
-    /// Longest edge of a stored gallery thumbnail, in pixels: over the strip's
-    /// tile at 3×.
-    static let thumbnailMaxPixelSize = 512
-    /// Longest edge the full-screen viewer decodes to. A capture is bigger than
-    /// any iPhone screen, and the difference is only memory.
+    /// A stored gallery thumbnail, in pixels: its short edge, which fills the
+    /// strip's tile and the pin's callout, is the one a 4:3 photograph has, for
+    /// any but the longest panorama.
+    static let thumbnailDetail = PhotoDetail(
+        longEdge: thumbnailLongEdge,
+        leastShortEdge: thumbnailLongEdge * 3 / 4,
+        mostLongEdge: thumbnailLongEdge * 4
+    )
+    private static let thumbnailLongEdge = 512
+    /// Longest edge the full-screen viewer decodes a 4:3 photograph to. A
+    /// capture is bigger than any iPhone screen, and the difference is only
+    /// memory.
     static let displayMaxPixelSize = 2688
 
     private static let directoryName = "HikePhotos"
@@ -66,9 +73,9 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// bytes.
     private static let captureQuality = 0.9
     /// Ceiling on the decoded bytes the thumbnail tier holds, and the limit
-    /// that binds. A thumbnail is held as a bitmap of about 0.75 MB, so this is
-    /// about 42 of them, enough for a long strip. One decoded again costs 20 ms
-    /// off the main thread.
+    /// that binds. A 4:3 thumbnail is held as a bitmap of about 0.75 MB, so this
+    /// is about 42 of them, enough for a long strip, or a dozen panoramas. One
+    /// decoded again costs 20 ms off the main thread.
     private static let thumbnailByteLimit = 32 * 1024 * 1024
     /// A backstop for very small images.
     private static let thumbnailCountLimit = 200
@@ -208,15 +215,13 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         if let cached = thumbnails.object(forKey: key) { return cached }
 
         let stored = thumbnailURL(for: PhotoFiles(photo))
-        if let image = Self.decode(stored, maxPixelSize: Self.thumbnailMaxPixelSize) {
-            cacheThumbnail(image, forKey: key)
-            return image
+        let kept = Self.decode(stored, Self.thumbnailDetail)
+        if let kept, !Self.isBoundedByLongEdge(kept) {
+            cacheThumbnail(kept, forKey: key)
+            return kept
         }
 
-        guard let image = Self.decode(
-            url(for: photo),
-            maxPixelSize: Self.thumbnailMaxPixelSize
-        ) else { return nil }
+        guard let image = Self.decode(url(for: photo), Self.thumbnailDetail) else { return kept }
         writeThumbnail(image, to: stored)
         cacheThumbnail(image, forKey: key)
         return image
@@ -233,7 +238,7 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
     /// The viewer's image, decoded no larger than a screen can show.
     func displayImage(for photo: HikePhoto) -> UIImage? {
         assertOffMainThread("Photo decoding must stay off the main thread")
-        return Self.decode(url(for: photo), maxPixelSize: Self.displayMaxPixelSize)
+        return Self.decode(url(for: photo), PhotoDetail(longEdge: Self.displayMaxPixelSize))
     }
 
     /// A bounded JPEG copy of `photo`, written into `directory`, to publish.
@@ -401,11 +406,16 @@ nonisolated final class HikePhotoStore: @unchecked Sendable {
         return Int64(size ?? 0)
     }
 
-    /// Decodes at most `maxPixelSize` on the longest edge, with the file's
-    /// orientation applied.
-    private static func decode(_ url: URL, maxPixelSize: Int) -> UIImage? {
-        guard let image = PhotoDownsampling.image(at: url, maxPixelSize: maxPixelSize) else { return nil }
-        return UIImage(cgImage: image)
+    /// Decodes as much as `detail` keeps, with the file's orientation applied.
+    private static func decode(_ url: URL, _ detail: PhotoDetail) -> UIImage? {
+        PhotoDownsampling.image(at: url, detail: detail).map { UIImage(cgImage: $0) }
+    }
+
+    /// Whether a stored thumbnail was bounded by its long edge alone, as 1.8.1
+    /// did, and is made again where the photograph is here.
+    private static func isBoundedByLongEdge(_ thumbnail: UIImage) -> Bool {
+        max(thumbnail.size.width, thumbnail.size.height) == CGFloat(thumbnailDetail.longEdge)
+            && min(thumbnail.size.width, thumbnail.size.height) < CGFloat(thumbnailDetail.leastShortEdge)
     }
 }
 

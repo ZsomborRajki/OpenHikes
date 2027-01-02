@@ -25,6 +25,7 @@
 import Foundation
 @testable import OpenHikes
 import OpenHikesData
+import RealModule
 import Testing
 import UIKit
 
@@ -239,5 +240,58 @@ struct HikePhotoDisplayTests {
         task.cancel()
 
         #expect(Self.isLoading(await task.value))
+    }
+
+    // MARK: - A panorama
+
+    private static func stored(width: Int, height: Int, in store: HikePhotoStore) async throws -> HikePhoto {
+        let data = try #require(SamplePhoto.image(width: width, height: height).jpegData(compressionQuality: 0.9))
+        return try #require(await offMain { store.store(data, capturedAt: .now, coordinate: nil) })
+    }
+
+    /// Five times as wide as it is high, on its side and upright.
+    @Test("a panorama's thumbnail is as high as any photograph's", arguments: [(8000, 1600), (1600, 8000)])
+    func panoramaThumbnailFillsItsFrame(width: Int, height: Int) async throws {
+        let sandbox = PhotoStoreSandbox()
+        let photo = try await Self.stored(width: width, height: height, in: sandbox.store)
+
+        for store in [sandbox.store, HikePhotoStore(storageRoot: sandbox.root)] {
+            let tile = try #require(await offMain { store.thumbnail(for: photo) })
+            #expect(min(tile.size.width, tile.size.height) >= 383)
+            #expect(max(tile.size.width, tile.size.height) <= 2048)
+        }
+    }
+
+    @Test("a panorama is shown with as many pixels as a 4:3 photograph")
+    func panoramaPageHasTheArea() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let panorama = try await Self.stored(width: 8000, height: 1600, in: sandbox.store)
+        let common = try await Self.stored(width: 4032, height: 3024, in: sandbox.store)
+
+        let wide = try #require(await offMain { sandbox.store.displayImage(for: panorama) }).size
+        let usual = try #require(await offMain { sandbox.store.displayImage(for: common) }).size
+
+        #expect(usual == CGSize(width: 2688, height: 2016))
+        let area = usual.width * usual.height
+        #expect((wide.width * wide.height).isApproximatelyEqual(to: area, relativeTolerance: 0.01))
+    }
+
+    /// The thumbnails 1.8.1 left on disk are 512 on the long edge.
+    @Test("a low thumbnail on disk is made again, and kept where the photograph is not here")
+    func lowThumbnailIsMadeAgain() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let photo = try await Self.stored(width: 8000, height: 1600, in: sandbox.store)
+        let file = sandbox.store.directory.appending(path: "Thumbnails").appending(path: photo.thumbnailFileName)
+        let low = try #require(SamplePhoto.image(width: 512, height: 102).jpegData(compressionQuality: 0.8))
+        try low.write(to: file)
+
+        let again = try #require(await offMain { sandbox.store.thumbnail(for: photo) })
+        #expect(again.size.height >= 383)
+
+        try low.write(to: file)
+        try FileManager.default.removeItem(at: sandbox.store.url(for: photo))
+        let relaunched = HikePhotoStore(storageRoot: sandbox.root)
+        let kept = try #require(await offMain { relaunched.thumbnail(for: photo) })
+        #expect(kept.size.width == 512)
     }
 }
