@@ -113,6 +113,29 @@ struct CommunityImportCommonsTests {
 
     // MARK: - What the saved hike holds
 
+    /// Nobody asked Commons about this hike, and deleting every photograph that
+    /// came with it must not read as a hike that is owed the question.
+    @Test("a saved curated route whose Commons photographs are deleted is not given them again")
+    func deletedPhotographsStayDeleted() async throws {
+        let staging = try Staging()
+        let sandbox = PhotoStoreSandbox()
+        let (hike, _) = try await imported(
+            Self.detail([
+                try Self.photo(staging.file("summit"), author: "Anna", step: 2),
+                try Self.photo(staging.file("lake"), author: nil, step: 4),
+            ]),
+            in: sandbox
+        )
+        try #require(hike.photos.count == 2)
+
+        for photo in hike.photos {
+            HikePhotoImport.remove(photo, from: hike, store: sandbox.store)
+        }
+
+        #expect(hike.photos.isEmpty)
+        #expect(!HikeCommonsPhotos.isOwed(hike, along: hike.route))
+    }
+
     @Test("a saved curated route holds the Commons photographs its preview showed, credited")
     func commonsPhotographsAreSavedWithTheirCredit() async throws {
         let staging = try Staging()

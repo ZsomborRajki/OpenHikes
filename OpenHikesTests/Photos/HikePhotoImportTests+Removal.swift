@@ -139,4 +139,35 @@ extension HikePhotoImportTests {
             )
         )
     }
+
+    /// A hike with no photographs that was never asked about is given Commons'
+    /// at its next opening, and the hiker's own photograph says nothing of them.
+    @Test("only a Commons photograph's removal settles the question of them, and only once saved")
+    func removalSettlesTheCommonsQuestion() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let hike = Fixture.hike(in: try Fixture.modelContext())
+        let page = try #require(URL(string: "https://commons.wikimedia.org/wiki/File:Summit.jpg"))
+        let license = HikePhotoLicense(name: "CC0", url: nil, sourceURL: page)
+        let own = try #require(
+            await HikePhotoImport.add(SamplePhoto.png, to: hike, coordinate: nil, store: sandbox.store)
+        )
+        let commons = try #require(
+            await HikePhotoImport.add(
+                SamplePhoto.png,
+                to: hike,
+                coordinate: nil,
+                license: license,
+                store: sandbox.store
+            )
+        )
+
+        HikePhotoImport.remove(own, from: hike, store: sandbox.store)
+        #expect(!hike.commonsPhotosAsked)
+        HikePhotoImport.remove(commons, from: hike, store: sandbox.store) { _ in
+            throw CocoaError(.fileWriteUnknown)
+        }
+        #expect(!hike.commonsPhotosAsked)
+        HikePhotoImport.remove(commons, from: hike, store: sandbox.store)
+        #expect(hike.commonsPhotosAsked)
+    }
 }

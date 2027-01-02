@@ -238,4 +238,20 @@ struct TrailDraftPhotosTests {
         #expect(copy.matchEvidence == .place)
         #expect(!copy.isOwn, "somebody else's photograph is never offered for publishing")
     }
+
+    @Test("a drawn trail whose copies are deleted is not given them again")
+    func deletedCopiesStayDeleted() async throws {
+        let sandbox = PhotoStoreSandbox()
+        let photos = TrailDraftPhotos(source: StubSource([Self.onTheLine]), root: Scratch.path())
+        await Self.searched(photos)
+        let hike = Fixture.hike(in: try Fixture.modelContext())
+        let handOff = try #require(await photos.handOff()?.placed(along: hike.route))
+        #expect(await handOff.attach(to: hike, store: sandbox.store) == nil)
+        let copy = try #require(hike.photos.first)
+
+        HikePhotoImport.remove(copy, from: hike, store: sandbox.store)
+
+        #expect(hike.photos.isEmpty)
+        #expect(!HikeCommonsPhotos.isOwed(hike, along: hike.route))
+    }
 }

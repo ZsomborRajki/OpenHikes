@@ -1492,8 +1492,9 @@ stands between, and nothing lists links: the id is the gate.
     (`HikeCommonsPhotos`), while *Add Photos from Wikimedia Commons* is on: on
     until the hiker turns it off, and synced (`SettingsSwitch.commonsPhotos`).
     Once across every device, because `Hike.commonsPhotosAsked` is mirrored,
-    and written only once Commons has answered: finding nothing where it could
-    not ask is `CommonsRouteFailure.unanswered`, never an answer of none.
+    and written only once Commons has answered or a photograph of its own is
+    deleted, however it came: finding nothing where it could not ask is
+    `CommonsRouteFailure.unanswered`, never an answer of none.
   - Keep only CC BY, CC0 or public-domain files, credited with
     `PhotoLicenseCredit` on a card and at the foot of a full-screen one
     (`PhotoGalleryCaption`).
