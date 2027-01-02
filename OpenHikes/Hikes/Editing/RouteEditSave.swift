@@ -57,8 +57,8 @@ nonisolated struct EditedLine: Equatable, Sendable {
 
     let route: [RouteCoordinate]
     /// The line Health's workout is written from. Where a step took this
-    /// line's clock, the line before that step with every later change made on
-    /// it too: see ``RouteClockedLine``.
+    /// line's clock, the line before that step, less what this one no longer
+    /// goes through.
     let workoutRoute: [RouteCoordinate]
     let lengthMeters: Double
     /// Less than nothing for an edit that gives ground back.
@@ -107,8 +107,7 @@ nonisolated struct EditedLine: Equatable, Sendable {
         let length = kept.lengthMeters
         guard length > 0 else { return nil }
         route = kept
-        let cut = cuts.range.map { RouteStep.trim($0, endPauses: cuts.takingOff) }
-        workoutRoute = applied.clockedLine?.workoutRoute(cutBy: cut) ?? kept
+        workoutRoute = applied.clockedRoute.isEmpty ? kept : RouteSteps.walked(applied.clockedRoute, stillOn: kept)
         lengthMeters = length
         removedMeters = current.lengthMeters - length
         // A line with no times leaves the walk's time as it was.
