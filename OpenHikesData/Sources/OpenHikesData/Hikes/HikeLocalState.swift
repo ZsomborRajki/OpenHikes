@@ -119,7 +119,7 @@ public final class HikeLocalState {
     /// Which photographs each upload from this device holds, until the upload
     /// is found to be gone and they can be sent again. An upload the hike no
     /// longer names is kept too: a photograph in it stays sent, whatever
-    /// becomes of a later one.
+    /// becomes of a later one, and a removal request has to name every copy.
     public var sentCommunityPhotos: [SentCommunityPhotos] = []
 
     public init(hikeID: UUID) {
