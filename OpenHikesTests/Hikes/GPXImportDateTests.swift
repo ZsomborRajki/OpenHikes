@@ -82,9 +82,7 @@ struct GPXImportDateTests {
         )
     }
 
-    /// The regression this exists for: before the local fallback, every one of
-    /// these returned `nil` and the whole track came back untimed — no date on
-    /// the row, no duration, no speeds — over a missing letter.
+    /// Unread, each would leave the whole track untimed, over a missing letter.
     @Test("a timestamp with no zone designator is read as the device's own time")
     func designatorlessTimestampsAreLocal() throws {
         let track = try GPXImport.track(in: Self.designatorlessTrack)

@@ -2,11 +2,10 @@
 //  LibraryTotalsOverlapTests.swift
 //  OpenHikesTests
 //
-//  How much of a followed walk the recordings' clocks take out, found for
-//  each walk through one index of the library's clocks (#1118) and held to
-//  the per-walk scan it replaced — the proportional-overlap policy of #696 —
-//  which is kept here as the oracle. None of these hikes or walks says where
-//  it lay, so every clock counts wherever it was (`LibraryTotalsSameGroundTests`).
+//  How much of a followed walk the recordings' clocks take out, held to a scan
+//  of every clock for every walk, which is written out here as the oracle.
+//  None of these hikes or walks says where it lay, so every clock counts
+//  wherever it was (`LibraryTotalsSameGroundTests`).
 //
 //  Every time is a whole number of minutes from one reference date, so both
 //  sides subtract and add exactly, and the outings are compared with `==`
@@ -158,10 +157,9 @@ struct LibraryTotalsOverlapTests {
         #expect(keepsSome, "the library should keep some walks")
     }
 
-    // MARK: - The scan it replaced
+    // MARK: - The oracle
 
-    /// `LibraryTotals.outings(hikes:walks:asOf:)` as it was before #1118: every
-    /// walk scans every counted clock and merges what overlaps it.
+    /// Every walk scans every counted clock and merges what overlaps it.
     private static func scanned(hikes: [LibraryHikeFacts], walks: [LibraryWalkFacts]) -> [LibraryOuting] {
         let clocks = hikes.compactMap(\.clock)
         let clocked = hikes.compactMap { hike -> LibraryOuting? in

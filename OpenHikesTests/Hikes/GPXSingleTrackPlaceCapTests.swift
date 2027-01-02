@@ -5,12 +5,9 @@
 //  A one-track file's place cap is spent by the import, as a multi-track
 //  file's is, and what it cuts is counted for the hiker (#1076).
 //
-//  The parse used to take the file's first ``GPXImport/maximumPlaces``
-//  places itself, so the import never saw the rest: the hike arrived looking
-//  complete, nothing said a marked place was gone, and an inbox copy — the
-//  one source the app could have tried again from — was discarded as a
-//  success. A one-track file asks nothing before it imports, so the count
-//  has to come out of the import itself.
+//  A one-track file asks nothing before it imports, so the count has to come
+//  out of the import itself. Cut in the parse, the hike would look complete
+//  and its inbox copy would be discarded as a success.
 //
 
 import Foundation

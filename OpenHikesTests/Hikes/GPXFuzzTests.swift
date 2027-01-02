@@ -74,9 +74,8 @@ struct GPXFuzzTests {
     // MARK: Specific shapes, pinned by name
 
     /// The two spellings that reach `Double.init` intact and then lose every
-    /// comparison they take part in. Named rather than left to the corpus
-    /// because the failure they used to cause was a trap in a chart, a long
-    /// way from anything with "GPX" in its name.
+    /// comparison they take part in. By name, because one that got through
+    /// would trap in a chart, far from the parser.
     @Test("a height that is not a number never becomes one", arguments: GPXFuzzCorpus.nonFiniteSpellings)
     func nonFiniteElevationsAreDropped(spelling: String) throws {
         let document = """

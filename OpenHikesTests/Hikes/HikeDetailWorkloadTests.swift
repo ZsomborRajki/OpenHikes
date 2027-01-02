@@ -39,11 +39,8 @@ struct HikeDetailWorkloadTests {
         #expect(content.figures.maxSpeed?.label == "Max Speed")
     }
 
-    /// The profile and the statistics used to be built by two independent
-    /// walks of the route, each computing its own distance between every pair
-    /// of consecutive points. The profile now hands each segment it measures
-    /// to the statistics builder, so a hike is walked once — and this is what
-    /// says so: one callback per point, no more.
+    /// The profile hands each segment it measures to the statistics builder, so
+    /// that a hike is walked once: one callback per point.
     @Test("the profile walk visits each point exactly once")
     func profileWalkIsASinglePass() throws {
         let route = longRoute(pointCount: 1200)

@@ -5,17 +5,10 @@
 //  What a GPX file's own containers mean, and what the import is allowed to do
 //  with them.
 //
-//  A `<trk>` holds `<trkseg>` runs, and a file may hold several `<trk>`. The
-//  parse used to pour all of it into one array, so two containers became one
-//  line: a watch paused for lunch grew a straight leg across the valley, and a
-//  file holding a week of walks became a single hike stitched between towns —
-//  with the invented legs counted in the distance as if they had been walked.
-//
-//  The two boundaries are not the same problem, so they don't get the same
-//  answer. Segments of one track are one walk with a hole in it, which
-//  ``RouteProvenance`` already has a way to say. Separate tracks are separate
-//  walks, and a hike holds one route, so the file is refused rather than
-//  answered with a guess.
+//  A `<trk>` holds `<trkseg>` runs, and a file may hold several `<trk>`.
+//  Segments of one track are one walk with a pause in it
+//  (``RouteBoundary``), and no leg between them counts as walked. Separate
+//  tracks are separate walks, and each becomes a hike of its own.
 //
 
 import CoreLocation
@@ -41,8 +34,7 @@ struct GPXImportContainerTests {
     """
 
     /// One walk, recorded with the watch paused in the middle: two `<trkseg>`
-    /// containers about a kilometre apart, which is the shape that used to be
-    /// flattened into a straight-line leg nobody walked.
+    /// containers about a kilometre apart.
     private static let pausedTrack = """
     <?xml version="1.0" encoding="UTF-8"?>
     <gpx version="1.1" creator="OpenHikesTests" xmlns="http://www.topografix.com/GPX/1/1">
@@ -69,9 +61,8 @@ struct GPXImportContainerTests {
 
     /// The point that opens the second segment arrives across ground the file
     /// never recorded, and the route has to say so. Otherwise the map draws a
-    /// solid line over a stretch nobody walked and the moving clock counts it
-    /// as walking — which is exactly the "teleport leg" a paused recording
-    /// used to produce silently.
+    /// solid line over a stretch nobody walked, and the moving clock counts it
+    /// as walking.
     ///
     /// Read as a pause rather than as an inference: `<trkseg>` is what a
     /// pause is written as, here and by ``GPXExport``.
@@ -142,9 +133,8 @@ struct GPXImportContainerTests {
         #expect(!track.route.trailRuns.isPaused)
     }
 
-    /// Two `<trk>` elements are two walks, and a hike holds one route. Joining
-    /// them would draw a leg between two valleys; picking one would throw the
-    /// other away without saying so.
+    /// Two `<trk>` elements are two walks. Joined, they would draw a leg
+    /// between two valleys.
     @Test("a file holding several tracks keeps them apart rather than joining them")
     func keepsMultipleTracksApart() throws {
         let xml = """

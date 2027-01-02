@@ -2,9 +2,7 @@
 //  GPXMultiTrackTests.swift
 //  OpenHikesTests
 //
-//  A file with several tracks becomes several hikes — the answer the refusal
-//  it used to get already stated, and then left to the hiker on a device with
-//  no way to split a file.
+//  A file with several tracks becomes several hikes.
 //
 
 import CoreLocation
