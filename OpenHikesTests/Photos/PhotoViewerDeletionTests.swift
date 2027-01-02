@@ -123,4 +123,26 @@ struct PhotoViewerDeletionTests {
         #expect(deletion.isRefused)
         #expect(Set(hike.photos.map(\.id)) == Set(photos.map(\.id)))
     }
+
+    /// A deletion on another device takes photographs out of the list under an
+    /// open gallery: five in it, and which page it rests on afterwards.
+    @Test(
+        "the gallery rests on the nearest photograph left",
+        arguments: [
+            (current: 2, gone: [2], expected: 3),
+            (current: 4, gone: [4], expected: 3),
+            (current: 2, gone: [1, 2, 3], expected: 4),
+            (current: 3, gone: [2, 3, 4], expected: 1),
+            (current: 2, gone: [0, 4], expected: 2),
+            (current: 2, gone: [0, 1, 2, 3, 4], expected: nil),
+        ] as [(current: Int, gone: [Int], expected: Int?)]
+    )
+    func galleryRestsOnTheNearestLeft(current: Int, gone: [Int], expected: Int?) {
+        let before = (0..<5).map { _ in UUID() }
+        let now = before.indices.filter { !gone.contains($0) }.map { before[$0] }
+
+        let page = PhotoViewerDeletion.page(leaving: before[current], of: before, for: now)
+
+        #expect(page == expected.map { before[$0] })
+    }
 }

@@ -2,12 +2,14 @@
 //  PhotoViewerDeletion.swift
 //  OpenHikes
 //
-//  Where the hike's gallery goes when its Delete is answered.
+//  Where the hike's gallery goes when a photograph leaves it, by its own Delete
+//  or by one on another device: to the next photograph, or the one before it at
+//  the end, or to none, which closes the gallery.
 //
-//  A removal moves the gallery in the same pass, because `scrollPosition` left
-//  on an id that is gone stays blank: to the next photograph, or the one before
-//  it at the end, or to none, which closes the gallery. A removal the store
-//  refuses keeps the page, and the gallery says why.
+//  The gallery has to be moved, because a `scrollPosition` left on an id that
+//  is gone shows a neighbor and goes on naming the photograph that went, and
+//  the bars find nothing to describe. A removal the store refuses keeps the
+//  page, and the gallery says why.
 //
 
 import Foundation
@@ -31,11 +33,18 @@ struct PhotoViewerDeletion {
         guard HikePhotoImport.remove(photo, from: hike, store: store, save: save) else {
             return Self(page: photo.id, isRefused: true)
         }
-        let index = photos.firstIndex { $0.id == photo.id }
-        let neighbor = index.flatMap { index in
-            [index + 1, index - 1].first { photos.indices.contains($0) }
-        }
-        return Self(page: neighbor.map { photos[$0].id }, isRefused: false)
+        let left = photos.map(\.id).filter { $0 != photo.id }
+        return Self(page: page(leaving: photo.id, of: photos.map(\.id), for: left), isRefused: false)
+    }
+
+    /// The page to rest on when the gallery's photographs go from `before` to
+    /// `now`: `current` while it is still there, and otherwise the nearest after
+    /// it that is left, or before it.
+    static func page(leaving current: UUID, of before: [UUID], for now: [UUID]) -> UUID? {
+        let left = Set(now)
+        if left.contains(current) { return current }
+        guard let index = before.firstIndex(of: current) else { return now.first }
+        return before[index...].first(where: left.contains) ?? before[..<index].last(where: left.contains)
     }
 
     /// The save the gallery's Delete commits through, which
