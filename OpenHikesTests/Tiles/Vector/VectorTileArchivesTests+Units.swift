@@ -96,4 +96,43 @@ extension VectorTileArchivesTests {
             #expect(VectorTileArchives.Kept.read(from: file)?.unit == .meters)
         }
     }
+
+    /// The unit a tile is drawn in is the one in force as its drawing
+    /// begins, off the server and out of a country alike.
+    @Test("a tile on its way while the unit changes is filed nowhere, and the next is drawn in the new unit")
+    func unitChangingUnderATile() async throws {
+        let middle = VectorTileFixture.grid / 2
+        let summit = VectorTileFixture.Layer(name: "pois", features: [
+            .init(
+                type: .point,
+                properties: ["kind": .string("peak"), "elevation": .double(1888)],
+                geometry: VectorTileFixture.points([(middle, middle)])
+            ),
+        ])
+        let bytes = VectorTileFixture.data([VectorTileFixture.land, summit])
+        let archives = VectorTileArchives(
+            source: VectorTileServerFixture.source, providerIDs: ["osm"], language: "en", locale: Self.american
+        )
+        let client = VectorTileClient(
+            archives: archives, session: URLSession(configuration: StubTileProtocol.sessionConfiguration())
+        )
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
+        defer { stub.tearDown() }
+        VectorTileServerFixture.script(vector: .init(data: bytes))
+        let key = "osm/14/8800/5700"
+        let inFeet = await client.drawing(forKey: key)
+        StubTileProtocol.holdResponses()
+
+        async let landing = stub.cache.loadTile(forKey: key)
+        await StubTileProtocol.waitForRequest(count: 2)
+        archives.refresh(in: Self.german)
+        StubTileProtocol.releaseResponses()
+        #expect(await landing != nil)
+        #expect(!stub.isBrowsed(key))
+
+        let inMeters = await client.drawing(forKey: key)
+        #expect(inMeters != inFeet)
+        _ = await stub.cache.refreshStaleTileResult(forKey: key)
+        #expect(.png(try Data(contentsOf: stub.browsedFile(for: key))) == inMeters)
+    }
 }

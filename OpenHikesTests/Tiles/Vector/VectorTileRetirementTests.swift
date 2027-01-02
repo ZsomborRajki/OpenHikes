@@ -173,4 +173,52 @@ struct VectorTileRetirementTests {
         #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
         #expect(paths == ["/planet-old/14/8800/5700.mvt", "/planet-new/14/8800/5700.mvt"])
     }
+
+    /// The manifest is read as the app comes to the front, while the first
+    /// screen of tiles is asked for, so a tile of the old build can land
+    /// after the move to the new one. With `extras` the tile lacks them, as
+    /// one that is filed nowhere does.
+    @Test("a tile whose archives moved while it was on its way is shown and filed nowhere", arguments: [false, true])
+    func tileLandingAfterAMoveIsNotFiled(withoutItsExtras: Bool) async throws {
+        let (archives, _) = try archives(answer: nil, extras: withoutItsExtras)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
+        defer { stub.tearDown() }
+        let land = StubTileProtocol.Response(data: VectorTileFixture.landTile)
+        StubTileProtocol.respond { $0.path.hasPrefix("/extras") ? .status(503) : land }
+        StubTileProtocol.holdResponses()
+
+        async let landing = stub.cache.loadTile(forKey: key)
+        await StubTileProtocol.waitForRequest(count: withoutItsExtras ? 2 : 1)
+        archives.adopt(.fixture(revision: 2, basemap: "planet-new"))
+        // As the launch's own archives tell the cache of a move.
+        stub.cache.notifyInteractiveFetchUnblocked()
+        StubTileProtocol.releaseResponses()
+
+        #expect(isDrawn(await landing), "better than an empty square")
+        #expect(stub.cache.memoryImage(forKey: key) == nil, "not current")
+        #expect(!stub.isBrowsed(key))
+        #expect(isDrawn(await stub.cache.loadTile(forKey: key)))
+        #expect(paths.last == "/planet-new/14/8800/5700.mvt")
+        #expect(stub.isBrowsed(key), "the new archive's tile is the tile")
+    }
+
+    /// The raster tile stood in for what the old archive had not, and the
+    /// new one may have it.
+    @Test("a raster tile that stood in for an archive that moved meanwhile is filed nowhere either")
+    func rasterTileLandingAfterAMoveIsNotFiled() async throws {
+        let (archives, _) = try archives(answer: nil)
+        let stub = TileSandbox(scripted: true, vectorArchives: archives)
+        defer { stub.tearDown() }
+        let host = rasterHost
+        StubTileProtocol.respond { url in
+            guard url.host() == host else { return .status(204) }
+            archives.adopt(.fixture(revision: 2, basemap: "planet-new"))
+            return .tile()
+        }
+
+        #expect(await stub.cache.loadTile(forKey: key) != nil)
+
+        #expect(hosts == [vectorHost, rasterHost])
+        #expect(!stub.isBrowsed(key))
+    }
 }

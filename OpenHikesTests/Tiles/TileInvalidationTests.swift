@@ -145,7 +145,7 @@ struct TileInvalidationTests {
         await offMain { cache.removeTilesOfRetiredMaps() }
         #expect(!stub.isSaved(key), "the sweep has to have taken this tile for the race to exist")
 
-        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()))
+        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()), readAt: .now)
         #expect(await offMain { cache.storeFetchedTile(fetched, forKey: key, in: .durable, token: token) })
         #expect(stub.isSaved(key))
     }
@@ -256,7 +256,7 @@ struct TileInvalidationTests {
         let stub = TileSandbox()
         let cache = stub.cache
         let key = Self.osmKey(0)
-        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()))
+        let fetched = FetchedTile(data: TileStore.tileData, image: try #require(Fixture.tileImage()), readAt: .now)
         let before = cache.takeToken(forKey: key)
         await offMain { cache.removeTiles(forKeys: [key]) }
         let after = cache.takeToken(forKey: key)

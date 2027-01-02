@@ -446,6 +446,13 @@ extension VectorTileClientTests {
     }
 }
 
+nonisolated extension VectorTileClient {
+    /// What the tile `key` names comes to, whenever it was read.
+    func drawing(forKey key: String) async -> Drawing {
+        await datedDrawing(forKey: key).drawing
+    }
+}
+
 nonisolated private extension VectorTileClient.Drawing {
     /// The drawn tile, if this is one.
     var png: Data? {
