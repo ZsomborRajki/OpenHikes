@@ -245,7 +245,7 @@ archive_source() {
 # leaves no file.
 fetch_server_manifest() {
     local file="$1" missing="${2:-}" status
-    status="$(r2_curl -o "$file" -w "%{http_code}" "$(r2_url countries/manifest.json)")"
+    status="$(http_status r2_curl -o "$file" "$(r2_url countries/manifest.json)")"
     case "$status $missing" in
         "200 "*) ;;
         "404 may-be-missing") rm -f "$file" ;;

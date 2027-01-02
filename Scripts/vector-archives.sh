@@ -155,7 +155,7 @@ check() {
   names="$(manifest_names "$MANIFEST" "$MANIFEST")" || exit 1
   local status missing=0 name
   for name in $names; do
-    status="$(curl -s -o /dev/null -w "%{http_code}" "$SERVER/$name.json")"
+    status="$(http_status curl -s -o /dev/null "$SERVER/$name.json")"
     if [[ "$status" == 200 ]]; then
       echo "vector-archives: $SERVER has $name"
     else
@@ -171,7 +171,7 @@ publish() {
   r2_load_keys
   local revision live_revision status served_manifest="$SCRATCH/served.json"
   revision="$(revision_of "$MANIFEST")"
-  status="$(curl -s -o "$served_manifest" -w "%{http_code}" "$SERVER/manifest.json")"
+  status="$(http_status curl -s -o "$served_manifest" "$SERVER/manifest.json")"
   case "$status" in
     200)
       if cmp -s "$MANIFEST" "$served_manifest"; then
@@ -185,10 +185,10 @@ publish() {
     404) ;;
     *) die "$SERVER answered $status for manifest.json" ;;
   esac
-  status="$(r2_curl -o /dev/null -w "%{http_code}" \
+  status="$(http_status r2_curl -o /dev/null \
     -H "Content-Type: application/json" -T "$MANIFEST" "$(r2_url manifest.json)")"
   [[ "$status" == 200 ]] || die "R2 answered $status to the upload"
-  status="$(curl -s -o "$served_manifest" -w "%{http_code}" "$SERVER/manifest.json")"
+  status="$(http_status curl -s -o "$served_manifest" "$SERVER/manifest.json")"
   [[ "$status" == 200 ]] && cmp -s "$MANIFEST" "$served_manifest" \
     || die "uploaded, but $SERVER does not serve it back ($status)"
   echo "vector-archives: published revision $revision to $SERVER"
@@ -364,7 +364,7 @@ prune() {
   local dry_run=false
   [[ $# -eq 0 ]] || { [[ $# -eq 1 && "$1" == --dry-run ]] || usage; dry_run=true; }
   local served_manifest="$SCRATCH/served.json" status
-  status="$(curl -s -o "$served_manifest" -w "%{http_code}" "$SERVER/manifest.json")"
+  status="$(http_status curl -s -o "$served_manifest" "$SERVER/manifest.json")"
   [[ "$status" == 200 ]] || die "$SERVER answered $status for manifest.json; prune nothing without it"
   local live_names local_names kept name
   live_names="$(manifest_names "$served_manifest" "the manifest on $SERVER")" || die "prune nothing without it"

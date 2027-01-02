@@ -653,6 +653,9 @@ check 1 \
     output+ "R2 answered 404 for countries/manifest.json" \
     calls- "DELETE"
 
+run_offline "offline-countries prune says that R2 gave no answer" "$offline_countries" prune
+check 1 output+ "R2 answered 000 for countries/manifest.json"
+
 # A file over what R2 takes in one request (Antarctica's heights are 5.7 GB)
 # goes up in parts, naming its SHA-256 beside it as a single request does, and
 # the manifest that lists it is written after it. The limit is a few bytes

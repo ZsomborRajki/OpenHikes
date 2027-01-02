@@ -600,6 +600,16 @@ R2_SECRET_ACCESS_KEY=stub-secret
 R2_BUCKET=stub-bucket
 EOF
 
+# `run_script` on a machine with no network: every `curl` fails, and prints the
+# 000 that `-w "%{http_code}"` gives for no answer.
+run_offline() {
+    local stub_bin="$work/offline-bin"
+    mkdir -p "$stub_bin"
+    printf '#!/usr/bin/env bash\n[[ " $* " != *" -w "* ]] || printf 000\nexit 6\n' > "$stub_bin/curl"
+    chmod +x "$stub_bin/curl"
+    run_script "$@"
+}
+
 # For the scripts that upload to the bucket or delete from it: a `curl` that
 # stands for Protomaps, the tile server and R2 at once. The bucket is a directory,
 # STUB_BUCKET, a file a key, listed, read, written and deleted as R2 would,
@@ -607,6 +617,10 @@ EOF
 # and their count. A multipart upload sent `If-None-Match: *` is refused with a
 # 412 when its key holds an object by the time it is completed, and
 # STUB_LANDS_FIRST names a key another upload fills while one is under way.
+# STUB_COMPLETIONS says how each request to complete one goes in turn, the last
+# word again once they run out: `busy` is a 503, `gone` the 404 of an upload
+# that is completed already, `dropped` a connection that fails before R2 has the
+# request, `lost` one that fails after R2 has done it, and `answered` any other.
 # Protomaps is STUB_PROTOMAPS, its builds and their index,
 # each build's ETag in a file beside it; the tile server serves the manifest
 # at STUB_SERVED_MANIFEST, and an archive's TileJSON, at the zoom
@@ -672,7 +686,18 @@ case "$path" in
                 headers="ETag: \"$(md5 -q "$upload")\"\r\n"
                 ;;
             POST:uploadId=*)
-                if $if_none_match && [[ -f "$STUB_BUCKET/$key" ]]; then
+                read -r -a completions <<< "${STUB_COMPLETIONS:-answered}"
+                attempt="$(grep -c -- '-X POST .*uploadId=' "$STUB_CALL_LOG")"
+                (( attempt <= ${#completions[@]} )) || attempt="${#completions[@]}"
+                completion="${completions[attempt - 1]}"
+                if [[ "$completion" == busy ]]; then
+                    status=503
+                elif [[ "$completion" == gone ]]; then
+                    status=404
+                elif [[ "$completion" == dropped ]]; then
+                    printf '000'
+                    exit 56
+                elif $if_none_match && [[ -f "$STUB_BUCKET/$key" ]]; then
                     status=412
                     printf '<Error><Code>PreconditionFailed</Code></Error>' > "$body"
                 else
@@ -682,6 +707,7 @@ case "$path" in
                     for part in $parts; do md5 -q "$uploads/$part"; done | tr -d '\n' | xxd -r -p | md5 -q \
                         | sed "s/\$/-$(wc -w <<< "$parts" | tr -d ' ')/" > "$STUB_BUCKET.etags/$key"
                     rm -rf "$uploads"
+                    [[ "$completion" != lost ]] || { printf '000'; exit 52; }
                 fi
                 ;;
             DELETE:uploadId=*) rm -rf "$uploads"; status=204 ;;
